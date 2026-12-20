@@ -102,3 +102,48 @@ struct CandidateScannerTests {
     #expect(found("OOOOOO 12345").isEmpty)
   }
 }
+
+@Suite("CandidateScanner windows (ruling R18)")
+struct CandidateWindowTests {
+  private func windows(_ text: String) -> [String] {
+    CandidateScanner.windows(in: text, length: 11).map { String(text[$0.range]) }
+  }
+
+  @Test func wholeRunIsAWindow() {
+    #expect(windows("ref 010203 12345 til") == ["010203 12345"])
+  }
+
+  @Test func windowsOfWholeGroupsInsideLongerStretch() {
+    #expect(Set(windows("01.02.2026 010203 12345")) == ["010203 12345"])
+    #expect(Set(windows("1 2 3 4 5 6 010203 12345")) == ["2 3 4 5 6 010203", "010203 12345"])
+  }
+
+  @Test func separatorLimitIsPerWindow() {
+    #expect(windows("0 1 0 2 0 3 1 2 3 4 5").isEmpty)
+    #expect(windows("01 02 03 12 34 5") == ["01 02 03 12 34 5"])
+  }
+
+  @Test func twoNonWhitespaceSeparatorsBlockOnlyWindowsCrossingThem() {
+    #expect(windows("01..0203 12345").isEmpty)
+    #expect(windows("99..010203 12345") == ["010203 12345"])
+  }
+
+  @Test func trueDigitThresholdIsPerWindow() {
+    #expect(windows("OOO1O 010203 12345") == ["010203 12345"])
+    #expect(windows("OlOZO3 12345").isEmpty)
+  }
+
+  @Test func pipesTrimmedAtWindowEdges() {
+    #expect(windows("01020312345|") == ["01020312345"])
+    #expect(windows("|010203 12345") == ["010203 12345"])
+    #expect(windows("!01020312345|") == ["01020312345"])
+  }
+
+  @Test func neverCrossesPageMarker() {
+    #expect(windows("010203\n\(PageMarker.literal(page: 2))\n12345").isEmpty)
+  }
+
+  @Test func wordsEndAStretch() {
+    #expect(windows("010203 og 12345").isEmpty)
+  }
+}

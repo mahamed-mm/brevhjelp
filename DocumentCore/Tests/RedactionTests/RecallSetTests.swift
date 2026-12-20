@@ -208,14 +208,19 @@ struct RecallSetTests {
   // MARK: Ruling R16: an ID glued to neighbouring digit groups or to `|`/`!`.
 
   /// Redacts `expected` with fresh generated numbers filled in by `make`; true
-  /// when every output equals `expected` with exactly one token.
-  private func allCaught(expected: String, _ make: (String) -> String) throws -> Bool {
+  /// when every output equals `expected` with exactly one token. `accept`
+  /// redraws numbers that would make a second, overlapping window valid, so the
+  /// expected text stays exact.
+  private func allCaught(
+    expected: String, accept: ([Int]) -> Bool = { _ in true }, _ make: (String) -> String
+  ) throws -> Bool {
     var rng = SystemRandomNumberGenerator()
     var ok = true
     var generated: [[Int]] = []
     for trial in 0..<Self.trials {
       let kind = GeneratedIDNumbers.Kind.allCases[trial % 3]
-      let number = GeneratedIDNumbers.make(kind, using: &rng)
+      var number = GeneratedIDNumbers.make(kind, using: &rng)
+      while !accept(number) { number = GeneratedIDNumbers.make(kind, using: &rng) }
       generated.append(number)
       let digits = ModeV.digitString(number)
       let result = try Redact.text(make(digits))
@@ -251,6 +256,46 @@ struct RecallSetTests {
     #expect(trailing)
     #expect(leading)
     #expect(both)
+  }
+
+  // MARK: Ruling R18: windows, not maximal runs, carry the 2.2 limits.
+
+  /// The old scanner capped a run at 6 separators: here the 7th (after the
+  /// date part) cut the ID into "1 … 6 DDMMYY" and "NNNNN", so neither path saw it.
+  @Test func idAfterSpacedDigitsCaught() throws {
+    // "2 3 4 5 6 DDMMYY" is also an 11-digit window (5 separators, 11 true
+    // digits); numbers that make it valid are redrawn so the expected text is exact.
+    let ok = try allCaught(expected: "1 2 3 4 5 6 \(t)", accept: Self.leadingWindowInvalid) {
+      "1 2 3 4 5 6 \(spaced($0))"
+    }
+    #expect(ok)
+  }
+
+  private static func leadingWindowInvalid(_ number: [Int]) -> Bool {
+    !NorwegianIDChecksum.isValid([2, 3, 4, 5, 6] + number.prefix(6))
+  }
+
+  /// "OOO1O" is digit-like (its token holds the true digit 1), so the old
+  /// maximal run "OOO1O DDMMYY NNNNN" had 16 digit-like characters with only
+  /// 12 true digits, below the run-level threshold 16 − 3 = 13, and was dropped
+  /// whole. Per window, "DDMMYY NNNNN" has 11 true digits and is caught; the
+  /// other 11-window "OOO1O DDMMYY" has 7 true digits and is not a candidate.
+  @Test func idInsideLongConfusableRunCaught() throws {
+    let ok = try allCaught(expected: "Skjema OOO1O \(t)") { "Skjema OOO1O \(spaced($0))" }
+    #expect(ok)
+  }
+
+  @Test func idSplitByPageMarkerNotJoined() throws {
+    var rng = SystemRandomNumberGenerator()
+    var joined = false
+    for _ in 0..<Self.trials {
+      let digits = ModeV.digitString(GeneratedIDNumbers.make(.fodselsnummer, using: &rng))
+      let document = try RecognizedDocument(pages: [
+        Redact.page(1, ["Ref \(digits.prefix(6))"]), Redact.page(2, ["\(digits.suffix(5)) slutt"]),
+      ])
+      if Redact.engine.redact(document).report.count != 0 { joined = true }
+    }
+    #expect(!joined)
   }
 
   @Test func accountNumberWithNeighbourGroupsUntouched() throws {

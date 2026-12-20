@@ -7,127 +7,45 @@ public protocol RedactionRule: Sendable {
 /// Norwegian national ID numbers: fødselsnummer, D-number and H-number
 /// (docs/ai-pipeline.md 2.1–2.4).
 ///
-/// - Checksum path: every 11-digit-like window that passes mod-11. A window is
-///   a whole maximal run, or, inside a longer run, a contiguous sequence of
-///   whole separator-delimited groups, also with leading or trailing `|`/`!`
-///   trimmed (ruling R16), so an ID next to a date, a year or a table rule is
-///   still found.
+/// - Checksum path: every 11-digit window from `CandidateScanner.windows` that
+///   passes mod-11. Windows are whole groups of a separator-joined stretch,
+///   with the 2.2 limits applied per window (rulings R16, R18), so an ID next
+///   to a date, a year, spaced digits or a table rule is still found.
 /// - Label rule: every 10–12 digit-like run with an ID label in its window,
 ///   whatever its checksum.
 ///
-/// The matched digits never leave this type.
+/// The scanner finds candidates; this type decides which to remove. The
+/// matched digits never leave it.
 public struct NorwegianIDRule: RedactionRule {
   public init() {}
 
   public func ranges(in text: String) -> [Range<String.Index>] {
-    let chars = Array(text)
-    let indices = Array(text.indices) + [text.endIndex]
-    var found = Set<CharacterRange>()
-    for run in CandidateScanner.candidates(in: text, digitCounts: 11...Int.max) {
-      let span = offsets(of: run.range, in: indices)
-      found.formUnion(Self.validWindows(in: run, span: span, chars: chars))
+    var found = Set<Range<String.Index>>()
+    for window in CandidateScanner.windows(in: text, length: 11)
+    where NorwegianIDChecksum.isValid(window.digits) {
+      found.insert(window.range)
     }
-    for run in CandidateScanner.candidates(in: text, digitCounts: 10...12) {
-      let span = offsets(of: run.range, in: indices)
-      if IDLabel.isInWindow(before: span.lowerBound, in: chars) {
-        found.insert(CharacterRange(lower: span.lowerBound, upper: span.upperBound))
+    let labelled = CandidateScanner.candidates(in: text, digitCounts: 10...12)
+    if !labelled.isEmpty {
+      let chars = Array(text)
+      let indices = Array(text.indices) + [text.endIndex]
+      for run in labelled
+      where IDLabel.isInWindow(before: offset(of: run.range.lowerBound, in: indices), in: chars) {
+        found.insert(run.range)
       }
     }
-    return found.sorted { ($0.lower, $0.upper) < ($1.lower, $1.upper) }
-      .map { indices[$0.lower]..<indices[$0.upper] }
+    return found.sorted { ($0.lowerBound, $0.upperBound) < ($1.lowerBound, $1.upperBound) }
   }
 
-  // MARK: Checksum path
-
-  private static let idLength = 11
-  /// Pipeline 2.2: at least 8 of the 11 characters are true digits.
-  private static let minimumTrueDigits = 8
-  private static let trimmable: Set<Character> = ["|", "!"]
-
-  /// One digit-like character of a run.
-  private struct Position {
-    let offset: Int
-    let value: Int
-    let isTrueDigit: Bool
-    let group: Int
-  }
-
-  private static func validWindows(
-    in run: Candidate, span: Range<Int>, chars: [Character]
-  ) -> [CharacterRange] {
-    var positions: [Position] = []
-    var group = 0
-    var previousWasSeparator = false
-    for offset in span {
-      let c = chars[offset]
-      if CandidateScanner.isSeparator(c) {
-        previousWasSeparator = true
-        continue
-      }
-      if previousWasSeparator { group += 1 }
-      previousWasSeparator = false
-      guard positions.count < run.digits.count else { return [] }
-      positions.append(
-        Position(
-          offset: offset, value: run.digits[positions.count], isTrueDigit: c.isASCII && c.isNumber,
-          group: group))
+  /// Character offset of `index`, found by binary search in the text's indices.
+  private func offset(of index: String.Index, in indices: [String.Index]) -> Int {
+    var low = 0
+    var high = indices.count - 1
+    while low < high {
+      let mid = (low + high) / 2
+      if indices[mid] < index { low = mid + 1 } else { high = mid }
     }
-    guard positions.count == run.digits.count else { return [] }
-
-    let leading = positions.prefix { trimmable.contains(chars[$0.offset]) }.count
-    let trailing = positions.reversed().prefix { trimmable.contains(chars[$0.offset]) }.count
-    var result: [CharacterRange] = []
-    for (dropFirst, dropLast) in [(0, 0), (leading, 0), (0, trailing), (leading, trailing)] {
-      guard dropFirst + dropLast < positions.count else { continue }
-      let kept = Array(positions[dropFirst..<(positions.count - dropLast)])
-      result += validWindows(in: kept)
-    }
-    return result
-  }
-
-  /// Windows of whole groups totalling 11 digit-like characters that pass mod-11.
-  private static func validWindows(in positions: [Position]) -> [CharacterRange] {
-    var groupStarts: [Int] = []
-    for (i, p) in positions.enumerated() where i == 0 || positions[i - 1].group != p.group {
-      groupStarts.append(i)
-    }
-    groupStarts.append(positions.count)
-    var result: [CharacterRange] = []
-    for first in 0..<(groupStarts.count - 1) {
-      for last in first..<(groupStarts.count - 1) {
-        let window = positions[groupStarts[first]..<groupStarts[last + 1]]
-        if window.count > idLength { break }
-        guard window.count == idLength,
-          window.filter(\.isTrueDigit).count >= minimumTrueDigits,
-          NorwegianIDChecksum.isValid(window.map(\.value)),
-          let start = window.first, let end = window.last
-        else { continue }
-        result.append(CharacterRange(lower: start.offset, upper: end.offset + 1))
-      }
-    }
-    return result
-  }
-
-  // MARK: Offsets
-
-  /// A range of character offsets into the text.
-  private struct CharacterRange: Hashable {
-    let lower: Int
-    let upper: Int
-  }
-
-  /// Character offsets of `range`, found by binary search in the text's indices.
-  private func offsets(of range: Range<String.Index>, in indices: [String.Index]) -> Range<Int> {
-    func offset(_ index: String.Index) -> Int {
-      var low = 0
-      var high = indices.count - 1
-      while low < high {
-        let mid = (low + high) / 2
-        if indices[mid] < index { low = mid + 1 } else { high = mid }
-      }
-      return low
-    }
-    return offset(range.lowerBound)..<offset(range.upperBound)
+    return low
   }
 }
 

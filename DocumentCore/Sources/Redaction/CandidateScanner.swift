@@ -130,3 +130,136 @@ enum CandidateScanner {
     }
   }
 }
+
+// MARK: Window mode (ruling R18)
+
+extension CandidateScanner {
+  /// One maximal sequence of consecutive digit-like characters.
+  private struct Group {
+    let start: Int
+    let end: Int
+    let values: [Int]
+    let trueDigits: [Bool]
+    /// Leading and trailing `|`/`!`, which a window may leave out (ruling R16).
+    let leadingTrimmable: Int
+    let trailingTrimmable: Int
+  }
+
+  /// The separators between two groups of a stretch.
+  private struct Gap {
+    let count: Int
+    /// False when the gap holds two non-whitespace separators in a row.
+    let isPassable: Bool
+  }
+
+  private static let trimmable: Set<Character> = ["|", "!"]
+
+  /// Every window of `length` digit-like characters made of contiguous whole
+  /// groups of a stretch: groups joined only by separators. A window may drop
+  /// leading `|`/`!` from its first group and trailing ones from its last. The
+  /// 2.2 limits hold per window: at most 6 separators, never two
+  /// non-whitespace separators in a row, at least `length − 3` true digits.
+  /// A page marker contains no separator-only gap, so it always ends a stretch.
+  /// Windows may overlap; nothing is validated here.
+  static func windows(in text: String, length: Int) -> [Candidate] {
+    let chars = Array(text)
+    let indices = Array(text.indices) + [text.endIndex]
+    var result: [Candidate] = []
+    for stretch in stretches(chars) {
+      let groups = stretch.groups
+      for first in groups.indices {
+        var separators = 0
+        for last in first..<groups.count {
+          if last > first {
+            let gap = stretch.gaps[last - 1]
+            separators += gap.count
+            guard gap.isPassable, separators <= maxSeparators else { break }
+          }
+          let inner = groups[first...last].reduce(0) { $0 + $1.values.count }
+          if inner - groups[last].values.count - groups[first].leadingTrimmable > length { break }
+          for lead in Set([0, groups[first].leadingTrimmable]) {
+            for trail in Set([0, groups[last].trailingTrimmable]) {
+              guard inner - lead - trail == length else { continue }
+              if let window = candidate(
+                groups[first...last], dropping: lead, trail, chars: chars, indices: indices,
+                length: length)
+              {
+                result.append(window)
+              }
+            }
+          }
+        }
+      }
+    }
+    return result
+  }
+
+  private static func candidate(
+    _ groups: ArraySlice<Group>, dropping lead: Int, _ trail: Int, chars: [Character],
+    indices: [String.Index], length: Int
+  ) -> Candidate? {
+    guard let first = groups.first, let last = groups.last,
+      first.start + lead < last.end - trail
+    else { return nil }
+    var values: [Int] = []
+    var trueCount = 0
+    for (n, group) in zip(groups.indices, groups) {
+      let from = n == groups.startIndex ? lead : 0
+      let to = group.values.count - (n == groups.endIndex - 1 ? trail : 0)
+      guard from < to else { return nil }
+      values += group.values[from..<to]
+      trueCount += group.trueDigits[from..<to].filter { $0 }.count
+    }
+    guard values.count == length, trueCount >= length - 3 else { return nil }
+    return Candidate(
+      range: indices[first.start + lead]..<indices[last.end - trail], digits: values,
+      trueDigitCount: trueCount)
+  }
+
+  private static func stretches(_ chars: [Character]) -> [(groups: [Group], gaps: [Gap])] {
+    let inDigitToken = digitTokens(chars)
+    var result: [(groups: [Group], gaps: [Gap])] = []
+    var groups: [Group] = []
+    var gaps: [Gap] = []
+    var i = 0
+    while i < chars.count {
+      guard digitValue(chars, inDigitToken, i) != nil else {
+        i += 1
+        continue
+      }
+      var end = i
+      var values: [Int] = []
+      var trueDigits: [Bool] = []
+      while end < chars.count, let value = digitValue(chars, inDigitToken, end) {
+        values.append(value)
+        trueDigits.append(isTrueDigit(chars[end]))
+        end += 1
+      }
+      let leading = chars[i..<end].prefix { trimmable.contains($0) }.count
+      let trailing = chars[i..<end].reversed().prefix { trimmable.contains($0) }.count
+      groups.append(
+        Group(
+          start: i, end: end, values: values, trueDigits: trueDigits,
+          leadingTrimmable: min(leading, values.count),
+          trailingTrimmable: min(trailing, values.count)))
+      // The gap to the next group: separators only, else the stretch ends here.
+      var k = end
+      var passable = true
+      var previousNonWhitespace = false
+      while k < chars.count, let kind = separatorKind(chars[k]) {
+        if kind == .other && previousNonWhitespace { passable = false }
+        previousNonWhitespace = kind == .other
+        k += 1
+      }
+      if k > end, k < chars.count, digitValue(chars, inDigitToken, k) != nil {
+        gaps.append(Gap(count: k - end, isPassable: passable))
+      } else {
+        result.append((groups, gaps))
+        groups = []
+        gaps = []
+      }
+      i = k
+    }
+    return result
+  }
+}
