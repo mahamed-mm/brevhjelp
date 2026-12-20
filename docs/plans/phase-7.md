@@ -438,6 +438,7 @@ docs/verification/phase-7-{claims,review,verification}.md  # Task 12
 - CI is green on the founder's push (all four jobs).
 - `check_architecture.py` reports `architecture OK`.
 - All 13 spikes are written up with device evidence or a documented reason they are documentation-only (V-E, V-K).
+  - *Amended 2026-12-20 (founder decision, `docs/decisions.md`):* simulator evidence is accepted; every spike the simulator cannot settle takes its safe fallback, V-J moves to Phase 12, and V-A and V-C become Gate 8 items (V-C blocking for any real letter).
 - Every false spike has its fallback recorded in `docs/decisions.md`.
 - The founder has judged V-I (Somali formats).
 - The founder replies "APPROVED".

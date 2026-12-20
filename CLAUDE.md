@@ -1,7 +1,7 @@
 # Brevhjelp — project rules for Claude Code
 
 ## Status: BUILD. Gate 6 passed 2026-12-20 ("APPROVED — START BUILD").
-Current phase: 7 (foundations and device spikes) — code complete on branch phase-7 (not pushed), awaiting Gate 7: device spike runs by the founder and independent verification. Phases 7–14: docs/implementation-plan.md. See docs/decisions.md.
+Current phase: 7 (foundations and device spikes) — code complete on branch phase-7, CI green, independently verified; spikes settled on simulator evidence with safe fallbacks (founder decision 2026-12-20). Awaiting Gate 7: the founder's V-I Somali format judgement and "APPROVED". V-C (on-device OCR) is a blocking Gate 8 item: no real letter is scanned until a phone run proves it. Phases 7–14: docs/implementation-plan.md. See docs/decisions.md.
 
 ## What we are building
 Brevhjelp is a Somali-first iOS app that explains official Norwegian letters

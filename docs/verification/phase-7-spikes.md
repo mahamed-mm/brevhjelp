@@ -39,7 +39,7 @@ note them in the observation and judge whether they come from VisionKit.
 - **Device and iOS:** _pending_
 - **Observation:** _pending_
 - **Screenshot file:** _pending_
-- **Verdict:** pending founder device run
+- **Verdict:** Gate 7 (simulator, founder decision 2026-12-20): not testable on the simulator; assumption kept, checked the first time capture runs on a phone (Gate 8). See `docs/decisions.md`.
 - **Fallback (applies if false):** Restore the per-capture prompt and Blur Banner from screens.md 2.5
 - **Recorded action if false:** restore the per-capture prompt (architecture 12).
 
@@ -50,7 +50,7 @@ note them in the observation and judge whether they come from VisionKit.
 - **Device and iOS:** _pending_
 - **Observation:** _pending_
 - **Screenshot file:** _pending_
-- **Verdict:** pending founder device run
+- **Verdict:** Gate 7 (simulator, founder decision 2026-12-20): not testable on the simulator; **fallback adopted**: clear scan working folders at launch and on Delete all data. See `docs/decisions.md`.
 - **Fallback (applies if false):** Purge on launch and Delete all data; update L20/L21
 - **Recorded action if false:** purge on launch and on Delete all data, plus a `docs/decisions.md` row.
 
@@ -67,7 +67,7 @@ note them in the observation and judge whether they come from VisionKit.
 - **Device and iOS:** _pending founder device run_
 - **Observation:** _pending founder device run_
 - **Screenshot file:** _pending_
-- **Verdict:** pending founder device run
+- **Verdict:** Gate 7 (simulator, founder decision 2026-12-20): **open, blocking**. No real letter is scanned anywhere until an airplane-mode run and a whole-device network capture on a phone show nothing leaves it (Gate 8 item). See `docs/decisions.md`.
 - **Fallback (applies if false):** Reconsider OCR; this would be a blocker for G1 (stop and ask the founder).
 
 ## V-D
@@ -80,7 +80,7 @@ note them in the observation and judge whether they come from VisionKit.
 - **Device and iOS:** simulator only so far: iPhone 18 Pro simulator, iOS 27.2 (re-run on 2026-12-20 after the spike fix, which now prints the device and iOS version on the result screen: 33 languages, `nn-NO` and `nb-NO` both YES); device pending founder run
 - **Observation (simulator, run by Claude, 33 languages):** `en-US, fr-FR, it-IT, de-DE, es-ES, pt-BR, zh-Hans, zh-Hant, yue-Hans, yue-Hant, ko-KR, ja-JP, ru-RU, uk-UA, th-TH, vi-VT, ar-SA, ars-SA, tr-TR, id-ID, cs-CZ, da-DK, nl-NL, no-NO, nn-NO, nb-NO, ms-MY, pl-PL, ro-RO, sv-SE, fi-FI, hi-IN, mr-IN`. `nb-NO` and `nn-NO` are both listed, as is `no-NO`. On the synthetic L01 page (rendered in-app, 1240x1754): 1,220 characters, 28 lines, wall time 1.63 s on the simulator, and the text contains "Vedtak om dagpenger". Simulator results are not device evidence: the supported list can differ by iOS version and device.
 - **Screenshot file:** _pending_ (founder device run)
-- **Verdict:** simulator: nynorsk (`nn-NO`) is listed separately; pending founder device run to confirm on a real iPhone
+- **Verdict:** Gate 7 (simulator, founder decision 2026-12-20): settled on simulator evidence: `nb-NO` and `nn-NO` both listed; nynorsk eval sample kept.
 - **Fallback (applies if false):** Rely on bokmål plus language correction; evals include a nynorsk sample (architecture 12: record "bokmål + language correction; nynorsk eval sample" if the device list lacks `nn`)
 
 ## V-E
@@ -95,7 +95,7 @@ note them in the observation and judge whether they come from VisionKit.
 - **Device and iOS:** simulator only so far: iPhone 18 Pro simulator, iOS 27.2; device pending founder run
 - **Observation (simulator, run by Claude):** folder `Spike`: `isExcludedFromBackup = true`; file `created-after-flag.txt`, created afterwards inside it: `isExcludedFromBackup = false`. The file does not report the flag itself; whether backup skips it via the directory is not observable here. Not device evidence.
 - **Screenshot file:** _pending_ (founder device run)
-- **Verdict:** pending founder device run (per-file flag adopted regardless)
+- **Verdict:** Gate 7 (simulator, founder decision 2026-12-20): settled: the flag is set per file (the directory flag is not relied on).
 - **Fallback (applies if false):** Set it per file (already planned)
 
 ## V-F
@@ -112,7 +112,7 @@ note them in the observation and judge whether they come from VisionKit.
 - **Device and iOS:** _pending_
 - **Observation:** device _pending_. Simulator run by Claude on 2026-12-20 (iPhone 18 Pro simulator, iOS 27.2, SwiftUI cover, UIKit fallback off): app switcher (slow swipe up from the bottom edge): the SpikeLab card showed the purple "Cover (SwiftUI)", no letter text; Control Centre: the cover, blurred, behind it; Notification Centre: the cover behind it; on return the cover lifted and the fake letter showed again. The simulator's app-switcher snapshot is not a reliable stand-in for the device, so this is not evidence; incoming call not testable on the simulator.
 - **Screenshot file:** _pending_
-- **Verdict:** pending founder device run
+- **Verdict:** Gate 7 (simulator, founder decision 2026-12-20): simulator showed the SwiftUI cover in all three cases it can run; **fallback adopted** as well: UIKit `willResignActive` overlay window plus `ignoreSnapshotOnNextApplicationLaunch`. See `docs/decisions.md`.
 - **Fallback (applies if false):** Use a UIKit `willResignActive` hook and an overlay window; add `ignoreSnapshotOnNextApplicationLaunch`
 - **Recorded action if false:** the UIKit fallback becomes the decision, plus `ignoreSnapshotOnNextApplicationLaunch`.
 
@@ -136,7 +136,7 @@ note them in the observation and judge whether they come from VisionKit.
 - **Observation (simulator, run by Claude; server on localhost, address typed as `http://127.0.0.1:8765`):** (b) refusing host: `countOfBytesSent = 0`, `countOfBytesExpectedToSend = 0`, `NSURLErrorDomain -1004` (cannotConnectToHost). (c) close-after-headers: `countOfBytesSent = 1024`, `countOfBytesExpectedToSend = 1024`, `NSURLErrorDomain -1005` (networkConnectionLost); the server logged declared Content-Length 1024 (it logs the header, not bytes received). (a) airplane mode cannot be run on the simulator. Cases (b) and (c) alone cannot confirm the claim; they are consistent with it for these two cases (0 before transmission, 1024 once the body went out even though the request failed); not device evidence.
 - **Observation (simulator, case d, run by Claude on 2026-12-20; `spike_server.py --mode slow-read --slow-seconds 10`, no airplane mode):** the server read 10 240 bytes and closed; the app showed `countOfBytesSent = 1 572 864`, `countOfBytesExpectedToSend = 2 097 152`, `NSURLErrorDomain -1005`. So `countOfBytesSent` counts bytes handed to the network stack, not bytes the server received: it over-counts, which is the safe direction for the offline sentence (it would not say "has not left your phone" when bytes may have left). The decisive half (airplane mode switched on mid-upload) needs the device.
 - **Screenshot file:** _pending_ (founder device run)
-- **Verdict:** pending founder device run
+- **Verdict:** Gate 7 (simulator, founder decision 2026-12-20): decisive case (d) not runnable on the simulator; **fallback adopted**: no offline sentence, every failure uses the service sentence. See `docs/decisions.md`.
 - **Fallback (applies if false):** If the counter proves unreliable on a supported iOS version, the offline sentence is not shown at all and every failure uses the service sentence
 - **Recorded action if false:** record "no offline sentence; every failure uses the service sentence" and add a `docs/decisions.md` row.
 
@@ -162,7 +162,7 @@ note them in the observation and judge whether they come from VisionKit.
   - Re-run 2026-12-20 with the tagged SpikePlurals markers (picker `so`, device language English): c5 (`Bundle.main`) showed `[en:other] 0`, `[en:one] 1`, `[en:other] 2`; c6 (`so.lproj`) showed `[so:other] 0`, `[so:one] 1`, `[so:other] 2`. The tags confirm that `locale:` alone keeps the device language, and that the `.lproj` bundle selects both the Somali text and the Somali plural category (one for 1, other for 0 and 2).
   Reading (simulator, not device): a locale override via `LocalizedStringResource(…, locale:)` returned the unresolved plural spec `%#@value@`; per-language text and plural form appeared only after an extra `String(format:locale:)` step (c1, c3) or through the `.lproj` bundle lookup (b). The interpolated form with a matching key (c5) resolves the plural but not the language via `locale:` on `Bundle.main`; with the `.lproj` bundle (c6) both resolve. So in-app language needs the `.lproj` bundle route. c1 for en is not discriminating on an English simulator: the founder should run with the device language set to Somali or Norwegian.
 - **Screenshot file:** _pending_ (founder device run)
-- **Verdict:** pending founder device run
+- **Verdict:** Gate 7 (simulator, founder decision 2026-12-20): settled on simulator evidence: in-app language goes through the language `.lproj` bundle (text and plural category both follow it); `locale:` alone is not used.
 - **Fallback (applies if false):** Per-language lookup table in `LocalizationController`
 
 ## V-I
@@ -179,7 +179,7 @@ note them in the observation and judge whether they come from VisionKit.
   - nb, plural: `Vi fjernet 0 ID-nummer.` / `…1 ID-nummer.` / `…2 ID-nummer.`; date: `20. desember 2026`; number: `1 180`
   - en, plural: `We removed 0 ID numbers.` / `…1 ID number.` / `…2 ID numbers.`; date: `December 20, 2026`; number: `1,180`
 - **Screenshot file:** _pending_ (founder device run)
-- **Verdict:** pending founder judgement (founder device run and Somali review)
+- **Verdict:** pending founder judgement of the Somali formats (simulator outputs above are enough to judge; founder decision 2026-12-20).
 - **Fallback (applies if false):** Hand-written plural handling for Somali; founder-approved date format string
 
 ## V-J
@@ -194,7 +194,7 @@ note them in the observation and judge whether they come from VisionKit.
 - **Device and iOS:** simulator build only (iPhone 18 Pro, iOS 27.2); VoiceOver speech not checked, device pending founder run
 - **Observation:** _pending_ (spoken output needs a device; the simulator build compiles and the screen shows both parts).
 - **Screenshot file:** _pending_ (founder device run)
-- **Verdict:** pending founder device run
+- **Verdict:** Gate 7 (simulator, founder decision 2026-12-20): deferred to Phase 12's VoiceOver walkthrough on a device; quote blocks keep the UIKit speech-language fallback swappable.
 - **Second line of evidence (optional):** if the SDK offers a speech-language attribute in the accessibility attribute scope, test it before falling back to UIKit.
 - **Fallback (applies if false):** UIKit label with the speech-language attribute for quote blocks
 
@@ -220,7 +220,7 @@ note them in the observation and judge whether they come from VisionKit.
 - **Device and iOS:** Release configuration builds for the simulator (`BUILD SUCCEEDED`); logging not observed, device pending founder run
 - **Observation:** device _pending_. Simulator run by Claude on 2026-12-20, read with `xcrun simctl spawn <udid> log show --info --predicate 'subsystem CONTAINS[c] "spike"'`: Debug build: `[spike:privacy] value: SAK-2026-TEST-01`; Release build, launched without a debugger: also `value: SAK-2026-TEST-01`, unredacted. The simulator does not apply `<private>` redaction, so it cannot evidence V-L either way; the device run decides, and if the device also shows the value, the claim is false and the fallback applies.
 - **Screenshot file:** _pending_ (founder device run)
-- **Verdict:** pending founder device run
+- **Verdict:** Gate 7 (simulator, founder decision 2026-12-20): simulator logged the value unredacted (Debug and Release), so not shown; **fallback adopted**: logging only through the facade, counts and fixed codes only. See `docs/decisions.md`.
 - **Fallback (applies if false):** Facade already prevents interpolation; confirm nothing marks them public
 
 ## V-M
@@ -235,6 +235,6 @@ note them in the observation and judge whether they come from VisionKit.
 - **Device and iOS:** simulator only so far: iPhone 18 Pro simulator, iOS 27.2; device pending founder run
 - **Observation (simulator, run by Claude):** completion `success = true`; Settings opened on its top-level list (Apple Account, General, Accessibility, ...), not on a SpikeLab page. Says nothing about a real device. Re-run 2026-12-20: same (top-level list, breadcrumb "◀ SpikeLab"); SpikeLab had asked no permission on this simulator, so it had no Settings page of its own, which is why the device precondition (camera asked and denied first) matters.
 - **Screenshot file:** _pending_ (founder device run)
-- **Verdict:** pending founder device run
+- **Verdict:** Gate 7 (simulator, founder decision 2026-12-20): not decisive on the simulator; **fallback adopted**: Camera Denied manual-steps variant (03c). See `docs/decisions.md`.
 - **Fallback (applies if false):** Camera Denied manual-steps variant (already specified)
 - **Recorded action if false:** the Camera Denied manual-steps variant (03c) is the path.

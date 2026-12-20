@@ -130,6 +130,9 @@ routing → secure store, working and tested on device, with no network.
   - The quote guard passes every vector.
   - No disk write on the default path is proven on device (9.4).
   - Storage attributes are proven (9.5).
+  - **V-C (blocking, from Gate 7):** an airplane-mode OCR run and a whole-device network capture on a phone show nothing leaves it. Until this passes, no real letter is scanned anywhere, TestFlight included.
+  - **V-A (from Gate 7):** the first capture on a phone confirms one whole-scan callback and no per-capture overlay; if not, restore the per-capture prompt (architecture 12).
+  - The Gate 7 fallbacks are built: scan folders cleared at launch and on Delete all data (V-B), UIKit cover window plus `ignoreSnapshotOnNextApplicationLaunch` (V-F), no offline sentence (V-G), facade-only logging of counts and fixed codes (V-L).
   - Package code coverage is reported. No target number is set; the founder decides whether it is enough.
 
 ### Phase 9 — Proxy, provider and eval harness (Gate 9)
@@ -212,6 +215,7 @@ the DPA signed, and the model ID pinned to the non-retention class.
   - The "needs founder review" marks are cleared only by the founder.
 - **Accessibility:**
   - VoiceOver walkthrough of every flow.
+  - V-J (from Gate 7), on a device: does VoiceOver switch to Norwegian for a quote block marked with a language attribute? If not, swap in the UIKit speech-language label.
   - Dynamic Type up to AX5 (the 11 mocks in `docs/a11y-review-phase6.md` as acceptance references).
   - Contrast spot checks.
   - Switch Control and Full Keyboard Access focus order.
