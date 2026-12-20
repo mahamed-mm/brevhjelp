@@ -36,7 +36,10 @@ FORBIDDEN_IMPORTS = {
 # Schema may import nothing except Foundation (the stdlib "Swift" is implicit).
 ONLY_FOUNDATION = {"Schema"}
 
-IMPORT_RE = re.compile(r"^\s*(@\w+\s+)*import\s+(\w+\s+)?(?P<mod>\w+)")
+IMPORT_RE = re.compile(
+    r"^\s*(@\w+(\([^)]*\))?\s+)*((public|package|internal|fileprivate|private)\s+)?"
+    r"import\s+(\w+\s+)?(?P<mod>\w+)"
+)
 LOG_RE = re.compile(r"\bprint\(|\bLogger\(|\bos_log\(")
 KEY_NAMES = ("ANTHROPIC_API_KEY", "AWS_SECRET_ACCESS_KEY", "MISTRAL_API_KEY", "sk-ant-")
 KEY_EXEMPT_PREFIXES = ("proxy/", "docs/", "tools/check_architecture.py", "tools/tests/")

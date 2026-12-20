@@ -65,6 +65,15 @@ class CheckArchitectureTests(unittest.TestCase):
         v = self.t.run()
         self.assertEqual(self.rules(v), ["import"] * 4)
 
+    def test_detects_access_modified_import(self):
+        self.t.write("DocumentCore/Sources/ExplainClient/A.swift", "public import Vision\n")
+        self.t.write("DocumentCore/Sources/ExplainClient/B.swift", "package import Vision\n")
+        self.assertEqual(self.rules(self.t.run()), ["import"] * 2)
+
+    def test_detects_spi_import(self):
+        self.t.write("DocumentCore/Sources/ExplainClient/A.swift", "@_spi(Private) import VisionKit\n")
+        self.assertEqual(self.rules(self.t.run()), ["import"])
+
     def test_ignores_import_in_comment(self):
         self.t.write("DocumentCore/Sources/ExplainClient/X.swift", "// import Vision\n")
         self.assertEqual(self.t.run(), [])

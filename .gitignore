@@ -8,3 +8,5 @@ build/
 .DS_Store
 # Claude Code local
 .claude/settings.local.json
+DocumentCore/.build/
+.build/

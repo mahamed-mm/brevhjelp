@@ -23,7 +23,8 @@ jobs:
           for p in App DocumentCore SpikeLab; do
             [ -d "$p" ] && paths="$paths $p"
           done
-          swift format lint --recursive $paths
+          [ -n "$paths" ] || { echo "no paths to lint"; exit 1; }
+          swift format lint --strict --recursive $paths
 
   package:
     runs-on: macos-latest
