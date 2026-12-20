@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06b Result, medium confidence · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">06b Result — medium confidence</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Result, screens.md 2.9, state "Medium confidence". Same letter as 06. Response: confidence = medium; uncertain_fields = [sender, letter_type, contact]; what_to_do[1] (meldekort) uncertain = true. Deadline found (relative_anchored) and therefore ink, never amber, never badged.</dd></div>
+    <div><dt>What to check</dt><dd>(1) The sender-and-type sentence is replaced by two read-back rows, "Ka yimid: NAV" and "Nooca warqadda: go'aan (vedtak)", each with its own "Hubi tan" badge (6.7, 6.10). VoiceOver: "Ka yimid, NAV, Hubi tan." (2) The uncertain item carries its badge directly after the claim and before its quote; VoiceOver reads claim, badge, then the quote. (3) The Contact Block badge sits above the Call button, never on it; read order header, badge, button, quote. (4) Lead: compute uncertain-text on uncertain-bg in situ.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so) UI and explanation</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Compare: <a href="06-result.so.html">06 high confidence</a> · <a href="06c-result-deadline-not-found.so.html">06c no deadline</a> · Copy: strings.md</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. AI Disclosure Line: fixed copy, never changes with confidence -->
+        <button class="ai-disclosure" type="button">
+          <svg class="icon" data-sf-symbol="sparkles" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 3.5l1.5 4.6 4.6 1.5-4.6 1.5L10 15.7l-1.5-4.6-4.6-1.5 4.6-1.5z"/><path d="M17.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
+          <span class="ai-disclosure__text" lang="so" data-so-review="pending">Waxaa sameeyay AI. Way khaldami kartaa. Barbar dhig qoraalka warqadda ee hoose.</span>
+          <svg class="icon icon--mirror ai-disclosure__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+        </button>
+
+        <!-- 3. Original Text Panel, collapsed pill -->
+        <button class="original-text-panel original-text-panel--pill" type="button">
+          <svg class="icon icon--mirror" data-sf-symbol="doc.text" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 11h6M9 14.5h6M9 18h4"/></svg>
+          <span class="original-text-panel__pill-label" lang="so" data-so-review="pending">Qoraalka warqadda</span>
+          <svg class="icon icon--mirror" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+        </button>
+
+        <!-- 4. Language Switcher, segmented form -->
+        <div class="language-switcher" role="radiogroup" aria-labelledby="ls-label">
+          <p class="language-switcher__label" id="ls-label" lang="so" data-so-review="pending">Luqadda sharraxaadda</p>
+          <div class="language-switcher__segments">
+            <button class="language-switcher__segment" type="button" role="radio" aria-checked="true" lang="so" data-so-review="pending">
+              <svg class="icon" data-sf-symbol="checkmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+              <span>Soomaali</span>
+            </button>
+            <button class="language-switcher__segment" type="button" role="radio" aria-checked="false" lang="nb">
+              <svg class="icon" data-sf-symbol="checkmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+              <span>Norsk</span>
+            </button>
+            <button class="language-switcher__segment" type="button" role="radio" aria-checked="false" lang="en">
+              <svg class="icon" data-sf-symbol="checkmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+              <span>English</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 5. Sender and type as two read-back rows (sender and letter_type both in uncertain_fields).
+             Each row is one VoiceOver element; its badge is read last. -->
+        <section class="card" aria-label="Ka yimid, Nooca warqadda" lang="so" data-so-review="pending">
+          <div class="readback-row">
+            <p class="readback-row__label" lang="so" data-so-review="pending">Ka yimid</p>
+            <p class="readback-row__value">NAV</p>
+            <span class="confidence-badge confidence-badge--check">
+              <svg class="icon" data-sf-symbol="exclamationmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.5" r="1.1" fill="currentColor" stroke="none"/></svg>
+              <span lang="so" data-so-review="pending">Hubi tan</span>
+            </span>
+          </div>
+          <div class="readback-row">
+            <p class="readback-row__label" lang="so" data-so-review="pending">Nooca warqadda</p>
+            <p class="readback-row__value" lang="so" data-so-review="pending">go'aan (<bdi class="nb-run" lang="nb" dir="ltr">vedtak</bdi>)</p>
+            <span class="confidence-badge confidence-badge--check">
+              <svg class="icon" data-sf-symbol="exclamationmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.5" r="1.1" fill="currentColor" stroke="none"/></svg>
+              <span lang="so" data-so-review="pending">Hubi tan</span>
+            </span>
+          </div>
+        </section>
+
+        <!-- 6. Card: the explanation. Never amber, never badged as a whole. -->
+        <section class="card" aria-labelledby="sum-h">
+          <h2 class="card__header" id="sum-h">
+            <svg class="icon" data-sf-symbol="sparkles" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 3.5l1.5 4.6 4.6 1.5-4.6 1.5L10 15.7l-1.5-4.6-4.6-1.5 4.6-1.5z"/><path d="M17.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
+            <span lang="so" data-so-review="pending">Sharraxaad, waxaa sameeyay AI</span>
+          </h2>
+          <div class="card__body">
+            <p lang="so" data-so-review="pending">Warqaddan waxaa soo diray NAV. Waa go'aan (<bdi class="nb-run" lang="nb" dir="ltr">vedtak</bdi>) ku saabsan lacagta shaqo la'aanta (<bdi class="nb-run" lang="nb" dir="ltr">dagpenger</bdi>).</p>
+            <p lang="so" data-so-review="pending">Warqaddu waxay sheegaysaa in aad lacagta shaqo la'aanta heli doonto laga bilaabo <bdi class="num num--breakable" dir="ltr">01.12.<wbr>2026</bdi>. Waa <bdi class="num" dir="ltr">1 180</bdi> kroon maalintii, ka hor canshuurta.</p>
+            <p lang="so" data-so-review="pending">Warqaddu waxay sheegaysaa in aad go'aanka cabasho (<bdi class="nb-run" lang="nb" dir="ltr">klage</bdi>) ka gudbin karto 6 toddobaad gudahood, laga bilaabo taariikhda warqadda.</p>
+          </div>
+        </section>
+
+        <!-- 7. Deadline Banner, found: ink, never amber, never a badge (6.8, 6.10) -->
+        <section class="deadline-banner deadline-banner--found" aria-labelledby="dl-label">
+          <h2 class="deadline-banner__label" id="dl-label">
+            <svg class="icon" data-sf-symbol="calendar" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+            <span lang="so" data-so-review="pending">Waqtiga kama dambaysta ah</span>
+          </h2>
+          <p class="deadline-banner__date"><time datetime="2027-01-23"><bdi class="num num--breakable" dir="ltr">23.01.<wbr>2027</bdi></time></p>
+          <div class="deadline-banner__quotes">
+            <div class="source-quote source-quote--nested">
+              <p class="source-quote__label">
+                <svg class="icon icon--mirror" data-sf-symbol="text.quote" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M4 17h16"/><path d="M4.5 12V9.6C4.5 7.9 5.4 6.8 7 6.5"/><circle cx="6" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg>
+                <span lang="so" data-so-review="pending">Warqadda waxaa ku qoran:</span>
+              </p>
+              <p class="source-quote__text" lang="nb" dir="ltr">Klagefristen er 6 uker fra datoen på dette brevet.</p>
+            </div>
+            <div class="source-quote source-quote--nested">
+              <p class="source-quote__label">
+                <svg class="icon icon--mirror" data-sf-symbol="text.quote" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M4 17h16"/><path d="M4.5 12V9.6C4.5 7.9 5.4 6.8 7 6.5"/><circle cx="6" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg>
+                <span lang="so" data-so-review="pending">Taariikhda warqadda:</span>
+              </p>
+              <p class="source-quote__text" lang="nb" dir="ltr">Dato: <bdi class="num num--breakable" dir="ltr">12.12.<wbr>2026</bdi></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. What the letter says: item 2 is uncertain; its badge comes after the claim, before the quote -->
+        <section class="card" aria-labelledby="says-h">
+          <h2 class="card__header" id="says-h"><span lang="so" data-so-review="pending">Waxa warqaddu sheegayso</span></h2>
+          <ul class="card__list">
+            <li class="card__item">
+              <p class="card__item-text" lang="so" data-so-review="pending">Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 6 toddobaad gudahood, laga bilaabo taariikhda warqadda.</p>
+              <div class="source-quote source-quote--compact">
+                <p class="source-quote__label">
+                  <svg class="icon icon--mirror" data-sf-symbol="text.quote" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M4 17h16"/><path d="M4.5 12V9.6C4.5 7.9 5.4 6.8 7 6.5"/><circle cx="6" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg>
+                  <span lang="so" data-so-review="pending">Warqadda waxaa ku qoran:</span>
+                </p>
+                <p class="source-quote__text" lang="nb" dir="ltr">Klagefristen er 6 uker fra datoen på dette brevet.</p>
+              </div>
+            </li>
+            <li class="card__item">
+              <p class="card__item-text" lang="so" data-so-review="pending">Warqaddu waxay sheegaysaa in loo baahan yahay in aad <bdi class="nb-run" lang="nb" dir="ltr">meldekort</bdi> (warbixin) dirto 14-kii maalmoodba mar, si lacagta laguu bixiyo.</p>
+              <span class="confidence-badge confidence-badge--check">
+                <svg class="icon" data-sf-symbol="exclamationmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.5" r="1.1" fill="currentColor" stroke="none"/></svg>
+                <span lang="so" data-so-review="pending">Hubi tan</span>
+              </span>
+              <div class="source-quote source-quote--compact">
+                <p class="source-quote__label">
+                  <svg class="icon icon--mirror" data-sf-symbol="text.quote" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M4 17h16"/><path d="M4.5 12V9.6C4.5 7.9 5.4 6.8 7 6.5"/><circle cx="6" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg>
+                  <span lang="so" data-so-review="pending">Warqadda waxaa ku qoran:</span>
+                </p>
+                <p class="source-quote__text" lang="nb" dir="ltr">For å få utbetalt dagpenger må du sende meldekort hver 14. dag.</p>
+              </div>
+            </li>
+            <li class="card__item">
+              <p class="card__item-text" lang="so" data-so-review="pending">Warqaddu waxay sheegaysaa in sidoo kale loo baahan yahay in aad diiwaan gashan tahay qof shaqo raadinaya (<bdi class="nb-run" lang="nb" dir="ltr">arbeidssøker</bdi>), oo aad shaqo si firfircoon u raadiso muddada oo dhan.</p>
+              <div class="source-quote source-quote--compact">
+                <p class="source-quote__label">
+                  <svg class="icon icon--mirror" data-sf-symbol="text.quote" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M4 17h16"/><path d="M4.5 12V9.6C4.5 7.9 5.4 6.8 7 6.5"/><circle cx="6" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg>
+                  <span lang="so" data-so-review="pending">Warqadda waxaa ku qoran:</span>
+                </p>
+                <p class="source-quote__text" lang="nb" dir="ltr">Du må også være registrert som arbeidssøker og være aktiv jobbsøker i hele perioden.</p>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <!-- 9. Contact Block with contact in uncertain_fields: badge above the button, never on it -->
+        <section class="contact-block" aria-labelledby="contact-h">
+          <h2 class="contact-block__header" id="contact-h" lang="so" data-so-review="pending">La xiriir NAV</h2>
+          <span class="confidence-badge confidence-badge--check">
+            <svg class="icon" data-sf-symbol="exclamationmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.5" r="1.1" fill="currentColor" stroke="none"/></svg>
+            <span lang="so" data-so-review="pending">Hubi tan</span>
+          </span>
+          <a class="secondary-button contact-block__call" href="#">
+            <svg class="icon" data-sf-symbol="phone.fill" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.6 3.5h2.3c.4 0 .8.3.9.7l1.1 3.4c.1.4 0 .8-.3 1.1L9 10.1a11.5 11.5 0 0 0 4.9 4.9l1.4-1.6c.3-.3.7-.4 1.1-.3l3.4 1.1c.4.1.7.5.7.9v2.3c0 1.2-1 2.1-2.2 2.1C10.6 19.4 4.6 13.4 4.5 5.7c0-1.2.9-2.2 2.1-2.2z"/></svg>
+            <span lang="so" data-so-review="pending">Wac <bdi class="num num--breakable" dir="ltr">12 34 56 78</bdi></span>
+          </a>
+          <div class="source-quote">
+            <p class="source-quote__label">
+              <svg class="icon icon--mirror" data-sf-symbol="text.quote" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M4 17h16"/><path d="M4.5 12V9.6C4.5 7.9 5.4 6.8 7 6.5"/><circle cx="6" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg>
+              <span lang="so" data-so-review="pending">Warqadda waxaa ku qoran:</span>
+            </p>
+            <p class="source-quote__text" lang="nb" dir="ltr">Har du spørsmål, kan du ringe oss på <bdi class="num num--breakable" dir="ltr">12 34 56 78</bdi>.</p>
+          </div>
+        </section>
+
+        <!-- 10. Official Link Row -->
+        <a class="official-link-row" href="#">
+          <span class="official-link-row__label">
+            <svg class="icon icon--mirror" data-sf-symbol="arrow.up.forward.square" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9 15l6-6M10 9h5v5"/></svg>
+            <span lang="so" data-so-review="pending">Fur <bdi dir="ltr">nav.no</bdi></span>
+          </span>
+          <span class="official-link-row__note" lang="so" data-so-review="pending">Wuxuu ku furmayaa biraawsarka. Warqaddaada lama dirayo.</span>
+        </a>
+
+        <!-- 11. Original Text Panel, expanded -->
+        <section class="original-text-panel original-text-panel--expanded" aria-labelledby="orig-h">
+          <h2 class="original-text-panel__heading" id="orig-h">
+            <svg class="icon icon--mirror" data-sf-symbol="doc.text" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 11h6M9 14.5h6M9 18h4"/></svg>
+            <span lang="so" data-so-review="pending">Qoraalka warqadda, sidii aan u akhrinnay</span>
+          </h2>
+          <div class="original-text-panel__text" lang="nb" dir="ltr">
+            <p>NAV</p>
+            <p>Hodan
+Eksempelveien 1
+0001 Oslo</p>
+            <p>Dato: <bdi class="num num--breakable" dir="ltr">12.12.<wbr>2026</bdi>
+Saksnummer: SAK-2026-TEST-01
+Fødselsnummer: <span class="redaction-chip" lang="so" dir="ltr" data-so-review="pending"><svg class="icon" data-sf-symbol="lock.fill" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>Lambarka aqoonsiga waa la saaray</span></span></p>
+            <p>Vedtak om dagpenger</p>
+            <p>Vi har innvilget søknaden din om dagpenger. Du får dagpenger fra <bdi class="num num--breakable" dir="ltr">01.12.<wbr>2026</bdi>. Dagpengene utgjør <bdi class="num" dir="ltr">1 180</bdi> kroner per dag før skatt.</p>
+            <p>For å få utbetalt dagpenger må du sende meldekort hver 14. dag. Du må også være registrert som arbeidssøker og være aktiv jobbsøker i hele perioden.</p>
+            <p>Du har rett til å klage
+Klagefristen er 6 uker fra datoen på dette brevet. Klagen sender du til NAV.</p>
+            <p>Har du spørsmål, kan du ringe oss på <bdi class="num num--breakable" dir="ltr">12 34 56 78</bdi>.</p>
+            <p>Med vennlig hilsen
+NAV</p>
+          </div>
+        </section>
+
+        <!-- 13–14. One primary (Done), then Keep this letter (history off) -->
+        <div class="button-stack">
+          <button class="primary-button" type="button">
+            <svg class="icon" data-sf-symbol="checkmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8 5.4-5.6"/></svg>
+            <span lang="so" data-so-review="pending">Dhammaatay</span>
+          </button>
+          <button class="secondary-button" type="button">
+            <svg class="icon" data-sf-symbol="clock.arrow.circlepath" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4.8 12.8A7.5 7.5 0 1 0 7 6.7"/><path d="M4.5 3.5V8H9"/><path d="M12 8.5v4l2.8 1.8"/></svg>
+            <span lang="so" data-so-review="pending">Kaydi warqaddan</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

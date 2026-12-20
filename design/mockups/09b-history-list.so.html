@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09b History, list · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">09b History (Saved letters), list</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>History, screens.md 2.12. State: four saved results, newest first.</dd></div>
+    <div><dt>Row content</dt><dd>History row Card (6.7), the whole card one button: sender (Headline), the letter-type label as printed, letter date and saved date (Body, <code>text-secondary</code>; never below Body). <strong>No summary text</strong>, so a glance over the shoulder shows little.</dd></div>
+    <div><dt>Not sure</dt><dd>Row 2 is a saved Low Confidence A result: "Not sure" Confidence Badge (neutral, <code>questionmark.circle</code>) at the trailing edge of the sender line, dropping beneath it at AX1+; no type label, because variant A shows none.</dd></div>
+    <div><dt>VoiceOver order</dt><dd><strong>Read order = visual order = markup order</strong>: sender, then the "Not sure" badge (beside the sender it qualifies), then type (when present), letter date, saved date. Each row is one button. Row 1: "NAV, go'aan (vedtak), Taariikhda warqadda 12.12.2026, La kaydiyay 20.12.2026, button". Row 2: "NAV, Lama hubo, Taariikhda warqadda 28.11.2026, La kaydiyay 30.11.2026, button". The earlier "badge last" rule applies to single-value rows only (a11y review Phase 6; screens.md 2.12 and 6.10 to be updated by the lead).</dd></div>
+    <div><dt>Data</dt><dd>All rows invented: senders, types and dates only. Type label kept (privacy review F6-5: no change required).</dd></div>
+    <div><dt>Language</dt><dd>Somali (so); agency names and type words Norwegian (nb)</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Previous: <a href="09-history-empty.so.html">09 History, empty</a> · Next: <a href="10-settings.so.html">10 Settings</a> · Copy: strings.md 2.9 (type labels), 2.10, 2.12</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <nav class="nav-bar">
+      <a class="quiet-link" href="#">
+        <svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg>
+        <span lang="so" data-so-review="pending">Dib u noqo</span>
+      </a>
+    </nav>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. Title -->
+        <h1 class="screen-title">
+          <svg class="icon" data-sf-symbol="clock.arrow.circlepath" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4.8 12.8A7.5 7.5 0 1 0 7 6.7"/><path d="M4.5 3.5V8H9"/><path d="M12 8.5v4l2.8 1.8"/></svg>
+          <span lang="so" data-so-review="pending">Warqadaha la kaydiyay</span>
+        </h1>
+
+        <!-- 2. Storage line -->
+        <p class="status-line" lang="so" data-so-review="pending">Waxay ku kaydsan yihiin taleefankan oo keliya. Ma arki karno.</p>
+
+        <!-- 3. Card list, newest first. Markup order = visual order = VoiceOver order:
+             sender, "Not sure" badge (if any), type (if any), letter date, saved date. No summary. -->
+        <ul class="history-list">
+          <li>
+            <a class="card card--history" href="#">
+              <span class="card__texts">
+                <span class="card__title-row"><span class="card__sender" lang="nb">NAV</span></span>
+                <span class="card__meta" lang="so" data-so-review="pending">go'aan (<bdi class="nb-run" lang="nb" dir="ltr">vedtak</bdi>)</span>
+                <span class="card__meta" lang="so" data-so-review="pending">Taariikhda warqadda <bdi class="num" dir="ltr"><bdi class="num num--breakable" dir="ltr">12.12.<wbr>2026</bdi></bdi></span>
+                <span class="card__meta" lang="so" data-so-review="pending">La kaydiyay <bdi class="num" dir="ltr"><bdi class="num num--breakable" dir="ltr">20.12.<wbr>2026</bdi></bdi></span>
+              </span>
+              <svg class="icon icon--mirror card__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="card card--history" href="#">
+              <span class="card__texts">
+                <span class="card__title-row">
+                  <span class="card__sender" lang="nb">NAV</span>
+                  <span class="confidence-badge confidence-badge--not-sure">
+                    <svg class="icon" data-sf-symbol="questionmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8v.4"/><circle cx="12" cy="16.9" r="1.1" fill="currentColor" stroke="none"/></svg>
+                    <span lang="so" data-so-review="pending">Lama hubo</span>
+                  </span>
+                </span>
+                <span class="card__meta" lang="so" data-so-review="pending">Taariikhda warqadda <bdi class="num" dir="ltr"><bdi class="num num--breakable" dir="ltr">28.11.<wbr>2026</bdi></bdi></span>
+                <span class="card__meta" lang="so" data-so-review="pending">La kaydiyay <bdi class="num" dir="ltr"><bdi class="num num--breakable" dir="ltr">30.11.<wbr>2026</bdi></bdi></span>
+              </span>
+              <svg class="icon icon--mirror card__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="card card--history" href="#">
+              <span class="card__texts">
+                <span class="card__title-row"><span class="card__sender" lang="nb">Skatteetaten</span></span>
+                <span class="card__meta" lang="so" data-so-review="pending">macluumaad (<bdi class="nb-run" lang="nb" dir="ltr">informasjon</bdi>)</span>
+                <span class="card__meta" lang="so" data-so-review="pending">Taariikhda warqadda <bdi class="num" dir="ltr"><bdi class="num num--breakable" dir="ltr">03.11.<wbr>2026</bdi></bdi></span>
+                <span class="card__meta" lang="so" data-so-review="pending">La kaydiyay <bdi class="num" dir="ltr"><bdi class="num num--breakable" dir="ltr">06.11.<wbr>2026</bdi></bdi></span>
+              </span>
+              <svg class="icon icon--mirror card__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </a>
+          </li>
+          <li>
+            <a class="card card--history" href="#">
+              <span class="card__texts">
+                <span class="card__title-row"><span class="card__sender" lang="nb">UDI</span></span>
+                <span class="card__meta" lang="so" data-so-review="pending">casuumad kulan ama ballan (<bdi class="nb-run" lang="nb" dir="ltr">innkalling</bdi>)</span>
+                <span class="card__meta" lang="so" data-so-review="pending">Taariikhda warqadda <bdi class="num" dir="ltr"><bdi class="num num--breakable" dir="ltr">14.10.<wbr>2026</bdi></bdi></span>
+                <span class="card__meta" lang="so" data-so-review="pending">La kaydiyay <bdi class="num" dir="ltr"><bdi class="num num--breakable" dir="ltr">15.10.<wbr>2026</bdi></bdi></span>
+              </span>
+              <svg class="icon icon--mirror card__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </a>
+          </li>
+        </ul>
+
+        <!-- 4. Delete all: destructive Secondary Button, end of list, opens a system confirm -->
+        <button class="secondary-button secondary-button--destructive" type="button">
+          <svg class="icon" data-sf-symbol="trash" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 14h10l1-14M10 10.5v6.5M14 10.5v6.5"/></svg>
+          <span lang="so" data-so-review="pending">Tirtir dhammaan</span>
+        </button>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

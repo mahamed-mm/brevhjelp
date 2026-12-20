@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="ax1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AX-04b Language Switcher sheet · Somali · AX1 · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">AX-04b Language Switcher sheet at AX1</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Language sheet opened from the row form on Result (screens.md 2.9, design-system 6.12). Design-system section 12 item 4, second half. The row is <a href="ax-04a-language-switcher-row.so.html">AX-04a</a>.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so) UI; each endonym row carries its own language (so, nb, en), per 6.12 VoiceOver. (6.6 says Option Rows use the UI language outside Language Select; 6.12 is the more specific rule for endonyms, so it wins here.)</dd></div>
+    <div><dt>Type size</dt><dd>AX1 (type.css values marked VERIFY)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>What to check</dt><dd>Sheet header is the same label as the row (<code>result.lang.header</code>); visible Close at the top (<code>sheet.close</code>, navigation rule 5). Three Option Rows as a radio group, Soomaali selected (fill, ring, mark). Tapping a row applies the change, closes the sheet, posts "Explanation in Norsk"-style announcement and returns focus to the row; it changes only the summary and item texts, never the UI, the quotes or the letter text. No Primary Button on this sheet: the row tap is the action, as on Language Select from Settings. The Result behind is dimmed and hidden from VoiceOver.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Row form: <a href="ax-04a-language-switcher-row.so.html">AX-04a</a> · Copy: strings.md 2.9, Shared chrome</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <!-- Result behind the sheet (top only), hidden from VoiceOver while the sheet is open -->
+    <div class="screen__scroll" aria-hidden="true">
+      <div class="content">
+        <div class="ai-disclosure">
+          <svg class="icon" data-sf-symbol="sparkles" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 3.5l1.5 4.6 4.6 1.5-4.6 1.5L10 15.7l-1.5-4.6-4.6-1.5 4.6-1.5z"/><path d="M17.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
+          <span class="ai-disclosure__text" lang="so" data-so-review="pending">Waxaa sameeyay AI. Way khaldami kartaa. Barbar dhig qoraalka warqadda ee hoose.</span>
+          <svg class="icon icon--mirror ai-disclosure__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="sheet-dim" aria-hidden="true"></div>
+
+    <!-- The language sheet -->
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="ls-sheet-h">
+      <div class="sheet__grabber" aria-hidden="true"></div>
+      <div class="sheet__bar">
+        <button class="sheet__close" type="button">
+          <svg class="icon" data-sf-symbol="xmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          <span lang="so" data-so-review="pending">Xir</span>
+        </button>
+      </div>
+      <div class="sheet__scroll">
+        <div class="content">
+
+          <!-- Sheet header: the same label as the row -->
+          <h1 class="screen-title" id="ls-sheet-h" lang="so" data-so-review="pending">Luqadda sharraxaadda</h1>
+
+          <!-- Option Row x3, radio group; endonyms in their own language -->
+          <div class="option-list" role="radiogroup" aria-labelledby="ls-sheet-h">
+            <button class="option-row" type="button" role="radio" aria-checked="true">
+              <span class="option-row__text">
+                <span class="option-row__label" lang="so" data-so-review="pending">Soomaali</span>
+              </span>
+              <svg class="icon option-row__mark" data-sf-symbol="checkmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+            </button>
+            <button class="option-row" type="button" role="radio" aria-checked="false">
+              <span class="option-row__text">
+                <span class="option-row__label" lang="nb">Norsk</span>
+              </span>
+              <svg class="icon option-row__mark" data-sf-symbol="checkmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+            </button>
+            <button class="option-row" type="button" role="radio" aria-checked="false">
+              <span class="option-row__text">
+                <span class="option-row__label" lang="en">English</span>
+              </span>
+              <svg class="icon option-row__mark" data-sf-symbol="checkmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

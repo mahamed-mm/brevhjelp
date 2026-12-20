@@ -1,0 +1,1739 @@
+/*
+ * Brevhjelp mockups: the 26 components of design/design-system.md section 6.
+ * Class names are the component names in kebab-case. Elements use
+ * "__part", variants use "--variant".
+ * Logical properties only: never left/right, never physical margins or
+ * paddings. Touch targets: 56 px for Primary, Secondary, Call and rows;
+ * 48 px for Language Switcher segments; 44 px minimum everywhere else.
+ * Size-dependent layout switches key off <html data-type-size>.
+ */
+
+/* =====================================================================
+   0. Base, layout helpers, icons
+   ===================================================================== */
+
+/* Resets use :where() so they carry zero class specificity and never
+   override a component's own colour or font. */
+:where(.screen) :where(button, a) {
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+:where(.screen) :where(button) { cursor: pointer; }
+:where(.screen) :where(p, h1, h2, h3, ul, ol, dl, dd, figure) { margin: 0; }
+:where(.screen) :where(ul, ol) { padding: 0; list-style: none; }
+
+/* Scroll content: screen margins, top inset, 24 pt between blocks, and a
+   bottom inset that clears the home indicator (4.1, 4.3). */
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--block-gap);
+  padding-inline: var(--screen-margin);
+  padding-block: var(--content-top-inset) calc(var(--safe-bottom) + var(--space-4));
+}
+
+/* Stacked buttons: full width, 12 pt apart, primary first (6.1, 6.2). */
+.button-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--button-gap);
+}
+
+/* Screen title (Settings, Saved letters): Title 2 (3.1). */
+.screen-title {
+  font-size: var(--fs-title2);
+  line-height: var(--lh-title2);
+  font-weight: 700;
+}
+
+/* One quiet sentence (Text Review status line, History storage line). */
+.status-line {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+}
+
+/* Result 2.9 block 5: "From NAV. This is a decision (vedtak)." */
+.sender-line {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-primary);
+}
+
+/* Norwegian word inside UI text: isolated LTR run (3.4). Use <bdi lang="nb" dir="ltr">. */
+.nb-run { unicode-bidi: isolate; direction: ltr; }
+
+/* SF Symbol stand-ins: inline SVG from assets/icons.html. */
+.icon {
+  display: inline-block;
+  flex: none;
+  inline-size: var(--icon-scale);
+  block-size: var(--icon-scale);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.2em;
+}
+/* Symbols that point in a direction mirror in RTL (5.3). */
+[dir="rtl"] .icon--mirror { transform: scaleX(-1); }
+
+/* Focus ring: 2 pt, 2 pt outside the control (2.4 focus-ring).
+   Add .is-focused to show it in a static mock. */
+.screen :focus-visible,
+.screen .is-focused {
+  outline: var(--stroke-ring) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* =====================================================================
+   1. Primary Button (6.1)
+   ===================================================================== */
+
+.primary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--target-button);
+  padding-block: var(--space-4);
+  padding-inline: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+  text-align: center;
+}
+.primary-button:active,
+.primary-button.is-pressed { background: var(--primary-pressed); }
+.primary-button:disabled,
+.primary-button.is-disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  cursor: default;
+}
+
+/* =====================================================================
+   2. Secondary Button (6.2)
+   ===================================================================== */
+
+.secondary-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--target-button);
+  padding-block: var(--space-4);
+  padding-inline: var(--space-5);
+  border: var(--stroke-secondary) solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+  text-align: center;
+}
+.secondary-button:active,
+.secondary-button.is-pressed { background: var(--primary-tint); }
+.secondary-button:disabled,
+.secondary-button.is-disabled {
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  border-color: var(--border);
+  cursor: default;
+}
+/* Destructive: label, symbol and outline in destructive; fill unchanged; trash required. */
+.secondary-button--destructive {
+  color: var(--destructive);
+  border-color: var(--destructive);
+}
+
+/* Buttons at AX3+: symbol moves above the label (6.1 Dynamic Type). */
+:root[data-type-size="ax3"] .primary-button,
+:root[data-type-size="ax5"] .primary-button,
+:root[data-type-size="ax3"] .secondary-button,
+:root[data-type-size="ax5"] .secondary-button {
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* =====================================================================
+   3. Quiet Link (6.3)
+   ===================================================================== */
+
+.quiet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-min);
+  padding: var(--space-2);
+  margin-inline: calc(-1 * var(--space-2));
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 400;
+  text-align: start;
+  align-self: flex-start;
+}
+.quiet-link:active,
+.quiet-link.is-pressed { color: var(--primary-pressed); }
+@media (prefers-contrast: more) {
+  .quiet-link { outline: 1px solid var(--primary); outline-offset: -1px; margin-inline: 0; }
+}
+
+/* =====================================================================
+   4. Large Sentence Heading (6.4)
+   ===================================================================== */
+
+.large-sentence-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.large-sentence-heading__icon {
+  align-self: center;
+  color: var(--text-secondary);
+  font-size: var(--fs-title1);
+  inline-size: 1.6em;
+  block-size: 1.6em;
+}
+.large-sentence-heading__text {
+  font-size: var(--fs-title1);
+  line-height: var(--lh-title1);
+  font-weight: 600;
+  text-align: start;
+  text-wrap: balance;
+}
+/* "Camera is on." confirmation line */
+.large-sentence-heading__confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--success-text);
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+}
+:root[data-type-size="ax3"] .large-sentence-heading__icon,
+:root[data-type-size="ax5"] .large-sentence-heading__icon { display: none; }
+
+/* Dialog-word chip on Camera Primer (4.2 chip radius, chip-* tokens, 9). */
+.dialog-word-chip {
+  display: inline-flex;
+  padding-block: var(--chip-padding-block);
+  padding-inline: var(--chip-padding-inline);
+  border: 1px solid var(--chip-border);
+  border-radius: var(--radius-chip);
+  background: var(--chip-bg);
+  color: var(--chip-text);
+  font-weight: 600;
+  unicode-bidi: isolate;
+}
+
+/* =====================================================================
+   5. Icon Row (6.5)
+   ===================================================================== */
+
+.icon-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--icon-text-gap);
+}
+.icon-row__marker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+.icon-row__circle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--icon-circle);
+  block-size: var(--icon-circle);
+  border-radius: 50%;
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+.icon-row__circle .icon {
+  inline-size: var(--icon-in-circle);
+  block-size: var(--icon-in-circle);
+  stroke-width: 2.2;
+}
+.icon-row__step {
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.icon-row__text {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  padding-block-start: calc((var(--icon-circle) - var(--lh-body)) / 2);
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+}
+.icon-row__lead {
+  display: block;
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+}
+.icon-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+:root[data-type-size="ax3"] .icon-row,
+:root[data-type-size="ax5"] .icon-row {
+  flex-direction: column;
+  gap: var(--space-2);
+}
+:root[data-type-size="ax3"] .icon-row__text,
+:root[data-type-size="ax5"] .icon-row__text { padding-block-start: 0; }
+@media (prefers-contrast: more) {
+  .icon-row__circle { box-shadow: 0 0 0 1px var(--primary); }
+}
+
+/* =====================================================================
+   6. Option Row (6.6)
+   ===================================================================== */
+
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.option-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--target-row);
+  padding-block: var(--row-padding-block);
+  padding-inline: var(--row-padding-inline);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-primary);
+  text-align: start;
+}
+.option-row__text {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.option-row__label {
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+  unicode-bidi: isolate;
+}
+.option-row__detail {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+}
+.option-row__mark {
+  flex: none;
+  color: var(--primary);
+  font-size: var(--fs-headline);
+  visibility: hidden;
+}
+.option-row:active,
+.option-row.is-pressed { background: var(--primary-tint); }
+/* Selected: fill + 2 pt ring + mark (three cues). */
+.option-row--selected,
+.option-row[aria-checked="true"] {
+  background: var(--primary-tint);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.option-row--selected .option-row__mark,
+.option-row[aria-checked="true"] .option-row__mark { visibility: visible; }
+
+/* =====================================================================
+   7. Card (6.7)
+   ===================================================================== */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--card-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.card__header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-title3);
+  line-height: var(--lh-title3);
+  font-weight: 600;
+}
+.card__header .icon { color: var(--text-secondary); margin-block-start: 0.05em; }
+.card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2); /* 8 pt paragraph spacing (3.2) */
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+}
+/* Item list ("What the letter says"): each item is its claim + compact quote. */
+.card__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.card__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.card__item-text {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+}
+.card__list > .card__item + .card__item {
+  padding-block-start: var(--space-5);
+  border-block-start: 1px solid var(--border);
+}
+
+/* Read-back rows (Text Review; Result when sender/type uncertain). */
+.readback-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.readback-row__label {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+}
+.readback-row__value {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-primary);
+}
+.readback-row + .readback-row {
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+
+/* History row card: the whole card is one button. */
+.card--history {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--target-row);
+  text-align: start;
+}
+.card--history .card__texts {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.card__sender {
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+}
+.card__meta {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+}
+.card--history .card__chevron { color: var(--text-secondary); }
+
+/* =====================================================================
+   8. Deadline Banner (6.8)
+   ===================================================================== */
+
+.deadline-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--card-padding);
+  border-radius: var(--radius-card);
+}
+.deadline-banner__label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-title3);
+  line-height: var(--lh-title3);
+  font-weight: 600;
+}
+.deadline-banner__date {
+  font-size: var(--fs-large-title);
+  line-height: var(--lh-large-title);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.deadline-banner__quotes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.deadline-banner__sentence {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+}
+
+/* Found: ink */
+.deadline-banner--found {
+  background: var(--deadline-bg);
+  color: var(--deadline-text);
+}
+/* Not found: white, 1.5 pt strong outline */
+.deadline-banner--not-found {
+  background: var(--surface);
+  color: var(--text-primary);
+  border: var(--stroke-secondary) solid var(--border-strong);
+}
+/* Uncertain (Low Confidence B only): amber, 4 pt leading rule */
+.deadline-banner--uncertain {
+  background: var(--uncertain-bg);
+  color: var(--uncertain-text);
+  border-inline-start: var(--stroke-uncertain-rule) solid var(--uncertain-accent);
+}
+.deadline-banner--uncertain .deadline-banner__label .icon { color: var(--uncertain-accent); }
+
+/* =====================================================================
+   9. Source Quote Block (6.9)
+   ===================================================================== */
+
+.source-quote {
+  position: relative;
+  overflow: hidden; /* the rule follows the radius, inside it */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-block: var(--quote-padding);
+  padding-inline: var(--quote-padding-leading) var(--quote-padding);
+  border-radius: var(--radius-card);
+  background: var(--quote-bg);
+  color: var(--quote-text);
+}
+.source-quote::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--stroke-quote-rule);
+  background: var(--quote-rule);
+}
+.source-quote__label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--quote-label);
+}
+/* The quote: <p class="source-quote__text" lang="nb" dir="ltr">…</p>.
+   Marks are drawn by the component, never typed into the string. */
+.source-quote__text {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  unicode-bidi: isolate;
+  text-align: start;
+  user-select: text;
+}
+/* U+2060 WORD JOINER binds each guillemet to the quote's first and last
+   character: no break between the last digit of "Dato: 12.12.2026" and
+   the closing ». The final segment after the date's <wbr> ("2026»") is
+   short enough never to need an emergency break. */
+.source-quote__text::before { content: "«\2060"; }
+.source-quote__text::after { content: "\2060»"; }
+
+.source-quote--compact {
+  padding-block: var(--quote-compact-padding-block);
+}
+.source-quote--nested {
+  border-radius: var(--radius-nested-quote);
+  background: var(--deadline-quote-bg);
+  color: var(--deadline-quote-text);
+}
+.source-quote--nested::before { background: var(--deadline-quote-rule); }
+.source-quote--nested .source-quote__label { color: var(--deadline-quote-label); }
+
+/* =====================================================================
+   10. Confidence Badge (6.10)
+   ===================================================================== */
+
+.confidence-badge {
+  display: inline-flex;
+  align-items: flex-start;
+  align-self: flex-start;
+  gap: var(--space-1);
+  max-inline-size: 100%;
+  padding-block: var(--chip-padding-block);
+  padding-inline: var(--chip-padding-inline);
+  border-radius: var(--radius-chip);
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+}
+.confidence-badge--check {
+  background: var(--uncertain-bg);
+  color: var(--uncertain-text);
+}
+.confidence-badge--check .icon { color: var(--uncertain-accent); }
+.confidence-badge--not-sure {
+  background: var(--chip-bg);
+  color: var(--chip-text);
+}
+
+/* =====================================================================
+   11. AI Disclosure Line (6.11)
+   ===================================================================== */
+
+.ai-disclosure {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--target-button);
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--primary-tint);
+  color: var(--text-primary);
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  text-align: start;
+}
+.ai-disclosure > .icon { color: var(--primary); }
+.ai-disclosure__text { flex: 1 1 0; min-inline-size: 0; }
+.ai-disclosure:active,
+.ai-disclosure.is-pressed { box-shadow: inset 0 0 0 1px var(--primary); }
+:root[data-type-size="ax3"] .ai-disclosure,
+:root[data-type-size="ax5"] .ai-disclosure {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+:root[data-type-size="ax3"] .ai-disclosure__text,
+:root[data-type-size="ax5"] .ai-disclosure__text { flex: none; inline-size: 100%; }
+@media (prefers-contrast: more) {
+  .ai-disclosure { box-shadow: inset 0 0 0 1px var(--primary); }
+}
+
+/* =====================================================================
+   12. Language Switcher (6.12)
+   Segmented form below AX1; row form (.language-switcher--row) at AX1+.
+   ===================================================================== */
+
+.language-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.language-switcher__label {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+}
+.language-switcher__segments {
+  display: flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  overflow: hidden;
+}
+.language-switcher__segment {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: var(--target-segment);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  /* Tight inline padding: the selected "Soomaali" + checkmark needs about
+     107 of the ~115 px a third offers at default size. If a label would
+     wrap (Bold Text, longer endonyms later), use the row form (6.12, P5-4). */
+  padding-block: var(--space-2);
+  padding-inline: var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+  unicode-bidi: isolate;
+}
+.language-switcher__segment + .language-switcher__segment {
+  border-inline-start: 1px solid var(--border-strong);
+}
+.language-switcher__segment .icon { display: none; }
+.language-switcher__segment[aria-checked="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.language-switcher__segment[aria-checked="true"] .icon { display: inline-block; }
+.language-switcher__segment:active { background: var(--primary-tint); }
+
+/* Row form (AX1+): a Settings-style row that opens a sheet of Option Rows. */
+.language-switcher__row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--icon-text-gap);
+  inline-size: 100%;
+  min-block-size: var(--target-row);
+  padding-block: var(--row-padding-block);
+  padding-inline: var(--row-padding-inline);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text-primary);
+  text-align: start;
+}
+.language-switcher__row > .icon { color: var(--text-secondary); font-size: var(--fs-headline); }
+.language-switcher__row-texts {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.language-switcher__row-label {
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+}
+.language-switcher__row-value {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+  unicode-bidi: isolate;
+}
+.language-switcher__row .language-switcher__chevron { color: var(--primary); font-size: var(--fs-headline); }
+
+/* =====================================================================
+   13. Redaction Chip (6.13)
+   Atomic inline box: moves to its own line as one unit; label wraps inside
+   when wider than the panel; never truncated.
+   ===================================================================== */
+
+.redaction-chip {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  max-inline-size: 100%;
+  margin-block: 2px; /* 2 pt extra line spacing on lines with a chip */
+  padding-block: var(--chip-padding-block);
+  padding-inline: var(--chip-padding-inline);
+  border: 1px solid var(--chip-border);
+  border-radius: var(--radius-chip);
+  background: var(--chip-bg);
+  color: var(--chip-text);
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+  vertical-align: baseline;
+  unicode-bidi: isolate;
+  white-space: normal;
+}
+.redaction-chip .icon { margin-block-start: 0.05em; }
+
+/* =====================================================================
+   14. Original Text Panel (6.14)
+   ===================================================================== */
+
+/* Collapsed pill: Secondary-Button-shaped. */
+.original-text-panel--pill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--target-button);
+  padding-block: var(--space-4);
+  padding-inline: var(--space-4);
+  border: var(--stroke-secondary) solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+  text-align: start;
+}
+.original-text-panel--pill .original-text-panel__pill-label { flex: 1 1 0; min-inline-size: 0; }
+.original-text-panel--pill:active { background: var(--primary-tint); }
+
+/* Expanded */
+.original-text-panel--expanded {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--card-padding);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--quote-bg);
+  color: var(--quote-text);
+}
+.original-text-panel__heading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-title3);
+  line-height: var(--lh-title3);
+  font-weight: 600;
+  color: var(--quote-text);
+}
+/* The letter text: <div class="original-text-panel__text" lang="nb" dir="ltr">,
+   one <p> per paragraph (one VoiceOver element each). */
+.original-text-panel__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  unicode-bidi: isolate;
+  text-align: start;
+}
+.original-text-panel__text p {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  white-space: pre-line; /* keep the letter's own line breaks (addresses) */
+}
+
+/* =====================================================================
+   15. Page Marker (6.15)
+   ===================================================================== */
+
+.page-marker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--quote-label);
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+  text-align: center;
+}
+.page-marker::before,
+.page-marker::after {
+  content: "";
+  flex: 1 1 var(--space-6);
+  min-inline-size: var(--space-4);
+  border-block-start: 1px solid var(--border-strong);
+}
+:root[data-type-size="ax3"] .page-marker,
+:root[data-type-size="ax5"] .page-marker { justify-content: center; }
+:root[data-type-size="ax3"] .page-marker::before,
+:root[data-type-size="ax3"] .page-marker::after,
+:root[data-type-size="ax5"] .page-marker::before,
+:root[data-type-size="ax5"] .page-marker::after { display: none; }
+
+/* =====================================================================
+   16. Contact Block (6.16)
+   A Card. On Result the Call button is a .secondary-button (Result's one
+   filled element is Done); on Result Low Confidence and the picker contact
+   card it is a .primary-button (primary form). Add .contact-block__call.
+   ===================================================================== */
+
+.contact-block {
+  /* card look, repeated so .contact-block works alone */
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--card-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.contact-block__header {
+  font-size: var(--fs-title3);
+  line-height: var(--lh-title3);
+  font-weight: 600;
+}
+/* The number in the Call label is .num.num--breakable: it may wrap between
+   its printed groups at AX sizes, never inside one (type.css). */
+.contact-block__provenance {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+}
+.contact-block__none {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+}
+
+/* =====================================================================
+   17. Official Link Row (6.17)
+   href is always "#" in mockups; the domain appears as text only.
+   ===================================================================== */
+
+.official-link-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  inline-size: 100%;
+  min-block-size: var(--target-row);
+  padding-block: var(--space-3);
+  padding-inline: var(--row-padding-inline);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  text-align: start;
+}
+.official-link-row:active { background: var(--primary-tint); }
+.official-link-row__label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--primary);
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+}
+.official-link-row__note {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+}
+
+/* =====================================================================
+   18. Progress/Reassurance (6.18)
+   ===================================================================== */
+
+.progress-reassurance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.progress-reassurance__bar {
+  position: relative;
+  overflow: hidden;
+  inline-size: 100%;
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--border);
+}
+.progress-reassurance__segment {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -35%;
+  inline-size: 35%;
+  border-radius: 3px;
+  /* text-primary, not primary: plum means tappable (2.6 rule 2) and the bar
+     is not (a11y review Phase 6). */
+  background: var(--text-primary);
+  animation: progress-travel 2.4s ease-in-out infinite;
+}
+@keyframes progress-travel {
+  from { inset-inline-start: -35%; }
+  to { inset-inline-start: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Still moving, slowly and linearly; never a static half bar. */
+  .progress-reassurance__segment { animation: progress-travel 4s linear infinite; }
+}
+.progress-reassurance__line {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-primary);
+}
+.progress-reassurance__wait {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+}
+.progress-reassurance--inline .progress-reassurance__bar { block-size: 4px; }
+.progress-reassurance--inline { gap: var(--space-2); }
+
+/* =====================================================================
+   19. Error Card (6.19)
+   Below AX1: floating card (.error-card, over .scrim or in place).
+   AX1+: full-height sheet (.error-card--sheet inside .sheet).
+   ===================================================================== */
+
+.error-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-elevated);
+}
+.error-card__header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: var(--fs-title2);
+  line-height: var(--lh-title2);
+  font-weight: 700;
+}
+.error-card__sentence {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+}
+.error-card__note {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+}
+.error-card--sheet {
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  background: transparent;
+}
+
+/* Scrim behind a floating Error Card over the Scanner. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  padding-inline: var(--screen-margin);
+  background: var(--scrim);
+}
+.scrim > .error-card { inline-size: 100%; max-block-size: calc(100% - var(--safe-top) - var(--safe-bottom)); }
+
+/* =====================================================================
+   20. Blur Banner (6.20)
+   ===================================================================== */
+
+.blur-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--overlay-ink);
+  color: var(--overlay-ink-text);
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  text-align: start;
+}
+
+/* =====================================================================
+   21. Thumbnail Strip (6.21)
+   ===================================================================== */
+
+.thumbnail-strip {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding-block-end: var(--space-1);
+}
+.thumbnail-strip__cell {
+  flex: none;
+  min-inline-size: 72px;
+  min-block-size: var(--target-min);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+}
+/* Abstract page drawing: grey lines, never a letterhead or logo. */
+.thumbnail-strip__image {
+  inline-size: 72px;
+  block-size: 96px;
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 14px,
+      var(--border) 14px 17px
+    ) var(--space-3) var(--space-4) / calc(100% - 2 * var(--space-3)) calc(100% - 2 * var(--space-4)) no-repeat,
+    var(--surface);
+}
+.thumbnail-strip__label {
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+  text-align: center;
+}
+.thumbnail-strip--vertical {
+  flex-direction: column;
+  overflow: visible;
+  gap: var(--space-3);
+}
+.thumbnail-strip--vertical .thumbnail-strip__cell {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--target-row);
+}
+.thumbnail-strip--vertical .thumbnail-strip__label { text-align: start; flex: 1 1 0; min-inline-size: 0; }
+
+/* =====================================================================
+   22. Empty State (6.22)
+   ===================================================================== */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  max-inline-size: 320px;
+  margin-inline: auto;
+  text-align: center;
+}
+.empty-state__icon {
+  color: var(--text-secondary);
+  font-size: var(--fs-title1);
+  inline-size: 1.6em;
+  block-size: 1.6em;
+}
+.empty-state__text {
+  font-size: var(--fs-title2);
+  line-height: var(--lh-title2);
+  font-weight: 700;
+}
+:root[data-type-size="ax3"] .empty-state__icon,
+:root[data-type-size="ax5"] .empty-state__icon { display: none; }
+
+/* =====================================================================
+   23. Settings Row (6.23)
+   ===================================================================== */
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.settings-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  inline-size: 100%;
+  min-block-size: var(--target-row);
+  padding-block: var(--row-padding-block);
+  padding-inline: var(--row-padding-inline);
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  text-align: start;
+}
+.settings-row + .settings-row { border-block-start: 1px solid var(--border); }
+.settings-row:active { background: var(--primary-tint); }
+.settings-row__main {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.settings-row__texts {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--space-3);
+}
+.settings-row__label {
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+}
+.settings-row__value {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+  unicode-bidi: isolate;
+}
+.settings-row__chevron { color: var(--text-secondary); font-size: var(--fs-headline); }
+.settings-row__line {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-secondary);
+}
+.settings-row--destructive .settings-row__label,
+.settings-row--destructive .settings-row__main > .icon { color: var(--destructive); }
+.settings-row--static,
+.settings-row--static:active { cursor: default; background: none; }
+.settings-row__action { margin-block-start: var(--space-3); }
+
+/* =====================================================================
+   24. Understanding Prompt (6.24)
+   ===================================================================== */
+
+.understanding-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--card-padding);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.understanding-prompt__question {
+  font-size: var(--fs-title3);
+  line-height: var(--lh-title3);
+  font-weight: 600;
+}
+.understanding-prompt__buttons {
+  display: flex;
+  gap: var(--button-gap);
+}
+.understanding-prompt__buttons > .secondary-button {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  padding-inline: var(--space-2);
+}
+:root[data-type-size="ax1"] .understanding-prompt__buttons,
+:root[data-type-size="ax3"] .understanding-prompt__buttons,
+:root[data-type-size="ax5"] .understanding-prompt__buttons,
+.understanding-prompt__buttons--stacked { flex-direction: column; }
+.understanding-prompt__thanks {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+}
+
+/* =====================================================================
+   25. Privacy Cover (6.25)
+   Covers the whole screen including the status bar. No transition.
+   ===================================================================== */
+
+.privacy-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding-inline: var(--screen-margin);
+  background: var(--privacy-cover-bg);
+  color: var(--privacy-cover-text);
+}
+.privacy-cover__name {
+  font-size: var(--fs-title1);
+  line-height: var(--lh-title1);
+  font-weight: 600;
+  text-align: center;
+}
+
+/* =====================================================================
+   26. Confirm Sheet (6.26)
+   Depiction of the system alert. The real alert uses system colours; the
+   mock uses our tokens (destructive) so the mock itself stays AA.
+   Actions are drawn stacked, Cancel last, destructive never bold.
+   ===================================================================== */
+
+.confirm-sheet {
+  inline-size: min(100%, 300px);
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-elevated);
+  text-align: center;
+}
+.confirm-sheet__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+}
+.confirm-sheet__title {
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+}
+.confirm-sheet__message {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+}
+.confirm-sheet__action {
+  display: block;
+  inline-size: 100%;
+  min-block-size: var(--target-min);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  background: none;
+  color: var(--primary);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+.confirm-sheet__action--destructive { color: var(--destructive); font-weight: 400; }
+.confirm-sheet__action--cancel { font-weight: 600; }
+
+/* =====================================================================
+   System UI depictions (not product components)
+   ===================================================================== */
+
+/* Navigation bar with a back control (44 pt). */
+.nav-bar {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--target-min);
+  padding-inline: var(--space-2);
+}
+.nav-bar .quiet-link { margin-inline: 0; }
+
+/* System sheet: grabber, a visible Close control (44 x 44, symbol + word). */
+.sheet {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  inset-block-start: calc(var(--safe-top) + 10px);
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  border-start-start-radius: 12px;
+  border-start-end-radius: 12px;
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-elevated);
+}
+.sheet--full { inset-block-start: var(--safe-top); }
+.sheet__grabber {
+  flex: none;
+  inline-size: 36px;
+  block-size: 5px;
+  margin-block-start: 6px;
+  margin-inline: auto;
+  border-radius: 3px;
+  background: var(--border-strong);
+}
+.sheet__bar {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: var(--space-2);
+}
+.sheet__close {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--target-min);
+  min-inline-size: var(--target-min);
+  padding-inline: var(--space-2);
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+.sheet__scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+.sheet__scroll > .content { padding-block-start: var(--sheet-top-inset); }
+
+/* Behind-the-sheet dimming for system sheets (decorative). */
+.sheet-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 44;
+  background: var(--scrim);
+}
+
+/* Camera viewfinder stand-in for Scanner mocks (VisionKit is system UI).
+   Abstract: a dark field, a page outline, a shutter. No real letter. */
+.camera-view {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, #4A4640 0%, #1E1C1A 75%);
+}
+.camera-view__page {
+  position: absolute;
+  inset-block: 22% 26%;
+  inset-inline: 16%;
+  border-radius: 4px;
+  background: #CFC9BE;
+  opacity: 0.55;
+}
+.camera-view__shutter {
+  position: absolute;
+  inset-block-end: calc(var(--safe-bottom) + 24px);
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: 72px;
+  block-size: 72px;
+  border-radius: 50%;
+  border: 4px solid #F8F6F3;
+  box-shadow: inset 0 0 0 4px #1E1C1A, inset 0 0 0 40px #F8F6F3;
+}
+.camera-view__overlay {
+  position: absolute;
+  inset-block-start: calc(var(--safe-top) + 52px);
+  inset-inline: var(--screen-margin);
+  z-index: 5;
+}
+
+/* =====================================================================
+   added by p6-onboarding
+   Screens 01, 02, 03, 03b, 04, 04b and AX-04, AX-05, AX-09.
+   Additions only; no existing rule above is changed.
+   ===================================================================== */
+
+/* --- Type size xxLarge (for AX-05, the Thumbnail Strip breakpoint) ---
+   Not in design-system 3.1 and not in type.css. Values from Apple's
+   Dynamic Type table as recalled: VERIFY (ios-architect). Kept here rather
+   than in type.css because this pass may only append to components.css;
+   move to type.css if adopted. */
+:root[data-type-size="xxlarge"] {
+  --fs-large-title: 38px; --lh-large-title: 46px;
+  --fs-title1: 32px;      --lh-title1: 39px;
+  --fs-title2: 26px;      --lh-title2: 32px;
+  --fs-title3: 24px;      --lh-title3: 30px;
+  --fs-headline: 21px;    --lh-headline: 27px;
+  --fs-body: 21px;        --lh-body: 27px;
+}
+
+/* --- Camera Primer top bar (screens.md 2.3 block 1) ---
+   App name leading as plain text (D-2, D-3: live text, no mark), Quiet
+   Links trailing. The links group wraps onto its own line and stays at the
+   trailing edge when it does not fit beside the name. At AX1 and AX2 the
+   links stack vertically under the name (6.3). */
+.primer-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+.primer-top-bar__name {
+  font-size: var(--fs-title1);
+  line-height: var(--lh-title1);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.primer-top-bar__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: var(--space-4);
+  margin-inline-start: auto;
+}
+:root[data-type-size="ax1"] .primer-top-bar__links {
+  flex-direction: column;
+  align-items: flex-start;
+  margin-inline-start: 0;
+  inline-size: 100%;
+}
+
+/* --- Viewfinder illustration (screens.md 2.3 block 2) ---
+   Decorative, aria-hidden, abstract: four corner brackets around a blank
+   page drawn with grey lines. Symmetrical, so it does not mirror. Not a
+   live camera. Hides at AX3+ before any text moves (6.4, 4.9). */
+.viewfinder-illustration {
+  position: relative;
+  align-self: center;
+  flex: none;
+  inline-size: 168px;
+  block-size: 200px;
+  --vf-ink: var(--border-strong);
+  background:
+    linear-gradient(var(--vf-ink), var(--vf-ink)) 0 0 / 36px 4px no-repeat,
+    linear-gradient(var(--vf-ink), var(--vf-ink)) 0 0 / 4px 36px no-repeat,
+    linear-gradient(var(--vf-ink), var(--vf-ink)) 100% 0 / 36px 4px no-repeat,
+    linear-gradient(var(--vf-ink), var(--vf-ink)) 100% 0 / 4px 36px no-repeat,
+    linear-gradient(var(--vf-ink), var(--vf-ink)) 0 100% / 36px 4px no-repeat,
+    linear-gradient(var(--vf-ink), var(--vf-ink)) 0 100% / 4px 36px no-repeat,
+    linear-gradient(var(--vf-ink), var(--vf-ink)) 100% 100% / 36px 4px no-repeat,
+    linear-gradient(var(--vf-ink), var(--vf-ink)) 100% 100% / 4px 36px no-repeat;
+  opacity: 0.7;
+}
+.viewfinder-illustration::before {
+  content: "";
+  position: absolute;
+  inset-block: 26px;
+  inset-inline: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 14px,
+      var(--border) 14px 17px
+    ) var(--space-3) var(--space-4) / calc(100% - 2 * var(--space-3)) calc(100% - 2 * var(--space-4)) no-repeat,
+    var(--surface);
+}
+:root[data-type-size="ax3"] .viewfinder-illustration,
+:root[data-type-size="ax5"] .viewfinder-illustration { display: none; }
+
+/* --- Icon line: one Body sentence with a leading symbol, no circle ---
+   Multi-page prompt count line ("2 pages so far."). Not an Icon Row: those
+   are capped at four per screen and carry the 44 pt circle. */
+.icon-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  color: var(--text-primary);
+}
+.icon-line > .icon {
+  color: var(--text-secondary);
+  margin-block-start: 0.12em;
+}
+
+/* --- Text stack: consecutive Body paragraphs forming one block ---
+   Privacy Promise footer (not-a-public-office line + who makes it).
+   8 pt paragraph spacing (3.2); colour from .text-secondary per line. */
+.text-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+}
+
+/* --- Scanner depiction (system UI, VisionKit) ---
+   Drawn plainly in neutral light ink so nothing reads as our colour or as
+   the system's own accent. System controls use fixed 17 px like the status
+   bar: they are not ours and are not drawn at our Dynamic Type sizes. */
+.status-bar--on-camera {
+  background: transparent;
+  color: var(--overlay-ink-text);
+}
+.home-indicator--on-camera { background: var(--overlay-ink-text); }
+
+/* Detected-page outline that the system draws over the live image. */
+.camera-view__edge {
+  position: absolute;
+  inset-block: calc(22% - 8px) calc(26% - 8px);
+  inset-inline: calc(16% - 8px);
+  border: 3px solid var(--overlay-ink-text);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--overlay-ink-text) 14%, transparent);
+}
+/* The system top bar: Cancel at the leading edge. */
+.camera-view__system-bar {
+  position: absolute;
+  inset-block-start: var(--safe-top);
+  inset-inline: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: var(--space-4);
+  color: var(--overlay-ink-text);
+  font-size: 17px;
+  line-height: 22px;
+}
+.camera-view__system-button {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+
+/* =====================================================================
+   added by p6-review-send
+   Screens 05, 05b, 05c and AX-03, AX-07, AX-08.
+   Additions only; no existing rule above is changed.
+   ===================================================================== */
+
+/* --- Read-back row holding a Source Quote Block (Text Review, 6.7) ---
+   .readback-row aligns children to the start, which would shrink the
+   quote to its text width; the quote spans the card like every other
+   standalone Source Quote Block. */
+.readback-row > .source-quote { align-self: stretch; }
+
+/* --- Processing reassurance line with its "Is sent" symbol ---
+   Markup: <p class="progress-reassurance__line icon-line"> (reuses the
+   p6-onboarding .icon-line). At AX3+ the symbol moves above the sentence,
+   as Icon Rows and buttons do, so the symbol never narrows the Somali
+   text column at 53 pt. */
+:root[data-type-size="ax3"] .progress-reassurance__line.icon-line,
+:root[data-type-size="ax5"] .progress-reassurance__line.icon-line {
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* --- Frame-scoped AX5, for mocks that show two sizes in one file ---
+   AX-07 shows default and AX5 side by side. <html> stays
+   data-type-size="default"; the second frame carries
+   <main class="device" data-type-size="ax5">. Values copied from type.css
+   AX5 (design-system 3.1); the switches copied are only those the
+   Processing screen uses (buttons, reassurance line). Extend here, not
+   locally, if another two-size mock needs more. If type.css AX5 changes,
+   change this block too. */
+.device[data-type-size="ax5"] {
+  --fs-large-title: 60px; --lh-large-title: 70px;
+  --fs-title1: 56px;      --lh-title1: 66px;
+  --fs-title2: 50px;      --lh-title2: 59px;
+  --fs-title3: 44px;      --lh-title3: 52px;
+  --fs-headline: 53px;    --lh-headline: 62px;
+  --fs-body: 53px;        --lh-body: 62px;
+  --icon-circle: 56px;
+  --icon-in-circle: 32px;
+}
+.device[data-type-size="ax5"] .primary-button,
+.device[data-type-size="ax5"] .secondary-button {
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.device[data-type-size="ax5"] .progress-reassurance__line.icon-line {
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* =====================================================================
+   added by p6-results
+   Screens 07, 07b, 08, 08b, 08c, 09, 09b, 10, 10b and AX-01, AX-02,
+   AX-06, AX-10, AX-11. Additions only; no existing rule above is changed.
+   ===================================================================== */
+
+/* --- Sender picker row chevron (screens.md 2.11) ---
+   Picker rows navigate to a contact card, so they carry a trailing
+   chevron.forward (mirrors in RTL) instead of the selection mark. Sits
+   top-trailing on the first line, like .option-row__mark (6.6). The list
+   is a plain list of buttons, not a radio group. */
+.option-row__chevron {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: var(--fs-headline);
+}
+
+/* --- History list (screens.md 2.12, 6.7): row cards 16 pt apart --- */
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+}
+
+/* --- History row: sender line carrying the "Not sure" badge ---
+   Markup: .card--history .card__texts > .card__title-row >
+   (.card__sender, .confidence-badge). Badge at the trailing edge of the
+   sender line at default sizes, drops beneath it at AX1+ (6.7 Dynamic
+   Type; screens.md 2.12 RTL). */
+.card--history .card__title-row {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+:root[data-type-size="ax1"] .card--history .card__title-row,
+:root[data-type-size="ax3"] .card--history .card__title-row,
+:root[data-type-size="ax5"] .card--history .card__title-row {
+  flex-direction: column;
+}
+
+/* --- Settings Row leading symbol (5.2: character.bubble,
+   clock.arrow.circlepath, heart, info.circle, lock.shield, sparkles) ---
+   Decorative, in the label's colour (5). Hides at AX3+ before any label
+   moves, as decorative symbols do (6.4, 6.22), so it never narrows a
+   Somali label at 40 to 53 pt (3.3). Never put this class on the
+   destructive row's trash: that symbol is mandatory (6.23) and stays. */
+.settings-row__icon { font-size: var(--fs-headline); }
+:root[data-type-size="ax3"] .settings-row__icon,
+:root[data-type-size="ax5"] .settings-row__icon { display: none; }
+
+/* =====================================================================
+   added by ui-designer, Phase 6 fix pass
+   (docs/a11y-review-phase6.md: major 3, minors on progress and badge)
+   ===================================================================== */
+
+/* --- AX3 and above: NO TEXT SHARES A LINE WITH A SYMBOL ---------------
+   One rule for every component that sets a symbol beside its words:
+   - leading symbols move ABOVE the text;
+   - trailing chevrons move BELOW the text, at the trailing edge;
+   - purely decorative symbols HIDE: text.quote on Source Quote labels,
+     Settings Row leading icons, character.bubble on the Language Switcher
+     row. The words already carry the meaning.
+   Symbols that carry meaning never hide: trash on destructive rows,
+   lock.fill in the Redaction Chip (moves above its label inside the chip),
+   the Confidence Badge symbols, calendar / calendar.badge.minus /
+   exclamationmark.circle on the Deadline Banner, building.columns on the
+   provenance line, the Error Card symbol.
+   The text column is then the full content width (318 pt in a card,
+   350 pt at the screen margin).
+   Keyed on <html data-type-size="ax3|ax5"> and, for two-size mocks, on
+   <main class="device" data-type-size="ax5">. Buttons, Icon Rows, the AI
+   Disclosure Line and the reassurance line already follow this rule
+   above; the AI Disclosure chevron is aligned trailing here. */
+:is(:root[data-type-size="ax3"], :root[data-type-size="ax5"], .device[data-type-size="ax5"])
+  :is(.original-text-panel--pill, .language-switcher__row, .settings-row__main,
+      .official-link-row__label, .source-quote__label, .card__header,
+      .deadline-banner__label, .original-text-panel__heading,
+      .error-card__header, .contact-block__provenance, .icon-line,
+      .redaction-chip, .confidence-badge, .card--history) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+/* The text part takes its natural height in the column. */
+:is(:root[data-type-size="ax3"], :root[data-type-size="ax5"], .device[data-type-size="ax5"])
+  :is(.original-text-panel--pill, .language-switcher__row, .settings-row__main,
+      .official-link-row__label, .source-quote__label, .card__header,
+      .deadline-banner__label, .original-text-panel__heading,
+      .error-card__header, .contact-block__provenance, .icon-line,
+      .redaction-chip, .confidence-badge, .card--history) > :not(.icon) {
+  flex: none;
+  min-inline-size: 0;
+}
+/* Leading symbols: above the text, at the leading edge. */
+:is(:root[data-type-size="ax3"], :root[data-type-size="ax5"], .device[data-type-size="ax5"])
+  :is(.original-text-panel--pill, .language-switcher__row, .settings-row__main,
+      .official-link-row__label, .source-quote__label, .card__header,
+      .deadline-banner__label, .original-text-panel__heading,
+      .error-card__header, .contact-block__provenance, .icon-line,
+      .redaction-chip, .confidence-badge, .card--history) > .icon {
+  align-self: flex-start;
+  margin-block-start: 0;
+}
+/* Trailing chevrons: below the text, at the trailing edge. */
+:is(:root[data-type-size="ax3"], :root[data-type-size="ax5"], .device[data-type-size="ax5"])
+  :is(.original-text-panel--pill > .icon:last-child,
+      .language-switcher__chevron, .settings-row__chevron, .card__chevron,
+      .ai-disclosure__chevron) {
+  align-self: flex-end;
+}
+/* Decorative symbols: hidden. */
+:is(:root[data-type-size="ax3"], :root[data-type-size="ax5"], .device[data-type-size="ax5"])
+  :is(.source-quote__label > .icon,
+      .language-switcher__row > .icon:not(.language-switcher__chevron),
+      .settings-row__icon) {
+  display: none;
+}
+
+/* --- Increase Contrast: Confidence Badge gets a 1 pt edge --------------
+   Same mechanism as primary-tint fills (2.6 rule 7). Inset, so the badge
+   does not change size. Also mirrors the earlier media-only rules under
+   <html data-contrast="more"> so a mock can show the mode. */
+@media (prefers-contrast: more) {
+  .confidence-badge--check { box-shadow: inset 0 0 0 1px var(--uncertain-accent); }
+  .confidence-badge--not-sure { box-shadow: inset 0 0 0 1px var(--chip-border); }
+}
+:root[data-contrast="more"] .confidence-badge--check { box-shadow: inset 0 0 0 1px var(--uncertain-accent); }
+:root[data-contrast="more"] .confidence-badge--not-sure { box-shadow: inset 0 0 0 1px var(--chip-border); }
+:root[data-contrast="more"] .quiet-link { outline: 1px solid var(--primary); outline-offset: -1px; margin-inline: 0; }
+:root[data-contrast="more"] .icon-row__circle { box-shadow: 0 0 0 1px var(--primary); }
+:root[data-contrast="more"] .ai-disclosure { box-shadow: inset 0 0 0 1px var(--primary); }

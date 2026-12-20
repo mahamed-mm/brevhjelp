@@ -1,0 +1,142 @@
+/*
+ * Brevhjelp mockups: Dynamic Type.
+ * Source: design/design-system.md 3.1 (styles, weights, AX5 sizes),
+ * 3.2 (paragraph line height about 1.45, monospaced digits).
+ * Select the size on <html data-type-size="default|ax1|ax3|ax5">.
+ * 1 CSS px = 1 pt in the 390 x 844 frame.
+ *
+ * Default and AX5 point sizes are the design system's (3.1).
+ * AX1 and AX3 are NOT in the design system; they are filled here from
+ * Apple's published Dynamic Type table as the designer recalls it, and are
+ * marked VERIFY for ios-architect. Where the design system's AX5 value is
+ * lower than the AX3 value would suggest (Title 3), the design system wins;
+ * see README "Type sizes" for the open question.
+ *
+ * No web fonts, no CDNs: system font stack only.
+ */
+
+:root {
+  --font-ui: -apple-system, "SF Pro Text", system-ui, sans-serif;
+
+  /* default (Large) */
+  --fs-large-title: 34px; --lh-large-title: 41px;
+  --fs-title1: 28px;      --lh-title1: 34px;
+  --fs-title2: 22px;      --lh-title2: 28px;
+  --fs-title3: 20px;      --lh-title3: 25px;
+  --fs-headline: 17px;    --lh-headline: 22px;
+  --fs-body: 17px;        --lh-body: 22px;
+
+  /* Paragraph line height for Body when the text runs 3+ lines (3.2). */
+  --lh-paragraph: 1.45;
+
+  /* Icon size follows the text it sits beside (5). */
+  --icon-scale: 1.2em;
+
+  /* Icon Row circle (6.5): 44 pt, max 56 pt at AX3+. */
+  --icon-circle: 44px;
+  --icon-in-circle: 24px;
+}
+
+/* AX1 — VERIFY (not in design-system 3.1) */
+:root[data-type-size="ax1"] {
+  --fs-large-title: 44px; --lh-large-title: 52px;
+  --fs-title1: 38px;      --lh-title1: 46px;
+  --fs-title2: 34px;      --lh-title2: 41px;
+  --fs-title3: 31px;      --lh-title3: 38px;
+  --fs-headline: 28px;    --lh-headline: 34px;
+  --fs-body: 28px;        --lh-body: 34px;
+}
+
+/* AX3 — VERIFY (not in design-system 3.1) */
+:root[data-type-size="ax3"] {
+  --fs-large-title: 52px; --lh-large-title: 61px;
+  --fs-title1: 48px;      --lh-title1: 57px;
+  --fs-title2: 44px;      --lh-title2: 52px;
+  --fs-title3: 43px;      --lh-title3: 51px;
+  --fs-headline: 40px;    --lh-headline: 48px;
+  --fs-body: 40px;        --lh-body: 48px;
+  --icon-circle: 56px;
+  --icon-in-circle: 32px;
+}
+
+/* AX5 — design-system 3.1 values (Title 3 44 under Body 53 is the accepted inversion) */
+:root[data-type-size="ax5"] {
+  --fs-large-title: 60px; --lh-large-title: 70px;
+  --fs-title1: 56px;      --lh-title1: 66px;
+  --fs-title2: 50px;      --lh-title2: 59px;
+  --fs-title3: 44px;      --lh-title3: 52px;
+  --fs-headline: 53px;    --lh-headline: 62px;
+  --fs-body: 53px;        --lh-body: 62px;
+  --icon-circle: 56px;
+  --icon-in-circle: 32px;
+}
+
+/* ---- Text style classes (use these, never a raw font-size) ---- */
+
+.t-large-title {
+  font-size: var(--fs-large-title);
+  line-height: var(--lh-large-title);
+  font-weight: 700;
+}
+.t-title1 {
+  font-size: var(--fs-title1);
+  line-height: var(--lh-title1);
+  font-weight: 600;
+}
+.t-title2 {
+  font-size: var(--fs-title2);
+  line-height: var(--lh-title2);
+  font-weight: 700;
+}
+.t-title3 {
+  font-size: var(--fs-title3);
+  line-height: var(--lh-title3);
+  font-weight: 600;
+}
+.t-headline {
+  font-size: var(--fs-headline);
+  line-height: var(--lh-headline);
+  font-weight: 600;
+}
+.t-body {
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  font-weight: 400;
+}
+
+/* Dates, phone numbers, counts, amounts: monospaced digits, isolated LTR
+   run (3.2, 3.4).
+   NO-BREAK RULE (a11y review Phase 6, blocker): a digit group never breaks.
+   The frame sets overflow-wrap: anywhere for Somali words with no break
+   opportunity; every .num run opts out of it.
+   - .num                 never breaks at all. Use for amounts ("1 180"),
+                          counts, short numbers, anything where a split
+                          would read as two numbers.
+   - .num.num--breakable  may break ONLY at the run's own separators: the
+                          spaces between phone-number groups, and an
+                          explicit <wbr> after the dot in a numeric date.
+                          Somali numeric date: 23.01.<wbr>2027 wraps as
+                          "23.01." / "2027" and nowhere else.
+   Markup:
+     <bdi class="num" dir="ltr">1 180</bdi>
+     <bdi class="num num--breakable" dir="ltr">23.01.<wbr>2027</bdi>
+     <bdi class="num num--breakable" dir="ltr">12 34 56 78</bdi>
+   Inside a quote ("Dato: 12.12.2026") the same markup applies; it changes
+   no character of the verbatim text. The closing guillemet is bound to the
+   last digit by components.css (.source-quote__text::after). */
+.num {
+  font-variant-numeric: tabular-nums;
+  unicode-bidi: isolate;
+  direction: ltr;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
+}
+.num--breakable {
+  white-space: normal; /* soft wraps only at spaces and <wbr>; overflow-wrap
+                          stays normal, so no emergency break inside digits */
+}
+
+/* Secondary text colour helper (Body only; nothing is smaller than Body). */
+.text-secondary { color: var(--text-secondary); }

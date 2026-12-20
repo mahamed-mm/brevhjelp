@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09c History explanation sheet · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">09c History explanation sheet (turning history on)</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>History explanation sheet, screens.md 2.13 "Sheets owned here". Shown before history is turned on: from Settings → Saved letters (Off), drawn here over <a href="10-settings.so.html">10 Settings</a>; also from Result → Keep this letter. Privacy review Phase 6 finding F6-3.</dd></div>
+    <div><dt>Content</dt><dd>Heading <code>hsheet.heading</code>, then all four Icon Rows (the maximum, 6.5): <code>hsheet.row1</code> this phone only, we cannot see them (<code>iphone</code>); <code>hsheet.row2</code> the explanation and the letter text with ID numbers removed, never the photo (<code>lock.shield</code>); <code>hsheet.row3</code> delete one or all at any time (<code>trash</code>); <code>hsheet.row4</code> <strong>not included in the phone's backup; a new phone starts with no saved letters</strong> (<code>icloud.slash</code>). Then Primary "Turn on history" (<code>checkmark.circle</code>, rule 5.1) and Secondary "Not now" (<code>chevron.backward</code>).</dd></div>
+    <div><dt>Truth condition</dt><dd>Rows 1 and 4 are true only if DPIA R-6, R-11 and R-12 ship: saved letters excluded from backup, Data Protection Complete, not indexed, never offered to the share sheet. If any is dropped, these two rows must be reworded before release (screens.md 2.13).</dd></div>
+    <div><dt>Not a toggle</dt><dd>History is never a switch: this sheet explains before anything is saved (6.23). Close and Not now both leave history off; nothing is saved by opening the sheet.</dd></div>
+    <div><dt>Behind</dt><dd>Settings, dimmed and hidden from VoiceOver. Focus moves to the sheet heading.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so)</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Opened from: <a href="10-settings.so.html">10 Settings</a> · Result after Turn on: <a href="10b-settings-history-on.so.html">10b Settings, history on</a> · Copy: strings.md 2.13</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <!-- Behind: Settings (history off), dimmed and hidden from VoiceOver -->
+    <div class="screen__scroll" aria-hidden="true">
+      <div class="content">
+        <h1 class="screen-title">
+          <svg class="icon" data-sf-symbol="gearshape" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10.3 3h3.4l.5 2.4 1.7.9 2.3-.9 1.7 2.9-1.8 1.7v1.9l1.8 1.6-1.7 3-2.3-.9-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.9-1.7-3 1.8-1.6V10L3.9 8.3l1.7-2.9 2.3.9 1.7-.9z"/><circle cx="12" cy="12" r="2.8"/></svg>
+          <span lang="so" data-so-review="pending">Dejinta</span>
+        </h1>
+        <div class="settings-group">
+          <div class="settings-row">
+            <span class="settings-row__main">
+              <svg class="icon settings-row__icon" data-sf-symbol="clock.arrow.circlepath" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4.8 12.8A7.5 7.5 0 1 0 7 6.7"/><path d="M4.5 3.5V8H9"/><path d="M12 8.5v4l2.8 1.8"/></svg>
+              <span class="settings-row__texts">
+                <span class="settings-row__label" lang="so" data-so-review="pending">Warqadaha la kaydiyay</span>
+                <span class="settings-row__value" lang="so" data-so-review="pending">Dansan</span>
+              </span>
+              <svg class="icon icon--mirror settings-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="sheet-dim" aria-hidden="true"></div>
+
+    <!-- System sheet with a visible Close (symbol + word) -->
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="hsheet-h">
+      <div class="sheet__grabber" aria-hidden="true"></div>
+      <div class="sheet__bar">
+        <button class="sheet__close" type="button">
+          <svg class="icon" data-sf-symbol="xmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          <span lang="so" data-so-review="pending">Xir</span>
+        </button>
+      </div>
+      <div class="sheet__scroll">
+        <div class="content">
+
+          <h2 class="screen-title" id="hsheet-h">
+            <svg class="icon" data-sf-symbol="clock.arrow.circlepath" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4.8 12.8A7.5 7.5 0 1 0 7 6.7"/><path d="M4.5 3.5V8H9"/><path d="M12 8.5v4l2.8 1.8"/></svg>
+            <span lang="so" data-so-review="pending">Ma rabtaa inaad warqadaha ku kaydiso taleefankan?</span>
+          </h2>
+
+          <ul class="icon-list">
+            <li class="icon-row">
+              <span class="icon-row__circle"><svg class="icon" data-sf-symbol="iphone" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 5h3"/></svg></span>
+              <p class="icon-row__text" lang="so" data-so-review="pending">Warqadaha la kaydiyay waxay ku hadhayaan taleefankan oo keliya. Ma arki karno.</p>
+            </li>
+            <li class="icon-row">
+              <span class="icon-row__circle"><svg class="icon" data-sf-symbol="lock.shield" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><rect x="9" y="11.5" width="6" height="4.5" rx="1"/><path d="M10.3 11.5v-1.2a1.7 1.7 0 0 1 3.4 0v1.2"/></svg></span>
+              <p class="icon-row__text" lang="so" data-so-review="pending">Waxaan kaydinnaa sharraxaadda iyo qoraalka warqadda iyadoo lambarrada aqoonsiga laga saaray. Weligeen ma kaydinno sawirka.</p>
+            </li>
+            <li class="icon-row">
+              <span class="icon-row__circle"><svg class="icon" data-sf-symbol="trash" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 14h10l1-14M10 10.5v6.5M14 10.5v6.5"/></svg></span>
+              <p class="icon-row__text" lang="so" data-so-review="pending">Waxaad tirtiri kartaa hal warqad ama dhammaan waqti kasta.</p>
+            </li>
+            <li class="icon-row">
+              <span class="icon-row__circle"><svg class="icon" data-sf-symbol="icloud.slash" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.3 10 4.3 4.3 0 0 0 7 18.5z"/><path d="M4 4l16 16"/></svg></span>
+              <p class="icon-row__text" lang="so" data-so-review="pending">Warqadaha la kaydiyay kuma jiraan kaydka nuqulka (<bdi lang="en" dir="ltr">backup</bdi>) ee taleefankaaga. Taleefan cusub wuxuu ku bilaabmayaa iyadoo aan warqad la kaydiyay jirin.</p>
+            </li>
+          </ul>
+
+          <div class="button-stack">
+            <button class="primary-button" type="button">
+              <svg class="icon" data-sf-symbol="checkmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8 5.4-5.6"/></svg>
+              <span lang="so" data-so-review="pending">Shid kaydinta</span>
+            </button>
+            <button class="secondary-button" type="button">
+              <svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg>
+              <span lang="so" data-so-review="pending">Hadda maya</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

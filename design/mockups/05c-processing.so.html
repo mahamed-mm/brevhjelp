@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05c Processing, sending · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">05c Processing — sending (before any byte is confirmed sent)</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Processing, screens.md 2.8. Arrival state, right after Send for explanation. The client has not yet reported that bytes were sent, so the screen shows the neutral line <code>processing.sending</code>, not the reassurance (privacy F6-2, DPIA R-26). If the request then fails before transmission, the <a href="05c-processing-offline.so.html">offline card</a> ("has not left your phone") is still true; nothing on this screen contradicts it.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so)</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Notes</dt><dd>The neutral line has no symbol: <code>paperplane</code> means "is sent" (design-system 5.2), so it appears only with the reassurance in <a href="05c-processing-sent.so.html">05c after send</a>. The line is announced on arrival; it is replaced in place (same element, same position) by the reassurance, so Stop never moves. Order (a11y major 2): bar → status line → Stop and go back → the wait line beneath Stop when it arrives after about four seconds (not yet shown here; see 05c after send). Zero filled buttons; Stop is the only control (56 pt, <code>stop.circle</code>, VoiceOver escape gesture, announces <code>processing.a11y.stopped</code>). Swipe-back blocked; no navigation bar. The bar is labelled <code>processing.a11y.progress</code>. AX5: <a href="ax-07-processing-stop.so.html">AX-07</a>.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Previous: <a href="05b-redaction-preview.so.html">05b Redaction Preview</a> · Next: <a href="05c-processing-sent.so.html">05c after send</a> · Errors: <a href="05c-processing-offline.so.html">offline</a> · <a href="05c-processing-error.so.html">service</a> · Copy: strings.md</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. Bar + neutral sending line (no claim about what left the phone yet) -->
+        <div class="progress-reassurance">
+          <div class="progress-reassurance__bar" role="progressbar" aria-label="Warqadda ayaa la sharxayaa" lang="so" data-so-review="pending"><span class="progress-reassurance__segment"></span></div>
+          <p class="progress-reassurance__line" role="status" lang="so" data-so-review="pending">Qoraalka ayaa la dirayaa…</p>
+        </div>
+
+        <!-- 2. Stop: Secondary Button, 56 pt, the only control. No primary on this screen. -->
+        <button class="secondary-button" type="button">
+          <svg class="icon" data-sf-symbol="stop.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>
+          <span lang="so" data-so-review="pending">Jooji oo dib u noqo</span>
+        </button>
+
+        <!-- 3. processing.wait goes HERE, beneath Stop, after ~4 s (text-secondary, polite). Not yet visible in this state. -->
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

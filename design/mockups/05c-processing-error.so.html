@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05c Processing, service error · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">05c Processing — service error</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Processing, screens.md 2.8. Timeout or server error: transmission may have started, so the service card is used, never the offline one. Error Card replaces the progress block in place (below AX1: floating card, no scrim).</dd></div>
+    <div><dt>Language</dt><dd>Somali (so)</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Notes</dt><dd>Heading <code>processing.error.server_title</code> (Title 2, focus lands on it), Body <code>processing.error.server_body</code>, then the retry note <code>processing.error.retry_note</code> in text-secondary, read before the buttons (phase 6 fix pass: the old two-sentence <code>processing.error.server</code> heading is retired). The card says nothing was saved; it never says the text "was not sent" (that is only true offline). <code>exclamationmark.triangle</code> in text-primary, no red. Try again is the one filled element and carries <code>paperplane</code>, because it re-sends the identical in-memory payload (a11y review phase 6, major 5: the symbol follows what the button does); Back to the letter goes to Redaction Preview. Stop is not shown in the error state. At AX1+ this card becomes a full-height sheet (6.19), not mocked here.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Compare: <a href="05c-processing.so.html">05c sending</a> · <a href="05c-processing-offline.so.html">05c offline</a> · Copy: strings.md</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- Error Card, server/timeout, in place of the progress block (floating card below AX1) -->
+        <section class="error-card" role="alert" aria-labelledby="err-h">
+          <h2 class="error-card__header" id="err-h">
+            <svg class="icon" data-sf-symbol="exclamationmark.triangle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3.8l9.2 16H2.8z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r="1.1" fill="currentColor" stroke="none"/></svg>
+            <span lang="so" data-so-review="pending">Adeegga lama gaari karin.</span>
+          </h2>
+          <p class="error-card__sentence" lang="so" data-so-review="pending">Waxba lama kaydin.</p>
+          <p class="error-card__note" lang="so" data-so-review="pending">"Isku day mar kale" wuxuu mar kale dirayaa isla qoraalkii.</p>
+          <div class="button-stack">
+            <button class="primary-button" type="button">
+              <svg class="icon icon--mirror" data-sf-symbol="paperplane" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 11.2L20.5 4l-6.8 16.5-2.6-6.6z"/><path d="M11.1 13.9L20.5 4"/></svg>
+              <span lang="so" data-so-review="pending">Isku day mar kale</span>
+            </button>
+            <button class="secondary-button" type="button">
+              <svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg>
+              <span lang="so" data-so-review="pending">Ku noqo warqadda</span>
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04b Multi-page prompt (sheet) · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">04b Multi-page prompt (sheet)</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Multi-page prompt, screens.md 2.5 block 2. State: 2 pages captured, so the second secondary is Start over and each thumbnail opens Page actions. Sheet over the dimmed Scanner.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so) UI</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Notes</dt><dd><strong>Detent:</strong> screens.md 1.2 asks for the medium detent, but the specified content (question, count, strip, instruction, three stacked 56 pt buttons) is about 700 pt tall at default size, so the sheet opens at the large detent; the medium detent would scroll inside the sheet. <strong>Close:</strong> navigation rule 5 requires a visible Close on every sheet; no screen-specific key exists, so <code>sheet.close</code> is used and is drawn as the swipe-down equivalent (back to the Scanner, pages kept). product-planner to confirm. Count line uses <code>multipage.count</code> (F-8: the Somali draft has one form for 1 and many). "Bogga 1" fits inside 72 pt at this size, so the strip is horizontal (6.21). VoiceOver per thumbnail: <code>page.a11y.thumb</code> ("Bogga 1 ee 2, taabo si aad u aragto doorashooyinka"). Done carries <code>checkmark.circle</code>; Add page <code>doc.badge.plus</code>; Start over <code>arrow.counterclockwise</code>. The prompt says nothing about sending because nothing is sent here.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Previous: <a href="04-scanner.so.html">04 Scanner</a> · Next: <a href="05-text-review.so.html">05 Text Review</a> · Breakpoint study: <a href="ax-05-thumbnail-strip.so.html">AX-05</a> · Copy: strings.md 2.5</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar status-bar--on-camera" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <!-- System UI behind: the Scanner, dimmed and hidden from VoiceOver -->
+    <div class="camera-view" aria-hidden="true">
+      <div class="camera-view__system-bar">
+        <span class="camera-view__system-button" lang="nb" dir="ltr">Avbryt</span>
+      </div>
+      <div class="camera-view__page"></div>
+      <div class="camera-view__shutter"></div>
+    </div>
+    <div class="sheet-dim" aria-hidden="true"></div>
+
+    <!-- The Multi-page prompt sheet -->
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="mp-q">
+      <div class="sheet__grabber" aria-hidden="true"></div>
+      <div class="sheet__bar">
+        <button class="sheet__close" type="button">
+          <svg class="icon" data-sf-symbol="xmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          <span lang="so" data-so-review="pending">Xir</span>
+        </button>
+      </div>
+      <div class="sheet__scroll">
+        <div class="content">
+
+          <!-- 1. Sheet header: the question in words -->
+          <h1 class="screen-title" id="mp-q" lang="so" data-so-review="pending">Warqaddu bogag kale ma leedahay?</h1>
+
+          <!-- 2. Count line -->
+          <p class="icon-line">
+            <svg class="icon icon--mirror" data-sf-symbol="doc.on.doc" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="8.5" y="7" width="11" height="14" rx="2"/><path d="M5 16.5V5a2 2 0 0 1 2-2h8.5"/></svg>
+            <span lang="so" data-so-review="pending"><bdi class="num" dir="ltr">2</bdi> bog ilaa hadda.</span>
+          </p>
+
+          <!-- 3. Thumbnail Strip: horizontal (labels fit in 72 pt at this size), capture order from the leading edge -->
+          <div class="thumbnail-strip">
+            <button class="thumbnail-strip__cell" type="button" lang="so" data-so-review="pending" aria-label="Bogga 1 ee 2, taabo si aad u aragto doorashooyinka">
+              <span class="thumbnail-strip__image" aria-hidden="true"></span>
+              <span class="thumbnail-strip__label" lang="so" data-so-review="pending">Bogga <bdi class="num" dir="ltr">1</bdi></span>
+            </button>
+            <button class="thumbnail-strip__cell" type="button" lang="so" data-so-review="pending" aria-label="Bogga 2 ee 2, taabo si aad u aragto doorashooyinka">
+              <span class="thumbnail-strip__image" aria-hidden="true"></span>
+              <span class="thumbnail-strip__label" lang="so" data-so-review="pending">Bogga <bdi class="num" dir="ltr">2</bdi></span>
+            </button>
+          </div>
+
+          <!-- 4. Instruction line (replaces drag-to-reorder) -->
+          <p class="t-body" lang="so" data-so-review="pending">Bogagga u sawir si isku xigta, bogga hore marka hore.</p>
+
+          <!-- 5. Soft-cap line: not shown (2 pages is under the limit) -->
+
+          <!-- 6-8. One primary (Done), then Add page, then Start over (2+ pages) -->
+          <div class="button-stack">
+            <button class="primary-button" type="button">
+              <svg class="icon" data-sf-symbol="checkmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8 5.4-5.6"/></svg>
+              <span lang="so" data-so-review="pending">Dhammaatay</span>
+            </button>
+            <button class="secondary-button" type="button">
+              <svg class="icon icon--mirror" data-sf-symbol="doc.badge.plus" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 21H5V3h7.5L17 7.5V11"/><path d="M12.5 3v4.5H17"/><circle cx="17.5" cy="17.5" r="4"/><path d="M17.5 15.5v4M15.5 17.5h4"/></svg>
+              <span lang="so" data-so-review="pending">Ku dar bog</span>
+            </button>
+            <button class="secondary-button" type="button">
+              <svg class="icon" data-sf-symbol="arrow.counterclockwise" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5.2 13A7 7 0 1 0 7.5 6.5"/><path d="M4.5 3.5V8H9"/></svg>
+              <span lang="so" data-so-review="pending">Bilow mar kale</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

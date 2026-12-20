@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 Camera Primer · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">03 Camera Primer (start screen)</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Camera Primer, screens.md 2.3. State: camera permission not yet asked (dialog hint and Not now visible) <em>and</em> history already turned on in Settings, so the Saved letters link shows. This is a legitimate combination (a user may switch history on before the first scan) and is the fullest top bar; on a plain first launch the Saved letters link is absent.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so) UI. The chip holds the phone's own word, assumed Norwegian: <code>Tillat</code> (<code>system.ios_allow_word</code>, system string, never translated by us; VERIFY exact iOS wording).</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Notes</dt><dd>App name is live text, no mark (D-2, D-3). The links wrap onto their own line, trailing, because "Warqadaha la kaydiyay" does not fit beside the name. VoiceOver order differs from visual order: app name, heading, hint, Scan a letter, Not now, then Settings and Saved letters (iOS sort priority). The chip is read as <code>primer.a11y.dialog_word</code> ("Erayga badhanka ku qoran wuxuu noqon doonaa: Tillat") with the <code>nb</code> language on the word. The viewfinder drawing is decorative, hidden from VoiceOver, and hides at AX3+.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Previous: <a href="02-privacy-promise.so.html">02 Privacy Promise</a> · If denied: <a href="03b-camera-denied.so.html">03b Camera Denied</a> · Next: <a href="04-scanner.so.html">04 Scanner</a> · Copy: strings.md 2.3</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. Top bar: app name leading (plain text, no mark); Quiet Links trailing.
+             VoiceOver reads the links after the buttons (sort priority); visual position is the top. -->
+        <div class="primer-top-bar">
+          <p class="primer-top-bar__name">Brevhjelp</p>
+          <nav class="primer-top-bar__links">
+            <button class="quiet-link" type="button">
+              <svg class="icon" data-sf-symbol="gearshape" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10.3 3h3.4l.5 2.4 1.7.9 2.3-.9 1.7 2.9-1.8 1.7v1.9l1.8 1.6-1.7 3-2.3-.9-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.9-1.7-3 1.8-1.6V10L3.9 8.3l1.7-2.9 2.3.9 1.7-.9z"/><circle cx="12" cy="12" r="2.8"/></svg>
+              <span lang="so" data-so-review="pending">Dejinta</span>
+            </button>
+            <button class="quiet-link" type="button">
+              <svg class="icon" data-sf-symbol="clock.arrow.circlepath" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4.8 12.8A7.5 7.5 0 1 0 7 6.7"/><path d="M4.5 3.5V8H9"/><path d="M12 8.5v4l2.8 1.8"/></svg>
+              <span lang="so" data-so-review="pending">Warqadaha la kaydiyay</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- 2. Illustration slot: abstract, dimmed viewfinder; decorative -->
+        <div class="viewfinder-illustration" aria-hidden="true"></div>
+
+        <!-- 3. Large Sentence Heading: why the camera, and that the photo stays on the phone -->
+        <div class="large-sentence-heading">
+          <h1 class="large-sentence-heading__text" lang="so" data-so-review="pending">Si uu warqad u akhriyo, Brevhjelp wuxuu u baahan yahay kamarada. Sawirku taleefankaaga ayuu ku hadhayaa.</h1>
+        </div>
+
+        <!-- 4. Dialog hint (first use only): the system's own word in a button-shaped chip, phone language -->
+        <p class="t-body" lang="so" data-so-review="pending">Taleefankaagu wuu ku weydiin doonaa. Taabo <span class="dialog-word-chip" lang="nb" dir="ltr">Tillat</span>.</p>
+
+        <!-- 5-6. One primary (Scan a letter, doc.viewfinder), then Not now -->
+        <div class="button-stack">
+          <button class="primary-button" type="button">
+            <svg class="icon icon--mirror" data-sf-symbol="doc.viewfinder" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"/><path d="M9 9h6M9 12h6M9 15h4"/></svg>
+            <span lang="so" data-so-review="pending">Sawir warqad</span>
+          </button>
+          <button class="secondary-button" type="button">
+            <svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg>
+            <span lang="so" data-so-review="pending">Hadda maya</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

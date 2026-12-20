@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AX-07 Processing, Stop and go back · Somali · default + AX5 · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">AX-07 Processing — "Stop and go back" at default and AX5 (frame 1 of 2)</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Processing, screens.md 2.8; design-system section 12 item 7 (6.18, 6.2). After send, slow: the reassurance line (bytes have left) and the wait line are both visible, the tallest content this screen has. Same content as <a href="05c-processing-sent.so.html">05c after send</a>.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so)</dd></div>
+    <div><dt>Type size</dt><dd>Frame 1: Default (Large). Frame 2 (below): AX5.</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Order (phase 6 fix pass)</dt><dd>Bar → reassurance line → Stop and go back → <code>processing.wait</code> beneath the button in text-secondary (a11y review phase 6, major 2: with the wait line above it, Stop's top was at 844 pt on a 797 pt screen at AX5, and the late-arriving line pushed the only control down under the user's finger). Nothing that appears later sits above Stop. The wait line is still announced politely. Target: Stop's top under 600 pt at AX5 (estimate 400 to 470 pt); lead to re-measure.</dd></div>
+    <div><dt>How the two sizes share a file</dt><dd>The page is <code>data-type-size="default"</code>; frame 2 sets <code>data-type-size="ax5"</code> on its own <code>.device</code>, using the frame-scoped AX5 block at the end of <code>components.css</code> ("added by p6-review-send").</dd></div>
+    <div><dt>What to check</dt><dd>(1) "Stop and go back" is at least 56 pt tall at both sizes, is the only control, and is fully on the first screen at AX5. (2) At AX5 its symbol moves above the label. (3) No filled button on this screen. (4) The bar keeps its 6 pt height at AX5. (5) The progress segment colour (plum, a11y minor) is a CSS question for the foundation pass, not changed here.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · <a href="#frame-ax5">Jump to frame 2 (AX5)</a> · Copy: strings.md</p>
+</header>
+
+<!-- Frame 1: default (Large) -->
+<main class="device" aria-label="Phone screen mockup, default text size">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. Bar + reassurance (after bytes were sent) -->
+        <div class="progress-reassurance">
+          <div class="progress-reassurance__bar" role="progressbar" aria-label="Warqadda ayaa la sharxayaa" lang="so" data-so-review="pending"><span class="progress-reassurance__segment"></span></div>
+          <p class="progress-reassurance__line icon-line" role="status">
+            <svg class="icon icon--mirror" data-sf-symbol="paperplane" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 11.2L20.5 4l-6.8 16.5-2.6-6.6z"/><path d="M11.1 13.9L20.5 4"/></svg>
+            <span lang="so" data-so-review="pending">Waa la diray, lambarkaaga aqoonsi la'aantiis.</span>
+          </p>
+        </div>
+
+        <!-- 2. Stop: the only control, above anything that arrives late -->
+        <button class="secondary-button" type="button">
+          <svg class="icon" data-sf-symbol="stop.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>
+          <span lang="so" data-so-review="pending">Jooji oo dib u noqo</span>
+        </button>
+
+        <!-- 3. Wait line beneath Stop (after ~4 s), text-secondary, polite announcement -->
+        <p class="progress-reassurance__wait" aria-live="polite" lang="so" data-so-review="pending">Tani badanaa waxay qaadataa wax ka yar hal daqiiqo.</p>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+<header class="mock-meta" id="frame-ax5" lang="en" dir="ltr">
+  <p class="mock-meta__title">AX-07 frame 2 of 2: AX5</p>
+  <dl class="mock-meta__list">
+    <div><dt>Type size</dt><dd>AX5 (Body and Headline 53 pt), set on this frame only</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+</header>
+
+<!-- Frame 2: AX5, scoped to this .device -->
+<main class="device" data-type-size="ax5" aria-label="Phone screen mockup, AX5 text size">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <div class="progress-reassurance">
+          <div class="progress-reassurance__bar" role="progressbar" aria-label="Warqadda ayaa la sharxayaa" lang="so" data-so-review="pending"><span class="progress-reassurance__segment"></span></div>
+          <p class="progress-reassurance__line icon-line" role="status">
+            <svg class="icon icon--mirror" data-sf-symbol="paperplane" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 11.2L20.5 4l-6.8 16.5-2.6-6.6z"/><path d="M11.1 13.9L20.5 4"/></svg>
+            <span lang="so" data-so-review="pending">Waa la diray, lambarkaaga aqoonsi la'aantiis.</span>
+          </p>
+        </div>
+
+        <button class="secondary-button" type="button">
+          <svg class="icon" data-sf-symbol="stop.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>
+          <span lang="so" data-so-review="pending">Jooji oo dib u noqo</span>
+        </button>
+
+        <p class="progress-reassurance__wait" aria-live="polite" lang="so" data-so-review="pending">Tani badanaa waxay qaadataa wax ka yar hal daqiiqo.</p>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

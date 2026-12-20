@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03b Camera Denied · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">03b Camera Denied</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Camera Denied, screens.md 2.4. Standard state (the Settings deep link is available). Pushed from Camera Primer.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so) UI. Step 2 names the iOS Settings row, which the user will see in the phone's language (<code>denied.step2</code> note).</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Notes</dt><dd>Numbered Icon Rows (6.5): step number, circle, label. Symbols per 5.2: step 1 <code>chevron.forward</code> (the "go to" glyph; mirrors), step 2 <code>camera</code>, step 3 <code>switch.2</code> (verify; the toggle-shaped glyph the user will look for). The three steps are one ordered list; VoiceOver prefixes each with <code>denied.a11y.step</code> ("Tallaabada 1 ee 3"). Open Settings carries <code>gearshape</code> (5.1). No blame. The "link failed" variant (manual heading, Not now only) is not drawn here.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Back to: <a href="03-camera-primer.so.html">03 Camera Primer</a> · Copy: strings.md 2.4</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <!-- Navigation bar: Back to Camera Primer -->
+    <nav class="nav-bar">
+      <a class="quiet-link" href="#">
+        <svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg>
+        <span lang="so" data-so-review="pending">Dib u noqo</span>
+      </a>
+    </nav>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. Large Sentence Heading: camera cannot open yet, can be allowed in Settings -->
+        <div class="large-sentence-heading">
+          <h1 class="large-sentence-heading__text" lang="so" data-so-review="pending">Brevhjelp weli ma furi karo kamarada. Waxaad ku oggolaan kartaa Dejinta.</h1>
+        </div>
+
+        <!-- 2. Icon Row x3, numbered: one ordered list -->
+        <ol class="icon-list">
+          <li class="icon-row">
+            <span class="icon-row__marker">
+              <span class="icon-row__step" aria-hidden="true">1</span>
+              <span class="icon-row__circle">
+                <svg class="icon icon--mirror" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+              </span>
+            </span>
+            <p class="icon-row__text" lang="so" data-so-review="pending">Fur Dejinta</p>
+          </li>
+          <li class="icon-row">
+            <span class="icon-row__marker">
+              <span class="icon-row__step" aria-hidden="true">2</span>
+              <span class="icon-row__circle">
+                <svg class="icon" data-sf-symbol="camera" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 7.5h3L8.5 5h7L17 7.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              </span>
+            </span>
+            <p class="icon-row__text" lang="so" data-so-review="pending">Taabo Kamarada</p>
+          </li>
+          <li class="icon-row">
+            <span class="icon-row__marker">
+              <span class="icon-row__step" aria-hidden="true">3</span>
+              <span class="icon-row__circle">
+                <svg class="icon" data-sf-symbol="switch.2" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="3.5"/><circle cx="17.5" cy="7.5" r="2" fill="currentColor" stroke="none"/><rect x="3" y="13" width="18" height="7" rx="3.5"/><circle cx="6.5" cy="16.5" r="2"/></svg>
+              </span>
+            </span>
+            <p class="icon-row__text" lang="so" data-so-review="pending">Shid</p>
+          </li>
+        </ol>
+
+        <!-- 3-4. One primary (Open Settings, gearshape), then Not now -->
+        <div class="button-stack">
+          <button class="primary-button" type="button">
+            <svg class="icon" data-sf-symbol="gearshape" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10.3 3h3.4l.5 2.4 1.7.9 2.3-.9 1.7 2.9-1.8 1.7v1.9l1.8 1.6-1.7 3-2.3-.9-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.9-1.7-3 1.8-1.6V10L3.9 8.3l1.7-2.9 2.3.9 1.7-.9z"/><circle cx="12" cy="12" r="2.8"/></svg>
+            <span lang="so" data-so-review="pending">Fur Dejinta</span>
+          </button>
+          <button class="secondary-button" type="button">
+            <svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg>
+            <span lang="so" data-so-review="pending">Hadda maya</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

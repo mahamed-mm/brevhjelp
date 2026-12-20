@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05c Processing, offline · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">05c Processing — offline (nothing left the phone)</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Processing, screens.md 2.8. No connection: used <strong>only</strong> when the request never started (no connectivity, connection refused, no bytes sent), because only then is "Your letter has not left your phone" true (privacy F6-2, DPIA R-26). Reached from the <a href="05c-processing.so.html">sending</a> state, never from <a href="05c-processing-sent.so.html">after send</a>; once bytes may have left, the <a href="05c-processing-error.so.html">service card</a> is used instead. Error Card in place of the progress block (below AX1).</dd></div>
+    <div><dt>Language</dt><dd>Somali (so)</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Copy cut (needs a key)</dt><dd><code>processing.error.offline</code> has not been split like the server string. To keep one idea per Title 2 heading (a11y review phase 6, minor on the error heading: "same for <code>processing.error.offline</code>, heading + two Body sentences, no wording change, only the cut"), this mock shows the row's <strong>first sentence</strong> as the heading and its <strong>second and third sentences</strong> as the Body, verbatim from the existing row. Request to p6-foundation / product-planner: add <code>processing.error.offline_title</code> ("No internet connection.") and <code>processing.error.offline_body</code> ("Your letter has not left your phone. Try again when you are connected.") and retire the combined row, as was done for the server card.</dd></div>
+    <div><dt>Notes</dt><dd><code>wifi.slash</code> (offline card only) in text-primary, no red. The retry note stays on this card too (screens.md 2.8: never dropped from either card). Try again is the one filled element and carries <code>paperplane</code> (it sends; a11y major 5). Back to the letter goes to Redaction Preview. No automatic retry.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Compare: <a href="05c-processing.so.html">05c sending</a> · <a href="05c-processing-error.so.html">05c service error</a> · Copy: strings.md</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- Error Card, offline, in place of the progress block. Heading = sentence 1 of processing.error.offline; body = sentences 2–3 (cut only, see header strip). -->
+        <section class="error-card" role="alert" aria-labelledby="err-h">
+          <h2 class="error-card__header" id="err-h">
+            <svg class="icon" data-sf-symbol="wifi.slash" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.7 15.8a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="1.1" fill="currentColor" stroke="none"/><path d="M4 3.5l16 17"/></svg>
+            <span lang="so" data-so-review="pending">Internet ma jiro.</span>
+          </h2>
+          <p class="error-card__sentence" lang="so" data-so-review="pending">Warqaddaadu kama bixin taleefankaaga. Isku day mar kale marka aad internet hesho.</p>
+          <p class="error-card__note" lang="so" data-so-review="pending">"Isku day mar kale" wuxuu mar kale dirayaa isla qoraalkii.</p>
+          <div class="button-stack">
+            <button class="primary-button" type="button">
+              <svg class="icon icon--mirror" data-sf-symbol="paperplane" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 11.2L20.5 4l-6.8 16.5-2.6-6.6z"/><path d="M11.1 13.9L20.5 4"/></svg>
+              <span lang="so" data-so-review="pending">Isku day mar kale</span>
+            </button>
+            <button class="secondary-button" type="button">
+              <svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg>
+              <span lang="so" data-so-review="pending">Ku noqo warqadda</span>
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

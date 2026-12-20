@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05c Processing, after send · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">05c Processing — after send (waiting for the explanation)</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Processing, screens.md 2.8. After the client reports that bytes were sent (privacy F6-2, DPIA R-26), slow: about four seconds in, so the wait line is visible. The letter had one ID number, so the reassurance is <code>processing.reassure.some</code>.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so)</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Notes</dt><dd>The reassurance "Sent without your ID number." replaces the neutral sending line only once transmission has begun; before that the screen shows <a href="05c-processing.so.html">05c sending</a>, so it can never be followed by the offline card's "has not left your phone". Order (a11y major 2): bar → reassurance (with <code>paperplane</code>, the "Is sent" symbol) → Stop and go back → wait line beneath Stop in text-secondary, polite announcement. Zero filled buttons; Stop is the only control (56 pt, <code>stop.circle</code>, VoiceOver escape gesture, announces <code>processing.a11y.stopped</code>). AX5: <a href="ax-07-processing-stop.so.html">AX-07</a>.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Previous: <a href="05c-processing.so.html">05c sending</a> · Next: <a href="06-result.so.html">06 Result</a> · Copy: strings.md</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. Bar + reassurance: shown only after bytes were sent (F6-2) -->
+        <div class="progress-reassurance">
+          <div class="progress-reassurance__bar" role="progressbar" aria-label="Warqadda ayaa la sharxayaa" lang="so" data-so-review="pending"><span class="progress-reassurance__segment"></span></div>
+          <p class="progress-reassurance__line icon-line" role="status">
+            <svg class="icon icon--mirror" data-sf-symbol="paperplane" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 11.2L20.5 4l-6.8 16.5-2.6-6.6z"/><path d="M11.1 13.9L20.5 4"/></svg>
+            <span lang="so" data-so-review="pending">Waa la diray, lambarkaaga aqoonsi la'aantiis.</span>
+          </p>
+        </div>
+
+        <!-- 2. Stop: Secondary Button, 56 pt, the only control -->
+        <button class="secondary-button" type="button">
+          <svg class="icon" data-sf-symbol="stop.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg>
+          <span lang="so" data-so-review="pending">Jooji oo dib u noqo</span>
+        </button>
+
+        <!-- 3. Wait line beneath Stop (after ~4 s), text-secondary, polite -->
+        <p class="progress-reassurance__wait" aria-live="polite" lang="so" data-so-review="pending">Tani badanaa waxay qaadataa wax ka yar hal daqiiqo.</p>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

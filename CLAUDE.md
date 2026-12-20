@@ -1,0 +1,84 @@
+# Brevhjelp — project rules for Claude Code
+
+## Status: PLANNING. No implementation before Gate 6.
+Current phase: 6 (UI mockups) — awaiting Gate 6 (final design approval). See "Phases and gates" below and docs/decisions.md.
+
+## What we are building
+Brevhjelp is a Somali-first iOS app that explains official Norwegian letters
+(NAV, Skatteetaten, kommune, UDI, Helfo, banks/debt collection). The user
+photographs a letter and gets: who sent it, what it means, any deadline with
+the exact source sentence, what to do next, contact details, and an official
+link. Languages in MVP: Somali (default), simple Norwegian bokmål, English.
+Arabic and Tigrinya later: keep layouts RTL-ready.
+
+Primary users: Somali-speaking adults in Norway with limited Norwegian and
+often low digital confidence.
+
+**Core principle: the app EXPLAINS, it never ADVISES.** No "you should appeal",
+no predicted outcomes, no legal or medical advice.
+
+## Non-negotiable guardrails (apply in every phase and every artifact)
+1. Privacy first. OCR on device (VisionKit + Vision). Norwegian fødselsnummer
+   (11 digits, mod-11 checksum) and D-numbers are removed on device before
+   anything leaves it. No storage by default; history is opt-in and device-only.
+   No analytics on letter content.
+2. AI provider: EU-region processing, signed DPA, no training on user data, no
+   logging of letter text on our backend. Backend is a thin proxy that keeps
+   API keys off the device.
+3. Every deadline shown includes `deadline_source_quote`, the exact sentence
+   from the letter, displayed beside the explanation.
+4. Always show the original recognised text alongside the explanation.
+5. Low confidence → safe fallback: "We're not sure — contact [sender]" with an
+   official link and phone number taken from the letter.
+6. Links only from an allowlist of official domains. Never generate other URLs.
+7. Clear AI disclosure on the result screen, in the user's language.
+8. Reusable core: capture → on-device OCR → redaction → AI → structured JSON →
+   render is a separate module. A second app, Egenkontroll (photo + voice →
+   checklist → PDF for plumbers), will reuse it.
+
+## Working rules
+- No Swift, backend or production code until the founder replies
+  "APPROVED — START BUILD" after Gate 6. Even then: implementation plan first.
+- The existing Xcode template (brevhjelp/, brevhjelp.xcodeproj, *Tests/) is a
+  FROZEN placeholder. Do not edit, build or extend it before Gate 6.
+- Every phase ends with a summary, open questions, and a STOP. Continue only on
+  "APPROVED" (or requested changes).
+- Ask the founder instead of guessing on legal, privacy or Somali-language matters.
+- The founder (a fluent Somali speaker) gives final approval of all Somali copy.
+  `somali-language-reviewer` flags; it never approves.
+- All artifacts are markdown under docs/, research/, design/, evals/,
+  .claude/agents/. Record every decision in docs/decisions.md and update this
+  file when decisions change.
+- Small, reviewable outputs. No lorem ipsum: use realistic but fake Norwegian
+  letter examples. Never real personal data, real ID numbers or real names.
+- Mobbin research: describe patterns, never copy branding, layout or assets.
+  Look at images, not metadata alone. Cite `mobbin_url` for every pattern.
+- Design tone: calm, trustworthy, official-but-friendly. Never imitate NAV,
+  Skatteetaten or any government visual identity.
+
+## Output contract
+Schema 1.0 is defined in docs/ai-pipeline.md section 4 and is the single
+source of truth. Headline shape: sender + sender_key + source quote;
+letter_type + source quote; letter_date + source quote; summary_so /
+summary_nb_easy / summary_en; deadline (YYYY-MM-DD | null) + deadline_source_quote
++ deadline_basis; what_to_do[] of trilingual items each with its own source
+quote; contact {phone, email, source_quote}; official_link {domain (allowlist
+key), url (filled by proxy)}; confidence + confidence_reasons[]; uncertain_fields[];
+needs_human_help; original_language_detected; schema_version.
+Request payload is exactly {schema_version, text, page_count}; no device
+identifier, no UI language; Accept-Language and User-Agent headers pinned.
+
+## Phases and gates
+| Phase | Output | Gate |
+|---|---|---|
+| 0 Plan | brief restated, assumptions, risks, questions, repo layout, CLAUDE.md, decisions.md | 0 |
+| 1 Agent team | .claude/agents/*.md (8 agents) | 1 |
+| 2 Research | research/mobbin-<topic>.md ×10, research/summary.md | 2 |
+| 3 Product & flows | docs/prd.md, docs/user-flows.md, design/screens.md, docs/dpia-draft.md | 3 |
+| 4 AI pipeline | docs/ai-pipeline.md, evals/README.md, provider comparison | 4 |
+| 5 Design system | design/design-system.md | 5 |
+| 6 UI screens | design/mockups/ (10 screens, Somali + one NB + one EN) | 6 FINAL |
+
+Agents: product-planner, ux-researcher, ui-designer, privacy-reviewer (can
+block a phase), ios-architect, ai-pipeline-designer, accessibility-reviewer,
+somali-language-reviewer.

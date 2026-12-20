@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="ax5">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AX-03 Original Text Panel, two Redaction Chips · Somali · AX5 · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">AX-03 Original Text Panel at AX5 — two Redaction Chips in one sentence</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Original Text Panel, expanded (design-system 6.14) with Redaction Chips (6.13); section 12 item 3. Shown as on Redaction Preview (block 4) and Result (block 11).</dd></div>
+    <div><dt>Language</dt><dd>Somali (so) heading and chip labels; letter text Norwegian (nb)</dd></div>
+    <div><dt>Type size</dt><dd>AX5 (Body and Headline 53 pt; panel heading Title 3 44 pt)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Mock scope</dt><dd>The panel is shown <strong>on its own</strong>, and its letter text is an <strong>excerpt starting at the letter title</strong>, so the two-chip sentence is reachable without scrolling through the rest of the screen. In the product the panel holds the whole letter, unedited (see <a href="ax-08-redaction-preview-jump.so.html">AX-08</a> for the full screen at AX5). The two-chip sentence is a fictional variant of the running example (strings.md, "AX-03 variant"); its letter has no "Fødselsnummer:" header line, so there are exactly two chips.</dd></div>
+    <div><dt>Chip label</dt><dd><code>redact.chip</code> SO draft "Lambarka aqoonsiga waa la saaray" — the only Somali draft, so it is the longest by default; no Somali chip label is approved yet.</dd></div>
+    <div><dt>What to check</dt><dd>(1) Each chip never exceeds the panel width. (2) The label wraps inside the chip. (3) Each chip moves to its own line as one unit; it is never split across paragraph lines, never truncated, never clipped. (4) The two chips stay distinguishable from each other and from the Norwegian around them without colour (box, border, lock, words). (5) Note any Somali word in the chip that breaks by character at this width: at AX5 the lock symbol beside the label leaves roughly 230 px for words such as "aqoonsiga".</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Copy: strings.md</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- Original Text Panel, expanded. Excerpt from the title on (see header strip). One <p> per paragraph = one VoiceOver element; each chip is a so range inside the nb paragraph, never its own stop. -->
+        <section class="original-text-panel original-text-panel--expanded" aria-labelledby="orig-h">
+          <h2 class="original-text-panel__heading" id="orig-h">
+            <svg class="icon icon--mirror" data-sf-symbol="doc.text" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 11h6M9 14.5h6M9 18h4"/></svg>
+            <span lang="so" data-so-review="pending">Qoraalka warqadda, sidii aan u akhrinnay</span>
+          </h2>
+          <div class="original-text-panel__text" lang="nb" dir="ltr">
+            <p>Vedtak om dagpenger</p>
+            <p>Vedtaket gjelder deg, fødselsnummer <span class="redaction-chip" lang="so" dir="ltr" data-so-review="pending"><svg class="icon" data-sf-symbol="lock.fill" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>Lambarka aqoonsiga waa la saaray</span></span>, og barnet ditt, fødselsnummer <span class="redaction-chip" lang="so" dir="ltr" data-so-review="pending"><svg class="icon" data-sf-symbol="lock.fill" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>Lambarka aqoonsiga waa la saaray</span></span>.</p>
+            <p>Vi har innvilget søknaden din om dagpenger. Du får dagpenger fra 01.12.2026. Dagpengene utgjør 1 180 kroner per dag før skatt.</p>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

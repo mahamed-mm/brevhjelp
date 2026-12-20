@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="xxlarge">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AX-05 Thumbnail Strip at the breakpoint · Somali · xxLarge · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">AX-05 Thumbnail Strip, three pages, at the size where "Bogga 3" first exceeds 72 pt</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Multi-page prompt, screens.md 2.5, 3 pages captured. Design-system section 12 item 5 (6.21 measured breakpoint). Two frames of the same state: <strong>frame 1 horizontal</strong> (what the rule rejects at this size, for comparison) and <strong>frame 2 vertical</strong> (what the rule picks).</dd></div>
+    <div><dt>Language</dt><dd>Somali (so) UI</dd></div>
+    <div><dt>Type size</dt><dd><strong>xxLarge</strong> (Headline 21 pt). Not one of the four sizes in type.css; added in components.css, p6-onboarding block, from Apple's table as recalled: VERIFY.</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>How the size was found</dt><dd><strong>Estimate, not a measurement.</strong> The longest label is "Bogga 3" (all single-digit labels are about equal; the soft cap of about six pages keeps "Bogga 10" out of normal use). In SF Pro Semibold with default tracking it is about 3.57 em: about 61 pt at Large (17), about 68 pt at xLarge (19), about <strong>75 pt at xxLarge (21)</strong>. So xxLarge is the first size at which the label is wider than the 72 pt thumbnail, and the rule switches to the vertical list here, below AX1. A browser without SF Pro will draw different widths; ios-architect to measure on device and correct the size if needed.</dd></div>
+    <div><dt>Rule (a11y review phase 6, minor)</dt><dd>The strip switches to the vertical list when <em>either</em> the longest label is wider than its 72 pt thumbnail <em>or</em> the cells do not fit the content width at the current size. <strong>The strip never scrolls sideways.</strong> So a fourth or fifth page at default size also gives the vertical list.</dd></div>
+    <div><dt>Overflow</dt><dd><strong>Neither frame overflows horizontally.</strong> Frame 1: three cells of about 75 pt plus two 8 pt gaps is about 241 pt, inside the 350 pt content width. Frame 2 is vertical and cannot overflow sideways.</dd></div>
+    <div><dt>Frame 1</dt><dd>Horizontal: each cell widens to its label (cell width = max(72, label)), so the thumbnail sits centred in a slightly wider cell and the label overhangs its picture. The three cells fit the width, but the first condition of the rule (label wider than thumbnail) already applies, so this form is rejected at this size. Shown only to compare.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Default size: <a href="04b-multipage-sheet.so.html">04b Multi-page prompt</a> · Copy: strings.md 2.5</p>
+</header>
+
+<!-- ===================== Frame 1: horizontal (rejected at this size) ===================== -->
+<main class="device" aria-label="Phone screen mockup, frame 1, horizontal form">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar status-bar--on-camera" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="camera-view" aria-hidden="true">
+      <div class="camera-view__page"></div>
+      <div class="camera-view__shutter"></div>
+    </div>
+    <div class="sheet-dim" aria-hidden="true"></div>
+
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="mp-q-1">
+      <div class="sheet__grabber" aria-hidden="true"></div>
+      <div class="sheet__bar">
+        <button class="sheet__close" type="button">
+          <svg class="icon" data-sf-symbol="xmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          <span lang="so" data-so-review="pending">Xir</span>
+        </button>
+      </div>
+      <div class="sheet__scroll">
+        <div class="content">
+
+          <h1 class="screen-title" id="mp-q-1" lang="so" data-so-review="pending">Warqaddu bogag kale ma leedahay?</h1>
+
+          <p class="icon-line">
+            <svg class="icon icon--mirror" data-sf-symbol="doc.on.doc" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="8.5" y="7" width="11" height="14" rx="2"/><path d="M5 16.5V5a2 2 0 0 1 2-2h8.5"/></svg>
+            <span lang="so" data-so-review="pending"><bdi class="num" dir="ltr">3</bdi> bog ilaa hadda.</span>
+          </p>
+
+          <!-- Horizontal form: cells widen to their labels -->
+          <div class="thumbnail-strip">
+            <button class="thumbnail-strip__cell" type="button" lang="so" data-so-review="pending" aria-label="Bogga 1 ee 3, taabo si aad u aragto doorashooyinka">
+              <span class="thumbnail-strip__image" aria-hidden="true"></span>
+              <span class="thumbnail-strip__label" lang="so" data-so-review="pending">Bogga <bdi class="num" dir="ltr">1</bdi></span>
+            </button>
+            <button class="thumbnail-strip__cell" type="button" lang="so" data-so-review="pending" aria-label="Bogga 2 ee 3, taabo si aad u aragto doorashooyinka">
+              <span class="thumbnail-strip__image" aria-hidden="true"></span>
+              <span class="thumbnail-strip__label" lang="so" data-so-review="pending">Bogga <bdi class="num" dir="ltr">2</bdi></span>
+            </button>
+            <button class="thumbnail-strip__cell" type="button" lang="so" data-so-review="pending" aria-label="Bogga 3 ee 3, taabo si aad u aragto doorashooyinka">
+              <span class="thumbnail-strip__image" aria-hidden="true"></span>
+              <span class="thumbnail-strip__label" lang="so" data-so-review="pending">Bogga <bdi class="num" dir="ltr">3</bdi></span>
+            </button>
+          </div>
+
+          <p class="t-body" lang="so" data-so-review="pending">Bogagga u sawir si isku xigta, bogga hore marka hore.</p>
+
+          <div class="button-stack">
+            <button class="primary-button" type="button">
+              <svg class="icon" data-sf-symbol="checkmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8 5.4-5.6"/></svg>
+              <span lang="so" data-so-review="pending">Dhammaatay</span>
+            </button>
+            <button class="secondary-button" type="button">
+              <svg class="icon icon--mirror" data-sf-symbol="doc.badge.plus" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 21H5V3h7.5L17 7.5V11"/><path d="M12.5 3v4.5H17"/><circle cx="17.5" cy="17.5" r="4"/><path d="M17.5 15.5v4M15.5 17.5h4"/></svg>
+              <span lang="so" data-so-review="pending">Ku dar bog</span>
+            </button>
+            <button class="secondary-button" type="button">
+              <svg class="icon" data-sf-symbol="arrow.counterclockwise" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5.2 13A7 7 0 1 0 7.5 6.5"/><path d="M4.5 3.5V8H9"/></svg>
+              <span lang="so" data-so-review="pending">Bilow mar kale</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">AX-05 frame 2: vertical form (what the 6.21 rule picks at xxLarge)</p>
+  <dl class="mock-meta__list">
+    <div><dt>Form</dt><dd><code>.thumbnail-strip--vertical</code>: one 56 pt-min row per page, the 72 × 96 thumbnail at the leading edge, "Bogga n" beside it, rows 12 pt apart, capture order top to bottom. The label can grow without colliding with a neighbour, and each row is a large, labelled target. The sheet scrolls as a page; the buttons sit at the end of the scroll.</dd></div>
+    <div><dt>Type size</dt><dd>xxLarge (VERIFY), same as frame 1</dd></div>
+  </dl>
+</header>
+
+<!-- ===================== Frame 2: vertical (chosen at this size) ===================== -->
+<main class="device" aria-label="Phone screen mockup, frame 2, vertical form">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar status-bar--on-camera" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="camera-view" aria-hidden="true">
+      <div class="camera-view__page"></div>
+      <div class="camera-view__shutter"></div>
+    </div>
+    <div class="sheet-dim" aria-hidden="true"></div>
+
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="mp-q-2">
+      <div class="sheet__grabber" aria-hidden="true"></div>
+      <div class="sheet__bar">
+        <button class="sheet__close" type="button">
+          <svg class="icon" data-sf-symbol="xmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          <span lang="so" data-so-review="pending">Xir</span>
+        </button>
+      </div>
+      <div class="sheet__scroll">
+        <div class="content">
+
+          <h1 class="screen-title" id="mp-q-2" lang="so" data-so-review="pending">Warqaddu bogag kale ma leedahay?</h1>
+
+          <p class="icon-line">
+            <svg class="icon icon--mirror" data-sf-symbol="doc.on.doc" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="8.5" y="7" width="11" height="14" rx="2"/><path d="M5 16.5V5a2 2 0 0 1 2-2h8.5"/></svg>
+            <span lang="so" data-so-review="pending"><bdi class="num" dir="ltr">3</bdi> bog ilaa hadda.</span>
+          </p>
+
+          <!-- Vertical form: one row per page -->
+          <div class="thumbnail-strip thumbnail-strip--vertical">
+            <button class="thumbnail-strip__cell" type="button" lang="so" data-so-review="pending" aria-label="Bogga 1 ee 3, taabo si aad u aragto doorashooyinka">
+              <span class="thumbnail-strip__image" aria-hidden="true"></span>
+              <span class="thumbnail-strip__label" lang="so" data-so-review="pending">Bogga <bdi class="num" dir="ltr">1</bdi></span>
+            </button>
+            <button class="thumbnail-strip__cell" type="button" lang="so" data-so-review="pending" aria-label="Bogga 2 ee 3, taabo si aad u aragto doorashooyinka">
+              <span class="thumbnail-strip__image" aria-hidden="true"></span>
+              <span class="thumbnail-strip__label" lang="so" data-so-review="pending">Bogga <bdi class="num" dir="ltr">2</bdi></span>
+            </button>
+            <button class="thumbnail-strip__cell" type="button" lang="so" data-so-review="pending" aria-label="Bogga 3 ee 3, taabo si aad u aragto doorashooyinka">
+              <span class="thumbnail-strip__image" aria-hidden="true"></span>
+              <span class="thumbnail-strip__label" lang="so" data-so-review="pending">Bogga <bdi class="num" dir="ltr">3</bdi></span>
+            </button>
+          </div>
+
+          <p class="t-body" lang="so" data-so-review="pending">Bogagga u sawir si isku xigta, bogga hore marka hore.</p>
+
+          <div class="button-stack">
+            <button class="primary-button" type="button">
+              <svg class="icon" data-sf-symbol="checkmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8 5.4-5.6"/></svg>
+              <span lang="so" data-so-review="pending">Dhammaatay</span>
+            </button>
+            <button class="secondary-button" type="button">
+              <svg class="icon icon--mirror" data-sf-symbol="doc.badge.plus" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 21H5V3h7.5L17 7.5V11"/><path d="M12.5 3v4.5H17"/><circle cx="17.5" cy="17.5" r="4"/><path d="M17.5 15.5v4M15.5 17.5h4"/></svg>
+              <span lang="so" data-so-review="pending">Ku dar bog</span>
+            </button>
+            <button class="secondary-button" type="button">
+              <svg class="icon" data-sf-symbol="arrow.counterclockwise" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5.2 13A7 7 0 1 0 7.5 6.5"/><path d="M4.5 3.5V8H9"/></svg>
+              <span lang="so" data-so-review="pending">Bilow mar kale</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

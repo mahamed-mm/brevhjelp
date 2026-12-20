@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05b Redaction Preview · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">05b Redaction Preview (G1 proof screen)</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Redaction Preview, screens.md 2.7. Found variant: one ID number removed, shown as one Redaction Chip. One-page letter. The only screen from which a send starts.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so) UI; letter text Norwegian (nb); the chip label is a Somali range inside the nb paragraph</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Notes</dt><dd>Order (phase 6 fix pass): heading, count line, Jump to Send directly after the count line (a11y review phase 6, major 1: after the boundary rows it landed at 1196 pt at AX5), the two boundary rows in fixed order (stays, then is sent), the reminder line (<code>redact.reminder_none</code>, now shown in both variants above the letter text, privacy F6-7; the key name is historical, its wording never mentions ID numbers), then the letter text as the body of the screen. design-system 6.2 and section 12 item 8 need updating to this order. <code>redact.sensitive_note</code> is reserved directly above Send as an HTML comment only (no copy, no visible space) until DPIA legal question 3 is answered. "Jump to the Send button" is a same-page link in this mock so it really scrolls; in the app it also moves VoiceOver focus to Send. Send carries the VoiceOver hint <code>a11y.hint.send</code>. No navigation bar: Back is the last button. Compare the none-found variant and AX5: <a href="05b-redaction-preview-none.so.html">05b none found</a> · <a href="ax-08-redaction-preview-jump.so.html">AX-08</a>.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Previous: <a href="05-text-review.so.html">05 Text Review</a> · Next: <a href="05c-processing.so.html">05c Processing</a> · Copy: strings.md</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. Large Sentence Heading -->
+        <div class="large-sentence-heading">
+          <h1 class="large-sentence-heading__text" lang="so" data-so-review="pending">Tan ayaa la diri doonaa.</h1>
+        </div>
+
+        <!-- 2. Count line with icon (lock.shield in both variants; the sentence carries the meaning) -->
+        <div class="icon-row">
+          <span class="icon-row__circle"><svg class="icon" data-sf-symbol="lock.shield" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><rect x="9" y="11.5" width="6" height="4.5" rx="1"/><path d="M10.3 11.5v-1.2a1.7 1.7 0 0 1 3.4 0v1.2"/></svg></span>
+          <p class="icon-row__text" lang="so" data-so-review="pending">Waxaan saarnay <bdi class="num" dir="ltr">1</bdi> lambar aqoonsi.</p>
+        </div>
+
+        <!-- 2b. Jump to Send: Secondary Button, directly after the count line at every size (a11y review phase 6, major 1) -->
+        <a class="secondary-button" href="#send">
+          <svg class="icon icon--mirror" data-sf-symbol="arrow.down.to.line" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>
+          <span lang="so" data-so-review="pending">U bood badhanka Dir</span>
+        </a>
+
+        <!-- 3. Boundary rows, fixed order, always two stacked rows (screens.md 4.2); still before the letter text -->
+        <ul class="icon-list">
+          <li class="icon-row">
+            <span class="icon-row__circle"><svg class="icon" data-sf-symbol="iphone" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 5h3"/></svg></span>
+            <p class="icon-row__text" lang="so" data-so-review="pending">Taleefankaaga ku hadhaya: sawirka.</p>
+          </li>
+          <li class="icon-row">
+            <span class="icon-row__circle"><svg class="icon icon--mirror" data-sf-symbol="paperplane" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 11.2L20.5 4l-6.8 16.5-2.6-6.6z"/><path d="M11.1 13.9L20.5 4"/></svg></span>
+            <p class="icon-row__text" lang="so" data-so-review="pending">La dirayo: qoraalka hoose.</p>
+          </li>
+        </ul>
+
+        <!-- 3c. Reminder line, BOTH variants (privacy F6-7), above the letter text: names, addresses and amounts remain -->
+        <p class="t-body" lang="so" data-so-review="pending">Magacyada, cinwaannada iyo lacagaha weli qoraalka ayay ku jiraan. Akhri ka hor intaadan dirin.</p>
+
+        <!-- 4. Original Text Panel, expanded: the body of the screen; one <p> per paragraph; chip is a so range inside nb -->
+        <section class="original-text-panel original-text-panel--expanded" aria-labelledby="orig-h">
+          <h2 class="original-text-panel__heading" id="orig-h">
+            <svg class="icon icon--mirror" data-sf-symbol="doc.text" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 11h6M9 14.5h6M9 18h4"/></svg>
+            <span lang="so" data-so-review="pending">Qoraalka warqadda, sidii aan u akhrinnay</span>
+          </h2>
+          <div class="original-text-panel__text" lang="nb" dir="ltr">
+            <p>NAV</p>
+            <p>Hodan
+Eksempelveien 1
+0001 Oslo</p>
+            <p>Dato: <bdi class="num num--breakable" dir="ltr">12.12.<wbr>2026</bdi>
+Saksnummer: SAK-2026-TEST-01
+Fødselsnummer: <span class="redaction-chip" lang="so" dir="ltr" data-so-review="pending"><svg class="icon" data-sf-symbol="lock.fill" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>Lambarka aqoonsiga waa la saaray</span></span></p>
+            <p>Vedtak om dagpenger</p>
+            <p>Vi har innvilget søknaden din om dagpenger. Du får dagpenger fra <bdi class="num num--breakable" dir="ltr">01.12.<wbr>2026</bdi>. Dagpengene utgjør 1 180 kroner per dag før skatt.</p>
+            <p>For å få utbetalt dagpenger må du sende meldekort hver 14. dag. Du må også være registrert som arbeidssøker og være aktiv jobbsøker i hele perioden.</p>
+            <p>Du har rett til å klage
+Klagefristen er 6 uker fra datoen på dette brevet. Klagen sender du til NAV.</p>
+            <p>Har du spørsmål, kan du ringe oss på 12 34 56 78.</p>
+            <p>Med vennlig hilsen
+NAV</p>
+          </div>
+        </section>
+
+        <!-- 6. redact.sensitive_note: RESERVED slot, both variants, directly above Send. No copy until DPIA legal question 3 is answered; room for one or two Body sentences. Renders nothing today. -->
+
+        <!-- 7–8. One primary (send: paperplane, same symbol as the "Is sent" row), then Back -->
+        <div class="button-stack">
+          <button class="primary-button" id="send" type="button">
+            <svg class="icon icon--mirror" data-sf-symbol="paperplane" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 11.2L20.5 4l-6.8 16.5-2.6-6.6z"/><path d="M11.1 13.9L20.5 4"/></svg>
+            <span lang="so" data-so-review="pending">U dir si loo sharxo</span>
+          </button>
+          <button class="secondary-button" type="button">
+            <svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg>
+            <span lang="so" data-so-review="pending">Dib u noqo</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

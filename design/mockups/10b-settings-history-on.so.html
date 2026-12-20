@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10b Settings, history on · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">10b Settings, history on</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Settings, screens.md 2.13. State: history on. Everything else as <a href="10-settings.so.html">10</a>.</dd></div>
+    <div><dt>History on-state</dt><dd>The Saved letters row is <strong>not tappable</strong> (<code>.settings-row--static</code>, a plain element: no chevron, no pressed state, nothing to open); value "On" and the on-form explanatory line. Directly beneath the line, inside the same group, a full-width destructive Secondary Button with <code>trash</code>: "Turn off and delete saved letters" (6.23). It opens the Turn off history confirm (system alert). VoiceOver: the row is one static text element, the button its own element with the destructive trait.</dd></div>
+    <div><dt>Primary</dt><dd>None. The destructive button is outlined, never filled.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so)</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large). AX3: <a href="ax-06-settings-history-on.so.html">AX-06</a>.</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Previous: <a href="10-settings.so.html">10 Settings, history off</a> · Copy: strings.md 2.13</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <nav class="nav-bar">
+      <a class="quiet-link" href="#">
+        <svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg>
+        <span lang="so" data-so-review="pending">Dib u noqo</span>
+      </a>
+    </nav>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <h1 class="screen-title">
+          <svg class="icon" data-sf-symbol="gearshape" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10.3 3h3.4l.5 2.4 1.7.9 2.3-.9 1.7 2.9-1.8 1.7v1.9l1.8 1.6-1.7 3-2.3-.9-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.9-1.7-3 1.8-1.6V10L3.9 8.3l1.7-2.9 2.3.9 1.7-.9z"/><circle cx="12" cy="12" r="2.8"/></svg>
+          <span lang="so" data-so-review="pending">Dejinta</span>
+        </h1>
+
+        <div class="settings-group">
+          <a class="settings-row" href="#">
+            <span class="settings-row__main">
+              <svg class="icon settings-row__icon" data-sf-symbol="character.bubble" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 4.5h16v11.5h-9.5L6 20v-4H4z"/><path d="M9.3 13.3L12 7l2.7 6.3M10.2 11.3h3.6"/></svg>
+              <span class="settings-row__texts">
+                <span class="settings-row__label" lang="so" data-so-review="pending">Luqadda</span>
+                <span class="settings-row__value" lang="so" data-so-review="pending">Soomaali</span>
+              </span>
+              <svg class="icon icon--mirror settings-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </span>
+          </a>
+          <!-- History on: static row (not a control), then the destructive Turn-off button inside the same group -->
+          <div class="settings-row settings-row--static">
+            <div class="settings-row__main">
+              <svg class="icon settings-row__icon" data-sf-symbol="clock.arrow.circlepath" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4.8 12.8A7.5 7.5 0 1 0 7 6.7"/><path d="M4.5 3.5V8H9"/><path d="M12 8.5v4l2.8 1.8"/></svg>
+              <p class="settings-row__texts">
+                <span class="settings-row__label" lang="so" data-so-review="pending">Warqadaha la kaydiyay</span>
+                <span class="settings-row__value" lang="so" data-so-review="pending">Shidan</span>
+              </p>
+            </div>
+            <p class="settings-row__line" lang="so" data-so-review="pending">Warqadaha la kaydiyay waxay ku hadhayaan taleefankan oo keliya. Ma arki karno.</p>
+            <div class="settings-row__action">
+              <button class="secondary-button secondary-button--destructive" type="button">
+                <svg class="icon" data-sf-symbol="trash" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 14h10l1-14M10 10.5v6.5M14 10.5v6.5"/></svg>
+                <span lang="so" data-so-review="pending">Dami oo tirtir warqadaha la kaydiyay</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <button class="settings-row settings-row--destructive" type="button">
+            <span class="settings-row__main">
+              <svg class="icon" data-sf-symbol="trash" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 14h10l1-14M10 10.5v6.5M14 10.5v6.5"/></svg>
+              <span class="settings-row__texts">
+                <span class="settings-row__label" lang="so" data-so-review="pending">Tirtir dhammaan xogta</span>
+              </span>
+            </span>
+            <span class="settings-row__line" lang="so" data-so-review="pending">Waxay tirtiraysaa warqadaha la kaydiyay, dejinta, luqadda aad dooratay iyo tirinta isticmaalka. Barnaamijku wuxuu dib uga bilaabmayaa bilow cusub.</span>
+          </button>
+        </div>
+
+        <div class="settings-group">
+          <a class="settings-row" href="#">
+            <span class="settings-row__main">
+              <svg class="icon settings-row__icon" data-sf-symbol="heart" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg>
+              <span class="settings-row__texts">
+                <span class="settings-row__label" lang="so" data-so-review="pending">Taageer barnaamijka</span>
+              </span>
+              <svg class="icon icon--mirror settings-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </span>
+            <span class="settings-row__line" lang="so" data-so-review="pending">Taageeradaadu waxay bixisaa adeegga kombiyuutarka ee sharxa warqadaha, si barnaamijku ugu ahaado bilaash qof walba.</span>
+          </a>
+        </div>
+
+        <div class="settings-group">
+          <a class="settings-row" href="#">
+            <span class="settings-row__main">
+              <svg class="icon settings-row__icon" data-sf-symbol="lock.shield" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><rect x="9" y="11.5" width="6" height="4.5" rx="1"/><path d="M10.3 11.5v-1.2a1.7 1.7 0 0 1 3.4 0v1.2"/></svg>
+              <span class="settings-row__texts">
+                <span class="settings-row__label" lang="so" data-so-review="pending">Siyaasadda asturnaanta</span>
+              </span>
+              <svg class="icon icon--mirror settings-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </span>
+          </a>
+          <a class="settings-row" href="#">
+            <span class="settings-row__main">
+              <svg class="icon settings-row__icon" data-sf-symbol="sparkles" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 3.5l1.5 4.6 4.6 1.5-4.6 1.5L10 15.7l-1.5-4.6-4.6-1.5 4.6-1.5z"/><path d="M17.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
+              <span class="settings-row__texts">
+                <span class="settings-row__label" lang="so" data-so-review="pending">Ku saabsan sharraxaadda AI</span>
+              </span>
+              <svg class="icon icon--mirror settings-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </span>
+          </a>
+          <a class="settings-row" href="#">
+            <span class="settings-row__main">
+              <svg class="icon settings-row__icon" data-sf-symbol="info.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/></svg>
+              <span class="settings-row__texts">
+                <span class="settings-row__label" lang="so" data-so-review="pending">Ku saabsan Brevhjelp</span>
+              </span>
+              <svg class="icon icon--mirror settings-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </span>
+            <span class="settings-row__line" lang="so" data-so-review="pending">Brevhjelp waxaa sameeyay [aasaasaha / shirkadda, la xaqiijin doono]. Xiriir lama laha NAV, Skatteetaten, UDI, Helfo ama xafiis dowladeed kale.</span>
+          </a>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

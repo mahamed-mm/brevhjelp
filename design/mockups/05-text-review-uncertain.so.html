@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 Text Review, one field to check, one not found · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">05 Text Review — "Check this" and "Not found"</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Text Review, screens.md 2.6, state variants 2 and 3 together (a11y review phase 6, major 6c). From: found. Letter date: found but the on-device matcher is unsure, so the row carries the amber Confidence Badge "Check this" (<code>badge.check_this</code>). A sentence with a date: not found, shown as plain "Not found" (<code>review.not_found</code>) in text-primary, never amber: absence is not an error.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so)</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Notes</dt><dd>Fictional scenario: the letter date was matched from a partly unclear line, and no sentence with a date was matched. The letter text behind the pill is the running example; it is not shown on this screen. The badge is not a focus stop: VoiceOver reads the row as one element, "Taariikhda warqadda: 12.12.2026. Hubi tan." (6.10). The "Not found" row reads "Jumlad taariikh leh: Lama helin." The user can still continue; Yes stays the one primary. Badge contrast (<code>uncertain-text</code> on <code>uncertain-bg</code>) is for the lead to compute in situ. Compare: <a href="05-text-review.so.html">05 all found</a>.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Next: <a href="05b-redaction-preview.so.html">05b Redaction Preview</a> · Copy: strings.md</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. Status line -->
+        <p class="status-line" lang="so" data-so-review="pending">Weli waxba lama dirin.</p>
+
+        <!-- 2. Original Text Panel, collapsed pill -->
+        <button class="original-text-panel original-text-panel--pill" type="button">
+          <svg class="icon icon--mirror" data-sf-symbol="doc.text" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 11h6M9 14.5h6M9 18h4"/></svg>
+          <span class="original-text-panel__pill-label" lang="so" data-so-review="pending">Qoraalka warqadda</span>
+          <svg class="icon icon--mirror" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+        </button>
+
+        <!-- 3. Large Sentence Heading -->
+        <div class="large-sentence-heading">
+          <h1 class="large-sentence-heading__text" id="review-h" lang="so" data-so-review="pending">Si sax ah ma u akhrinnay?</h1>
+        </div>
+
+        <!-- 4. Card, read-back: found / check this / not found -->
+        <section class="card" aria-labelledby="review-h">
+          <div class="readback-row">
+            <p class="readback-row__label" lang="so" data-so-review="pending">Ka yimid</p>
+            <p class="readback-row__value">NAV</p>
+          </div>
+          <!-- Unsure field: amber badge beneath the value, read as the last part of the row element (6.10) -->
+          <div class="readback-row">
+            <p class="readback-row__label" lang="so" data-so-review="pending">Taariikhda warqadda</p>
+            <p class="readback-row__value"><time datetime="2026-12-12"><bdi class="num" dir="ltr"><bdi class="num num--breakable" dir="ltr">12.12.<wbr>2026</bdi></bdi></time></p>
+            <span class="confidence-badge confidence-badge--check">
+              <svg class="icon" data-sf-symbol="exclamationmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.5" r="1.1" fill="currentColor" stroke="none"/></svg>
+              <span lang="so" data-so-review="pending">Hubi tan</span>
+            </span>
+          </div>
+          <!-- Field not found: plain text-primary, no badge, no amber, no quote -->
+          <div class="readback-row">
+            <p class="readback-row__label" lang="so" data-so-review="pending">Jumlad taariikh leh</p>
+            <p class="readback-row__value" lang="so" data-so-review="pending">Lama helin</p>
+          </div>
+        </section>
+
+        <!-- 5–6. One primary, then the secondary -->
+        <div class="button-stack">
+          <button class="primary-button" type="button">
+            <svg class="icon" data-sf-symbol="checkmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8 5.4-5.6"/></svg>
+            <span lang="so" data-so-review="pending">Haa, tani waa sax</span>
+          </button>
+          <button class="secondary-button" type="button">
+            <svg class="icon" data-sf-symbol="arrow.counterclockwise" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5.2 13A7 7 0 1 0 7.5 6.5"/><path d="M4.5 3.5V8H9"/></svg>
+            <span lang="so" data-so-review="pending">Maya, mar kale sawir</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

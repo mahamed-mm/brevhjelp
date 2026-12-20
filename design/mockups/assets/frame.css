@@ -1,0 +1,238 @@
+/*
+ * Brevhjelp mockups: page chrome and the phone frame.
+ * Outside the frame: a neutral page and a header strip (English, for
+ * reviewers) stating screen, language, type size, theme and the Somali
+ * draft line. Inside the frame: exactly 390 x 844 CSS px of screen, a drawn
+ * status bar (47 px safe area) and home indicator (34 px safe area).
+ * The screen area scrolls inside the frame whenever content is taller,
+ * which is what the user sees at AX sizes.
+ * Page chrome colours are deliberately NOT product tokens and never appear
+ * inside the screen.
+ */
+
+/* ---- Page ---- */
+html, body { margin: 0; }
+
+body.mock,
+body.mock-index {
+  --page-bg: #DCDAD6;
+  --page-ink: #1C1A17;
+  --page-ink-soft: #4A4640;
+  --page-card: #FFFFFF;
+  --page-rule: #B9B4AC;
+  --page-flag-bg: #FFF4D6;
+  --page-flag-ink: #4D3800;
+  background: var(--page-bg);
+  color: var(--page-ink);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+body.mock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 24px 16px 48px;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+/* ---- Header strip (outside the frame) ---- */
+.mock-meta {
+  box-sizing: border-box;
+  inline-size: min(100%, 640px);
+  background: var(--page-card);
+  border: 1px solid var(--page-rule);
+  border-radius: 10px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: start;
+}
+.mock-meta__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.mock-meta__list {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 12px;
+  row-gap: 2px;
+}
+.mock-meta__list > div { display: contents; }
+.mock-meta__list dt { font-weight: 600; color: var(--page-ink-soft); }
+.mock-meta__list dd { margin: 0; }
+.mock-meta__so-draft {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--page-flag-bg);
+  color: var(--page-flag-ink);
+  font-weight: 600;
+}
+.mock-meta__nav { margin: 0; }
+.mock-meta__nav a { color: var(--page-ink); }
+
+/* ---- Device ---- */
+.device {
+  --bezel: 12px;
+  box-sizing: content-box;
+  inline-size: 390px;
+  block-size: 844px;
+  padding: var(--bezel);
+  border-radius: 58px;
+  background: #2B2A2C; /* chrome only */
+  box-shadow: 0 1px 0 #4A494C inset, 0 12px 32px rgba(0, 0, 0, 0.18);
+  flex: none;
+}
+
+.screen {
+  position: relative;
+  box-sizing: border-box;
+  inline-size: 390px;
+  block-size: 844px;
+  border-radius: 46px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  line-height: var(--lh-paragraph);
+  /* No Somali hyphenation dictionary: long words break by character at AX
+     sizes, as the system does (3.3). Never an ellipsis. */
+  overflow-wrap: anywhere;
+  hyphens: manual;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+.screen *,
+.screen *::before,
+.screen *::after { box-sizing: border-box; }
+
+/* ---- Status bar (system; does not follow Dynamic Type) ---- */
+.status-bar {
+  flex: none;
+  block-size: var(--safe-top);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 34px 26px;
+  padding-block-start: 6px;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  background: var(--bg);
+  position: relative;
+  z-index: 20;
+}
+.status-bar__icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* four signal bars */
+.status-bar__signal {
+  inline-size: 18px;
+  block-size: 11px;
+  background:
+    linear-gradient(currentColor, currentColor) 0 100% / 3px 4px no-repeat,
+    linear-gradient(currentColor, currentColor) 5px 100% / 3px 6px no-repeat,
+    linear-gradient(currentColor, currentColor) 10px 100% / 3px 8px no-repeat,
+    linear-gradient(currentColor, currentColor) 15px 100% / 3px 11px no-repeat;
+}
+.status-bar__battery {
+  position: relative;
+  inline-size: 25px;
+  block-size: 12px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  opacity: 0.9;
+}
+.status-bar__battery::before {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  inline-size: 70%;
+  border-radius: 1.5px;
+  background: currentColor;
+}
+.status-bar__battery::after {
+  content: "";
+  position: absolute;
+  inset-inline-end: -4px;
+  inset-block-start: 3px;
+  inline-size: 2px;
+  block-size: 4px;
+  border-start-end-radius: 1px;
+  border-end-end-radius: 1px;
+  background: currentColor;
+}
+
+/* ---- Scrolling screen area ---- */
+.screen__scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  position: relative;
+}
+
+/* ---- Home indicator (system) ---- */
+.home-indicator {
+  position: absolute;
+  z-index: 30;
+  inset-block-end: 8px;
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: 134px;
+  block-size: 5px;
+  border-radius: 3px;
+  background: var(--text-primary);
+  pointer-events: none;
+}
+
+/* Overlays that cover the whole screen including the status bar
+   (Privacy Cover, scrim, system sheet) sit in .screen with position absolute. */
+.screen__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+}
+
+/* ---- index.html ---- */
+body.mock-index {
+  padding: 32px 20px 64px;
+}
+.mock-index__inner {
+  max-inline-size: 760px;
+  margin-inline: auto;
+}
+.mock-index h1 { font-size: 26px; margin-block: 0 8px; }
+.mock-index h2 { font-size: 19px; margin-block: 32px 8px; }
+.mock-index p { margin-block: 0 12px; }
+.mock-index ol { padding-inline-start: 28px; margin: 0; }
+.mock-index li { margin-block: 6px; }
+.mock-index a { color: var(--page-ink); font-weight: 600; }
+.mock-index .status {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--page-rule);
+  background: var(--page-card);
+}
+.mock-index .status--built { background: #E3F0E6; border-color: #7FA88A; }
+.mock-index .status--todo { color: var(--page-ink-soft); }
+.mock-index .note { color: var(--page-ink-soft); }

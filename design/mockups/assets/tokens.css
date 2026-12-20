@@ -1,0 +1,221 @@
+/*
+ * Brevhjelp mockups: design tokens.
+ * Source: design/design-system.md section 2.4 (colour), 4.1 (spacing),
+ * 4.2 (radii), 4.3 (touch targets), 4.4 (elevation).
+ * Light is the default. Dark applies when:
+ *   - <html data-theme="dark">, or
+ *   - the viewer's OS is dark AND the page has not pinned data-theme="light".
+ * Every mockup page pins data-theme explicitly, so the header strip is true.
+ * Components reference these semantic names only, never a raw hex.
+ * No external requests anywhere in this folder.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ---- Colour: 2.4, light ---- */
+  --bg: #F8F6F3;
+  --surface: #FFFFFF;
+  --surface-elevated: #FFFFFF;
+  --text-primary: #1C1A17;
+  --text-secondary: #5A554E;
+  --border: #D9D4CC;
+  --border-strong: #78716A;
+  --primary: #5B4A8A;
+  --primary-pressed: #4A3B72;
+  --on-primary: #FFFFFF;
+  --primary-tint: #EDE9F5;
+  --focus-ring: #5B4A8A;
+  --deadline-bg: #2A2622;
+  --deadline-text: #F8F6F3;
+  --deadline-quote-bg: #F8F6F3;
+  --deadline-quote-text: #1C1A17;
+  --deadline-quote-label: #5A554E;
+  --uncertain-bg: #FAEDCB;
+  --uncertain-text: #6A4800;
+  --uncertain-accent: #8A6200;
+  --success-text: #1F6B3C;
+  --success-bg: #DFF1E5;
+  --destructive: #B3261E;
+  --quote-bg: #EFEAE0;
+  --quote-text: #1C1A17;
+  --quote-label: #5A554E;
+  --quote-rule: #78716A;
+  --chip-bg: #E6E2DB;
+  --chip-text: #2A2622;
+  --chip-border: #78716A;
+  --disabled-bg: #D9D4CC;
+  --disabled-text: #5A554E;
+  --privacy-cover-bg: #5B4A8A;
+  --privacy-cover-text: #FFFFFF;
+  --overlay-ink: #2A2622;
+  --overlay-ink-text: #F8F6F3;
+  --scrim: rgba(28, 26, 23, 0.6); /* #1C1A17 at 60 % in both appearances */
+
+  /*
+   * Mockup alias (gap filled, see README): the 3 pt rule of a Source Quote
+   * Block nested in the Deadline Banner is "always the light value #78716A"
+   * (2.4, quote-rule row). Named so no component holds a raw hex.
+   */
+  --deadline-quote-rule: #78716A;
+
+  /* ---- Elevation: 4.4 ---- */
+  --shadow-elevated: 0 2px 8px rgba(28, 26, 23, 0.12);
+
+  /* ---- Spacing: 4.1 (does not scale with Dynamic Type) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Named measures from the 4.1 table */
+  --screen-margin: 20px;          /* leading and trailing */
+  --content-top-inset: 16px;      /* below the navigation bar */
+  --block-gap: 24px;              /* between content blocks */
+  --card-gap: 16px;               /* between cards in a list */
+  --card-padding: 16px;
+  --row-padding-block: 16px;
+  --row-padding-inline: 16px;
+  --icon-text-gap: 12px;
+  --button-gap: 12px;             /* between stacked buttons */
+  --quote-padding: 12px;
+  --quote-padding-leading: 16px;  /* clears the 3 pt rule */
+  --quote-compact-padding-block: 8px;
+  --chip-padding-block: 4px;
+  --chip-padding-inline: 8px;
+  --sheet-top-inset: 24px;
+
+  /* ---- Radii: 4.2 (three families, nothing else) ---- */
+  --radius-card: 16px;    /* Card, Deadline Banner, Source Quote Block, Original Text Panel, Error Card, Thumbnail */
+  --radius-control: 12px; /* Buttons, Option Row, Settings group, Language Switcher, AI Disclosure Line */
+  --radius-chip: 8px;     /* Redaction Chip, Confidence Badge, dialog-word chip */
+  --radius-nested-quote: 12px; /* Source Quote Block nested in the Deadline Banner (6.9) */
+
+  /* ---- Touch targets: 4.3 ---- */
+  --target-min: 44px;
+  --target-button: 56px;   /* Primary, Secondary, Call */
+  --target-row: 56px;      /* Option Row, Settings Row, History row, picker row */
+  --target-segment: 48px;  /* Language Switcher segment below AX1 */
+
+  /* ---- Strokes ---- */
+  --stroke-hairline: 1px;
+  --stroke-secondary: 1.5px; /* Secondary Button outline, not-found banner outline */
+  --stroke-ring: 2px;        /* selected ring, focus ring */
+  --stroke-quote-rule: 3px;
+  --stroke-uncertain-rule: 4px;
+
+  /* ---- Device geometry (iPhone, 390 x 844 pt) ---- */
+  --safe-top: 47px;
+  --safe-bottom: 34px;
+}
+
+/* ---- Dark, explicit ---- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #151418;
+  --surface: #211F26;
+  --surface-elevated: #2B2833;
+  --text-primary: #F2EFEA;
+  --text-secondary: #B5B0A8;
+  --border: #3A363F;
+  --border-strong: #8E8894;
+  --primary: #A99BDC;
+  --primary-pressed: #BDB1E8;
+  --on-primary: #17132A;
+  --primary-tint: #2E2745;
+  --focus-ring: #C9BEF0;
+  --deadline-bg: #E9E4DC;
+  --deadline-text: #1C1A17;
+  --deadline-quote-bg: #FFFFFF;
+  --deadline-quote-text: #1C1A17;
+  --deadline-quote-label: #5A554E;
+  --uncertain-bg: #3A2E10;
+  --uncertain-text: #F5D78A;
+  --uncertain-accent: #E0B54A;
+  --success-text: #7FD39A;
+  --success-bg: #15311F;
+  --destructive: #F28B82;
+  --quote-bg: #2E2A24;
+  --quote-text: #F2EFEA;
+  --quote-label: #B5B0A8;
+  --quote-rule: #8E8894;
+  --chip-bg: #3A363F;
+  --chip-text: #F2EFEA;
+  --chip-border: #8E8894;
+  --disabled-bg: #3A363F;
+  --disabled-text: #B5B0A8;
+  --privacy-cover-bg: #2B2340;
+  --privacy-cover-text: #F2EFEA;
+  --overlay-ink: #2A2622;
+  --overlay-ink-text: #F8F6F3;
+  --scrim: rgba(28, 26, 23, 0.6);
+  --deadline-quote-rule: #78716A;
+  --shadow-elevated: none; /* 4.4: dark drops shadows */
+}
+
+/* ---- Dark, from the OS, unless the page pins light ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #151418;
+    --surface: #211F26;
+    --surface-elevated: #2B2833;
+    --text-primary: #F2EFEA;
+    --text-secondary: #B5B0A8;
+    --border: #3A363F;
+    --border-strong: #8E8894;
+    --primary: #A99BDC;
+    --primary-pressed: #BDB1E8;
+    --on-primary: #17132A;
+    --primary-tint: #2E2745;
+    --focus-ring: #C9BEF0;
+    --deadline-bg: #E9E4DC;
+    --deadline-text: #1C1A17;
+    --deadline-quote-bg: #FFFFFF;
+    --deadline-quote-text: #1C1A17;
+    --deadline-quote-label: #5A554E;
+    --uncertain-bg: #3A2E10;
+    --uncertain-text: #F5D78A;
+    --uncertain-accent: #E0B54A;
+    --success-text: #7FD39A;
+    --success-bg: #15311F;
+    --destructive: #F28B82;
+    --quote-bg: #2E2A24;
+    --quote-text: #F2EFEA;
+    --quote-label: #B5B0A8;
+    --quote-rule: #8E8894;
+    --chip-bg: #3A363F;
+    --chip-text: #F2EFEA;
+    --chip-border: #8E8894;
+    --disabled-bg: #3A363F;
+    --disabled-text: #B5B0A8;
+    --privacy-cover-bg: #2B2340;
+    --privacy-cover-text: #F2EFEA;
+    --overlay-ink: #2A2622;
+    --overlay-ink-text: #F8F6F3;
+    --scrim: rgba(28, 26, 23, 0.6);
+    --deadline-quote-rule: #78716A;
+    --shadow-elevated: none;
+  }
+}
+
+/*
+ * Increase Contrast (2.6 rule 7): border -> border-strong,
+ * text-secondary -> text-primary. The primary-tint edge is added in
+ * components.css. Also selectable with <html data-contrast="more">.
+ */
+@media (prefers-contrast: more) {
+  :root {
+    --border: var(--border-strong);
+    --text-secondary: var(--text-primary);
+  }
+}
+:root[data-contrast="more"] {
+  --border: var(--border-strong);
+  --text-secondary: var(--text-primary);
+}

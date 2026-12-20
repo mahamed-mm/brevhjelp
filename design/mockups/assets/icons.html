@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brevhjelp mockups — icon reference sheet</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="type.css">
+<link rel="stylesheet" href="frame.css">
+<link rel="stylesheet" href="components.css">
+<style>
+  /* Sheet layout only; not used in mockups. */
+  .icon-sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-block-start: 16px; }
+  .icon-tile { display: flex; align-items: center; gap: 12px; padding: 12px; background: #FFFFFF; border: 1px solid #B9B4AC; border-radius: 10px; color: #1C1A17; }
+  .icon-tile .icon { inline-size: 28px; block-size: 28px; }
+  .icon-tile code { font-size: 13px; display: block; }
+  .icon-tile small { font-size: 13px; color: #4A4640; display: block; }
+</style>
+</head>
+<body class="mock-index">
+<div class="mock-index__inner">
+<h1>Icon reference sheet</h1>
+<p>Simple inline SVG stand-ins for the SF Symbols in <code>design/design-system.md</code> section 5.2. Copy the <code>&lt;svg&gt;</code> element verbatim from this file's source. Rules:</p>
+<ul>
+  <li>Every SVG carries <code>class="icon"</code>, <code>data-sf-symbol="…"</code> with the real SF Symbol name, <code>aria-hidden="true"</code>, <code>viewBox="0 0 24 24"</code>, and <code>focusable="false"</code>.</li>
+  <li>Always next to a visible text label. Never icon-only.</li>
+  <li>Symbols marked <strong>mirrors</strong> also carry <code>icon--mirror</code> (section 5.3); they flip when the screen has <code>dir="rtl"</code>.</li>
+  <li>Size and colour come from the surrounding text (<code>1.2em</code>, <code>currentColor</code>). Do not set a pixel size in a mockup.</li>
+  <li>Names marked <em>verify</em> in 5.2 keep the primary name here; ios-architect confirms (<code>character.bubble</code>, <code>arrow.up.forward.square</code>, <code>text.quote</code>, <code>switch.2</code>, <code>rectangle.dashed</code>).</li>
+</ul>
+
+<div class="icon-sheet">
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="checkmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><code>checkmark</code><small>Option Row mark, switcher selected</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="checkmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8 5.4-5.6"/></svg><span><code>checkmark.circle</code><small>Every confirm/continue primary; Camera is on</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="xmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg><span><code>xmark</code><small>Sheet Close (with the word)</small></span></div>
+
+<div class="icon-tile"><svg class="icon icon--mirror" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg><span><code>chevron.forward</code><small>mirrors · rows, disclosure</small></span></div>
+
+<div class="icon-tile"><svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg><span><code>chevron.backward</code><small>mirrors · Back, Not now</small></span></div>
+
+<div class="icon-tile"><svg class="icon icon--mirror" data-sf-symbol="doc.viewfinder" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 8.5V5.5A1.5 1.5 0 0 1 5.5 4h3M15.5 4h3A1.5 1.5 0 0 1 20 5.5v3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3M8.5 20h-3A1.5 1.5 0 0 1 4 18.5v-3"/><path d="M9 9h6M9 12h6M9 15h4"/></svg><span><code>doc.viewfinder</code><small>mirrors · Scan a letter, Scan again</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="camera" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 7.5h3L8.5 5h7L17 7.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg><span><code>camera</code><small>Camera Denied step 2</small></span></div>
+
+<div class="icon-tile"><svg class="icon icon--mirror" data-sf-symbol="doc.text" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 11h6M9 14.5h6M9 18h4"/></svg><span><code>doc.text</code><small>mirrors · Letter text pill / panel</small></span></div>
+
+<div class="icon-tile"><svg class="icon icon--mirror" data-sf-symbol="doc.on.doc" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="8.5" y="7" width="11" height="14" rx="2"/><path d="M5 16.5V5a2 2 0 0 1 2-2h8.5"/></svg><span><code>doc.on.doc</code><small>mirrors · pages so far</small></span></div>
+
+<div class="icon-tile"><svg class="icon icon--mirror" data-sf-symbol="doc.badge.plus" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 21H5V3h7.5L17 7.5V11"/><path d="M12.5 3v4.5H17"/><circle cx="17.5" cy="17.5" r="4"/><path d="M17.5 15.5v4M15.5 17.5h4"/></svg><span><code>doc.badge.plus</code><small>mirrors · Add page</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="arrow.counterclockwise" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5.2 13A7 7 0 1 0 7.5 6.5"/><path d="M4.5 3.5V8H9"/></svg><span><code>arrow.counterclockwise</code><small>Take again, Start over, Scan again (secondary)</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="lock.shield" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><rect x="9" y="11.5" width="6" height="4.5" rx="1"/><path d="M10.3 11.5v-1.2a1.7 1.7 0 0 1 3.4 0v1.2"/></svg><span><code>lock.shield</code><small>Privacy rows, redaction count line</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="iphone" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 5h3"/></svg><span><code>iphone</code><small>Stays on your phone</small></span></div>
+
+<div class="icon-tile"><svg class="icon icon--mirror" data-sf-symbol="paperplane" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 11.2L20.5 4l-6.8 16.5-2.6-6.6z"/><path d="M11.1 13.9L20.5 4"/></svg><span><code>paperplane</code><small>mirrors · Is sent; Send for explanation</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="lock.fill" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span><code>lock.fill</code><small>Redaction Chip</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="icloud.slash" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M7 18.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.3 10 4.3 4.3 0 0 0 7 18.5z"/><path d="M4 4l16 16"/></svg><span><code>icloud.slash</code><small>Not in backup</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="character.bubble" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 4.5h16v11.5h-9.5L6 20v-4H4z"/><path d="M9.3 13.3L12 7l2.7 6.3M10.2 11.3h3.6"/></svg><span><code>character.bubble</code><small>verify · Language</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="calendar" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span><code>calendar</code><small>Deadline (found), Letter date</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="calendar.badge.minus" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12.5 19.5H5A1.5 1.5 0 0 1 3.5 18V6.5A1.5 1.5 0 0 1 5 5h12a1.5 1.5 0 0 1 1.5 1.5v5"/><path d="M3.5 9.5h15M7.5 3v4M14.5 3v4"/><circle cx="18" cy="17.5" r="4"/><path d="M16 17.5h4"/></svg><span><code>calendar.badge.minus</code><small>Deadline not found</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="exclamationmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.5" r="1.1" fill="currentColor" stroke="none"/></svg><span><code>exclamationmark.circle</code><small>Check this; Deadline uncertain</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="questionmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8v.4"/><circle cx="12" cy="16.9" r="1.1" fill="currentColor" stroke="none"/></svg><span><code>questionmark.circle</code><small>Not sure</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="phone.fill" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.6 3.5h2.3c.4 0 .8.3.9.7l1.1 3.4c.1.4 0 .8-.3 1.1L9 10.1a11.5 11.5 0 0 0 4.9 4.9l1.4-1.6c.3-.3.7-.4 1.1-.3l3.4 1.1c.4.1.7.5.7.9v2.3c0 1.2-1 2.1-2.2 2.1C10.6 19.4 4.6 13.4 4.5 5.7c0-1.2.9-2.2 2.1-2.2z"/></svg><span><code>phone.fill</code><small>Call button</small></span></div>
+
+<div class="icon-tile"><svg class="icon icon--mirror" data-sf-symbol="arrow.up.forward.square" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9 15l6-6M10 9h5v5"/></svg><span><code>arrow.up.forward.square</code><small>verify · mirrors · Official Link Row</small></span></div>
+
+<div class="icon-tile"><svg class="icon icon--mirror" data-sf-symbol="text.quote" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M4 17h16"/><path d="M4.5 12V9.6C4.5 7.9 5.4 6.8 7 6.5"/><circle cx="6" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg><span><code>text.quote</code><small>verify · mirrors · From the letter:</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="sparkles" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 3.5l1.5 4.6 4.6 1.5-4.6 1.5L10 15.7l-1.5-4.6-4.6-1.5 4.6-1.5z"/><path d="M17.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><span><code>sparkles</code><small>AI disclosure, AI card header (never alone)</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="clock.arrow.circlepath" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4.8 12.8A7.5 7.5 0 1 0 7 6.7"/><path d="M4.5 3.5V8H9"/><path d="M12 8.5v4l2.8 1.8"/></svg><span><code>clock.arrow.circlepath</code><small>Saved letters; Keep this letter</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="gearshape" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10.3 3h3.4l.5 2.4 1.7.9 2.3-.9 1.7 2.9-1.8 1.7v1.9l1.8 1.6-1.7 3-2.3-.9-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.9-1.7-3 1.8-1.6V10L3.9 8.3l1.7-2.9 2.3.9 1.7-.9z"/><circle cx="12" cy="12" r="2.8"/></svg><span><code>gearshape</code><small>Settings; Open Settings primary</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="trash" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 14h10l1-14M10 10.5v6.5M14 10.5v6.5"/></svg><span><code>trash</code><small>Every destructive control</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="stop.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/></svg><span><code>stop.circle</code><small>Stop and go back</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="switch.2" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="3.5"/><circle cx="17.5" cy="7.5" r="2" fill="currentColor" stroke="none"/><rect x="3" y="13" width="18" height="7" rx="3.5"/><circle cx="6.5" cy="16.5" r="2"/></svg><span><code>switch.2</code><small>verify · Turn it on</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="sun.max" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><span><code>sun.max</code><small>More light</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="hand.raised" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M8 13.5V6.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4.5a1.5 1.5 0 0 1 3 0V12M14 12V6a1.5 1.5 0 0 1 3 0v8.5a6.5 6.5 0 0 1-6.5 6.5h-.4a6 6 0 0 1-4.8-2.5L3.6 15a1.5 1.5 0 0 1 2.4-1.8L8 15.5"/></svg><span><code>hand.raised</code><small>Hold still; Blur Banner</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="rectangle.dashed" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2" stroke-dasharray="3 2.6"/></svg><span><code>rectangle.dashed</code><small>verify · Whole page in frame</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="person.2" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.5-3.3 3-5.5 6-5.5s5.5 2.2 6 5.5"/><circle cx="16.5" cy="9" r="2.6"/><path d="M16.2 13.9c2.5.2 4.3 2.1 4.8 4.6"/></svg><span><code>person.2</code><small>Ask someone</small></span></div>
+
+<div class="icon-tile"><svg class="icon icon--mirror" data-sf-symbol="doc.text.magnifyingglass" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 21H6V3h8l4 4v3.5"/><path d="M14 3v4h4M9 10h5M9 13.5h2.5"/><circle cx="16" cy="16" r="3"/><path d="M18.2 18.2L21 21"/></svg><span><code>doc.text.magnifyingglass</code><small>mirrors · Could not read (Error Card)</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="wifi.slash" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.7 15.8a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="1.1" fill="currentColor" stroke="none"/><path d="M4 3.5l16 17"/></svg><span><code>wifi.slash</code><small>Offline Error Card only</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="exclamationmark.triangle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3.8l9.2 16H2.8z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r="1.1" fill="currentColor" stroke="none"/></svg><span><code>exclamationmark.triangle</code><small>Server Error Card (in text-primary, never red)</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="building.columns" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 9L12 4l8.5 5z"/><path d="M5.5 11.5v6M10 11.5v6M14 11.5v6M18.5 11.5v6M3.5 20h17"/></svg><span><code>building.columns</code><small>Sender picker, provenance line</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="info.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/></svg><span><code>info.circle</code><small>About Brevhjelp</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="heart" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg><span><code>heart</code><small>Support the app</small></span></div>
+
+<div class="icon-tile"><svg class="icon icon--mirror" data-sf-symbol="arrow.down.to.line" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg><span><code>arrow.down.to.line</code><small>mirrors (per 5.3) · Jump to the Send button</small></span></div>
+
+<div class="icon-tile"><svg class="icon" data-sf-symbol="tray" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 13.5L6 5h12l2.5 8.5V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M3.5 13.5h5l1 2.5h5l1-2.5h5"/></svg><span><code>tray</code><small>Empty State</small></span></div>
+
+</div>
+</div>
+</body>
+</html>

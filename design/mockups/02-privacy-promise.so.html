@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 Privacy Promise · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">02 Privacy Promise</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Privacy Promise, screens.md 2.2. Only state (shown once, first launch). Back returns to Language Select.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so) UI</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Review notes</dt><dd><strong>Row 3 (<code>privacy.row3</code>): [verify against provider DPA, Phase 4].</strong> The no-storage and no-training claims must match the signed DPA before this copy ships. Row 4 (AI can be wrong) is visually identical to rows 1 to 3 by rule (6.5). Symbols: rows 1 and 3 <code>lock.shield</code> (5.2); row 2 <code>lock.fill</code>, the Redaction Chip symbol, so the user meets it before the chip (5.2 names no symbol for row 2; designer's choice); row 4 <code>sparkles</code>, the AI-disclosure symbol. The not-a-public-office line is <code>privacy.not_office</code> (new row, F-7 / addendum S13). The footer is only "Brevhjelp is for adults." (founder 2026-12-20); the maker is named in Settings → About.md. Privacy policy opens bundled in-app text (VoiceOver trait button, not link).</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Previous: <a href="01-language-select.so.html">01 Language Select</a> · Next: <a href="03-camera-primer.so.html">03 Camera Primer</a> · Copy: strings.md 2.2</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <!-- Navigation bar: Back to Language Select -->
+    <nav class="nav-bar">
+      <a class="quiet-link" href="#">
+        <svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg>
+        <span lang="so" data-so-review="pending">Dib u noqo</span>
+      </a>
+    </nav>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. Large Sentence Heading: one sentence, no decorative symbol (the rows carry the symbols) -->
+        <div class="large-sentence-heading">
+          <h1 class="large-sentence-heading__text" lang="so" data-so-review="pending">Waxa ku dhacaya warqaddaada</h1>
+        </div>
+
+        <!-- 2. Icon Row x4: three promises and the honesty row, all equal weight. One accessibility element each. -->
+        <ul class="icon-list">
+          <li class="icon-row">
+            <span class="icon-row__circle">
+              <svg class="icon" data-sf-symbol="lock.shield" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><rect x="9" y="11.5" width="6" height="4.5" rx="1"/><path d="M10.3 11.5v-1.2a1.7 1.7 0 0 1 3.4 0v1.2"/></svg>
+            </span>
+            <p class="icon-row__text" lang="so" data-so-review="pending">Warqaddaada waxaa lagu akhriyaa taleefankaaga.</p>
+          </li>
+          <li class="icon-row">
+            <span class="icon-row__circle">
+              <svg class="icon" data-sf-symbol="lock.fill" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+            </span>
+            <p class="icon-row__text" lang="so" data-so-review="pending">Lambarrada aqoonsiga waxaa laga saaraa taleefankaaga ka hor inta aan waxba la dirin.</p>
+          </li>
+          <li class="icon-row">
+            <span class="icon-row__circle">
+              <svg class="icon" data-sf-symbol="lock.shield" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><rect x="9" y="11.5" width="6" height="4.5" rx="1"/><path d="M10.3 11.5v-1.2a1.7 1.7 0 0 1 3.4 0v1.2"/></svg>
+            </span>
+            <p class="icon-row__text" lang="so" data-so-review="pending">Ma kaydinno warqaddaada. Qoraalka waxaa loo diraa oo keliya si loo sharxo, looma isticmaalo in lagu tababaro kombiyuutar.</p>
+          </li>
+          <li class="icon-row">
+            <span class="icon-row__circle">
+              <svg class="icon" data-sf-symbol="sparkles" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 3.5l1.5 4.6 4.6 1.5-4.6 1.5L10 15.7l-1.5-4.6-4.6-1.5 4.6-1.5z"/><path d="M17.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
+            </span>
+            <p class="icon-row__text" lang="so" data-so-review="pending">Sharraxaadda waxaa sameeya AI. Way khaldami kartaa. Had iyo jeer barbar dhig warqadda.</p>
+          </li>
+        </ul>
+
+        <!-- 3. Footer lines: not a public office (F-7), who makes it and that it is for adults (A8). Body, secondary. -->
+        <div class="text-stack">
+          <p class="text-secondary" lang="so" data-so-review="pending">Brevhjelp xiriir lama laha NAV, Skatteetaten, UDI, Helfo ama xafiis dowladeed kale.</p>
+          <p class="text-secondary" lang="so" data-so-review="pending">Brevhjelp waxaa loogu talagalay dadka waaweyn.</p>
+        </div>
+
+        <!-- 4. Quiet Link: Privacy policy (bundled in-app page, so a button, not a web link) -->
+        <button class="quiet-link" type="button">
+          <svg class="icon" data-sf-symbol="lock.shield" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.5-3.2 8.2-7.5 9.5-4.3-1.3-7.5-5-7.5-9.5V6z"/><rect x="9" y="11.5" width="6" height="4.5" rx="1"/><path d="M10.3 11.5v-1.2a1.7 1.7 0 0 1 3.4 0v1.2"/></svg>
+          <span lang="so" data-so-review="pending">Siyaasadda asturnaanta</span>
+        </button>
+
+        <!-- 5. Primary Button: I understand, rule-5.1 symbol checkmark.circle -->
+        <div class="button-stack">
+          <button class="primary-button" type="button">
+            <svg class="icon" data-sf-symbol="checkmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8 5.4-5.6"/></svg>
+            <span lang="so" data-so-review="pending">Waan fahmay</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

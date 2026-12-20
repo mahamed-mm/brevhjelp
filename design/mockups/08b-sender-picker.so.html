@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08b Sender picker, list · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">08b Sender picker (sheet), list state</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Sender picker sheet, screens.md 2.11 (owned by Error Unreadable; also opened from Result Low Confidence without a contact). State: list. Opened from 08 "I can't take a better photo". The opened contact card is <a href="08c-sender-picker-contact.so.html">08c</a> (README rule: one state per file).</dd></div>
+    <div><dt>Rows</dt><dd>Seven Option Rows from the shipped allowlist, never from the AI: NAV, Skatteetaten, UDI, Helfo (proper names as printed, <code>lang="nb"</code>), My kommune, A bank or debt collector, I don't know. Rows navigate, so each carries a mirroring <code>chevron.forward</code> instead of the selection mark; the list is a plain list of buttons, not a radio group. Min 56 pt.</dd></div>
+    <div><dt>Privacy</dt><dd>The picked sender is held only while the sheet is open; not stored, not sent, not counted. My kommune, bank and don't know lead to the fallback sentence only (no number, no link; privacy addendum S4).</dd></div>
+    <div><dt>Phone numbers</dt><dd><strong>Phone numbers are placeholders; real numbers verified per release.</strong> (None on this state; see 08c.)</dd></div>
+    <div><dt>Language</dt><dd>Somali (so); agency names in Norwegian (nb)</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Previous: <a href="08-error-unreadable.so.html">08 Error Unreadable</a> · Next: <a href="08c-sender-picker-contact.so.html">08c Contact card</a> · Copy: strings.md 2.11</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar status-bar--on-camera" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <!-- Behind: the Scanner (system UI), hidden from VoiceOver -->
+    <div class="camera-view" aria-hidden="true">
+      <div class="camera-view__page"></div>
+      <div class="camera-view__shutter"></div>
+    </div>
+    <div class="sheet-dim" aria-hidden="true"></div>
+
+    <!-- System sheet with a visible Close (symbol + word) -->
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="picker-h">
+      <div class="sheet__grabber" aria-hidden="true"></div>
+      <div class="sheet__bar">
+        <button class="sheet__close" type="button">
+          <svg class="icon" data-sf-symbol="xmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+          <span lang="so" data-so-review="pending">Xir</span>
+        </button>
+      </div>
+      <div class="sheet__scroll">
+        <div class="content">
+
+          <h2 class="screen-title" id="picker-h">
+            <svg class="icon" data-sf-symbol="building.columns" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 9L12 4l8.5 5z"/><path d="M5.5 11.5v6M10 11.5v6M14 11.5v6M18.5 11.5v6M3.5 20h17"/></svg>
+            <span lang="so" data-so-review="pending">Yaa soo diray warqadda?</span>
+          </h2>
+          <p class="status-line" lang="so" data-so-review="pending">Eeg astaanta xagga sare ee warqadda.</p>
+
+          <ul class="option-list">
+            <li><button class="option-row" type="button">
+              <span class="option-row__text"><span class="option-row__label" lang="nb">NAV</span></span>
+              <svg class="icon icon--mirror option-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </button></li>
+            <li><button class="option-row" type="button">
+              <span class="option-row__text"><span class="option-row__label" lang="nb">Skatteetaten</span></span>
+              <svg class="icon icon--mirror option-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </button></li>
+            <li><button class="option-row" type="button">
+              <span class="option-row__text"><span class="option-row__label" lang="nb">UDI</span></span>
+              <svg class="icon icon--mirror option-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </button></li>
+            <li><button class="option-row" type="button">
+              <span class="option-row__text"><span class="option-row__label" lang="nb">Helfo</span></span>
+              <svg class="icon icon--mirror option-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </button></li>
+            <li><button class="option-row" type="button">
+              <span class="option-row__text"><span class="option-row__label" lang="so" data-so-review="pending">Kommune-kayga</span></span>
+              <svg class="icon icon--mirror option-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </button></li>
+            <li><button class="option-row" type="button">
+              <span class="option-row__text"><span class="option-row__label" lang="so" data-so-review="pending">Bangi ama shirkad deyn soo ururisa (<bdi class="nb-run" lang="nb" dir="ltr">inkasso</bdi>)</span></span>
+              <svg class="icon icon--mirror option-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </button></li>
+            <li><button class="option-row" type="button">
+              <span class="option-row__text"><span class="option-row__label" lang="so" data-so-review="pending">Ma garanayo</span></span>
+              <svg class="icon icon--mirror option-row__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+            </button></li>
+          </ul>
+
+        </div>
+      </div>
+    </section>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

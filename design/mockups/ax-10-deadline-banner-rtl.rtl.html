@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AX-10 Deadline Banner, RTL chrome · placeholder keys · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">AX-10 Deadline Banner with both quotes, RTL chrome</p>
+  <dl class="mock-meta__list">
+    <div><dt>Required mock</dt><dd>design-system section 12, item 10 (5.3, 6.8, 6.9): see the quote rule, the left-aligned Norwegian and the mirrored chrome together.</dd></div>
+    <div><dt>Placeholders, not Arabic</dt><dd><code>dir="rtl"</code> is on <code>.screen</code> only. <strong>No Arabic is invented</strong>: nobody on the project can review it. Every chrome string is its copy key in brackets, <code>[ar: key]</code>, inside <code>&lt;span dir="rtl"&gt;</code>, so the box, alignment and mirroring are real while the words are not. Bracket glyphs may render mirrored inside the RTL span; that is the browser's bidi, not a typo.</dd></div>
+    <div><dt>What stays LTR</dt><dd>Both Norwegian quotes (<code>dir="ltr" lang="nb"</code> on <code>.source-quote__text</code>), left-aligned inside a block that sits at the UI's leading edge (right). The date and the phone number are isolated LTR digit runs, Latin digits. The Norwegian type word is an <code>nb</code> isolate.</dd></div>
+    <div><dt>What mirrors</dt><dd>Banner icon and label at the leading (right) edge; the 3 pt quote rule on the block's leading (right) side; <code>chevron.forward</code>, <code>text.quote</code>, <code>arrow.up.forward.square</code> flip (5.3). <code>calendar</code>, <code>sparkles</code> and <code>phone.fill</code> do not.</dd></div>
+    <div><dt>Open point</dt><dd>The rule sits on the right while the Norwegian text inside starts at the left, so the rule and the first word are at opposite sides of the block. 5.3/6.9 say the rule follows the UI; this mock exists so the founder and a future Arabic reviewer can see whether that reads.</dd></div>
+    <div><dt>Scope</dt><dd>Result blocks 1, 5, 7, 9 and 10 only (disclosure, sender line, banner, contact, link).</dd></div>
+    <div><dt>Language</dt><dd>Placeholder RTL chrome keys; quotes Norwegian (nb). No Somali text on this page.</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · LTR reference: <a href="06-result.so.html">06 Result</a> · Copy keys: strings.md 2.9</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="rtl">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. AI Disclosure Line: chevron mirrors, sparkles does not -->
+        <button class="ai-disclosure" type="button">
+          <svg class="icon" data-sf-symbol="sparkles" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 3.5l1.5 4.6 4.6 1.5-4.6 1.5L10 15.7l-1.5-4.6-4.6-1.5 4.6-1.5z"/><path d="M17.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
+          <span class="ai-disclosure__text" dir="rtl">[ar: result.disclosure]</span>
+          <svg class="icon icon--mirror ai-disclosure__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+        </button>
+
+        <!-- 5. Sender and type line: Norwegian type word isolated -->
+        <p class="sender-line"><span dir="rtl">[ar: result.sender_type]</span> (<bdi class="nb-run" lang="nb" dir="ltr">vedtak</bdi>)</p>
+
+        <!-- 7. Deadline Banner, found, relative_anchored, both quotes -->
+        <section class="deadline-banner deadline-banner--found" aria-labelledby="dl-label">
+          <h2 class="deadline-banner__label" id="dl-label">
+            <svg class="icon" data-sf-symbol="calendar" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+            <span dir="rtl">[ar: deadline.label]</span>
+          </h2>
+          <p class="deadline-banner__date"><time datetime="2027-01-23"><bdi class="num" dir="ltr"><bdi class="num num--breakable" dir="ltr">23.01.<wbr>2027</bdi></bdi></time></p>
+          <div class="deadline-banner__quotes">
+            <div class="source-quote source-quote--nested">
+              <p class="source-quote__label">
+                <svg class="icon icon--mirror" data-sf-symbol="text.quote" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M4 17h16"/><path d="M4.5 12V9.6C4.5 7.9 5.4 6.8 7 6.5"/><circle cx="6" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg>
+                <span dir="rtl">[ar: quote.from_letter]</span>
+              </p>
+              <p class="source-quote__text" dir="ltr" lang="nb">Klagefristen er 6 uker fra datoen på dette brevet.</p>
+            </div>
+            <div class="source-quote source-quote--nested">
+              <p class="source-quote__label">
+                <svg class="icon icon--mirror" data-sf-symbol="text.quote" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M4 17h16"/><path d="M4.5 12V9.6C4.5 7.9 5.4 6.8 7 6.5"/><circle cx="6" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg>
+                <span dir="rtl">[ar: deadline.anchor_label]</span>
+              </p>
+              <p class="source-quote__text" dir="ltr" lang="nb">Dato: <bdi class="num num--breakable" dir="ltr">12.12.<wbr>2026</bdi></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. Contact Block: phone does not mirror, the number is an LTR digit run, the standalone quote stays LTR -->
+        <section class="contact-block" aria-labelledby="contact-h">
+          <h2 class="contact-block__header" id="contact-h"><span dir="rtl">[ar: contact.label]</span> <bdi lang="nb" dir="ltr">NAV</bdi></h2>
+          <a class="secondary-button contact-block__call" href="#">
+            <svg class="icon" data-sf-symbol="phone.fill" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.6 3.5h2.3c.4 0 .8.3.9.7l1.1 3.4c.1.4 0 .8-.3 1.1L9 10.1a11.5 11.5 0 0 0 4.9 4.9l1.4-1.6c.3-.3.7-.4 1.1-.3l3.4 1.1c.4.1.7.5.7.9v2.3c0 1.2-1 2.1-2.2 2.1C10.6 19.4 4.6 13.4 4.5 5.7c0-1.2.9-2.2 2.1-2.2z"/></svg>
+            <span><span dir="rtl">[ar: contact.call]</span> <bdi class="num" dir="ltr">12 34 56 78</bdi></span>
+          </a>
+          <div class="source-quote">
+            <p class="source-quote__label">
+              <svg class="icon icon--mirror" data-sf-symbol="text.quote" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M4 17h16"/><path d="M4.5 12V9.6C4.5 7.9 5.4 6.8 7 6.5"/><circle cx="6" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg>
+              <span dir="rtl">[ar: quote.from_letter]</span>
+            </p>
+            <p class="source-quote__text" dir="ltr" lang="nb">Har du spørsmål, kan du ringe oss på <bdi class="num" dir="ltr">12 34 56 78</bdi>.</p>
+          </div>
+        </section>
+
+        <!-- 10. Official Link Row: "opens outside" symbol mirrors, the domain is an LTR isolate -->
+        <a class="official-link-row" href="#">
+          <span class="official-link-row__label">
+            <svg class="icon icon--mirror" data-sf-symbol="arrow.up.forward.square" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9 15l6-6M10 9h5v5"/></svg>
+            <span><span dir="rtl">[ar: link.row]</span> <bdi dir="ltr">nav.no</bdi></span>
+          </span>
+          <span class="official-link-row__note" dir="rtl">[ar: link.note]</span>
+        </a>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

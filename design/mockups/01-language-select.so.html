@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 Language Select · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">01 Language Select</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Language Select, screens.md 2.1. First launch: Soomaali pre-selected, Continue visible, no back.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so) UI. The heading is shown three times, each line in its own language (so, nb, en), Somali first; each option row carries its own language.</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+    <div><dt>Notes</dt><dd>Heading symbol is <code>character.bubble</code> (verify; fallback <code>globe</code>). Endonyms, no flags, no icons on the rows. Selection shown three ways: tint fill, 2 pt ring, trailing checkmark. VoiceOver: three heading elements; the rows are a radio group ("Soomaali, selected, 1 of 3", <code>lang.a11y.selected</code>). The choice is stored on device only; no network.</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Next: <a href="02-privacy-promise.so.html">02 Privacy Promise</a> · Copy: strings.md 2.1</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. Large Sentence Heading, multilingual form: neutral symbol, then one header element per language, Somali first -->
+        <div class="large-sentence-heading">
+          <svg class="icon large-sentence-heading__icon" data-sf-symbol="character.bubble" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4 4.5h16v11.5h-9.5L6 20v-4H4z"/><path d="M9.3 13.3L12 7l2.7 6.3M10.2 11.3h3.6"/></svg>
+          <p class="large-sentence-heading__text" role="heading" aria-level="1" id="lang-h-so" lang="so" data-so-review="pending">Dooro luqaddaada</p>
+          <p class="large-sentence-heading__text" role="heading" aria-level="1" lang="nb">Velg språk</p>
+          <p class="large-sentence-heading__text" role="heading" aria-level="1" lang="en">Choose your language</p>
+        </div>
+
+        <!-- 2. Option Row x3: endonyms, each row in its own language and bidi-isolated (.option-row__label) -->
+        <div class="option-list" role="radiogroup" aria-labelledby="lang-h-so">
+          <button class="option-row" type="button" role="radio" aria-checked="true">
+            <span class="option-row__text">
+              <span class="option-row__label" lang="so" data-so-review="pending">Soomaali</span>
+            </span>
+            <svg class="icon option-row__mark" data-sf-symbol="checkmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </button>
+          <button class="option-row" type="button" role="radio" aria-checked="false">
+            <span class="option-row__text">
+              <span class="option-row__label" lang="nb">Norsk</span>
+            </span>
+            <svg class="icon option-row__mark" data-sf-symbol="checkmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </button>
+          <button class="option-row" type="button" role="radio" aria-checked="false">
+            <span class="option-row__text">
+              <span class="option-row__label" lang="en">English</span>
+            </span>
+            <svg class="icon option-row__mark" data-sf-symbol="checkmark" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+          </button>
+        </div>
+
+        <!-- 3. Primary Button: Continue (first launch only), rule-5.1 symbol checkmark.circle -->
+        <div class="button-stack">
+          <button class="primary-button" type="button">
+            <svg class="icon" data-sf-symbol="checkmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8 5.4-5.6"/></svg>
+            <span lang="so" data-so-review="pending">Sii wad</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 History, empty · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">09 History (Saved letters), empty</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>History, screens.md 2.12. State: history on, nothing saved yet. Reached from Camera Primer → Saved letters (the link exists only when history is on).</dd></div>
+    <div><dt>By design</dt><dd>The Empty State (6.22) has no button and no call to action: the way to add a letter is the start screen. No illustration of a letter. Delete all is absent because there is nothing to delete. The storage line stays, so the promise is restated even when empty.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so)</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Previous: <a href="08c-sender-picker-contact.so.html">08c Contact card</a> · Next: <a href="09b-history-list.so.html">09b History, list</a> · Copy: strings.md 2.12</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <!-- Navigation bar (system): Back to Camera Primer -->
+    <nav class="nav-bar">
+      <a class="quiet-link" href="#">
+        <svg class="icon icon--mirror" data-sf-symbol="chevron.backward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></svg>
+        <span lang="so" data-so-review="pending">Dib u noqo</span>
+      </a>
+    </nav>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. Title -->
+        <h1 class="screen-title">
+          <svg class="icon" data-sf-symbol="clock.arrow.circlepath" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M4.8 12.8A7.5 7.5 0 1 0 7 6.7"/><path d="M4.5 3.5V8H9"/><path d="M12 8.5v4l2.8 1.8"/></svg>
+          <span lang="so" data-so-review="pending">Warqadaha la kaydiyay</span>
+        </h1>
+
+        <!-- 2. Storage line -->
+        <p class="status-line" lang="so" data-so-review="pending">Waxay ku kaydsan yihiin taleefankan oo keliya. Ma arki karno.</p>
+
+        <!-- 5. Empty State, replaces the list and Delete all. No button. -->
+        <div class="empty-state">
+          <svg class="icon empty-state__icon" data-sf-symbol="tray" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M3.5 13.5L6 5h12l2.5 8.5V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M3.5 13.5h5l1 2.5h5l1-2.5h5"/></svg>
+          <p class="empty-state__text" lang="so" data-so-review="pending">Weli warqad la kaydiyay ma jirto. Warqadda xigta ee aad sawirto halkan ayay ka muuqan doontaa.</p>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>

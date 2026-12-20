@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brevhjelp — Phase 6 mockups, in flow order</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+</head>
+<body class="mock-index">
+<div class="mock-index__inner">
+
+<h1>Brevhjelp — Phase 6 mockups</h1>
+<p>Static HTML/CSS, one phone frame of 390 × 844 per file, in flow order (<code>design/screens.md</code> 1.1). Every file is Somali (<code>.so</code>) unless the name says otherwise. Every Somali string is a draft: <strong>Somali text is a draft pending founder review. [SO: needs founder review]</strong></p>
+<p class="note">Conventions: <code>README.md</code> in this folder. Copy: <code>strings.md</code>. Icons: <a href="assets/icons.html">assets/icons.html</a>. No file here makes a network request.</p>
+
+<h2>Main flow</h2>
+<ol>
+  <li><a href="01-language-select.so.html">01 Language Select</a><span class="status status--built">built</span></li>
+  <li><a href="02-privacy-promise.so.html">02 Privacy Promise</a><span class="status status--built">built</span></li>
+  <li><a href="03-camera-primer.so.html">03 Camera Primer (start screen)</a><span class="status status--built">built</span></li>
+  <li><a href="03b-camera-denied.so.html">03b Camera Denied</a><span class="status status--built">built</span></li>
+  <li><a href="04-scanner.so.html">04 Scanner (system UI) with Blur Banner</a><span class="status status--built">built</span></li>
+  <li><a href="04b-multipage-sheet.so.html">04b Multi-page prompt (sheet)</a><span class="status status--built">built</span></li>
+  <li><a href="05-text-review.so.html">05 Text Review</a><span class="status status--built">built</span>
+    <ul>
+      <li><a href="05-text-review-uncertain.so.html">05 Text Review — Check this / Not found</a><span class="status status--built">built</span></li>
+    </ul>
+  </li>
+  <li><a href="05b-redaction-preview.so.html">05b Redaction Preview — one ID number removed</a><span class="status status--built">built</span>
+    <ul>
+      <li><a href="05b-redaction-preview-none.so.html">05b Redaction Preview — no ID number found</a><span class="status status--built">built</span></li>
+    </ul>
+  </li>
+  <li><a href="05c-processing.so.html">05c Processing — sending</a><span class="status status--built">built</span>
+    <ul>
+      <li><a href="05c-processing-sent.so.html">05c Processing — sent (reassurance)</a><span class="status status--built">built</span></li>
+      <li><a href="05c-processing-error.so.html">05c Processing — service error</a><span class="status status--built">built</span></li>
+      <li><a href="05c-processing-offline.so.html">05c Processing — offline (nothing sent)</a><span class="status status--built">built</span></li>
+    </ul>
+  </li>
+  <li><a href="06-result.so.html">06 Result — Soomaali</a><span class="status status--built">built · reference implementation</span>
+    <ul>
+      <li><a href="06-result.nb.html">06 Result — Norsk</a><span class="status status--built">built</span></li>
+      <li><a href="06-result.en.html">06 Result — English</a><span class="status status--built">built</span></li>
+      <li><a href="06b-result-medium.so.html">06b Result — medium confidence (Check this)</a><span class="status status--built">built</span></li>
+      <li><a href="06c-result-deadline-not-found.so.html">06c Result — deadline not found</a><span class="status status--built">built</span></li>
+    </ul>
+  </li>
+  <li><a href="07-result-low-confidence-a.so.html">07 Result Low Confidence, variant A (whole letter)</a><span class="status status--built">built</span></li>
+  <li><a href="07b-result-low-confidence-b.so.html">07b Result Low Confidence, variant B (partial)</a><span class="status status--built">built</span></li>
+  <li><a href="08-error-unreadable.so.html">08 Error Unreadable (card over dimmed Scanner)</a><span class="status status--built">built</span></li>
+  <li><a href="08b-sender-picker.so.html">08b Sender picker (sheet) — list</a><span class="status status--built">built</span>
+    <ul>
+      <li><a href="08c-sender-picker-contact.so.html">08c Sender picker — contact card (NAV, placeholder number)</a><span class="status status--built">built</span></li>
+    </ul>
+  </li>
+  <li><a href="09-history-empty.so.html">09 History — empty</a><span class="status status--built">built</span></li>
+  <li><a href="09b-history-list.so.html">09b History — list</a><span class="status status--built">built</span></li>
+  <li><a href="09c-history-sheet.so.html">09c History — explanation sheet (turning on)</a><span class="status status--built">built</span></li>
+  <li><a href="10-settings.so.html">10 Settings — history off</a><span class="status status--built">built</span></li>
+  <li><a href="10b-settings-history-on.so.html">10b Settings — history on</a><span class="status status--built">built</span></li>
+</ol>
+
+<h2>Accessibility-size mocks (design-system section 12)</h2>
+<ol>
+  <li><a href="ax-01-error-unreadable.so.html">AX-01 Error Unreadable, four tips, AX5, full-height sheet</a><span class="status status--built">built</span></li>
+  <li><a href="ax-02-result-card-deadline.so.html">AX-02 Result explanation card + Deadline Banner, AX5 (Title 3 under Body)</a><span class="status status--built">built</span></li>
+  <li><a href="ax-03-original-text-chips.so.html">AX-03 Original Text Panel, two Redaction Chips in one sentence, AX5</a><span class="status status--built">built</span></li>
+  <li><a href="ax-04a-language-switcher-row.so.html">AX-04a Language Switcher row form at AX1 (on Result)</a><span class="status status--built">built</span>
+    <ul>
+      <li><a href="ax-04b-language-switcher-sheet.so.html">AX-04b The sheet it opens, AX1</a><span class="status status--built">built</span></li>
+    </ul>
+  </li>
+  <li><a href="ax-05-thumbnail-strip.so.html">AX-05 Thumbnail Strip, three pages, at the breakpoint size (xxLarge, estimated), horizontal and vertical</a><span class="status status--built">built</span></li>
+  <li><a href="ax-06-settings-history-on.so.html">AX-06 Settings, History on: static row + Turn-off button, AX3</a><span class="status status--built">built</span></li>
+  <li><a href="ax-07-processing-stop.so.html">AX-07 Processing, sending, "Stop and go back", default and AX5 (two frames)</a><span class="status status--built">built</span></li>
+  <li><a href="ax-08-redaction-preview-jump.so.html">AX-08 Redaction Preview, Jump to Send after the boundary rows, AX5</a><span class="status status--built">built</span></li>
+  <li><a href="ax-09-blur-banner.so.html">AX-09 Blur Banner at AX3 with the short slot</a><span class="status status--built">built</span> (default size: <a href="04-scanner.so.html">04 Scanner</a>)
+    <ul>
+      <li><a href="ax-09b-blur-fallback.so.html">AX-09b Post-capture fallback: Error Unreadable, no live banner</a><span class="status status--built">built</span></li>
+    </ul>
+  </li>
+  <li><a href="ax-10-deadline-banner-rtl.rtl.html">AX-10 Deadline Banner, RTL chrome, both quotes (placeholder RTL keys, no invented Arabic)</a><span class="status status--built">built</span></li>
+  <li><a href="ax-11-longest-somali-strings.so.html">AX-11 The ten longest Somali strings at AX5 in their containers, with the character-broken words listed</a><span class="status status--built">built · estimated breaks</span></li>
+</ol>
+
+<h2>Reference</h2>
+<ol>
+  <li><a href="assets/icons.html">Icon reference sheet</a><span class="status status--built">built</span></li>
+</ol>
+
+</div>
+</body>
+</html>

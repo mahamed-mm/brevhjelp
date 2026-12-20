@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="so" dir="ltr" data-theme="light" data-type-size="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 Result Low Confidence A · Somali · default · light — Brevhjelp mockup</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<link rel="stylesheet" href="assets/type.css">
+<link rel="stylesheet" href="assets/frame.css">
+<link rel="stylesheet" href="assets/components.css">
+</head>
+<body class="mock">
+
+<header class="mock-meta" lang="en" dir="ltr">
+  <p class="mock-meta__title">07 Result Low Confidence, variant A ("not sure", whole letter)</p>
+  <dl class="mock-meta__list">
+    <div><dt>Screen</dt><dd>Result Low Confidence, screens.md 2.10, variant A. <code>confidence: low</code>, contact found in the letter, nav.no allowlisted, history off, fresh result.</dd></div>
+    <div><dt>What is stripped</dt><dd>No summary, no letter type, no deadline, no Language Switcher (no summary exists to switch). Only the two facts that read cleanly: sender and letter date.</dd></div>
+    <div><dt>One filled element</dt><dd>The Call button (<code>.primary-button.contact-block__call</code>, 56 pt, <code>phone.fill</code>, number in the label), the first control after the heading. Scan again and Done are Secondary.</dd></div>
+    <div><dt>Letter text</dt><dd>The running example with fictional OCR damage in the body paragraphs (as from a creased, unevenly lit page). The date line and the phone sentence read cleanly, which is why they are the only facts shown and why the Call quote is verbatim. The ID line is the Redaction Chip, never a number.</dd></div>
+    <div><dt>Language</dt><dd>Somali (so) UI; letter text Norwegian (nb)</dd></div>
+    <div><dt>Type size</dt><dd>Default (Large)</dd></div>
+    <div><dt>Theme</dt><dd>Light</dd></div>
+  </dl>
+  <p class="mock-meta__so-draft">Somali text is a draft pending founder review. [SO: needs founder review]</p>
+  <p class="mock-meta__nav"><a href="index.html">All screens</a> · Previous: <a href="06-result.so.html">06 Result</a> · Next: <a href="07b-result-low-confidence-b.so.html">07b Low Confidence B</a> · Copy: strings.md 2.9, 2.10</p>
+</header>
+
+<main class="device" aria-label="Phone screen mockup">
+  <div class="screen" dir="ltr">
+
+    <div class="status-bar" aria-hidden="true">
+      <span class="status-bar__time">9:41</span>
+      <span class="status-bar__icons"><span class="status-bar__signal"></span><span class="status-bar__battery"></span></span>
+    </div>
+
+    <div class="screen__scroll">
+      <div class="content">
+
+        <!-- 1. AI Disclosure Line: first element, identical to Result -->
+        <button class="ai-disclosure" type="button">
+          <svg class="icon" data-sf-symbol="sparkles" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M10 3.5l1.5 4.6 4.6 1.5-4.6 1.5L10 15.7l-1.5-4.6-4.6-1.5 4.6-1.5z"/><path d="M17.5 14l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
+          <span class="ai-disclosure__text" lang="so" data-so-review="pending">Waxaa sameeyay AI. Way khaldami kartaa. Barbar dhig qoraalka warqadda ee hoose.</span>
+          <svg class="icon icon--mirror ai-disclosure__chevron" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+        </button>
+
+        <!-- 2. Original Text Panel, collapsed pill -->
+        <button class="original-text-panel original-text-panel--pill" type="button">
+          <svg class="icon icon--mirror" data-sf-symbol="doc.text" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 11h6M9 14.5h6M9 18h4"/></svg>
+          <span class="original-text-panel__pill-label" lang="so" data-so-review="pending">Qoraalka warqadda</span>
+          <svg class="icon icon--mirror" data-sf-symbol="chevron.forward" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M9.5 5l7 7-7 7"/></svg>
+        </button>
+
+        <!-- 3–4. Large Sentence Heading + subline. Second element read, after the disclosure. -->
+        <div class="large-sentence-heading">
+          <svg class="icon large-sentence-heading__icon" data-sf-symbol="questionmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8v.4"/><circle cx="12" cy="16.9" r="1.1" fill="currentColor" stroke="none"/></svg>
+          <h1 class="large-sentence-heading__text"><span lang="so" data-so-review="pending">Ma hubno waxa warqaddani ka dhigan tahay.</span></h1>
+          <p class="t-body" lang="so" data-so-review="pending">La xiriir NAV si aad u hubiso.</p>
+        </div>
+
+        <!-- 5. Card: what we could read. Facts only: no summary, no type, no deadline. -->
+        <section class="card" aria-labelledby="read-h">
+          <h2 class="card__header" id="read-h"><span lang="so" data-so-review="pending">Waxa aan akhrin karnay</span></h2>
+          <div class="card__body">
+            <p lang="so" data-so-review="pending">Waxaa soo diray NAV.</p>
+            <p class="icon-line">
+              <svg class="icon" data-sf-symbol="calendar" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+              <span lang="so" data-so-review="pending">Taariikhda warqadda: <bdi class="num" dir="ltr"><bdi class="num num--breakable" dir="ltr">12.12.<wbr>2026</bdi></bdi></span>
+            </p>
+          </div>
+        </section>
+
+        <!-- 6. Contact Block, primary form: the Call button is the screen's one filled element. Quote beneath. -->
+        <section class="contact-block" aria-labelledby="contact-h">
+          <h2 class="contact-block__header" id="contact-h" lang="so" data-so-review="pending">La xiriir NAV</h2>
+          <a class="primary-button contact-block__call" href="#">
+            <svg class="icon" data-sf-symbol="phone.fill" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.6 3.5h2.3c.4 0 .8.3.9.7l1.1 3.4c.1.4 0 .8-.3 1.1L9 10.1a11.5 11.5 0 0 0 4.9 4.9l1.4-1.6c.3-.3.7-.4 1.1-.3l3.4 1.1c.4.1.7.5.7.9v2.3c0 1.2-1 2.1-2.2 2.1C10.6 19.4 4.6 13.4 4.5 5.7c0-1.2.9-2.2 2.1-2.2z"/></svg>
+            <span lang="so" data-so-review="pending">Wac <bdi class="num" dir="ltr">12 34 56 78</bdi></span>
+          </a>
+          <div class="source-quote">
+            <p class="source-quote__label">
+              <svg class="icon icon--mirror" data-sf-symbol="text.quote" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M11 7h9M11 12h9M4 17h16"/><path d="M4.5 12V9.6C4.5 7.9 5.4 6.8 7 6.5"/><circle cx="6" cy="11" r="1.6" fill="currentColor" stroke="none"/></svg>
+              <span lang="so" data-so-review="pending">Warqadda waxaa ku qoran:</span>
+            </p>
+            <p class="source-quote__text" lang="nb" dir="ltr">Har du spørsmål, kan du ringe oss på <bdi class="num" dir="ltr">12 34 56 78</bdi>.</p>
+          </div>
+        </section>
+
+        <!-- 7. Official Link Row: allowlisted domain for the sender -->
+        <a class="official-link-row" href="#">
+          <span class="official-link-row__label">
+            <svg class="icon icon--mirror" data-sf-symbol="arrow.up.forward.square" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M9 15l6-6M10 9h5v5"/></svg>
+            <span lang="so" data-so-review="pending">Fur <bdi dir="ltr">nav.no</bdi></span>
+          </span>
+          <span class="official-link-row__note" lang="so" data-so-review="pending">Wuxuu ku furmayaa biraawsarka. Warqaddaada lama dirayo.</span>
+        </a>
+
+        <!-- 8. Original Text Panel, expanded: the recognised text, damaged where the photo was poor -->
+        <section class="original-text-panel original-text-panel--expanded" aria-labelledby="orig-h">
+          <h2 class="original-text-panel__heading" id="orig-h">
+            <svg class="icon icon--mirror" data-sf-symbol="doc.text" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 11h6M9 14.5h6M9 18h4"/></svg>
+            <span lang="so" data-so-review="pending">Qoraalka warqadda, sidii aan u akhrinnay</span>
+          </h2>
+          <div class="original-text-panel__text" lang="nb" dir="ltr">
+            <p>NAV</p>
+            <p>Hodan
+Eksempelveien 1
+0001 Oslo</p>
+            <p>Dato: <bdi class="num num--breakable" dir="ltr">12.12.<wbr>2026</bdi>
+Saksnummer: SAK-2026-TEST-01
+Fødselsnummer: <span class="redaction-chip" lang="so" dir="ltr" data-so-review="pending"><svg class="icon" data-sf-symbol="lock.fill" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg><span>Lambarka aqoonsiga waa la saaray</span></span></p>
+            <p>Ved1ak om d gpen er</p>
+            <p>Vi har inn ilget s knad n din om dagp nger. Du f r dagpenger fra 0 .12.2 26. Dagpe gene utg r 1 1 0 kr ner per dag f r skatt.</p>
+            <p>For  f  utbet lt dagpe ger m du se de meld kort hv r 1 . dag. Du m ogs v re regist ert som arbeids ker og v re akt v jobbs ker i hel peri den.</p>
+            <p>Du har re t til  kl ge
+K agefr sten er  uker fra d toen p dette br vet. Kla en sen er du til N V.</p>
+            <p>Har du spørsmål, kan du ringe oss på 12 34 56 78.</p>
+            <p>Med vennlig hilsen
+NAV</p>
+          </div>
+        </section>
+
+        <!-- 9–10. Secondary only: Scan again, then Done. No second filled element. -->
+        <div class="button-stack">
+          <button class="secondary-button" type="button">
+            <svg class="icon" data-sf-symbol="arrow.counterclockwise" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5.2 13A7 7 0 1 0 7.5 6.5"/><path d="M4.5 3.5V8H9"/></svg>
+            <span lang="so" data-so-review="pending">Mar kale sawir</span>
+          </button>
+          <button class="secondary-button" type="button">
+            <svg class="icon" data-sf-symbol="checkmark.circle" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.3l2.8 2.8 5.4-5.6"/></svg>
+            <span lang="so" data-so-review="pending">Dhammaatay</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="home-indicator" aria-hidden="true"></div>
+  </div>
+</main>
+
+</body>
+</html>
