@@ -79,4 +79,26 @@ struct CandidateScannerTests {
   @Test func crlfLineBreak() {
     #expect(found("010203\r\n  12345").count == 1)
   }
+
+  @Test func trailingWordNotAbsorbed() {
+    let text = "010203 12345 og"
+    let result = found(text)
+    #expect(result.count == 1)
+    if let c = result.first { #expect(text[c.range].last == "5") }
+  }
+
+  @Test func leadingWordNotAbsorbed() {
+    let text = "som 01020312345"
+    let result = found(text)
+    #expect(result.count == 1)
+    if let c = result.first { #expect(text[c.range].first == "0") }
+  }
+
+  @Test func confusableWordsAround() {
+    #expect(found("so 010203 12345 so").count == 1)
+  }
+
+  @Test func allConfusableTokenNotDigitLike() {
+    #expect(found("OOOOOO 12345").isEmpty)
+  }
 }

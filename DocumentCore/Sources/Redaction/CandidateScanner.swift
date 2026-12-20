@@ -19,15 +19,16 @@ enum CandidateScanner {
     let chars = Array(text)
     let indices = Array(text.indices) + [text.endIndex]
     let n = chars.count
+    let inDigitToken = digitTokens(chars)
     var result: [Candidate] = []
     var i = 0
     while i < n {
-      guard digitValue(chars, i) != nil else {
+      guard digitValue(chars, inDigitToken, i) != nil else {
         i += 1
         continue
       }
       var end = i
-      var digits = [digitValue(chars, i)!]
+      var digits = [digitValue(chars, inDigitToken, i)!]
       var trueDigits = isTrueDigit(chars[i]) ? 1 : 0
       var separators = 0
       var j = i + 1
@@ -46,7 +47,7 @@ enum CandidateScanner {
           k += 1
         }
         guard valid, separators + gap <= maxSeparators, k < n,
-          let value = digitValue(chars, k)
+          let value = digitValue(chars, inDigitToken, k)
         else { break }
         separators += gap
         digits.append(value)
@@ -82,7 +83,30 @@ enum CandidateScanner {
     }
   }
 
-  private static func digitValue(_ chars: [Character], _ i: Int) -> Int? {
+  /// For each position: true when its token (maximal run of non-separators) holds a true digit.
+  /// Confusable letters only map to digits inside such tokens (ruling R15).
+  private static func digitTokens(_ chars: [Character]) -> [Bool] {
+    var flags = [Bool](repeating: false, count: chars.count)
+    var start = 0
+    while start < chars.count {
+      if separatorKind(chars[start]) != nil {
+        start += 1
+        continue
+      }
+      var end = start
+      var hasDigit = false
+      while end < chars.count, separatorKind(chars[end]) == nil {
+        if isTrueDigit(chars[end]) { hasDigit = true }
+        end += 1
+      }
+      if hasDigit { for p in start..<end { flags[p] = true } }
+      start = end
+    }
+    return flags
+  }
+
+  private static func digitValue(_ chars: [Character], _ inDigitToken: [Bool], _ i: Int) -> Int? {
+    guard inDigitToken[i] else { return nil }
     if let v = baseValue(chars[i]) { return v }
     // `D` reads as 0 only directly between digit-like characters, never at a word start.
     if chars[i] == "D", i > 0, i + 1 < chars.count,
