@@ -149,6 +149,7 @@ the DPA signed, and the model ID pinned to the non-retention class.
     - `Cache-Control: no-store`
     - IP-free logging with exactly the fields listed
   - Rate limiting by HMAC of the IP with a rotating in-memory salt.
+  - Re-check spike V-G (`countOfBytesSent` as the offline criterion) over HTTPS, HTTP/2 and HTTP/3 against the real staging proxy, with a letter-sized (40 000 character) body and a mid-upload network drop (phase-7 review I2).
 - **Canary test (R-2) in CI against staging:**
   - Send a unique string and an ID-like run through every path: success, provider 5xx, timeout, schema failure with an echoing mock, rate-limited, oversized.
   - Then search every log sink: zero hits required.
