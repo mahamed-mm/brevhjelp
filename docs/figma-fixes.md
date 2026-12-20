@@ -136,3 +136,47 @@ R7 kept as Apple icon-only chevron (design-system exception recorded) · R32 App
 Still open: "Not now" style on 03/03b (screens.md 2.3/2.4 say Secondary Button, design-system 6.3 says Quiet Link: docs disagree); Understanding Prompt answers are not wired (no answered state is designed); `about.body` still carries the maker placeholder.
 After the founder-decision verification: five doc passages aligned (screens.md 2.2 privacy.footer and F-5; design-system "Do not" icon-only exception and 5.2 AI-sheet symbol; 02 mockup review note). Toolbar title "Kamarada" on 03b and 03c emptied: it had no strings.md slot. Checked by the creator by read-back; not re-verified.
 R22 "Not now": founder chose Secondary Button. 03, 03b, 03c now use Secondary Button "Hadda maya" with chevron.backward (56 pt); 03b and 03c keep their link to 03; on 03 it has no link, as screens.md 2.3 says it stays on the screen. The reviewer's "docs disagree" was a misreading: design-system 6.2 lists Not now under Secondary Button. Checked by the creator by read-back and screenshot; not re-verified.
+
+## Pass 3 — open design items (2026-12-20)
+
+Creator's claims; to be checked by the pass-3 verifier.
+
+| Item | Change |
+|---|---|
+| Language Switcher dead | New 06xn and 06xe: Somali interface, explanation in Norsk / English (summary and the three item sentences only; quotes, letter text, interface unchanged, screens.md 2.9 block 4). Switcher on 06, 06xn, 06xe moves between them. Other Result screens: switcher still unwired, noted on canvas under 06b. |
+| Understanding Prompt | Now a variant set: State=Ask / Thanks / Hidden. Answers change to Thanks (feedback.thanks, TEXT property "Thanks": SO Mahadsanid., NB Takk., EN Thank you.), Not now changes to Hidden. Interactions live in the component (CHANGE_TO). |
+| R31 | 01 Language Select: actions at the bottom like the other screens (Body space-between, Actions top padding layout/block-gap). |
+| R30 | Settings order now Language and saving · Delete · About (spec 2.13); each footnote stays under its own group; 10b turn-off button stays with the saved-letters section. Settings Row gains Show icon + Icon (default off); Support shows heart, About Brevhjelp info.circle. Version line belongs to the About Brevhjelp sub-page (not designed). |
+| R24 | Progress Bar segment radius bound to radius/chip. |
+| R28 | New text style iOS/Body Paragraph 17/25; applied in Card body, Original Text Panel, Source Quote quote and Icon Row text, and to 21 loose screen paragraphs of three or more lines. |
+| R26 | Option Row: State=Pressed (primary-tint) and State=Focused. Settings Row: State axis added (Default), plus Type=Navigate Pressed and Focused. Button: Focused for Primary, Secondary, Destructive. Focus ring = 2 pt spread in action/focus-ring (no gap; approximation of "2 pt outside"). |
+| R27 | Nested Button and Source Quote instances exposed on Contact Block and Deadline Banner. 07b Uncertain banner: Show letter-date quote reset to off. Confidence Badge label still fixed per variant. |
+| R17 | New components from the local frames: Letter Item (Text + exposed quote), What the Letter Says (Heading + Items slot), Read-back Card (Rows slot), Thumbnail (Label), History Row (Sender, Type, Letter date, Saved date, Show badge, Show type), Blur Banner (Text). Swapped on page 02: 8 cards / 20 items, 2 read-back cards, 2 thumbnails, history rows, blur banner (tap kept). 06n/06e item quote labels restored to Fra brevet: / From the letter:. |
+| 09b | Rows set to the 09b mockup (four rows; the NAV row with an uncertain type shows the Not sure badge instead of the type). Earlier Figma rows did not match the mockup. |
+| R34 | Rows 4 and 5 moved up (row y 160, 1274, 2612, 3850, 5088; labels 120 above). Designer notes and branch notes under 06n, 06e, 06xn, 06b, 08b, 05co, 05ce, 11. |
+
+Not done: R16 (AX-size and RTL frames), Confidence Badge label property, primitive spacing on the Sheet, Read-back (sender and type uncertain) on 07 still local, `about.body` maker (founder, before release).
+
+### Pass 3, round 2 — after docs/figma-verification-pass3.md
+
+| Finding | Status | Change |
+|---|---|---|
+| B1 Blur Banner 362 × 874, wrong symbol | Fixed | Component hugs (70 pt); symbol hand.raised (design-system 6.20/5.2). 04 Scanner shows the banner and shutter again. |
+| B2 Pressed/Focused variants unlinked | Fixed | Property references copied from the source variants: Option Row Pressed/Focused (Label), Settings Row Navigate Pressed/Focused (Label, Show icon, Icon), Button Focused ×3 (Label, Show icon, Icon). |
+| B3 06b item badge | Fixed | Letter Item gains Show badge (Confidence Badge ‘Check this’); on 06b item 2. |
+| R17 read-back frames on 06b and 07 | Fixed | Both are Read-back Card instances now (rows moved into the slot). |
+| R30 Support line and group | Fixed | Four groups as in the 10/10b mockups: Language and saving · Delete · Support · About; each explanation line (and the 10b turn-off button) inside its group; settings.support_line restored. |
+| Settings icons | Fixed | character.bubble, clock.arrow.circlepath, heart, lock.shield, sparkles, info.circle (from the 10 mockup and 5.2); Delete keeps trash. |
+| R28 coverage | Fixed | Paragraph style also set inside AI Disclosure, Deadline Banner (Uncertain), Empty State and Contact Block (Allowlist) components, and 5 loose texts. |
+| Thanks state as a card | Fixed | One line of Body text, no card (6.24). |
+| 09b badge position | Fixed | History Row: badge on the sender line. |
+| 01s layout | Fixed | Same space-between Body as 01. |
+| Hidden state leaves a block gap | Open | Auto-layout keeps the gap around a zero-height instance; in code the view is removed. |
+| 02 content longer than the frame | Accepted | Privacy Promise scrolls; the bottom inset keeps "Waan fahmay" clear once scrolled. |
+
+### Pass 3, round 3 — after the round-2 re-verification
+
+| Finding | Status | Change |
+|---|---|---|
+| 09b Not sure badge clipped | Fixed (checked by the creator by screenshot, not re-verified) | History Row sender text hugs and the sender line no longer clips; the badge shows after "NAV". |
+| 07 read-back copy | Fixed (checked by the creator, not re-verified) | Card "Waxa aan akhrin karnay" now holds `low.from` "Waxaa soo diray NAV." and `low.date` "Taariikhda warqadda: 12.12.2026" with calendar, as in the 07 mockup. |
