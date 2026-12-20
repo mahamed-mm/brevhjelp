@@ -1,0 +1,19 @@
+name: Brevhjelp
+options:
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  Brevhjelp:
+    type: application
+    platform: iOS
+    sources:
+      - App
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
