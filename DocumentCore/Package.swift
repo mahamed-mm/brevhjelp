@@ -3,14 +3,16 @@ import PackageDescription
 
 let edges: [(String, [String])] = [
   ("Capture", []),
-  ("Recognition", ["Capture"]),
-  ("Redaction", ["Recognition"]),
+  ("DocumentText", []),
+  ("Recognition", ["Capture", "DocumentText"]),
+  ("Redaction", ["DocumentText"]),
   ("Schema", []),
-  ("ExplainClient", ["Redaction", "Schema"]),
-  ("SecureStore", []),
+  ("DiagnosticLog", []),
+  ("ExplainClient", ["Redaction", "Schema", "DiagnosticLog"]),
+  ("SecureStore", ["DiagnosticLog"]),
   ("PrivacyUI", ["Redaction"]),
   ("LetterSchema", ["Schema", "Redaction"]),
-  ("LetterReview", ["Recognition"]),
+  ("LetterReview", ["DocumentText"]),
 ]
 
 let package = Package(

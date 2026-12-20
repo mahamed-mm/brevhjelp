@@ -48,7 +48,7 @@ class CheckArchitectureTests(unittest.TestCase):
         self.assertEqual(self.t.run(), [])
 
     def test_detects_forbidden_edge(self):
-        v = self.t.run([("ExplainClient", "Recognition")])
+        v = self.t.run([("PrivacyUI", "Capture")])
         self.assertEqual(self.rules(v), ["edge"])
 
     def test_detects_plain_import(self):
@@ -115,6 +115,49 @@ class CheckArchitectureTests(unittest.TestCase):
                 t["dependencies"].append({"target": ["Capture", None]})
         v = ca.check(self.t.root, lambda _r: m)
         self.assertEqual(self.rules(v), ["edge"])
+
+    def test_closure_rejects_vision_path(self):
+        v = self.t.run([("Redaction", "Recognition")])
+        self.assertIn("closure: ExplainClient reaches Recognition", v)
+
+    def test_document_text_must_not_import_vision(self):
+        self.t.write("DocumentCore/Sources/DocumentText/V.swift", "import Vision\n")
+        v = self.t.run()
+        self.assertEqual(self.rules(v), ["import"])
+        self.assertIn("DocumentText", v[0])
+
+    def test_schema_only_foundation(self):
+        self.t.write("DocumentCore/Sources/Schema/C.swift", "import Combine\n")
+        v = self.t.run()
+        self.assertEqual(self.rules(v), ["import"])
+        self.assertIn("Combine", v[0])
+
+    def test_missing_edge_reported(self):
+        m = manifest()
+        for t in m["targets"]:
+            if t["name"] == "ExplainClient":
+                t["dependencies"] = [d for d in t["dependencies"] if d["target"][0] != "Schema"]
+        v = ca.check(self.t.root, lambda _r: m)
+        self.assertEqual(v, ["edge: ExplainClient: missing dependency on Schema"])
+
+    def test_unknown_target_reported(self):
+        m = manifest()
+        m["targets"].append({"name": "Rogue", "type": "regular", "dependencies": []})
+        v = ca.check(self.t.root, lambda _r: m)
+        self.assertEqual(v, ["edge: Rogue: unknown target"])
+
+    def test_comment_marker_inside_string_is_code(self):
+        self.t.write("DocumentCore/Sources/Schema/U.swift", 'let u = "http://x"; print(u)\n')
+        self.assertEqual(self.rules(self.t.run()), ["log"])
+
+    def test_log_facade_file_exempt(self):
+        line = 'let l = Logger(subsystem: "a", category: "b")\n'
+        self.t.write("DocumentCore/Sources/DiagnosticLog/Log.swift", line)
+        self.assertEqual(self.t.run(), [])
+        self.t.write("DocumentCore/Sources/DiagnosticLog/Other.swift", line)
+        v = self.t.run()
+        self.assertEqual(self.rules(v), ["log"])
+        self.assertIn("Other.swift", v[0])
 
 
 if __name__ == "__main__":

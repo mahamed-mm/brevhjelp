@@ -89,10 +89,12 @@ flowchart TB
         direction TB
         subgraph GEN["Generic targets (Egenkontroll reuses)"]
             Capture["Capture<br/>VisionKit document camera wrapper,<br/>CapturedPage (not Codable), quality check"]
-            Recognition["Recognition<br/>Vision text recognition,<br/>RecognizedDocument (not Codable), page markers"]
+            DocumentText["DocumentText<br/>Vision-free text model:<br/>RecognizedDocument (not Codable), page marker"]
+            Recognition["Recognition<br/>Vision text recognition,<br/>fills the DocumentText model"]
             Redaction["Redaction<br/>engine + RedactedText type,<br/>pluggable rules, count only"]
             Schema["Schema<br/>envelope, schema_version,<br/>strict decoding, Validated protocol"]
             ExplainClient["ExplainClient<br/>ephemeral URLSession, no cache,<br/>accepts RedactedText only"]
+            DiagnosticLog["DiagnosticLog<br/>the only logging facade,<br/>fixed-vocabulary events"]
             SecureStore["SecureStore<br/>opt-in records, Protection Complete,<br/>backup-excluded, deleteAll"]
             PrivacyUI["PrivacyUI<br/>Privacy Cover, Redaction Chip renderer,<br/>SensitiveText"]
         end
@@ -111,6 +113,7 @@ flowchart TB
     A1 --> PrivacyUI
     A2 --> Capture
     A2 --> Recognition
+    A2 --> DocumentText
     A2 --> LetterReview
     A2 --> Redaction
     A2 --> ExplainClient
@@ -118,10 +121,13 @@ flowchart TB
     A2 --> SecureStore
 
     Recognition --> Capture
-    Redaction --> Recognition
-    LetterReview --> Recognition
+    Recognition --> DocumentText
+    Redaction --> DocumentText
+    LetterReview --> DocumentText
     ExplainClient --> Redaction
     ExplainClient --> Schema
+    ExplainClient --> DiagnosticLog
+    SecureStore --> DiagnosticLog
     LetterSchema --> Schema
     LetterSchema --> Redaction
     PrivacyUI --> Redaction
@@ -137,9 +143,11 @@ flowchart TB
 ```
 
 Arrows are compile-time dependencies ("imports"). The absence of an arrow
-is the point: `ExplainClient` has no path to `Capture` or `Recognition`, so
-it cannot name an image or an unredacted document. `SecureStore` has no
-path to `Recognition` either. The package manifest encodes these edges
+is the point: the transitive closure of `ExplainClient`, `Redaction`,
+`LetterSchema` and `SecureStore` contains neither `Capture` nor
+`Recognition`, so none of them can link Vision or VisionKit. The text model
+and page marker live in the Vision-free `DocumentText` target (review M2);
+`Recognition` only fills it. The package manifest encodes these edges
 after Gate 6; until then this diagram is the contract.
 
 ### 2.2 Target responsibilities
@@ -147,14 +155,16 @@ after Gate 6; until then this diagram is the contract.
 | Target | Owns | Depends on | Must never import | Reused by Egenkontroll |
 |---|---|---|---|---|
 | `Capture` | Wraps `VNDocumentCameraViewController` (VisionKit) in a `UIViewControllerRepresentable`; returns an ordered array of `CapturedPage` (an in-memory image plus page index); `QualityCheck` producing a per-page verdict (sharp / blurry / too little content) using Accelerate or Core Image on the returned image; `isSupported` check for devices and the simulator. | VisionKit, UIKit, Accelerate or Core Image | Foundation networking, Vision text types | Yes |
-| `Recognition` | Runs `VNRecognizeTextRequest` (accurate level, language correction on, recognition languages Norwegian bokmål and English, nynorsk if supported, see section 12) per page; returns `RecognizedDocument` = ordered `RecognizedPage`s, each with `TextLine`s (string, normalised bounding box, confidence); joins pages with the page-marker literal defined in `docs/ai-pipeline.md`; computes `textDensity` for the "too little text" decision. | Vision, `Capture` (for `CapturedPage`) | Networking, `Schema` | Yes |
-| `Redaction` | `RedactionEngine` applying an ordered list of `RedactionRule`s to a `RecognizedDocument` and producing `RedactedText` plus a `RedactionReport` (count, and the token spans for Redaction Preview highlighting; spans are memory-only and never logged or persisted, R-7); `NorwegianIDRule`, which implements `docs/ai-pipeline.md` section 2 exactly (section 3.4); the `RedactedText` type with a non-public initialiser so only the engine can mint it; the fixed replacement token `[ID number removed]`. Pure Swift, no UI, no I/O. | `Recognition` (text model only) | UIKit, networking, file system | Yes (engine); `NorwegianIDRule` optional |
+| `DocumentText` | `RecognizedDocument`, `RecognizedPage`, `TextLine` (not `Codable`, counts-only description) and `PageMarker`, the page-marker literal and page join defined in `docs/ai-pipeline.md`. Pure Swift, so `Redaction` and `LetterReview` can read the text model without linking Vision. | Foundation | Vision, VisionKit, UIKit, networking | Yes |
+| `Recognition` | Runs `VNRecognizeTextRequest` (accurate level, language correction on, recognition languages Norwegian bokmål and English, nynorsk if supported, see section 12) per page; returns the `DocumentText` model (`RecognizedDocument` = ordered `RecognizedPage`s, each with `TextLine`s: string, normalised bounding box, confidence), joining pages with `PageMarker`; computes `textDensity` for the "too little text" decision. | Vision, `Capture` (for `CapturedPage`), `DocumentText` | Networking, `Schema` | Yes |
+| `Redaction` | `RedactionEngine` applying an ordered list of `RedactionRule`s to a `RecognizedDocument` and producing `RedactedText` plus a `RedactionReport` (count, and the token spans for Redaction Preview highlighting; spans are memory-only and never logged or persisted, R-7); `NorwegianIDRule`, which implements `docs/ai-pipeline.md` section 2 exactly (section 3.4); the `RedactedText` type with a non-public initialiser so only the engine can mint it; the fixed replacement token `[ID number removed]`. Pure Swift, no UI, no I/O. | `DocumentText` | UIKit, networking, file system | Yes (engine); `NorwegianIDRule` optional |
 | `Schema` | `Envelope` (schema_version, confidence enum, needs_human_help), `Validated` protocol (a decoded response must pass semantic checks before use), strict `JSONDecoder` configuration (unknown enum case fails closed), fixture loading for tests. Generic over the payload type. | Foundation | Everything else | Yes |
-| `ExplainClient` | Builds an `ExplainRequest` from `RedactedText` plus `DocumentMeta` (page count only; `ui_language` was removed, pipeline 3.1); sends it once over an ephemeral `URLSession` with `urlCache` nil, cookies off, foreground only; classifies errors as offline-before-send or service (section 3.6); validates the response via `Schema`; holds the built request in memory for a user-tapped retry; exposes cancel. Generic over request and response payload. | Foundation, `Redaction` (for `RedactedText`), `Schema` | UIKit, Vision, VisionKit, `Capture`, `Recognition`, `SecureStore` | Yes |
-| `SecureStore` | A record store for small `Codable` values under Application Support with Data Protection Complete, backup exclusion, an index file carrying only list-row fields, `deleteRecord`, `deleteAll`, and `purgeEverything` (the R-20 enumeration helper). Knows nothing about letters. | Foundation | `Recognition`, `Capture`, networking | Yes |
+| `DiagnosticLog` | The only logging facade (`Log.swift` is the single file allowed to construct a `Logger`); fixed-vocabulary events, no free text, no letter content. | Foundation, os | Vision, VisionKit, UIKit, networking | Yes |
+| `ExplainClient` | Builds an `ExplainRequest` from `RedactedText` plus `DocumentMeta` (page count only; `ui_language` was removed, pipeline 3.1); sends it once over an ephemeral `URLSession` with `urlCache` nil, cookies off, foreground only; classifies errors as offline-before-send or service (section 3.6); validates the response via `Schema`; holds the built request in memory for a user-tapped retry; exposes cancel. Generic over request and response payload. | Foundation, `Redaction` (for `RedactedText`), `Schema`, `DiagnosticLog` | UIKit, Vision, VisionKit, `Capture`, `Recognition`, `DocumentText`, `SecureStore` | Yes |
+| `SecureStore` | A record store for small `Codable` values under Application Support with Data Protection Complete, backup exclusion, an index file carrying only list-row fields, `deleteRecord`, `deleteAll`, and `purgeEverything` (the R-20 enumeration helper). Knows nothing about letters. | Foundation, `DiagnosticLog` | `Recognition`, `Capture`, `DocumentText`, networking | Yes |
 | `PrivacyUI` | `PrivacyCover` modifier (scene-phase driven overlay); `RedactionChipText` renderer that turns the sentinel in `RedactedText` into an inline chip in the UI language with its own accessibility element; `SensitiveText` wrapper that disables selection, context menus and copy. | SwiftUI, `Redaction` (for the sentinel) | Networking | Yes |
 | `LetterSchema` | `LetterExplanation` `Codable` type mirroring the JSON schema in `docs/ai-pipeline.md`; `QuoteGuard` (verbatim check with the normalisation set in section 3.7); `AllowlistGuard` with the shipped allowlist data (domains, and sender contact numbers if Q18 is accepted); `ResultRouting` (high/medium → Result, low or needs_human_help → Low Confidence A, failed deadline on a date-bearing type → Low Confidence B); letter-type label keys. | `Schema`, `Redaction` (for `RedactedText` in the quote guard) | UIKit, networking | No |
-| `LetterReview` | On-device pattern matchers that fill Text Review: sender string from letterhead lines against a small sender name list, letter date, one date-bearing sentence. Returns candidates with a confidence tag for the amber "Check this" state. Never computes or labels a deadline. | `Recognition` | Networking | No |
+| `LetterReview` | On-device pattern matchers that fill Text Review: sender string from letterhead lines against a small sender name list, letter date, one date-bearing sentence. Returns candidates with a confidence tag for the amber "Check this" state. Never computes or labels a deadline. | `DocumentText` | Vision, VisionKit, networking | No |
 | App: screens | The 13 screens and sheets in `design/screens.md`, navigation stack, confirm dialogs. | all of the above | | |
 | App: `ScanSession` | One object per scan that owns `[CapturedPage]`, `RecognizedDocument`, `RedactedText`, the built `ExplainRequest`, and the `LetterExplanation`; set to nil on Done, "No, scan again", "Start over", Cancel from the Scanner, or process termination. The only place letter data is held. | | | |
 | App: `LocalizationController` | In-app language choice, bundle and locale injection, layout direction (section 6). | | | |
