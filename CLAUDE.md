@@ -1,7 +1,7 @@
 # Brevhjelp — project rules for Claude Code
 
 ## Status: BUILD. Gate 6 passed 2026-12-20 ("APPROVED — START BUILD").
-Current phase: 7 (foundations and device spikes) — task-level plan in docs/plans/phase-7.md awaiting founder approval; no code before it is approved. Phases 7–14: docs/implementation-plan.md. See docs/decisions.md.
+Current phase: 8 (DocumentCore on-device pipeline) — next step is the Phase 8 task plan (docs/plans/phase-8.md). Gate 7 passed 2026-12-20 ("V-I fine, APPROVED"): spikes settled on simulator evidence with safe fallbacks. V-C (on-device OCR) is a blocking Gate 8 item: no real letter is scanned until a phone run proves it. Phases 7–14: docs/implementation-plan.md. See docs/decisions.md.
 
 ## What we are building
 Brevhjelp is a Somali-first iOS app that explains official Norwegian letters
@@ -78,7 +78,7 @@ identifier, no UI language; Accept-Language and User-Agent headers pinned.
 | 4 AI pipeline | docs/ai-pipeline.md, evals/README.md, provider comparison | 4 |
 | 5 Design system | design/design-system.md | 5 |
 | 6 UI screens | design/mockups/ (10 screens, Somali + one NB + one EN) | 6 FINAL (passed 2026-12-20) |
-| 7 Foundations + device spikes | project, DocumentCore skeleton, CI checks, spikes V-A to V-M | 7 |
+| 7 Foundations + device spikes | project, DocumentCore skeleton, CI checks, spikes V-A to V-M | 7 (passed 2026-12-20) |
 | 8 DocumentCore pipeline | on-device capture → OCR → redaction → schema → store | 8 |
 | 9 Proxy + provider + evals | POST /v1/explain (P1–P17), canary test, eval harness | 9 |
 | 10 App screens | SwiftUI screens vs mock proxy, snapshots | 10 |
