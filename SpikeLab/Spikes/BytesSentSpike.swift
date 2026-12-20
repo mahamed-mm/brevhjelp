@@ -35,15 +35,37 @@ final class BytesSentDelegate: NSObject, URLSessionTaskDelegate, Sendable {
 @MainActor
 @Observable
 final class BytesSentModel {
-  var serverURL = "http://<mac-ip>:8765"
+  var serverURL = ""
   var outcomes: [BytesSentOutcome] = []
   var running = false
   private var activeTask: URLSessionUploadTask?
 
-  /// Fixed dummy body: 1 KB of "x". Never letter text.
-  private let body = Data(repeating: UInt8(ascii: "x"), count: 1024)
+  /// Dummy bodies of "x" only, never letter text: 1 KB for the quick cases, 2 MB for the
+  /// mid-upload case (d), so there is time to switch airplane mode on while bytes are leaving.
+  static let smallBody = 1024
+  static let largeBody = 2 * 1024 * 1024
 
-  func run(label: String, urlString: String) {
+  /// True when the typed Mac address looks usable; the Mac cases refuse to run otherwise
+  /// (an empty or placeholder address would only produce a DNS error that proves nothing).
+  var hasMacAddress: Bool {
+    let trimmed = serverURL.trimmingCharacters(in: .whitespaces)
+    guard let url = URL(string: trimmed), let host = url.host, !host.isEmpty else { return false }
+    return url.scheme == "http" && !host.contains("<")
+  }
+
+  func runMac(label: String, bodySize: Int = BytesSentModel.smallBody) {
+    guard hasMacAddress else {
+      outcomes.append(
+        BytesSentOutcome(
+          label: "\(label): type the Mac address first (http://192.168.x.y:8765)", bytesSent: -1,
+          expectedToSend: -1, errorDomain: "-", errorCode: 0))
+      return
+    }
+    run(
+      label: label, urlString: serverURL.trimmingCharacters(in: .whitespaces), bodySize: bodySize)
+  }
+
+  func run(label: String, urlString: String, bodySize: Int = BytesSentModel.smallBody) {
     guard !running else {
       outcomes.append(
         BytesSentOutcome(
@@ -65,8 +87,8 @@ final class BytesSentModel {
     config.httpShouldSetCookies = false
     config.urlCredentialStorage = nil
     config.waitsForConnectivity = false
-    config.timeoutIntervalForRequest = 10
-    config.timeoutIntervalForResource = 20
+    config.timeoutIntervalForRequest = 30
+    config.timeoutIntervalForResource = 120
     let delegate = BytesSentDelegate(label: label) { [weak self] outcome in
       Task { @MainActor in
         self?.outcomes.append(outcome)
@@ -77,6 +99,7 @@ final class BytesSentModel {
     let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
     var request = URLRequest(url: url)
     request.httpMethod = "POST"
+    let body = Data(repeating: UInt8(ascii: "x"), count: bodySize)
     let task = session.uploadTask(with: request, from: body)
     activeTask = task
     task.resume()
@@ -93,20 +116,24 @@ struct BytesSentSpike: View {
   var body: some View {
     Form {
       Section("Mac address (LAN)") {
-        TextField("http://<mac-ip>:8765", text: $model.serverURL)
+        TextField("type http://<your Mac's LAN address>:8765", text: $model.serverURL)
           .keyboardType(.URL)
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
       }
-      Section("Cases (sends a fixed 1 KB dummy body, never letter text)") {
-        Button("(a) Airplane mode: turn it on first, then run") {
-          model.run(label: "a: airplane mode", urlString: model.serverURL)
+      Section("Cases (dummy body of \"x\" only, never letter text)") {
+        Button("(a) Airplane mode before connecting: turn it on first, then run (1 KB)") {
+          model.runMac(label: "a: airplane mode before connecting")
         }
         Button("(b) Refusing host (127.0.0.1:1)") {
           model.run(label: "b: refusing host", urlString: "http://127.0.0.1:1")
         }
-        Button("(c) spike_server.py --mode close-after-headers") {
-          model.run(label: "c: close-after-headers", urlString: model.serverURL)
+        Button("(c) spike_server.py --mode close-after-headers (1 KB)") {
+          model.runMac(label: "c: close-after-headers")
+        }
+        Button("(d) 2 MB upload, airplane mode ON mid-upload (server: --mode slow-read)") {
+          model.runMac(
+            label: "d: 2 MB, airplane mode mid-upload", bodySize: BytesSentModel.largeBody)
         }
         Button("Cancel running request", role: .cancel) { model.cancel() }
       }

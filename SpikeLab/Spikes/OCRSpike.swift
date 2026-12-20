@@ -6,6 +6,8 @@ import VisionKit
 /// Outcome of one OCR run. Plain values only, so it can cross from the background task to the main actor.
 struct OCRResult: Sendable {
   let supportedLanguages: [String]
+  /// Non-nil when `supportedRecognitionLanguages()` threw, so "NO" is never shown for "could not ask".
+  let supportedLanguagesError: String?
   let text: String
   let lineCount: Int
   let wallTime: Duration
@@ -90,12 +92,20 @@ struct OCRSpike: View {
     if let error = result.errorDescription {
       Text("Error: \(error)").foregroundStyle(.red)
     }
-    Text("Supported recognition languages (\(result.supportedLanguages.count)):")
-    Text(result.supportedLanguages.joined(separator: ", ")).font(.caption.monospaced())
-    Text(
-      "Contains nn / nn-NO: \(result.supportedLanguages.contains { $0.hasPrefix("nn") } ? "YES" : "NO")"
-    )
-    Text("Contains nb-NO: \(result.supportedLanguages.contains("nb-NO") ? "YES" : "NO")")
+    Text("Device: \(UIDevice.current.model), iOS \(UIDevice.current.systemVersion)")
+    if let listError = result.supportedLanguagesError {
+      Text("Supported recognition languages: UNAVAILABLE (\(listError))")
+        .foregroundStyle(.red)
+      Text("Contains nn / nn-NO: UNKNOWN (list unavailable)")
+      Text("Contains nb-NO: UNKNOWN (list unavailable)")
+    } else {
+      Text("Supported recognition languages (\(result.supportedLanguages.count)):")
+      Text(result.supportedLanguages.joined(separator: ", ")).font(.caption.monospaced())
+      Text(
+        "Contains nn / nn-NO: \(result.supportedLanguages.contains { $0.hasPrefix("nn") } ? "YES" : "NO")"
+      )
+      Text("Contains nb-NO: \(result.supportedLanguages.contains("nb-NO") ? "YES" : "NO")")
+    }
     Text("Characters: \(result.text.count)  Lines: \(result.lineCount)")
     Text("Wall time: \(String(describing: result.wallTime))")
     Text("Contains \"Vedtak om dagpenger\": \(result.containsHeading ? "YES" : "NO")")
@@ -172,6 +182,7 @@ extension OCRSpike {
     let start = clock.now
     var lines: [String] = []
     var supported: [String] = []
+    var supportedError: String?
     var failure: String?
     for image in images {
       let request = VNRecognizeTextRequest()
@@ -179,7 +190,12 @@ extension OCRSpike {
       request.usesLanguageCorrection = true
       request.recognitionLanguages = ["nb-NO", "en-US"]
       if supported.isEmpty {
-        supported = (try? request.supportedRecognitionLanguages()) ?? []
+        do {
+          supported = try request.supportedRecognitionLanguages()
+          supportedError = nil
+        } catch {
+          supportedError = String(describing: type(of: error))
+        }
       }
       do {
         try VNImageRequestHandler(cgImage: image).perform([request])
@@ -191,6 +207,7 @@ extension OCRSpike {
     let text = lines.joined(separator: "\n")
     return OCRResult(
       supportedLanguages: supported,
+      supportedLanguagesError: supportedError,
       text: text,
       lineCount: lines.count,
       wallTime: clock.now - start,

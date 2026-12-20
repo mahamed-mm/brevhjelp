@@ -33,6 +33,11 @@ struct LocaleSpike: View {
           Text(line).font(.system(.footnote, design: .monospaced))
         }
       }
+      Section("Plural-rule markers (V-H, V-I): each line must show its own [lang:category] tag") {
+        ForEach(Self.markerLines(locale: locale, code: code), id: \.self) { line in
+          Text(line).font(.system(.footnote, design: .monospaced))
+        }
+      }
       Section("Date.FormatStyle date: .long (V-I)") {
         Text(Date.now.formatted(Date.FormatStyle(date: .long, locale: locale)))
       }
@@ -112,6 +117,24 @@ struct LocaleSpike: View {
       }
     } else {
       lines.append("c3/c4: no lproj for \(code)")
+    }
+    return lines
+  }
+
+  /// SpikePlurals values are test tags such as `[so:one] 1`, not copy. CLDR expects `one` for n = 1 and
+  /// `other` for n = 0 and 2 in so, nb and en. A wrong rule shows as the wrong category tag.
+  /// `multipage.count` (app catalog, nb: "side" / "sider") is a second discriminator for nb.
+  private static func markerLines(locale: Locale, code: String) -> [String] {
+    guard let bundle = lproj(code) else { return ["no lproj for \(code)"] }
+    var lines: [String] = []
+    for n in [0, 1, 2] {
+      let tag = String(
+        localized: "redact.count.some \(n)", table: "SpikePlurals", bundle: bundle, locale: locale)
+      let pages = String(
+        format: bundle.localizedString(
+          forKey: "multipage.count", value: "MISSING", table: "Localizable"),
+        locale: locale, n)
+      lines.append("n=\(n) tag: \(tag) | multipage.count: \(pages)")
     }
     return lines
   }

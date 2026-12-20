@@ -13,9 +13,11 @@ final class CaptureModel {
   var before: ContainerSnapshot?
   var diffImmediate: [String]?
   var diffDelayed: [String]?
-  /// In memory only, never written to disk. Off for S1 so V-B stays untouched by image reads.
+  /// In memory only, never written to disk. When on, every page image is read as the production
+  /// OCR flow would read it (`imageOfPage(at:)`, then `.cgImage`), so V-B covers that code path.
   var images: [UIImage] = []
-  let retainImages: Bool
+  var retainImages: Bool
+  var variant = ""
 
   init(retainImages: Bool = false) { self.retainImages = retainImages }
 
@@ -25,6 +27,8 @@ final class CaptureModel {
   var supported: Bool { VNDocumentCameraViewController.isSupported }
 
   func start() {
+    // A new scan never reuses images from an earlier one (a cancel must not re-run OCR on stale pages).
+    images = []
     events = []
     callbackCount = 0
     pageCount = nil
@@ -45,6 +49,8 @@ final class CaptureModel {
 
   func finished(pages: Int, images: [UIImage] = []) {
     self.images = images
+    // Force the bitmap to materialise, exactly as OCR will (`compactMap(\.cgImage)`).
+    for image in images { _ = image.cgImage }
     record("didFinishWith (\(pages) pages together)")
     pageCount = pages
     isPresented = false
@@ -67,6 +73,7 @@ final class CaptureModel {
     diffImmediate = before.diff(ContainerSnapshot.take())
     try? await Task.sleep(for: .seconds(2))
     diffDelayed = before.diff(ContainerSnapshot.take())
+    if variant.hasPrefix("images read") { images = [] }
   }
 }
 
@@ -79,14 +86,26 @@ struct CaptureSpike: View {
         Text("V-A: expect exactly one callback (didFinishWith) carrying all pages.")
         Text("V-B: expect an empty container diff after a 2-page scan.")
         if model.supported {
-          Button("Scan (use 2 pages, then Save)", action: model.start)
-            .buttonStyle(.borderedProminent)
+          Button("Scan, read every page image, then snapshot (decisive for V-B)") {
+            model.retainImages = true
+            model.variant = "images read (imageOfPage + cgImage)"
+            model.start()
+          }
+          .buttonStyle(.borderedProminent)
+          Button("Scan only, images not read (secondary)") {
+            model.retainImages = false
+            model.variant = "images not read"
+            model.start()
+          }
+          .buttonStyle(.bordered)
         } else {
           Text(
             "NOT SUPPORTED: VNDocumentCameraViewController.isSupported is false on this device (simulator). Run on a real iPhone."
           )
           .foregroundStyle(.red)
         }
+        Text("Variant: \(model.variant.isEmpty ? "none yet" : model.variant)")
+        Text("Device: \(UIDevice.current.model), iOS \(UIDevice.current.systemVersion)")
         Text("isSupported: \(model.supported ? "true" : "false")")
         Text("Total callbacks: \(model.callbackCount)")
         Text("Presentation to callback: \(model.durationText ?? "n/a")")

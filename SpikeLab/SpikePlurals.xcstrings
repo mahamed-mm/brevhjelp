@@ -11,13 +11,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "We removed %lld ID number."
+                  "value": "[en:one] %lld"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "We removed %lld ID numbers."
+                  "value": "[en:other] %lld"
                 }
               }
             }
@@ -29,13 +29,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Vi fjernet %lld ID-nummer."
+                  "value": "[nb:one] %lld"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Vi fjernet %lld ID-nummer."
+                  "value": "[nb:other] %lld"
                 }
               }
             }
@@ -46,14 +46,14 @@
             "plural": {
               "one": {
                 "stringUnit": {
-                  "state": "needs_review",
-                  "value": "Waxaan saarnay %lld lambar aqoonsi."
+                  "state": "translated",
+                  "value": "[so:one] %lld"
                 }
               },
               "other": {
                 "stringUnit": {
-                  "state": "needs_review",
-                  "value": "Waxaan saarnay %lld lambar aqoonsi."
+                  "state": "translated",
+                  "value": "[so:other] %lld"
                 }
               }
             }
