@@ -36,3 +36,20 @@ def normalise(s: str) -> str:
     s = s.translate(_DASHES)
     # 6. Unicode default case folding.
     return s.casefold()
+
+
+# Page marker after normalisation: the exact marker "— Page 2 —" becomes "- page 2 -".
+_PAGE_MARKER = re.compile(r"- page [0-9]+ -")
+MIN_QUOTE_LENGTH = 8
+
+
+def check_quote(text: str, quote: str) -> bool:
+    """Return True when ``quote`` passes the docs/ai-pipeline.md 7.2 check against ``text``.
+
+    Both are normalised first (7.1). The quote passes when it is a substring of the
+    normalised text, contains no normalised page marker, and is at least 8 characters
+    long. Per-field extra checks (dates, contact digits) are not part of this function.
+    """
+    nq = normalise(quote)
+    nt = normalise(text)
+    return nq in nt and _PAGE_MARKER.search(nq) is None and len(nq) >= MIN_QUOTE_LENGTH
