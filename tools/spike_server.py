@@ -11,7 +11,7 @@ Never logs request bodies: only method, path and byte count.
 import argparse
 import sys
 import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODES = ("ok", "close-after-headers", "delay")
 
@@ -54,7 +54,7 @@ def make_handler(mode, delay):
 
 def main(argv=None):
     args = parse_args(sys.argv[1:] if argv is None else argv)
-    server = HTTPServer(("0.0.0.0", args.port), make_handler(args.mode, args.delay))
+    server = ThreadingHTTPServer(("0.0.0.0", args.port), make_handler(args.mode, args.delay))
     sys.stdout.write("spike_server mode=%s port=%d\n" % (args.mode, args.port))
     sys.stdout.flush()
     server.serve_forever()

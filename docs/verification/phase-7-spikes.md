@@ -113,9 +113,10 @@ note them in the observation and judge whether they come from VisionKit.
   4. Run (b), screenshot.
   5. Turn airplane mode on (Wi-Fi off), run (a), screenshot.
   6. Optionally repeat with `--mode delay` and the Cancel button.
+  **Case (a) on a real device is the decisive one; (b) and (c) alone cannot confirm the claim.** Pass condition for (a): an offline error (`NSURLErrorNotConnectedToInternet`, -1009, expected) with `countOfBytesSent = 0`. If (a) shows bytes > 0 or the counter is unreliable, the architecture 12 fallback applies: no offline sentence; every failure uses the service sentence.
   7. Note device model and iOS version.
 - **Device and iOS:** simulator only so far: iPhone 18 Pro simulator, iOS 27.2; device pending founder run
-- **Observation (simulator, run by Claude; server on localhost, address typed as `http://127.0.0.1:8765`):** (b) refusing host: `countOfBytesSent = 0`, `countOfBytesExpectedToSend = 0`, `NSURLErrorDomain -1004` (cannotConnectToHost). (c) close-after-headers: `countOfBytesSent = 1024`, `countOfBytesExpectedToSend = 1024`, `NSURLErrorDomain -1005` (networkConnectionLost); the server logged `POST / bytes=1024`. (a) airplane mode cannot be run on the simulator. Consistent with the claim for these two cases (0 before transmission, 1024 once the body went out even though the request failed); not device evidence.
+- **Observation (simulator, run by Claude; server on localhost, address typed as `http://127.0.0.1:8765`):** (b) refusing host: `countOfBytesSent = 0`, `countOfBytesExpectedToSend = 0`, `NSURLErrorDomain -1004` (cannotConnectToHost). (c) close-after-headers: `countOfBytesSent = 1024`, `countOfBytesExpectedToSend = 1024`, `NSURLErrorDomain -1005` (networkConnectionLost); the server logged declared Content-Length 1024 (it logs the header, not bytes received). (a) airplane mode cannot be run on the simulator. Cases (b) and (c) alone cannot confirm the claim; they are consistent with it for these two cases (0 before transmission, 1024 once the body went out even though the request failed); not device evidence.
 - **Screenshot file:** _pending_ (founder device run)
 - **Verdict:** pending founder device run
 - **Fallback (applies if false):** If the counter proves unreliable on a supported iOS version, the offline sentence is not shown at all and every failure uses the service sentence
@@ -178,6 +179,7 @@ note them in the observation and judge whether they come from VisionKit.
   1. Install SpikeLab on the iPhone, open **S5 Settings link (V-M)**.
   2. Tap "Open Settings link", screenshot the Settings page that opens (SpikeLab's own page, or the top-level list).
   3. Note device model and iOS version; repeat on the minimum supported iOS version if a device is available.
+  If the device also opens the top-level Settings list, the claim is false and the 03c manual-steps variant is the path.
 - **Device and iOS:** simulator only so far: iPhone 18 Pro simulator, iOS 27.2; device pending founder run
 - **Observation (simulator, run by Claude):** completion `success = true`; Settings opened on its top-level list (Apple Account, General, Accessibility, ...), not on a SpikeLab page. Says nothing about a real device.
 - **Screenshot file:** _pending_ (founder device run)

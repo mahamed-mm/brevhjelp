@@ -44,7 +44,14 @@ final class BytesSentModel {
   private let body = Data(repeating: UInt8(ascii: "x"), count: 1024)
 
   func run(label: String, urlString: String) {
-    guard !running, let url = URL(string: urlString) else {
+    guard !running else {
+      outcomes.append(
+        BytesSentOutcome(
+          label: "\(label): already running", bytesSent: -1, expectedToSend: -1, errorDomain: "-",
+          errorCode: 0))
+      return
+    }
+    guard let url = URL(string: urlString) else {
       outcomes.append(
         BytesSentOutcome(
           label: "\(label): bad URL", bytesSent: -1, expectedToSend: -1, errorDomain: "-",
