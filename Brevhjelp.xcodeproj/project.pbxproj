@@ -41,6 +41,7 @@
 		BECBA4938E6D09F48DC2DDEA /* BackupFlagSpike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupFlagSpike.swift; sourceTree = "<group>"; };
 		D0FD3251F02D304325F4D896 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		D3CBA47C5CEB559EFCBF8FE8 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		D9488B15DCBA0A2524CCC0A8 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		DABA6BB14908102B656C8F55 /* DocumentCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DocumentCore; path = DocumentCore; sourceTree = SOURCE_ROOT; };
 		E148A601F807C85C9609F9F8 /* SpikePlurals.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = SpikePlurals.xcstrings; sourceTree = "<group>"; };
 		E3736C93FB78B45BFB769686 /* SettingsLinkSpike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsLinkSpike.swift; sourceTree = "<group>"; };
@@ -84,6 +85,7 @@
 			isa = PBXGroup;
 			children = (
 				1447CF51FFAF3BB331D3DF9F /* App */,
+				F9F2DFAA2D1436C7A47DA7F7 /* Config */,
 				CEA3F51FDC468CBFFD91FB08 /* Packages */,
 				8364F71FCA1534F51BDB5B78 /* SpikeLab */,
 				7AE2BE2BC1CB89FCA8D29178 /* Products */,
@@ -120,6 +122,14 @@
 				D3CBA47C5CEB559EFCBF8FE8 /* Localizable.xcstrings */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		F9F2DFAA2D1436C7A47DA7F7 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				D9488B15DCBA0A2524CCC0A8 /* Signing.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -308,6 +318,7 @@
 		};
 		15BEF6A4B29F760FBA80E75A /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = D9488B15DCBA0A2524CCC0A8 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -320,6 +331,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.brevhjelp;
 				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -328,6 +340,7 @@
 		};
 		371B355F437E9FC97E476C15 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = D9488B15DCBA0A2524CCC0A8 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -343,6 +356,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.brevhjelp.spikelab;
 				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -415,6 +429,7 @@
 		};
 		6969075A508D423DFCD382A0 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = D9488B15DCBA0A2524CCC0A8 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -427,6 +442,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.brevhjelp;
 				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -435,6 +451,7 @@
 		};
 		DF8D6DF95BED81EC4DC0E3A2 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = D9488B15DCBA0A2524CCC0A8 /* Signing.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -450,6 +467,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.brevhjelp.spikelab;
 				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = 1;

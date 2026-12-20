@@ -10,3 +10,6 @@ build/
 .claude/settings.local.json
 DocumentCore/.build/
 .build/
+
+# Local signing values (founder device run)
+Config/Signing.local.xcconfig
