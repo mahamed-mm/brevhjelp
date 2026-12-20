@@ -1,0 +1,156 @@
+# Phase 7 device spikes: verification record
+
+SpikeLab (`SpikeLab/`, never shipped) runs each spike and shows its observations on screen.
+Claims and fallbacks come from `docs/architecture.md` section 12. The founder runs the
+device steps; verdicts stay "pending founder device run" until a screenshot is recorded.
+`VNDocumentCameraViewController.isSupported` is false on the simulator, so S1 cannot be
+verified there.
+
+Verdict values: true / false / not verifiable.
+
+## Founder checklist for S1 (V-A, V-B)
+
+1. Install SpikeLab on the iPhone.
+2. Open the Photos app and note the newest photo.
+3. Run CaptureSpike and scan two pages of a printed synthetic letter (L01).
+4. Screenshot the result screen.
+5. Check Photos again: no new item.
+
+Reading the result screen: "Callbacks before didFinishWith" should be 0 (V-A); the
+"Container diff" should be empty (V-B). The snapshot covers every regular file under the
+app home directory (including tmp); metadata only, contents never read. If the diff lists
+only system-owned files (for example under `Library/Caches` or `Library/Preferences`),
+note them in the observation and judge whether they come from VisionKit.
+
+
+## V-A
+
+- **Claim:** `VNDocumentCameraViewController` allows no custom overlay and no per-capture callback; it returns all pages at once (P5-1). This document assumes it is true and adopts the single post-scan Multi-page prompt.
+- **Method:** SpikeLab S1 CaptureSpike presents `VNDocumentCameraViewController`, logs every delegate callback with its order, and counts callbacks that arrive before `didFinishWith` (expected 0) and the page count received (expected 2).
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending founder device run
+- **Fallback (applies if false):** Restore the per-capture prompt and Blur Banner from screens.md 2.5
+- **Recorded action if false:** restore the per-capture prompt (architecture 12).
+
+## V-B
+
+- **Claim:** VisionKit's document camera writes nothing to Photos or to the app container
+- **Method:** SpikeLab S1 takes a `ContainerSnapshot` (path, size, modification date of every file under the home directory, tmp included) before and after a 2-page scan and shows `diff`; expected empty. Photos is checked by hand for a new item.
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending founder device run
+- **Fallback (applies if false):** Purge on launch and Delete all data; update L20/L21
+- **Recorded action if false:** purge on launch and on Delete all data, plus a `docs/decisions.md` row.
+
+## V-C
+
+- **Claim:** `VNRecognizeTextRequest` is on-device only, with no cloud option and no network use (R-5); evidenced per DPIA R-27: documentation citation, airplane-mode OCR test, network-observation run, repeated per supported iOS major at each release
+- **Method:** _to be filled by the task that runs this spike._
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending
+- **Fallback (applies if false):** Reconsider OCR; this would be a blocker for G1
+
+## V-D
+
+- **Claim:** Vision supports Norwegian bokmål; whether nynorsk is a separate supported recognition language
+- **Method:** _to be filled by the task that runs this spike._
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending
+- **Fallback (applies if false):** Rely on bokmål plus language correction; evals include a nynorsk sample
+
+## V-E
+
+- **Claim:** `isExcludedFromBackup` on a directory covers files created later inside it
+- **Method:** _to be filled by the task that runs this spike._
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending
+- **Fallback (applies if false):** Set it per file (already planned)
+
+## V-F
+
+- **Claim:** A Privacy Cover applied on `scenePhase == .inactive` is in place before iOS captures the switcher snapshot, in all interruption cases
+- **Method:** _to be filled by the task that runs this spike._
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending
+- **Fallback (applies if false):** Use a UIKit `willResignActive` hook and an overlay window; add `ignoreSnapshotOnNextApplicationLaunch`
+
+## V-G
+
+- **Claim:** `URLSessionTask.countOfBytesSent` is 0 for every failure before transmission and non-zero once any body byte has left, so it can be the criterion for the offline sentence (3.6, DPIA R-26)
+- **Method:** _to be filled by the task that runs this spike._
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending
+- **Fallback (applies if false):** If the counter proves unreliable on a supported iOS version, the offline sentence is not shown at all and every failure uses the service sentence
+
+## V-H
+
+- **Claim:** String Catalogs resolve plurals and variations for an in-app locale override via `String(localized:bundle:locale:)`
+- **Method:** _to be filled by the task that runs this spike._
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending
+- **Fallback (applies if false):** Per-language lookup table in `LocalizationController`
+
+## V-I
+
+- **Claim:** Foundation applies Somali (so) plural rules and date formats
+- **Method:** _to be filled by the task that runs this spike._
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending
+- **Fallback (applies if false):** Hand-written plural handling for Somali; founder-approved date format string
+
+## V-J
+
+- **Claim:** SwiftUI honours a language attribute on a text run for VoiceOver pronunciation
+- **Method:** _to be filled by the task that runs this spike._
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending
+- **Fallback (applies if false):** UIKit label with the speech-language attribute for quote blocks
+
+## V-K
+
+- **Claim:** iOS does not page app memory to disk
+- **Method:** _to be filled by the task that runs this spike._
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending
+- **Fallback (applies if false):** Record as accepted residual; no further control available
+
+## V-L
+
+- **Claim:** `Logger` treats interpolated dynamic values as private by default in release builds
+- **Method:** _to be filled by the task that runs this spike._
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending
+- **Fallback (applies if false):** Facade already prevents interpolation; confirm nothing marks them public
+
+## V-M
+
+- **Claim:** `openSettingsURLString` opens the app's own Settings page on the minimum supported iOS version
+- **Method:** _to be filled by the task that runs this spike._
+- **Device and iOS:** _pending_
+- **Observation:** _pending_
+- **Screenshot file:** _pending_
+- **Verdict:** pending
+- **Fallback (applies if false):** Camera Denied manual-steps variant (already specified)

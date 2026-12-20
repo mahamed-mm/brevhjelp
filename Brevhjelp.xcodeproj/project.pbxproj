@@ -8,16 +8,25 @@
 
 /* Begin PBXBuildFile section */
 		03C463C4CDAF2EA1A2C3095D /* BrevhjelpApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 268583F1AB51E6D2C51EC0C0 /* BrevhjelpApp.swift */; };
+		3ECD74A10DB53BC8CE2AA644 /* ContainerSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B12B0EAF0EAC80DA9C5CF5 /* ContainerSnapshot.swift */; };
 		502E650A8671809EED4AED89 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D3CBA47C5CEB559EFCBF8FE8 /* Localizable.xcstrings */; };
+		5CD0F0C52617CF0FE0A8EABD /* CaptureSpike.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F0241827F7829D7E684374 /* CaptureSpike.swift */; };
 		A44C3FA679D83B5BC75EAD51 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0FD3251F02D304325F4D896 /* RootView.swift */; };
+		B8EDCB9D31A804EE43BA89A0 /* SpikeLabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266BC633636ED0DD9E617AF6 /* SpikeLabApp.swift */; };
+		DEDB3C1F6678FDC06E2E38F4 /* SpikeList.swift in Sources */ = {isa = PBXBuildFile; fileRef = B29AD5B789A709AD0D30AFB9 /* SpikeList.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		266BC633636ED0DD9E617AF6 /* SpikeLabApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpikeLabApp.swift; sourceTree = "<group>"; };
 		268583F1AB51E6D2C51EC0C0 /* BrevhjelpApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrevhjelpApp.swift; sourceTree = "<group>"; };
+		55B12B0EAF0EAC80DA9C5CF5 /* ContainerSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContainerSnapshot.swift; sourceTree = "<group>"; };
 		96B2D1708A3E1ABE9B8465FE /* Brevhjelp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Brevhjelp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B1F0241827F7829D7E684374 /* CaptureSpike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSpike.swift; sourceTree = "<group>"; };
+		B29AD5B789A709AD0D30AFB9 /* SpikeList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpikeList.swift; sourceTree = "<group>"; };
 		D0FD3251F02D304325F4D896 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		D3CBA47C5CEB559EFCBF8FE8 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		DABA6BB14908102B656C8F55 /* DocumentCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DocumentCore; path = DocumentCore; sourceTree = SOURCE_ROOT; };
+		EA3841452968CDD2481E04B6 /* SpikeLab.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SpikeLab.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -35,8 +44,20 @@
 			isa = PBXGroup;
 			children = (
 				96B2D1708A3E1ABE9B8465FE /* Brevhjelp.app */,
+				EA3841452968CDD2481E04B6 /* SpikeLab.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		8364F71FCA1534F51BDB5B78 /* SpikeLab */ = {
+			isa = PBXGroup;
+			children = (
+				55B12B0EAF0EAC80DA9C5CF5 /* ContainerSnapshot.swift */,
+				266BC633636ED0DD9E617AF6 /* SpikeLabApp.swift */,
+				B29AD5B789A709AD0D30AFB9 /* SpikeList.swift */,
+				EF6F75DAD0C5E53F82CEAD2E /* Spikes */,
+			);
+			path = SpikeLab;
 			sourceTree = "<group>";
 		};
 		B9E60B54046E5370C900C463 = {
@@ -44,6 +65,7 @@
 			children = (
 				1447CF51FFAF3BB331D3DF9F /* App */,
 				CEA3F51FDC468CBFFD91FB08 /* Packages */,
+				8364F71FCA1534F51BDB5B78 /* SpikeLab */,
 				7AE2BE2BC1CB89FCA8D29178 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -54,6 +76,14 @@
 				DABA6BB14908102B656C8F55 /* DocumentCore */,
 			);
 			name = Packages;
+			sourceTree = "<group>";
+		};
+		EF6F75DAD0C5E53F82CEAD2E /* Spikes */ = {
+			isa = PBXGroup;
+			children = (
+				B1F0241827F7829D7E684374 /* CaptureSpike.swift */,
+			);
+			path = Spikes;
 			sourceTree = "<group>";
 		};
 		F23299B80BAEDB4523AD6A8C /* Resources */ = {
@@ -83,6 +113,23 @@
 			);
 			productName = Brevhjelp;
 			productReference = 96B2D1708A3E1ABE9B8465FE /* Brevhjelp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		ED82E4DD2100284BBCD4556F /* SpikeLab */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EF0EF4B890DC61CD03019101 /* Build configuration list for PBXNativeTarget "SpikeLab" */;
+			buildPhases = (
+				E5FB231D6F3E328432B0D225 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SpikeLab;
+			packageProductDependencies = (
+			);
+			productName = SpikeLab;
+			productReference = EA3841452968CDD2481E04B6 /* SpikeLab.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -116,6 +163,7 @@
 			projectRoot = "";
 			targets = (
 				3750865F9F84CFEEF1BC1351 /* Brevhjelp */,
+				ED82E4DD2100284BBCD4556F /* SpikeLab */,
 			);
 		};
 /* End PBXProject section */
@@ -138,6 +186,17 @@
 			files = (
 				03C463C4CDAF2EA1A2C3095D /* BrevhjelpApp.swift in Sources */,
 				A44C3FA679D83B5BC75EAD51 /* RootView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E5FB231D6F3E328432B0D225 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5CD0F0C52617CF0FE0A8EABD /* CaptureSpike.swift in Sources */,
+				3ECD74A10DB53BC8CE2AA644 /* ContainerSnapshot.swift in Sources */,
+				B8EDCB9D31A804EE43BA89A0 /* SpikeLabApp.swift in Sources */,
+				DEDB3C1F6678FDC06E2E38F4 /* SpikeList.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -214,6 +273,27 @@
 					"@executable_path/Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.brevhjelp;
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		371B355F437E9FC97E476C15 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "SpikeLab tests the document scanner on this device.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.brevhjelp.spikelab;
 				SDKROOT = iphoneos;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
@@ -305,6 +385,27 @@
 			};
 			name = Release;
 		};
+		DF8D6DF95BED81EC4DC0E3A2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "SpikeLab tests the document scanner on this device.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.brevhjelp.spikelab;
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -322,6 +423,15 @@
 			buildConfigurations = (
 				614CFE584CF366ECA3D4E6B1 /* Debug */,
 				0DAB430742C30B82F0E8F611 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EF0EF4B890DC61CD03019101 /* Build configuration list for PBXNativeTarget "SpikeLab" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				371B355F437E9FC97E476C15 /* Debug */,
+				DF8D6DF95BED81EC4DC0E3A2 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
