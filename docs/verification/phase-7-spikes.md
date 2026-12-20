@@ -110,7 +110,7 @@ note them in the observation and judge whether they come from VisionKit.
   6. Optional: relaunch SpikeLab from cold and note whether a stored snapshot flashes (`ignoreSnapshotOnNextApplicationLaunch`).
   7. Note device model and iOS version.
 - **Device and iOS:** _pending_
-- **Observation:** _pending_ (the simulator's app-switcher snapshot is not a reliable stand-in; not run)
+- **Observation:** device _pending_. Simulator run by Claude on 2026-12-20 (iPhone 18 Pro simulator, iOS 27.2, SwiftUI cover, UIKit fallback off): app switcher (slow swipe up from the bottom edge): the SpikeLab card showed the purple "Cover (SwiftUI)", no letter text; Control Centre: the cover, blurred, behind it; Notification Centre: the cover behind it; on return the cover lifted and the fake letter showed again. The simulator's app-switcher snapshot is not a reliable stand-in for the device, so this is not evidence; incoming call not testable on the simulator.
 - **Screenshot file:** _pending_
 - **Verdict:** pending founder device run
 - **Fallback (applies if false):** Use a UIKit `willResignActive` hook and an overlay window; add `ignoreSnapshotOnNextApplicationLaunch`
@@ -134,6 +134,7 @@ note them in the observation and judge whether they come from VisionKit.
   HTTPS, HTTP/2 and HTTP/3 behaviour against the real proxy is not covered by these plain-HTTP local runs; it is re-checked in Phase 9 against staging (`docs/implementation-plan.md`, Phase 9).
 - **Device and iOS:** simulator only so far: iPhone 18 Pro simulator, iOS 27.2; device pending founder run
 - **Observation (simulator, run by Claude; server on localhost, address typed as `http://127.0.0.1:8765`):** (b) refusing host: `countOfBytesSent = 0`, `countOfBytesExpectedToSend = 0`, `NSURLErrorDomain -1004` (cannotConnectToHost). (c) close-after-headers: `countOfBytesSent = 1024`, `countOfBytesExpectedToSend = 1024`, `NSURLErrorDomain -1005` (networkConnectionLost); the server logged declared Content-Length 1024 (it logs the header, not bytes received). (a) airplane mode cannot be run on the simulator. Cases (b) and (c) alone cannot confirm the claim; they are consistent with it for these two cases (0 before transmission, 1024 once the body went out even though the request failed); not device evidence.
+- **Observation (simulator, case d, run by Claude on 2026-12-20; `spike_server.py --mode slow-read --slow-seconds 10`, no airplane mode):** the server read 10 240 bytes and closed; the app showed `countOfBytesSent = 1 572 864`, `countOfBytesExpectedToSend = 2 097 152`, `NSURLErrorDomain -1005`. So `countOfBytesSent` counts bytes handed to the network stack, not bytes the server received: it over-counts, which is the safe direction for the offline sentence (it would not say "has not left your phone" when bytes may have left). The decisive half (airplane mode switched on mid-upload) needs the device.
 - **Screenshot file:** _pending_ (founder device run)
 - **Verdict:** pending founder device run
 - **Fallback (applies if false):** If the counter proves unreliable on a supported iOS version, the offline sentence is not shown at all and every failure uses the service sentence
@@ -158,6 +159,7 @@ note them in the observation and judge whether they come from VisionKit.
   - (c4) `String(localized: key, table:, bundle: lproj Bundle, locale:)`: raw `%#@value@` (no formatting step applied).
   - (c5, SpikePlurals test table with key `redact.count.some %lld`) `String(localized: "redact.count.some \(n)", table: "SpikePlurals", bundle: .main, locale: locale)`: resolved the plural (1 number / 0, 2 numbers) but in the device language, English, for so and nb alike (`We removed 0 ID numbers.` / `1 ID number.` / `2 ID numbers.`); the locale argument did not change the language.
   - (c6) the same call with the language `.lproj` bundle: so `Waxaan saarnay 0|1|2 lambar aqoonsi.`; nb `Vi fjernet 0|1|2 ID-nummer.`; language and plural resolved from the bundle (en not run separately; device language is English).
+  - Re-run 2026-12-20 with the tagged SpikePlurals markers (picker `so`, device language English): c5 (`Bundle.main`) showed `[en:other] 0`, `[en:one] 1`, `[en:other] 2`; c6 (`so.lproj`) showed `[so:other] 0`, `[so:one] 1`, `[so:other] 2`. The tags confirm that `locale:` alone keeps the device language, and that the `.lproj` bundle selects both the Somali text and the Somali plural category (one for 1, other for 0 and 2).
   Reading (simulator, not device): a locale override via `LocalizedStringResource(…, locale:)` returned the unresolved plural spec `%#@value@`; per-language text and plural form appeared only after an extra `String(format:locale:)` step (c1, c3) or through the `.lproj` bundle lookup (b). The interpolated form with a matching key (c5) resolves the plural but not the language via `locale:` on `Bundle.main`; with the `.lproj` bundle (c6) both resolve. So in-app language needs the `.lproj` bundle route. c1 for en is not discriminating on an English simulator: the founder should run with the device language set to Somali or Norwegian.
 - **Screenshot file:** _pending_ (founder device run)
 - **Verdict:** pending founder device run
@@ -216,7 +218,7 @@ note them in the observation and judge whether they come from VisionKit.
   4. Screenshot the line. Expected: `value: <private>`. If the secret shows in clear text, the claim is false. Scope: this holds for strings and objects only; `Logger` interpolations of integers and Bools are public by default, which matters because the logging facade will log counts.
   5. Note device model and iOS version.
 - **Device and iOS:** Release configuration builds for the simulator (`BUILD SUCCEEDED`); logging not observed, device pending founder run
-- **Observation:** _pending_ (Console output needs the device run).
+- **Observation:** device _pending_. Simulator run by Claude on 2026-12-20, read with `xcrun simctl spawn <udid> log show --info --predicate 'subsystem CONTAINS[c] "spike"'`: Debug build: `[spike:privacy] value: SAK-2026-TEST-01`; Release build, launched without a debugger: also `value: SAK-2026-TEST-01`, unredacted. The simulator does not apply `<private>` redaction, so it cannot evidence V-L either way; the device run decides, and if the device also shows the value, the claim is false and the fallback applies.
 - **Screenshot file:** _pending_ (founder device run)
 - **Verdict:** pending founder device run
 - **Fallback (applies if false):** Facade already prevents interpolation; confirm nothing marks them public
@@ -231,7 +233,7 @@ note them in the observation and judge whether they come from VisionKit.
   3. Note device model and iOS version, and state which iOS version the verdict covers. The claim names the minimum supported version (iOS 17): also run the iOS 17 simulator runtime as secondary evidence (or a device on iOS 17 if available).
   If the device also opens the top-level Settings list, the claim is false and the 03c manual-steps variant is the path.
 - **Device and iOS:** simulator only so far: iPhone 18 Pro simulator, iOS 27.2; device pending founder run
-- **Observation (simulator, run by Claude):** completion `success = true`; Settings opened on its top-level list (Apple Account, General, Accessibility, ...), not on a SpikeLab page. Says nothing about a real device.
+- **Observation (simulator, run by Claude):** completion `success = true`; Settings opened on its top-level list (Apple Account, General, Accessibility, ...), not on a SpikeLab page. Says nothing about a real device. Re-run 2026-12-20: same (top-level list, breadcrumb "◀ SpikeLab"); SpikeLab had asked no permission on this simulator, so it had no Settings page of its own, which is why the device precondition (camera asked and denied first) matters.
 - **Screenshot file:** _pending_ (founder device run)
 - **Verdict:** pending founder device run
 - **Fallback (applies if false):** Camera Denied manual-steps variant (already specified)
