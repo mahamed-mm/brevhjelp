@@ -84,7 +84,7 @@ class GenStringsTests(unittest.TestCase):
                 "| `example.x` | X | Y | Z | proposed |\n")
         rows, skipped = gs.parse_markdown(text)
         self.assertEqual([r.key for r in rows], ["a.b"])
-        self.assertEqual(len(skipped), 1)  # the section row
+        self.assertEqual([k for _, k, _ in skipped], ["heading"])
 
     def test_multiple_placeholders_use_positional_specifiers(self):
         cat = catalog(
@@ -92,6 +92,53 @@ class GenStringsTests(unittest.TestCase):
         e = cat["strings"]["m.two"]
         self.assertEqual(unit(e, "en")["value"], "%1$@ of %2$@")
         self.assertEqual(unit(e, "nb")["value"], "%2$@ av %1$@")
+
+    def test_shorthand_keys_expand(self):
+        cat = catalog(
+            "| `result.lang.so` / `.nb` / `.en` | Soomaali / Norsk / English "
+            "| Soomaali / Norsk / English | Soomaali / Norsk / English | proposed |\n"
+            "| `picker.nav` / `.skatt` / `.udi` / `.helfo` | NAV / Skatteetaten / UDI / Helfo "
+            "| NAV / Skatteetaten / UDI / Helfo | NAV / Skatteetaten / UDI / Helfo | proposed |\n")
+        self.assertEqual(
+            sorted(cat["strings"]),
+            ["picker.helfo", "picker.nav", "picker.skatt", "picker.udi",
+             "result.lang.en", "result.lang.nb", "result.lang.so"])
+        for lang in ("en", "nb", "so"):
+            self.assertEqual(unit(cat["strings"]["result.lang.nb"], lang)["value"], "Norsk")
+            self.assertEqual(unit(cat["strings"]["result.lang.en"], lang)["value"], "English")
+            self.assertEqual(unit(cat["strings"]["picker.skatt"], lang)["value"], "Skatteetaten")
+            self.assertEqual(unit(cat["strings"]["picker.helfo"], lang)["value"], "Helfo")
+
+    def test_shorthand_count_mismatch_is_error(self):
+        with self.assertRaisesRegex(ValueError, "line 3"):
+            gs.parse_markdown(HEADER + "| `a.b` / `.c` | X / Y | X | X / Y | proposed |\n")
+
+    def test_unparseable_key_row_is_error(self):
+        with self.assertRaisesRegex(ValueError, "line 3"):
+            gs.parse_markdown(HEADER + "| not a key | A | B | C | proposed |\n")
+
+    def test_heading_row_skipped(self):
+        rows, skipped = gs.parse_markdown(HEADER + "| **2.1 Language** | | | | |\n")
+        self.assertEqual(rows, [])
+        self.assertEqual([k for _, k, _ in skipped], ["heading"])
+
+    def test_code_span_with_raw_pipe(self):
+        cat = catalog("| `x.code` | use `a|b` here | `a|b` | c | proposed |\n")
+        e = cat["strings"]["x.code"]
+        self.assertEqual(unit(e, "en")["value"], "use `a|b` here")
+        self.assertEqual(unit(e, "nb")["value"], "`a|b`")
+
+    def test_retired_only_at_status_start(self):
+        cat = catalog(
+            "| `a.keep` | A | B | C | proposed · replaces a retired key |\n"
+            "| `a.gone` | A | B | C | Retired · do not use |\n")
+        self.assertIn("a.keep", cat["strings"])
+        self.assertNotIn("a.gone", cat["strings"])
+
+    def test_placeholder_comment_order(self):
+        cat = catalog("| `p.two` | {n} of {total} | {n} av {total} | {n} ee {total} | proposed |\n")
+        self.assertEqual(cat["strings"]["p.two"]["comment"],
+                         "Placeholders: %1$@=n, %2$@=total")
 
     def test_check_detects_drift(self):
         with tempfile.TemporaryDirectory() as d:

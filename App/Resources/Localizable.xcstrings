@@ -90,7 +90,7 @@
       }
     },
     "about.version" : {
-      "comment" : "Placeholders: version",
+      "comment" : "Placeholders: %@=version",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -487,7 +487,7 @@
       }
     },
     "contact.call" : {
-      "comment" : "Placeholders: number",
+      "comment" : "Placeholders: %@=number",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -510,7 +510,7 @@
       }
     },
     "contact.label" : {
-      "comment" : "Placeholders: sender",
+      "comment" : "Placeholders: %@=sender",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -643,7 +643,7 @@
       }
     },
     "deadline.uncertain" : {
-      "comment" : "Placeholders: sender",
+      "comment" : "Placeholders: %@=sender",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -666,7 +666,7 @@
       }
     },
     "denied.a11y.step" : {
-      "comment" : "Placeholders: n, total",
+      "comment" : "Placeholders: %1$@=n, %2$@=total",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -997,7 +997,7 @@
       }
     },
     "fulltext.heading" : {
-      "comment" : "Placeholders: n, total",
+      "comment" : "Placeholders: %1$@=n, %2$@=total",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1020,7 +1020,7 @@
       }
     },
     "fulltext.photo_a11y" : {
-      "comment" : "Placeholders: n",
+      "comment" : "Placeholders: %@=n",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1087,7 +1087,7 @@
       }
     },
     "history.row.letter_date" : {
-      "comment" : "Placeholders: date",
+      "comment" : "Placeholders: %@=date",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1110,7 +1110,7 @@
       }
     },
     "history.row.saved" : {
-      "comment" : "Placeholders: date",
+      "comment" : "Placeholders: %@=date",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1507,7 +1507,7 @@
       }
     },
     "link.row" : {
-      "comment" : "Placeholders: domain",
+      "comment" : "Placeholders: %@=domain",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1530,7 +1530,7 @@
       }
     },
     "low.date" : {
-      "comment" : "Placeholders: date",
+      "comment" : "Placeholders: %@=date",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1553,7 +1553,7 @@
       }
     },
     "low.from" : {
-      "comment" : "Placeholders: sender",
+      "comment" : "Placeholders: %@=sender",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1686,7 +1686,7 @@
       }
     },
     "low.subline.a" : {
-      "comment" : "Placeholders: sender",
+      "comment" : "Placeholders: %@=sender",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1775,7 +1775,7 @@
       }
     },
     "multipage.count" : {
-      "comment" : "Placeholders: n",
+      "comment" : "Placeholders: %lld=n",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -2054,7 +2054,7 @@
       }
     },
     "page.a11y.thumb" : {
-      "comment" : "Placeholders: n, total",
+      "comment" : "Placeholders: %1$@=n, %2$@=total",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2077,7 +2077,7 @@
       }
     },
     "page.marker" : {
-      "comment" : "Placeholders: n",
+      "comment" : "Placeholders: %@=n",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2253,6 +2253,28 @@
         }
       }
     },
+    "picker.helfo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helfo"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helfo"
+          }
+        },
+        "so" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Helfo"
+          }
+        }
+      }
+    },
     "picker.hint" : {
       "localizations" : {
         "en" : {
@@ -2297,6 +2319,28 @@
         }
       }
     },
+    "picker.nav" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAV"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAV"
+          }
+        },
+        "so" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "NAV"
+          }
+        }
+      }
+    },
     "picker.provenance" : {
       "localizations" : {
         "en" : {
@@ -2315,6 +2359,50 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Lambarkan iyo linkigan waxay ka yimaadeen liiska Brevhjelp ee hay'adaha rasmiga ah, kamana iman warqaddaada."
+          }
+        }
+      }
+    },
+    "picker.skatt" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skatteetaten"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skatteetaten"
+          }
+        },
+        "so" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Skatteetaten"
+          }
+        }
+      }
+    },
+    "picker.udi" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UDI"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UDI"
+          }
+        },
+        "so" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "UDI"
           }
         }
       }
@@ -2342,7 +2430,7 @@
       }
     },
     "primer.a11y.dialog_word" : {
-      "comment" : "Placeholders: ios_allow_word",
+      "comment" : "Placeholders: %@=ios_allow_word",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2431,7 +2519,7 @@
       }
     },
     "primer.dialog_hint" : {
-      "comment" : "Placeholders: ios_allow_word",
+      "comment" : "Placeholders: %@=ios_allow_word",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3158,7 +3246,7 @@
       }
     },
     "redact.count.some" : {
-      "comment" : "Placeholders: n",
+      "comment" : "Placeholders: %lld=n",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -3524,6 +3612,28 @@
         }
       }
     },
+    "result.lang.en" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "English"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "English"
+          }
+        },
+        "so" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "English"
+          }
+        }
+      }
+    },
     "result.lang.header" : {
       "localizations" : {
         "en" : {
@@ -3542,6 +3652,50 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Luqadda sharraxaadda"
+          }
+        }
+      }
+    },
+    "result.lang.nb" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Norsk"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Norsk"
+          }
+        },
+        "so" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Norsk"
+          }
+        }
+      }
+    },
+    "result.lang.so" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soomaali"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soomaali"
+          }
+        },
+        "so" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Soomaali"
           }
         }
       }
@@ -3569,7 +3723,7 @@
       }
     },
     "result.saved_on" : {
-      "comment" : "Placeholders: date",
+      "comment" : "Placeholders: %@=date",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3592,7 +3746,7 @@
       }
     },
     "result.sender_type" : {
-      "comment" : "Placeholders: sender, letter_type_label",
+      "comment" : "Placeholders: %1$@=sender, %2$@=letter_type_label",
       "localizations" : {
         "en" : {
           "stringUnit" : {

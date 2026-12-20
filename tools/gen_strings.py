@@ -61,8 +61,28 @@ def split_cells(line):
     return cells
 
 
+SHORTHAND_RE = re.compile(r"^`([^`]+)`(?:\s*/\s*`\.([^`]+)`)+$")
+KEYSPAN_RE = re.compile(r"`([^`]+)`")
+
+
+def expand_keys(cell):
+    """Return list of (key, plural) for a key cell, or None if unparseable."""
+    m = KEY_RE.match(cell)
+    if m:
+        return [(m.group(1), m.group(2) or "")]
+    if SHORTHAND_RE.match(cell):
+        spans = KEYSPAN_RE.findall(cell)
+        first = spans[0]
+        if "." not in first or any(not x.startswith(".") for x in spans[1:]):
+            return None
+        base = first.rsplit(".", 1)[0] + "."
+        return [(first, "")] + [(base + x[1:], "") for x in spans[1:]]
+    return None
+
+
 def parse_markdown(text):
-    """Return (rows, skipped). skipped is a list of (line_no, reason)."""
+    """Return (rows, skipped). skipped is a list of (line_no, kind, detail);
+    kind is "heading" or "retired". Unparseable rows raise ValueError."""
     rows, skipped = [], []
     in_table = False
     for n, line in enumerate(text.splitlines(), 1):
@@ -78,16 +98,27 @@ def parse_markdown(text):
         if all(re.fullmatch(r":?-{3,}:?", c) for c in cells if c):
             continue
         if len(cells) != 5:
-            skipped.append((n, f"expected 5 cells, got {len(cells)}"))
+            raise ValueError(f"line {n}: expected 5 cells, got {len(cells)}")
+        if "`" not in cells[0] and not any(cells[1:]):
+            skipped.append((n, "heading", cells[0]))
             continue
-        m = KEY_RE.match(cells[0])
-        if not m:
-            skipped.append((n, "no backticked key (section row)"))
-            continue
-        if re.search(r"\bretired\b", cells[4], re.I):
-            skipped.append((n, f"retired: {m.group(1)}"))
-            continue
-        rows.append(Row(m.group(1), m.group(2) or "", cells[1], cells[2], cells[3], cells[4]))
+        keys = expand_keys(cells[0])
+        if keys is None:
+            raise ValueError(f"line {n}: cannot parse key cell {cells[0]!r}")
+        if len(keys) > 1:
+            parts = [[p.strip() for p in c.split(" / ")] for c in cells[1:4]]
+            if any(len(p) != len(keys) for p in parts):
+                raise ValueError(
+                    f"line {n}: {len(keys)} keys but cells split into "
+                    f"{[len(p) for p in parts]} parts on ' / '")
+        else:
+            parts = [[c] for c in cells[1:4]]
+        retired = cells[4].strip().lower().startswith("retired")
+        for i, (key, plural) in enumerate(keys):
+            if retired:
+                skipped.append((n, "retired", key))
+                continue
+            rows.append(Row(key, plural, parts[0][i], parts[1][i], parts[2][i], cells[4]))
     return rows, skipped
 
 
@@ -131,7 +162,13 @@ def build_catalog(rows):
         names = en_names + [n for n in other if n not in en_names]
         entry = {}
         if names:
-            entry["comment"] = "Placeholders: " + ", ".join(names)
+            specs = ["lld" if (is_plural and nm == "n") else "@" for nm in names]
+            if len(names) > 1 or any(
+                    len(PLACEHOLDER_RE.findall(getattr(r, lg))) > 1 for r in rs for lg in LANGS):
+                labels = [f"%{i + 1}${sp}={nm}" for i, (nm, sp) in enumerate(zip(names, specs))]
+            else:
+                labels = [f"%{sp}={nm}" for nm, sp in zip(names, specs)]
+            entry["comment"] = "Placeholders: " + ", ".join(labels)
         locs = {}
         for lang in LANGS:
             if is_plural:
@@ -155,7 +192,11 @@ def main(argv=None, root=ROOT):
     argv = sys.argv[1:] if argv is None else argv
     check = "--check" in argv
     root = Path(root)
-    rows, skipped = parse_markdown((root / SOURCE).read_text(encoding="utf-8"))
+    try:
+        rows, skipped = parse_markdown((root / SOURCE).read_text(encoding="utf-8"))
+    except ValueError as e:
+        print(f"{SOURCE}: {e}", file=sys.stderr)
+        return 2
     catalog = build_catalog(rows)
     out = render(catalog)
     target = root / OUTPUT
@@ -170,8 +211,11 @@ def main(argv=None, root=ROOT):
     plural_keys = len({r.key for r in rows if r.plural})
     print(f"rows parsed: {len(rows)}; keys generated: {len(catalog['strings'])}; "
           f"plural keys: {plural_keys}; skipped rows: {len(skipped)}")
-    for n, why in skipped:
-        print(f"  skipped line {n}: {why}")
+    headings = sum(1 for _, k, _ in skipped if k == "heading")
+    print(f"  headings skipped: {headings}; retired skipped: {len(skipped) - headings}")
+    for n, kind, detail in skipped:
+        if kind == "retired":
+            print(f"  retired line {n}: {detail}")
     return 0
 
 
