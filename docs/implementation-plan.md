@@ -340,10 +340,10 @@ the DPA signed, and the model ID pinned to the non-retention class.
 **Before Phase 7 starts**
 
 1. Gate 6: final design approval, then "APPROVED — START BUILD".
-2. Minimum iOS version (17 proposed) and iPhone-only (architecture Q1, Q2).
-3. Package name (`DocumentCore`) and location (same repository) (architecture Q3, Q4).
-4. Test-only dependencies such as a snapshot library: allowed or not (assumption 6).
-5. Apple Developer account owner (individual or company), needed for device builds and TestFlight.
+2. ~~Minimum iOS version and iPhone-only~~ **Decided 2026-12-20: iOS 17+, iPhone only.**
+3. ~~Package name and location~~ **Decided 2026-12-20: `DocumentCore`, local package in this repository.**
+4. ~~Test-only dependencies~~ **Decided 2026-12-20: allowed in test targets only.**
+5. ~~Apple Developer account owner~~ **Decided 2026-12-20: the founder, as an individual** (the App Store shows the founder's name as seller; see question 8 on the data controller).
 
 **Before Phase 9 starts**
 
