@@ -3,6 +3,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -21,6 +24,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode (pinned)
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "27.2"
       - name: Architecture, logging and key-name checks
         run: python3 tools/check_architecture.py
       - name: Lint (swift format, default configuration)
@@ -36,6 +43,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode (pinned)
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "27.2"
       - name: Test DocumentCore
         working-directory: DocumentCore
         run: xcodebuild test -scheme DocumentCore-Package -destination "$(../tools/sim-destination.sh)"
@@ -44,5 +55,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode (pinned)
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "27.2"
       - name: Build app
         run: xcodebuild build -project Brevhjelp.xcodeproj -scheme Brevhjelp -destination "$(tools/sim-destination.sh)"

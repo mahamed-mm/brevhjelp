@@ -10,3 +10,11 @@ public struct RedactedText: Sendable, Equatable, Hashable {
     self.value = engineOutput
   }
 }
+
+/// Counts only (architecture 3.3, C-9): interpolation, `String(describing:)`,
+/// `String(reflecting:)` and `dump` never contain the letter text.
+extension RedactedText: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+  public var description: String { "RedactedText(characters: \(value.count))" }
+  public var debugDescription: String { description }
+  public var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
+}
