@@ -179,7 +179,7 @@ note them in the observation and judge whether they come from VisionKit.
   - nb, plural: `Vi fjernet 0 ID-nummer.` / `…1 ID-nummer.` / `…2 ID-nummer.`; date: `20. desember 2026`; number: `1 180`
   - en, plural: `We removed 0 ID numbers.` / `…1 ID number.` / `…2 ID numbers.`; date: `December 20, 2026`; number: `1,180`
 - **Screenshot file:** _pending_ (founder device run)
-- **Verdict:** pending founder judgement of the Somali formats (simulator outputs above are enough to judge; founder decision 2026-12-20).
+- **Verdict:** **true for Gate 7**: the founder judged the Somali plural and date formats acceptable on 2026-12-20 ("V-I fine"), from the simulator outputs above. No hand-written plural handling or custom date format needed.
 - **Fallback (applies if false):** Hand-written plural handling for Somali; founder-approved date format string
 
 ## V-J
