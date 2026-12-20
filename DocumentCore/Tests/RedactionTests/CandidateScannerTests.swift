@@ -1,0 +1,82 @@
+import DocumentText
+import Testing
+
+@testable import Redaction
+
+@Suite("CandidateScanner")
+struct CandidateScannerTests {
+  private func found(_ text: String, _ counts: ClosedRange<Int> = 11...11) -> [Candidate] {
+    CandidateScanner.candidates(in: text, digitCounts: counts)
+  }
+
+  @Test(
+    "printed forms yield one 11-digit candidate",
+    arguments: [
+      "01020312345", "010203 12345", "010203-12345", "010203.12345", "01 02 03 12345",
+      "010203\n   12345", "O1O2O3 12345", "0l0203 1234S",
+    ])
+  func printedForms(_ text: String) {
+    let result = found("ref: " + text + " til")
+    #expect(result.count == 1)
+    #expect(result.first?.digits.count == 11)
+    if let c = result.first {
+      #expect(String("ref: " + text + " til")[c.range] == text)
+    }
+  }
+
+  @Test("digits are mapped")
+  func mapping() {
+    let c = found("0l0203 1234S").first
+    #expect(c?.digits == [0, 1, 0, 2, 0, 3, 1, 2, 3, 4, 5])
+    #expect(c?.trueDigitCount == 9)
+  }
+
+  @Test(
+    "each separator works alone",
+    arguments: ["\u{00A0}", "\u{202F}", "\t", "\u{2013}", "/", ":"])
+  func separatorsAllowed(_ sep: String) {
+    #expect(found("010203" + sep + "12345").count == 1)
+  }
+
+  @Test func twoNonWhitespaceSeparatorsRejected() {
+    #expect(found("01..0203 12345").isEmpty)
+    #expect(found("01.02.03.12345").count == 1)
+  }
+
+  @Test func sevenSeparatorsRejected() {
+    #expect(found("0 1 0 2 0 3 1 2 3 4 5").isEmpty)
+    #expect(found("01 02 03 12 34 5").count == 1)
+  }
+
+  @Test func confusablesNeedEightTrueDigits() {
+    #expect(found("SOSIALHJELP").isEmpty)
+    #expect(found("O1O2O3 12345").count == 1)
+    #expect(found("OlOZO3 12345").isEmpty)
+  }
+
+  @Test func dOnlyInsideDigits() {
+    #expect(found("D10203 12345").isEmpty)
+    #expect(found("0102D3 12345").count == 1)
+  }
+
+  @Test func twelveDigitRunIsNotTwoCandidates() {
+    #expect(found("010203123456").isEmpty)
+    let wide = found("010203123456", 10...12)
+    #expect(wide.count == 1)
+    #expect(wide.first?.digits.count == 12)
+  }
+
+  @Test func candidateNeverCrossesMarker() {
+    let text = "010203\n\(PageMarker.literal(page: 2))\n12345"
+    #expect(found(text).isEmpty)
+  }
+
+  @Test func boundariesNotDigitLike() {
+    #expect(found("X01020312345Y").count == 1)
+    #expect(found("701020312345").isEmpty)
+  }
+
+  @Test func crlfLineBreak() {
+    #expect(found("010203\r\n  12345").count == 1)
+  }
+}
