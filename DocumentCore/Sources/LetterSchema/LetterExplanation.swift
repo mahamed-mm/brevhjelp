@@ -1,0 +1,234 @@
+import Foundation
+
+// Schema 1.0 — docs/ai-pipeline.md section 4.1 is the single source of truth.
+//
+// Decoding fails closed: an unknown enum raw value or a missing key is an
+// error. Keys the schema marks "required but nullable" are decoded with
+// `decode(T?.self, ...)`, which throws when the key is absent and accepts an
+// explicit `null`; synthesized Codable would silently default them to nil.
+
+public enum SenderKey: String, Codable, Sendable, Equatable, CaseIterable {
+  case nav
+  case skatteetaten
+  case udi
+  case helfo
+  case kommune
+  case lanekassen
+  case husbanken
+  case politiet
+  case bank
+  case inkasso
+  case annet
+}
+
+public enum LetterType: String, Codable, Sendable, Equatable, CaseIterable {
+  case vedtak
+  case varsel
+  case krav
+  case informasjon
+  case innkalling
+  case annet
+}
+
+public enum DeadlineBasis: String, Codable, Sendable, Equatable, CaseIterable {
+  case absolute
+  case relativeAnchored = "relative_anchored"
+  case relativeUnanchored = "relative_unanchored"
+}
+
+public enum Confidence: String, Codable, Sendable, Equatable, CaseIterable {
+  case high
+  case medium
+  case low
+}
+
+public enum ConfidenceReason: String, Codable, Sendable, Equatable, CaseIterable {
+  case ocrNoisy = "ocr_noisy"
+  case textTooShort = "text_too_short"
+  case noSender = "no_sender"
+  case senderUnclear = "sender_unclear"
+  case letterTypeUnclear = "letter_type_unclear"
+  case noLetterDate = "no_letter_date"
+  case noDeadlineFound = "no_deadline_found"
+  case relativeDateWithoutAnchor = "relative_date_without_anchor"
+  case conflictingDates = "conflicting_dates"
+  case noContact = "no_contact"
+  case languageUnsupported = "language_unsupported"
+  case notALetter = "not_a_letter"
+  case multipleLetters = "multiple_letters"
+  case possibleInjection = "possible_injection"
+  case quoteNotFound = "quote_not_found"
+  case schemaInvalid = "schema_invalid"
+  case advicePatternDetected = "advice_pattern_detected"
+  case linkDropped = "link_dropped"
+  case digitsBlanked = "digits_blanked"
+}
+
+public enum UncertainField: String, Codable, Sendable, Equatable, CaseIterable {
+  case sender
+  case letterType = "letter_type"
+  case letterDate = "letter_date"
+  case contact
+}
+
+public enum DomainKey: String, Codable, Sendable, Equatable, CaseIterable {
+  case navNo = "nav.no"
+  case skatteetatenNo = "skatteetaten.no"
+  case udiNo = "udi.no"
+  case helfoNo = "helfo.no"
+  case helsenorgeNo = "helsenorge.no"
+  case politietNo = "politiet.no"
+  case lanekassenNo = "lanekassen.no"
+  case husbankenNo = "husbanken.no"
+  case altinnNo = "altinn.no"
+  case regjeringenNo = "regjeringen.no"
+}
+
+public enum OriginalLanguage: String, Codable, Sendable, Equatable, CaseIterable {
+  case nb
+  case nn
+  case en
+  case mixed
+  case other
+  case unknown
+}
+
+public struct WhatToDo: Codable, Sendable, Equatable {
+  public let textSo: String
+  public let textNbEasy: String
+  public let textEn: String
+  public let sourceQuote: String
+  public let uncertain: Bool
+
+  enum CodingKeys: String, CodingKey {
+    case textSo = "text_so"
+    case textNbEasy = "text_nb_easy"
+    case textEn = "text_en"
+    case sourceQuote = "source_quote"
+    case uncertain
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    textSo = try c.decode(String.self, forKey: .textSo)
+    textNbEasy = try c.decode(String.self, forKey: .textNbEasy)
+    textEn = try c.decode(String.self, forKey: .textEn)
+    sourceQuote = try c.decode(String.self, forKey: .sourceQuote)
+    uncertain = try c.decode(Bool.self, forKey: .uncertain)
+  }
+}
+
+public struct Contact: Codable, Sendable, Equatable {
+  public let phone: String?
+  public let email: String?
+  public let sourceQuote: String?
+
+  enum CodingKeys: String, CodingKey {
+    case phone
+    case email
+    case sourceQuote = "source_quote"
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    phone = try c.decode(String?.self, forKey: .phone)
+    email = try c.decode(String?.self, forKey: .email)
+    sourceQuote = try c.decode(String?.self, forKey: .sourceQuote)
+  }
+}
+
+public struct OfficialLink: Codable, Sendable, Equatable {
+  /// Null when no link is permitted or the proxy dropped it (`link_dropped`).
+  public let domain: DomainKey?
+  public let url: String?
+
+  enum CodingKeys: String, CodingKey {
+    case domain
+    case url
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    domain = try c.decode(DomainKey?.self, forKey: .domain)
+    url = try c.decode(String?.self, forKey: .url)
+  }
+}
+
+public struct LetterExplanation: Codable, Sendable, Equatable {
+  public let schemaVersion: String
+  public let sender: String?
+  public let senderKey: SenderKey
+  public let senderSourceQuote: String?
+  public let letterType: LetterType
+  public let letterTypeSourceQuote: String?
+  /// ISO `YYYY-MM-DD`. Date semantics belong to QuoteGuard (Phase 8).
+  public let letterDate: String?
+  public let letterDateSourceQuote: String?
+  public let summarySo: String
+  public let summaryNbEasy: String
+  public let summaryEn: String
+  /// ISO `YYYY-MM-DD`. Date semantics belong to QuoteGuard (Phase 8).
+  public let deadline: String?
+  public let deadlineSourceQuote: String?
+  public let deadlineBasis: DeadlineBasis?
+  public let whatToDo: [WhatToDo]
+  public let contact: Contact
+  public let officialLink: OfficialLink
+  public let confidence: Confidence
+  public let confidenceReasons: [ConfidenceReason]
+  public let uncertainFields: [UncertainField]
+  public let needsHumanHelp: Bool
+  public let originalLanguageDetected: OriginalLanguage
+
+  enum CodingKeys: String, CodingKey {
+    case schemaVersion = "schema_version"
+    case sender
+    case senderKey = "sender_key"
+    case senderSourceQuote = "sender_source_quote"
+    case letterType = "letter_type"
+    case letterTypeSourceQuote = "letter_type_source_quote"
+    case letterDate = "letter_date"
+    case letterDateSourceQuote = "letter_date_source_quote"
+    case summarySo = "summary_so"
+    case summaryNbEasy = "summary_nb_easy"
+    case summaryEn = "summary_en"
+    case deadline
+    case deadlineSourceQuote = "deadline_source_quote"
+    case deadlineBasis = "deadline_basis"
+    case whatToDo = "what_to_do"
+    case contact
+    case officialLink = "official_link"
+    case confidence
+    case confidenceReasons = "confidence_reasons"
+    case uncertainFields = "uncertain_fields"
+    case needsHumanHelp = "needs_human_help"
+    case originalLanguageDetected = "original_language_detected"
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    schemaVersion = try c.decode(String.self, forKey: .schemaVersion)
+    sender = try c.decode(String?.self, forKey: .sender)
+    senderKey = try c.decode(SenderKey.self, forKey: .senderKey)
+    senderSourceQuote = try c.decode(String?.self, forKey: .senderSourceQuote)
+    letterType = try c.decode(LetterType.self, forKey: .letterType)
+    letterTypeSourceQuote = try c.decode(String?.self, forKey: .letterTypeSourceQuote)
+    letterDate = try c.decode(String?.self, forKey: .letterDate)
+    letterDateSourceQuote = try c.decode(String?.self, forKey: .letterDateSourceQuote)
+    summarySo = try c.decode(String.self, forKey: .summarySo)
+    summaryNbEasy = try c.decode(String.self, forKey: .summaryNbEasy)
+    summaryEn = try c.decode(String.self, forKey: .summaryEn)
+    deadline = try c.decode(String?.self, forKey: .deadline)
+    deadlineSourceQuote = try c.decode(String?.self, forKey: .deadlineSourceQuote)
+    deadlineBasis = try c.decode(DeadlineBasis?.self, forKey: .deadlineBasis)
+    whatToDo = try c.decode([WhatToDo].self, forKey: .whatToDo)
+    contact = try c.decode(Contact.self, forKey: .contact)
+    officialLink = try c.decode(OfficialLink.self, forKey: .officialLink)
+    confidence = try c.decode(Confidence.self, forKey: .confidence)
+    confidenceReasons = try c.decode([ConfidenceReason].self, forKey: .confidenceReasons)
+    uncertainFields = try c.decode([UncertainField].self, forKey: .uncertainFields)
+    needsHumanHelp = try c.decode(Bool.self, forKey: .needsHumanHelp)
+    originalLanguageDetected = try c.decode(
+      OriginalLanguage.self, forKey: .originalLanguageDetected)
+  }
+}

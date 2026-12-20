@@ -20,7 +20,11 @@ let package = Package(
   targets: edges.flatMap { name, deps in
     [
       .target(name: name, dependencies: deps.map { .target(name: $0) }),
-      .testTarget(name: "\(name)Tests", dependencies: [.target(name: name)]),
+      .testTarget(
+        name: "\(name)Tests",
+        dependencies: [.target(name: name)],
+        resources: name == "LetterSchema" ? [.copy("Letters")] : []
+      ),
     ]
   },
   swiftLanguageModes: [.v6]
