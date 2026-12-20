@@ -1,6 +1,6 @@
 /// The "too little text" check (pipeline 3.2).
 public enum Readability {
-  private static let vowels: Set<Character> = ["a", "e", "i", "o", "u", "y", "æ", "ø", "å"]
+  private static let vowels: Set<String> = ["a", "e", "i", "o", "u", "y", "æ", "ø", "å"]
 
   public static func isTooLittleText(_ text: String) -> Bool {
     let alphanumeric = text.reduce(0) { $0 + ($1.isLetter || $1.isNumber ? 1 : 0) }
@@ -11,7 +11,7 @@ public enum Readability {
     if wordLike < 12 { return true }
 
     let vowelless = tokens.filter { token in
-      !token.contains { $0.isNumber || vowels.contains(Character($0.lowercased())) }
+      !token.contains { $0.isNumber || vowels.contains($0.lowercased()) }
     }.count
     return Double(vowelless) / Double(tokens.count) > 0.35
   }

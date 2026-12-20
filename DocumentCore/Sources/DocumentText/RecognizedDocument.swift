@@ -36,9 +36,7 @@ public enum DocumentTextFailure: Error, Sendable, Equatable {
 
 /// All recognised pages of a letter. Holds letter content: not Codable, and
 /// its description gives counts only.
-public struct RecognizedDocument: Sendable, Equatable, CustomStringConvertible,
-  CustomDebugStringConvertible
-{
+public struct RecognizedDocument: Sendable, Equatable {
   public let pages: [RecognizedPage]
 
   /// Pages must be numbered 1...n consecutively, in order. An empty array is invalid.
@@ -67,9 +65,32 @@ public struct RecognizedDocument: Sendable, Equatable, CustomStringConvertible,
     return out.precomposedStringWithCanonicalMapping
   }
 
+}
+
+extension RecognizedDocument: CustomStringConvertible, CustomDebugStringConvertible,
+  CustomReflectable
+{
   public var description: String {
     "RecognizedDocument(pages: \(pageCount), characters: \(joinedText.count))"
   }
 
   public var debugDescription: String { description }
+  public var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
+}
+
+/// Counts only: letter text never appears in descriptions or dumps.
+extension TextLine: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+  public var description: String { "TextLine(characters: \(string.count))" }
+  public var debugDescription: String { description }
+  public var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
+}
+
+extension RecognizedPage: CustomStringConvertible, CustomDebugStringConvertible,
+  CustomReflectable
+{
+  public var description: String {
+    "RecognizedPage(number: \(number), lines: \(lines.count), characters: \(text.count))"
+  }
+  public var debugDescription: String { description }
+  public var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
 }

@@ -38,3 +38,27 @@ func page(_ number: Int, _ strings: String...) -> RecognizedPage {
   #expect(!"\(doc)".contains("Hemmelig"))
   #expect(!String(reflecting: doc).contains("Hemmelig"))
 }
+
+private func allDescriptions(_ value: some Any) -> String {
+  var dumped = ""
+  dump(value, to: &dumped)
+  return "\(value)|\(String(describing: value))|\(String(reflecting: value))|\(dumped)"
+}
+
+@Test func textLineDescriptionHasCountsOnly() {
+  let line = TextLine(string: "Hemmelig linje", boundingBox: .zero, confidence: 1)
+  #expect(!allDescriptions(line).contains("Hemmelig"))
+  #expect("\(line)" == "TextLine(characters: 14)")
+}
+
+@Test func pageDescriptionHasCountsOnly() {
+  let p = page(1, "Hemmelig linje", "Annen")
+  #expect(!allDescriptions(p).contains("Hemmelig"))
+  #expect(!allDescriptions(p).contains("Annen"))
+  #expect("\(p)" == "RecognizedPage(number: 1, lines: 2, characters: 20)")
+}
+
+@Test func documentDumpHasCountsOnly() throws {
+  let doc = try RecognizedDocument(pages: [page(1, "Hemmelig linje")])
+  #expect(!allDescriptions(doc).contains("Hemmelig"))
+}
