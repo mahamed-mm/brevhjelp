@@ -11,6 +11,7 @@
 		3ECD74A10DB53BC8CE2AA644 /* ContainerSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B12B0EAF0EAC80DA9C5CF5 /* ContainerSnapshot.swift */; };
 		502E650A8671809EED4AED89 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D3CBA47C5CEB559EFCBF8FE8 /* Localizable.xcstrings */; };
 		5CD0F0C52617CF0FE0A8EABD /* CaptureSpike.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F0241827F7829D7E684374 /* CaptureSpike.swift */; };
+		62FA6D5308DFF0FD4CDA8B5E /* OCRSpike.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BB0BD631D17BB1C57B188E /* OCRSpike.swift */; };
 		A44C3FA679D83B5BC75EAD51 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0FD3251F02D304325F4D896 /* RootView.swift */; };
 		B8EDCB9D31A804EE43BA89A0 /* SpikeLabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266BC633636ED0DD9E617AF6 /* SpikeLabApp.swift */; };
 		DEDB3C1F6678FDC06E2E38F4 /* SpikeList.swift in Sources */ = {isa = PBXBuildFile; fileRef = B29AD5B789A709AD0D30AFB9 /* SpikeList.swift */; };
@@ -21,6 +22,7 @@
 		268583F1AB51E6D2C51EC0C0 /* BrevhjelpApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrevhjelpApp.swift; sourceTree = "<group>"; };
 		55B12B0EAF0EAC80DA9C5CF5 /* ContainerSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContainerSnapshot.swift; sourceTree = "<group>"; };
 		96B2D1708A3E1ABE9B8465FE /* Brevhjelp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Brevhjelp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		96BB0BD631D17BB1C57B188E /* OCRSpike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OCRSpike.swift; sourceTree = "<group>"; };
 		B1F0241827F7829D7E684374 /* CaptureSpike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSpike.swift; sourceTree = "<group>"; };
 		B29AD5B789A709AD0D30AFB9 /* SpikeList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpikeList.swift; sourceTree = "<group>"; };
 		D0FD3251F02D304325F4D896 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
@@ -82,6 +84,7 @@
 			isa = PBXGroup;
 			children = (
 				B1F0241827F7829D7E684374 /* CaptureSpike.swift */,
+				96BB0BD631D17BB1C57B188E /* OCRSpike.swift */,
 			);
 			path = Spikes;
 			sourceTree = "<group>";
@@ -195,6 +198,7 @@
 			files = (
 				5CD0F0C52617CF0FE0A8EABD /* CaptureSpike.swift in Sources */,
 				3ECD74A10DB53BC8CE2AA644 /* ContainerSnapshot.swift in Sources */,
+				62FA6D5308DFF0FD4CDA8B5E /* OCRSpike.swift in Sources */,
 				B8EDCB9D31A804EE43BA89A0 /* SpikeLabApp.swift in Sources */,
 				DEDB3C1F6678FDC06E2E38F4 /* SpikeList.swift in Sources */,
 			);

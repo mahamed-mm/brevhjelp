@@ -48,22 +48,31 @@ note them in the observation and judge whether they come from VisionKit.
 ## V-C
 
 - **Claim:** `VNRecognizeTextRequest` is on-device only, with no cloud option and no network use (R-5); evidenced per DPIA R-27: documentation citation, airplane-mode OCR test, network-observation run, repeated per supported iOS major at each release
-- **Method:** _to be filled by the task that runs this spike._
-- **Device and iOS:** _pending_
-- **Observation:** _pending_
+- **Method:** SpikeLab S2 (`SpikeLab/Spikes/OCRSpike.swift`) runs `VNRecognizeTextRequest` (`.accurate`, language correction on, `recognitionLanguages = ["nb-NO", "en-US"]`) off the main actor and shows character count, line count, wall time and whether the text contains "Vedtak om dagpenger". Page images stay in memory only (no disk writes). Simulator step (done, not V-C evidence): a synthetic L01 page rendered in-app was recognised (see V-D observation). Founder device checklist:
+  1. Install SpikeLab on the iPhone, open **S2 OCR (V-C, V-D)**.
+  2. **(a) Airplane mode:** turn airplane mode on and Wi-Fi off. Tap "Scan a page, then run OCR on it", scan a printed L01 (`evals/letters/L01-nav-vedtak.md`), save. Screenshot the result (text, character/line count, wall time). Also run "Run OCR on synthetic L01 page" and screenshot.
+  3. **(b) Network observation:** turn airplane mode off, connect the iPhone to the Mac, open Instruments → Network, record SpikeLab, run the OCR once, stop. Screenshot the connection list (expected empty for the OCR run).
+  4. Note device model and iOS version; repeat per supported iOS major at each release (R-27).
+  5. **(c) Documentation:** Claude adds the Apple citation (below).
+- **(c) Apple documentation citation:** citation to be added — not verified (no Apple documentation page was fetched, so no wording is quoted here).
+- **Device and iOS:** _pending founder device run_
+- **Observation:** _pending founder device run_
 - **Screenshot file:** _pending_
-- **Verdict:** pending
-- **Fallback (applies if false):** Reconsider OCR; this would be a blocker for G1
+- **Verdict:** pending founder device run
+- **Fallback (applies if false):** Reconsider OCR; this would be a blocker for G1 (stop and ask the founder).
 
 ## V-D
 
 - **Claim:** Vision supports Norwegian bokmål; whether nynorsk is a separate supported recognition language
-- **Method:** _to be filled by the task that runs this spike._
-- **Device and iOS:** _pending_
-- **Observation:** _pending_
-- **Screenshot file:** _pending_
-- **Verdict:** pending
-- **Fallback (applies if false):** Rely on bokmål plus language correction; evals include a nynorsk sample
+- **Method:** SpikeLab S2 shows the output of `VNRecognizeTextRequest.supportedRecognitionLanguages()` for the `.accurate` request. Founder device checklist:
+  1. Open **S2 OCR (V-C, V-D)** on the iPhone, run OCR on the synthetic L01 page.
+  2. Screenshot the supported-languages list and the "Contains nn / nn-NO" and "Contains nb-NO" lines.
+  3. Note device model and iOS version; compare with the simulator list below.
+- **Device and iOS:** simulator only so far: iPhone 18 Pro simulator (iOS version not recorded); device pending founder run
+- **Observation (simulator, run by Claude, 33 languages):** `en-US, fr-FR, it-IT, de-DE, es-ES, pt-BR, zh-Hans, zh-Hant, yue-Hans, yue-Hant, ko-KR, ja-JP, ru-RU, uk-UA, th-TH, vi-VT, ar-SA, ars-SA, tr-TR, id-ID, cs-CZ, da-DK, nl-NL, no-NO, nn-NO, nb-NO, ms-MY, pl-PL, ro-RO, sv-SE, fi-FI, hi-IN, mr-IN`. `nb-NO` and `nn-NO` are both listed, as is `no-NO`. On the synthetic L01 page (rendered in-app, 1240x1754): 1,220 characters, 28 lines, wall time 1.63 s on the simulator, and the text contains "Vedtak om dagpenger". Simulator results are not device evidence: the supported list can differ by iOS version and device.
+- **Screenshot file:** _pending_ (founder device run)
+- **Verdict:** simulator: nynorsk (`nn-NO`) is listed separately; pending founder device run to confirm on a real iPhone
+- **Fallback (applies if false):** Rely on bokmål plus language correction; evals include a nynorsk sample (architecture 12: record "bokmål + language correction; nynorsk eval sample" if the device list lacks `nn`)
 
 ## V-E
 

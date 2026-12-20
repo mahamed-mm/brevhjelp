@@ -13,6 +13,11 @@ final class CaptureModel {
   var before: ContainerSnapshot?
   var diffImmediate: [String]?
   var diffDelayed: [String]?
+  /// In memory only, never written to disk. Off for S1 so V-B stays untouched by image reads.
+  var images: [UIImage] = []
+  let retainImages: Bool
+
+  init(retainImages: Bool = false) { self.retainImages = retainImages }
 
   private var presentedAt: ContinuousClock.Instant?
   private let clock = ContinuousClock()
@@ -38,7 +43,8 @@ final class CaptureModel {
     durationText = elapsed.map { "\($0)" }
   }
 
-  func finished(pages: Int) {
+  func finished(pages: Int, images: [UIImage] = []) {
+    self.images = images
     record("didFinishWith (\(pages) pages together)")
     pageCount = pages
     isPresented = false
@@ -139,7 +145,9 @@ struct DocumentScanner: UIViewControllerRepresentable {
     func documentCameraViewController(
       _ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan
     ) {
-      model.finished(pages: scan.pageCount)
+      let images =
+        model.retainImages ? (0..<scan.pageCount).map { scan.imageOfPage(at: $0) } : []
+      model.finished(pages: scan.pageCount, images: images)
     }
 
     func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) {

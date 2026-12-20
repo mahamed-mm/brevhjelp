@@ -8,6 +8,9 @@ struct SpikeList: View {
         NavigationLink("S1 Capture (V-A, V-B)") {
           CaptureSpike()
         }
+        NavigationLink("S2 OCR (V-C, V-D)") {
+          OCRSpike()
+        }
       }
       .navigationTitle("SpikeLab")
     }
