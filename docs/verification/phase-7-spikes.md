@@ -16,8 +16,8 @@ Verdict values: true / false / not verifiable.
 4. Screenshot the result screen.
 5. Check Photos again: no new item.
 
-Reading the result screen: "Callbacks before didFinishWith" should be 0 (V-A); the
-"Container diff" should be empty (V-B). The snapshot covers every regular file under the
+Reading the result screen: "Total callbacks" should be 1 with 2 pages (V-A); both
+"Container diff" sections should be empty (V-B). The snapshot covers every regular file (only) under the
 app home directory (including tmp); metadata only, contents never read. If the diff lists
 only system-owned files (for example under `Library/Caches` or `Library/Preferences`),
 note them in the observation and judge whether they come from VisionKit.
@@ -26,7 +26,7 @@ note them in the observation and judge whether they come from VisionKit.
 ## V-A
 
 - **Claim:** `VNDocumentCameraViewController` allows no custom overlay and no per-capture callback; it returns all pages at once (P5-1). This document assumes it is true and adopts the single post-scan Multi-page prompt.
-- **Method:** SpikeLab S1 CaptureSpike presents `VNDocumentCameraViewController`, logs every delegate callback with its order, and counts callbacks that arrive before `didFinishWith` (expected 0) and the page count received (expected 2).
+- **Method:** SpikeLab S1 CaptureSpike presents `VNDocumentCameraViewController` and records a `ContinuousClock` timestamp at presentation and at each delegate callback. Evidence is (a) the founder's observation that the camera UI offers no app overlay or per-page hook, and (b) the screenshot showing exactly one callback (`didFinishWith`) carrying all pages together (total callbacks 1, page count 2, presentation-to-callback duration).
 - **Device and iOS:** _pending_
 - **Observation:** _pending_
 - **Screenshot file:** _pending_
@@ -37,7 +37,7 @@ note them in the observation and judge whether they come from VisionKit.
 ## V-B
 
 - **Claim:** VisionKit's document camera writes nothing to Photos or to the app container
-- **Method:** SpikeLab S1 takes a `ContainerSnapshot` (path, size, modification date of every file under the home directory, tmp included) before and after a 2-page scan and shows `diff`; expected empty. Photos is checked by hand for a new item.
+- **Method:** SpikeLab S1 takes a `ContainerSnapshot` (path, size, modification date of every regular file under the home directory, tmp included; directories and symlinks are not recorded) before the scan, then again in the cover's `onDismiss` and a second time ~2 s later (to catch late temp cleanup), and shows both diffs; expected empty. Photos is checked by hand for a new item.
 - **Device and iOS:** _pending_
 - **Observation:** _pending_
 - **Screenshot file:** _pending_

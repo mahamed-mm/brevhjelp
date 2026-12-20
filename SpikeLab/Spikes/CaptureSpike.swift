@@ -7,49 +7,60 @@ import VisionKit
 final class CaptureModel {
   var isPresented = false
   var events: [String] = []
-  var callbacksBeforeFinish = 0
+  var callbackCount = 0
   var pageCount: Int?
+  var durationText: String?
   var before: ContainerSnapshot?
-  var diffLines: [String]?
+  var diffImmediate: [String]?
+  var diffDelayed: [String]?
+
+  private var presentedAt: ContinuousClock.Instant?
+  private let clock = ContinuousClock()
 
   var supported: Bool { VNDocumentCameraViewController.isSupported }
 
   func start() {
     events = []
-    callbacksBeforeFinish = 0
+    callbackCount = 0
     pageCount = nil
-    diffLines = nil
+    durationText = nil
+    diffImmediate = nil
+    diffDelayed = nil
     before = ContainerSnapshot.take()
+    presentedAt = clock.now
     isPresented = true
   }
 
-  func record(_ event: String) {
-    events.append(event)
+  private func record(_ name: String) {
+    callbackCount += 1
+    let elapsed = presentedAt.map { clock.now - $0 }
+    events.append("\(name) at \(elapsed.map { "\($0)" } ?? "?") after presentation")
+    durationText = elapsed.map { "\($0)" }
   }
 
   func finished(pages: Int) {
-    // Any callback other than the final one counts against V-A.
-    callbacksBeforeFinish = events.count
-    record("didFinishWith: \(pages) page(s)")
+    record("didFinishWith (\(pages) pages together)")
     pageCount = pages
     isPresented = false
-    snapshotAfter()
   }
 
   func cancelled() {
     record("didCancel")
     isPresented = false
-    snapshotAfter()
   }
 
   func failed(_ description: String) {
     record("didFailWithError: \(description)")
     isPresented = false
-    snapshotAfter()
   }
 
-  private func snapshotAfter() {
-    if let before { diffLines = before.diff(ContainerSnapshot.take()) }
+  /// Called from the cover's onDismiss, after VisionKit has torn down; a second
+  /// snapshot follows ~2 s later in case temp cleanup lands late.
+  func dismissed() async {
+    guard let before else { return }
+    diffImmediate = before.diff(ContainerSnapshot.take())
+    try? await Task.sleep(for: .seconds(2))
+    diffDelayed = before.diff(ContainerSnapshot.take())
   }
 }
 
@@ -59,10 +70,10 @@ struct CaptureSpike: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
-        Text("V-A: expect no callback before Save, only didFinishWith.")
+        Text("V-A: expect exactly one callback (didFinishWith) carrying all pages.")
         Text("V-B: expect an empty container diff after a 2-page scan.")
         if model.supported {
-          Button("Scan (use 2 pages, then Save)") { model.start() }
+          Button("Scan (use 2 pages, then Save)", action: model.start)
             .buttonStyle(.borderedProminent)
         } else {
           Text(
@@ -71,28 +82,37 @@ struct CaptureSpike: View {
           .foregroundStyle(.red)
         }
         Text("isSupported: \(model.supported ? "true" : "false")")
-        Text("Callbacks before didFinishWith: \(model.callbacksBeforeFinish)")
+        Text("Total callbacks: \(model.callbackCount)")
+        Text("Presentation to callback: \(model.durationText ?? "n/a")")
         Text("Pages received: \(model.pageCount.map(String.init) ?? "none yet")")
         Text("Events:")
         ForEach(Array(model.events.enumerated()), id: \.offset) { _, event in
           Text("• \(event)")
         }
-        if let lines = model.diffLines {
-          Text("Container diff (\(lines.count)):")
-          if lines.isEmpty {
-            Text("(empty)")
-          }
-          ForEach(lines, id: \.self) { line in
-            Text(line).font(.caption.monospaced())
-          }
-        }
+        diffView("Container diff right after dismissal", model.diffImmediate)
+        diffView("Container diff ~2 s later", model.diffDelayed)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding()
     }
     .navigationTitle("S1 Capture")
-    .fullScreenCover(isPresented: $model.isPresented) {
-      DocumentScanner(model: model).ignoresSafeArea()
+    .fullScreenCover(
+      isPresented: $model.isPresented,
+      onDismiss: { Task { await model.dismissed() } },
+      content: { DocumentScanner(model: model).ignoresSafeArea() }
+    )
+  }
+}
+
+extension CaptureSpike {
+  @ViewBuilder
+  fileprivate func diffView(_ title: String, _ lines: [String]?) -> some View {
+    if let lines {
+      Text("\(title) (\(lines.count)):")
+      if lines.isEmpty { Text("(empty)") }
+      ForEach(lines, id: \.self) { line in
+        Text(line).font(.caption.monospaced())
+      }
     }
   }
 }
