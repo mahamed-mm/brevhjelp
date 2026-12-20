@@ -15,6 +15,7 @@
 		268583F1AB51E6D2C51EC0C0 /* BrevhjelpApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrevhjelpApp.swift; sourceTree = "<group>"; };
 		96B2D1708A3E1ABE9B8465FE /* Brevhjelp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Brevhjelp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D0FD3251F02D304325F4D896 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		DABA6BB14908102B656C8F55 /* DocumentCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DocumentCore; path = DocumentCore; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -39,8 +40,17 @@
 			isa = PBXGroup;
 			children = (
 				1447CF51FFAF3BB331D3DF9F /* App */,
+				CEA3F51FDC468CBFFD91FB08 /* Packages */,
 				7AE2BE2BC1CB89FCA8D29178 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		CEA3F51FDC468CBFFD91FB08 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				DABA6BB14908102B656C8F55 /* DocumentCore */,
+			);
+			name = Packages;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -83,6 +93,9 @@
 			);
 			mainGroup = B9E60B54046E5370C900C463;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F492AF4BC28293D129D86212 /* XCLocalSwiftPackageReference "DocumentCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 7AE2BE2BC1CB89FCA8D29178 /* Products */;
 			projectDirPath = "";
@@ -158,7 +171,8 @@
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Release;
 		};
@@ -241,7 +255,8 @@
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
 			};
 			name = Debug;
 		};
@@ -287,6 +302,13 @@
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		F492AF4BC28293D129D86212 /* XCLocalSwiftPackageReference "DocumentCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = DocumentCore;
+		};
+/* End XCLocalSwiftPackageReference section */
 	};
 	rootObject = 2443DFAD5B424EDB014EE0F5 /* Project object */;
 }
