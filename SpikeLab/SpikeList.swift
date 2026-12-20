@@ -11,6 +11,18 @@ struct SpikeList: View {
         NavigationLink("S2 OCR (V-C, V-D)") {
           OCRSpike()
         }
+        NavigationLink("S3 Backup flag (V-E)") {
+          BackupFlagSpike()
+        }
+        NavigationLink("S4 Snapshot cover (V-F)") {
+          SnapshotCoverSpike()
+        }
+        NavigationLink("S5 Bytes sent (V-G)") {
+          BytesSentSpike()
+        }
+        NavigationLink("S5 Settings link (V-M)") {
+          SettingsLinkSpike()
+        }
       }
       .navigationTitle("SpikeLab")
     }

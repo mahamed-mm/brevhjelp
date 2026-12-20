@@ -39,3 +39,9 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSCameraUsageDescription: SpikeLab tests the document scanner on this device.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: SpikeLab sends a dummy request to a test server on your Mac.
+    info:
+      path: SpikeLabInfo/Info.plist
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
