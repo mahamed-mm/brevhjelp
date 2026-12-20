@@ -92,3 +92,4 @@ Format: date · decision · reason · alternatives considered. Newest at the bot
 | 2026-12-20 | Shared core package named `DocumentCore`, kept as a local Swift package in this repository; moved to its own repository when Egenkontroll starts | Founder decision (architecture Q3, Q4) | Separate repository from day one |
 | 2026-12-20 | Third-party libraries allowed in test targets only (e.g. snapshot testing); app and `DocumentCore` stay dependency-free | Founder decision (implementation plan assumption 6) | Apple test frameworks only |
 | 2026-12-20 | Apple Developer account owned by the founder as an individual; the App Store will show the founder's personal name as seller | Founder decision | Company account |
+| 2026-12-20 | Gate 6 passed: founder replied "APPROVED — START BUILD". Design (Figma pages 01 and 02, HTML mockups) approved as the UI contract; Phase 7 starts with a task-level plan (docs/plans/phase-7.md) before code | Founder approval | — |

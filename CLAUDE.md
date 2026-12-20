@@ -1,7 +1,7 @@
 # Brevhjelp — project rules for Claude Code
 
-## Status: PLANNING. No implementation before Gate 6.
-Current phase: 6 (UI mockups) — awaiting Gate 6 (final design approval). See "Phases and gates" below and docs/decisions.md.
+## Status: BUILD. Gate 6 passed 2026-12-20 ("APPROVED — START BUILD").
+Current phase: 7 (foundations and device spikes) — task-level plan in docs/plans/phase-7.md awaiting founder approval; no code before it is approved. Phases 7–14: docs/implementation-plan.md. See docs/decisions.md.
 
 ## What we are building
 Brevhjelp is a Somali-first iOS app that explains official Norwegian letters
@@ -77,7 +77,15 @@ identifier, no UI language; Accept-Language and User-Agent headers pinned.
 | 3 Product & flows | docs/prd.md, docs/user-flows.md, design/screens.md, docs/dpia-draft.md | 3 |
 | 4 AI pipeline | docs/ai-pipeline.md, evals/README.md, provider comparison | 4 |
 | 5 Design system | design/design-system.md | 5 |
-| 6 UI screens | design/mockups/ (10 screens, Somali + one NB + one EN) | 6 FINAL |
+| 6 UI screens | design/mockups/ (10 screens, Somali + one NB + one EN) | 6 FINAL (passed 2026-12-20) |
+| 7 Foundations + device spikes | project, DocumentCore skeleton, CI checks, spikes V-A to V-M | 7 |
+| 8 DocumentCore pipeline | on-device capture → OCR → redaction → schema → store | 8 |
+| 9 Proxy + provider + evals | POST /v1/explain (P1–P17), canary test, eval harness | 9 |
+| 10 App screens | SwiftUI screens vs mock proxy, snapshots | 10 |
+| 11 Integration + privacy | leak audit, network observation, DPIA traceability | 11 |
+| 12 Quality | evals, Somali approval, accessibility | 12 |
+| 13 TestFlight | moderated sessions, synthetic letters only | 13 |
+| 14 Release readiness | privacy labels, DPIA, production proxy | 14 ("APPROVED — SUBMIT") |
 
 Agents: product-planner, ux-researcher, ui-designer, privacy-reviewer (can
 block a phase), ios-architect, ai-pipeline-designer, accessibility-reviewer,
