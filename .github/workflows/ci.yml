@@ -10,6 +10,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Python unit tests
         run: python3 -m unittest discover -s tools/tests
+      - name: Quote-normalisation vectors (pipeline 7.1)
+        run: python3 -m unittest evals/tools/test_normalise.py
       - name: Letter fixtures in sync
         run: python3 tools/sync_fixtures.py --check
 
