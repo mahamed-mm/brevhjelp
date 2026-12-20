@@ -79,6 +79,7 @@ DocumentCore/Tests/LetterSchemaTests/Fixtures.swift      # reads evals/letters/*
 tools/sim-destination.sh               # prints an available iPhone simulator destination (Task 2)
 tools/check_architecture.py            # graph, import, logging and key-name checks (Task 3)
 tools/gen_strings.py                   # strings.md → Localizable.xcstrings (Task 7)
+tools/sync_fixtures.py                 # copies evals/letters into the LetterSchema test bundle (Task 5)
 tools/tests/test_check_architecture.py
 tools/tests/test_gen_strings.py
 evals/quote-normalisation-vectors.json # Task 6
@@ -163,6 +164,7 @@ docs/verification/phase-7-{claims,review,verification}.md  # Task 12
     - LetterSchema and LetterReview: UIKit, Network
     - Capture: Network, Vision
     - Recognition: Network, Schema
+    - PrivacyUI: Network
   - `log`: `print(`, `Logger(` or `os_log(` anywhere under `DocumentCore/Sources`
   - `key`: the substrings `ANTHROPIC_API_KEY`, `AWS_SECRET_ACCESS_KEY`, `MISTRAL_API_KEY`, `sk-ant-` in any tracked file outside `proxy/` and `docs/`
 
@@ -183,6 +185,7 @@ docs/verification/phase-7-{claims,review,verification}.md  # Task 12
   - **`architecture`** (macos-latest): `swift package dump-package` available; runs `check_architecture.py`.
   - **`package`** (macos-latest): `xcodebuild test` for `DocumentCore-Package` on `$(tools/sim-destination.sh)`.
   - **`app`** (macos-latest): `xcodebuild build` for `Brevhjelp`.
+  - **Lint** (in the `architecture` job): the toolchain's built-in `swift format lint --recursive App DocumentCore SpikeLab`, default configuration, no third-party linter.
 
   No secrets used.
 - [ ] **Step 6:** Commit: `"Add architecture/logging/key checks and CI"`. (CI runs after the founder pushes; the result goes into the Task 12 claims.)
@@ -221,7 +224,8 @@ docs/verification/phase-7-{claims,review,verification}.md  # Task 12
 **Files:**
 - Create: `DocumentCore/Sources/LetterSchema/LetterExplanation.swift`, `DocumentCore/Sources/Schema/StrictDecoder.swift`
 - Test: `DocumentCore/Tests/LetterSchemaTests/LetterExplanationTests.swift`, `DocumentCore/Tests/LetterSchemaTests/Fixtures.swift`
-- Modify: `DocumentCore/Package.swift`: `LetterSchemaTests` gets `resources: [.copy("../../../evals/letters")]`. If SwiftPM refuses a path outside the package, Step 3 instead adds a build-free fixture copy step: `tools/sync_fixtures.py` copies `evals/letters/*.md` to `DocumentCore/Tests/LetterSchemaTests/Letters/`, with a CI diff check. Record the choice in the commit message.
+- Create: `tools/sync_fixtures.py`. It copies `evals/letters/L*.md` unchanged into `DocumentCore/Tests/LetterSchemaTests/Letters/`; `--check` exits 1 on any difference and runs in the CI `checks` job. SwiftPM cannot bundle resources from outside the package, so `evals/letters` stays the single source.
+- Modify: `DocumentCore/Package.swift`: `LetterSchemaTests` gets `resources: [.copy("Letters")]`.
 
 **Interfaces:**
 - Consumes: `Schema` (StrictDecoder).
@@ -232,7 +236,7 @@ docs/verification/phase-7-{claims,review,verification}.md  # Task 12
     - `WhatToDo` (`textSo`, `textNbEasy`, `textEn`, `sourceQuote`, `uncertain`)
     - `Contact` (`phone`, `email`, `sourceQuote`, all optional)
     - `OfficialLink` (`domain: DomainKey`, `url: String?`)
-  - Enums, raw values verbatim from 4.1:
+  - Enums, raw values verbatim from 4.1. Swift case names are the raw value in lowerCamelCase with `.` and `_` removed (`nav.no` → `navNo`, `relative_unanchored` → `relativeUnanchored`):
     - `SenderKey`: nav, skatteetaten, udi, helfo, kommune, lanekassen, husbanken, politiet, bank, inkasso, annet
     - `LetterType`: vedtak, varsel, krav, informasjon, innkalling, annet
     - `DeadlineBasis`: absolute, relative_anchored, relative_unanchored
@@ -288,19 +292,21 @@ docs/verification/phase-7-{claims,review,verification}.md  # Task 12
 - Modify: `Brevhjelp.xcodeproj` (add the catalog to the app target)
 
 **Interfaces:**
-- Consumes: the tables in `design/mockups/strings.md` with columns `| key | EN | NB | SO | status |`, the key in backticks.
+- Consumes: the tables in `design/mockups/strings.md` with header `| key | EN | NB | SO (draft) | status |`, the key in backticks. A key followed by ` (one)` or ` (other)` is a plural row.
 - Produces: `python3 tools/gen_strings.py [--check]`. It writes `App/Resources/Localizable.xcstrings`:
   - `sourceLanguage: "en"`, one entry per key
   - localisations `en`, `nb` with state `translated`, and `so` with state `needs_review`
   - placeholders `{name}` converted to `%@`, the original placeholder names listed in the entry's `comment`
+  - plural rows become `variations.plural.one` and `.other` of one key, with `{n}` converted to `%lld`
   - rows with status `retired` skipped
   - `--check` exits 1 if the file on disk differs from what would be generated (CI drift check)
 
 - [ ] **Step 1: Write failing tests:**
   - `test_basic_row`
-  - `test_placeholder_to_format_with_comment` (`Waxaan saarnay {n} lambar aqoonsi.` → `%@`, comment names `n`)
+  - `test_placeholder_to_format_with_comment` (`low.from`: `Waxaa soo diray {sender}.` → `Waxaa soo diray %@.`, comment names `sender`)
   - `test_somali_needs_review`
   - `test_retired_row_skipped` (`processing.error.server`)
+  - `test_plural_rows_become_variations` (`redact.count.some` one/other → one key with two plural variations per language, `%lld`)
   - `test_escaped_pipe_stays_in_cell` (`a \| b` stays one cell, unescaped to `a | b`)
   - `test_check_detects_drift`
 - [ ] **Step 2:** Run `python3 -m unittest discover -s tools/tests -p 'test_gen*'`. Expected: FAIL.
