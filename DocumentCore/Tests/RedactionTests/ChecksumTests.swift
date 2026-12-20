@@ -29,7 +29,7 @@ struct ChecksumTests {
   }
 
   @Test func generatedNumbersValidate() {
-    var rng = SplitMix64(state: 1)
+    var rng = SystemRandomNumberGenerator()
     var failures = 0
     for kind in [GeneratedIDNumbers.Kind.fodselsnummer, .dNumber, .hNumber] {
       for _ in 0..<1000 {
@@ -41,7 +41,7 @@ struct ChecksumTests {
   }
 
   @Test func alteredCheckDigitIsInvalid() {
-    var rng = SplitMix64(state: 2)
+    var rng = SystemRandomNumberGenerator()
     var accepted = 0
     for _ in 0..<500 {
       var n = GeneratedIDNumbers.make(.fodselsnummer, using: &rng)
@@ -55,7 +55,7 @@ struct ChecksumTests {
     let w1 = [3, 7, 6, 1, 8, 9, 4, 5, 2]
     var found = 0
     var wrong = 0
-    var rng = SplitMix64(state: 3)
+    var rng = SystemRandomNumberGenerator()
     var attempts = 0
     while found < 5 && attempts < 100_000 {
       attempts += 1
@@ -70,7 +70,7 @@ struct ChecksumTests {
   }
 
   @Test func noRangeCheck() {
-    var rng = SplitMix64(state: 4)
+    var rng = SystemRandomNumberGenerator()
     var dOK = true
     var hOK = true
     for _ in 0..<200 {

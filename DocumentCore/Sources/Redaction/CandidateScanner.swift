@@ -117,6 +117,9 @@ enum CandidateScanner {
     return nil
   }
 
+  /// True for the separators of pipeline 2.2 that may sit between digit-like characters.
+  static func isSeparator(_ c: Character) -> Bool { separatorKind(c) != nil }
+
   private enum SeparatorKind { case whitespace, other }
 
   private static func separatorKind(_ c: Character) -> SeparatorKind? {

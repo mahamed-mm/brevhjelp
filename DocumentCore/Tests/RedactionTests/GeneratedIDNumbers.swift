@@ -1,9 +1,10 @@
 @testable import Redaction
 
 /// Test-only generator of checksum-valid ID numbers. Output lives in memory only:
-/// never print it, log it or put it in an assertion message.
+/// never print it, log it or put it in an assertion message. Callers draw from
+/// `SystemRandomNumberGenerator` so no run is replayable from the repository (ruling R14).
 enum GeneratedIDNumbers {
-  enum Kind {
+  enum Kind: CaseIterable {
     case fodselsnummer
     case dNumber
     case hNumber
@@ -30,16 +31,16 @@ enum GeneratedIDNumbers {
       }
     }
   }
-}
 
-/// Deterministic generator so test runs are reproducible.
-struct SplitMix64: RandomNumberGenerator {
-  var state: UInt64
-  mutating func next() -> UInt64 {
-    state &+= 0x9E37_79B9_7F4A_7C15
-    var z = state
-    z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-    z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-    return z ^ (z >> 31)
+  /// A number whose digit at each key of `required` equals its value, or nil when none was
+  /// found. Used to keep a template's confusable letters (e.g. `O` = 0) valid in mode V.
+  static func make(
+    _ kind: Kind, matching required: [Int: Int], using rng: inout some RandomNumberGenerator
+  ) -> [Int]? {
+    for _ in 0..<200_000 {
+      let number = make(kind, using: &rng)
+      if required.allSatisfy({ number[$0.key] == $0.value }) { return number }
+    }
+    return nil
   }
 }

@@ -1,0 +1,96 @@
+import Foundation
+import Testing
+
+@testable import Redaction
+
+/// The ID labels of docs/ai-pipeline.md 2.4, verbatim.
+let pipelineLabels = [
+  "fødselsnummer", "fodselsnummer", "fødselsnr", "fødselsnr.", "f.nr.", "f.nr", "fnr",
+  "fnr.", "f-nr", "personnummer", "pers.nr", "personnr", "p.nr", "pnr",
+  "d-nummer", "dnummer", "d-nr", "d.nr", "dnr",
+  "fødselsnummer/d-nummer", "fødselsnr/d-nr", "id-nummer", "idnummer",
+  "fødselsdato og personnummer", "fødselsnummeret", "personnummeret",
+]
+
+/// Each label as listed, with `ø` also as `o`, `0` and `ö`, in lower and upper case.
+func labelVariants(_ label: String) -> [String] {
+  var spellings = [label]
+  if label.contains("ø") {
+    spellings += ["o", "0", "ö"].map { label.replacingOccurrences(of: "ø", with: $0) }
+  }
+  return spellings.flatMap { [$0, $0.uppercased()] }
+}
+
+@Suite("Label rule (pipeline 2.4)")
+struct LabelRuleTests {
+  /// A committed invalid number: only the label rule can remove it.
+  private let number = "010203 12345"
+  private let rule = NorwegianIDRule()
+
+  /// True when the rule removes exactly the number at the end of `text`.
+  private func removesTrailingNumber(_ text: String) -> Bool {
+    let ranges = rule.ranges(in: text)
+    return ranges.count == 1 && text[ranges[0]] == number
+      && ranges[0].upperBound == text.endIndex
+  }
+
+  /// The run's first character is `k` characters after the label's last
+  /// character: k = 1 is glued, k = 40 leaves the label's last character as
+  /// the first character of the 40-character window, k = 41 puts it outside.
+  private func text(_ label: String, distance k: Int) -> String {
+    label + String(repeating: " ", count: k - 1) + number
+  }
+
+  @Test(arguments: pipelineLabels)
+  func everyLabelInList(_ label: String) {
+    for spelling in labelVariants(label) {
+      let inWindow = (1...40).allSatisfy { removesTrailingNumber(text(spelling, distance: $0)) }
+      #expect(inWindow, "\(spelling)")
+      #expect(rule.ranges(in: text(spelling, distance: 41)).isEmpty, "\(spelling)")
+      #expect(removesTrailingNumber(spelling + ":\n" + number), "\(spelling)")
+      #expect(removesTrailingNumber(spelling + "\nNeste linje " + number), "\(spelling)")
+      #expect(rule.ranges(in: spelling + "\nNeste linje\n" + number).isEmpty, "\(spelling)")
+    }
+  }
+
+  @Test func labelListIsComplete() {
+    #expect(pipelineLabels.count == 26)
+    #expect(Set(pipelineLabels).count == 26)
+  }
+
+  @Test(arguments: [" ", "\n", "(", "/", ".", ",", ";", "!", "?", "\t"])
+  func labelAfterWordBoundary(_ before: String) {
+    #expect(removesTrailingNumber("Ref" + before + "fnr " + number))
+  }
+
+  @Test(arguments: ["x", "K", "7", "-", "ø"])
+  func labelInsideWordIgnored(_ before: String) {
+    #expect(rule.ranges(in: "Ref " + before + "fnr " + number).isEmpty)
+  }
+
+  @Test func labelAtStartOfText() {
+    #expect(removesTrailingNumber("fnr " + number))
+  }
+
+  @Test func idNummerInsideKidNummerIgnored() {
+    #expect(rule.ranges(in: "KID-nummer: 01020312345").isEmpty)
+    #expect(removesTrailingNumber("ID-nummer: " + number))
+  }
+
+  @Test(arguments: ["0102031234", "010203 12345", "010203 123456"])
+  func labelCoversTenToTwelveDigits(_ run: String) {
+    let text = "Fødselsnummer: " + run
+    let ranges = rule.ranges(in: text)
+    #expect(ranges.count == 1)
+    #expect(ranges.first.map { String(text[$0]) } == run)
+  }
+
+  @Test(arguments: ["010203123", "01020312345678"])
+  func labelIgnoresOtherLengths(_ run: String) {
+    #expect(rule.ranges(in: "Fødselsnummer: " + run).isEmpty)
+  }
+
+  @Test func unlabelledInvalidRunLeft() {
+    #expect(rule.ranges(in: "Referanse: 010203 12345").isEmpty)
+  }
+}
