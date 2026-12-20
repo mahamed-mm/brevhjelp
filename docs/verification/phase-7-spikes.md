@@ -125,51 +125,71 @@ note them in the observation and judge whether they come from VisionKit.
 ## V-H
 
 - **Claim:** String Catalogs resolve plurals and variations for an in-app locale override via `String(localized:bundle:locale:)`
-- **Method:** _to be filled by the task that runs this spike._
-- **Device and iOS:** _pending_
-- **Observation:** _pending_
-- **Screenshot file:** _pending_
-- **Verdict:** pending
+- **Method:** SpikeLab S6 (`SpikeLab/Spikes/LocaleSpike.swift`) has an in-app picker so / nb / en and shows `redact.count.some` for n = 0, 1, 2 two ways: (a) `Bundle.main.localizedString` then `String(format:locale:)`; (b) the same through the language's `.lproj` bundle. SpikeLab uses the same `App/Resources/Localizable.xcstrings` as a resource (project.yml). The key is the literal `redact.count.some` (value uses `%lld`), so the `String(localized:)` interpolation form (which builds the key `redact.count.some %lld`) cannot address it. Founder device checklist:
+  1. Install SpikeLab on the iPhone (device language not Somali), open **S6 Locale (V-H, V-I)**.
+  2. For each of so, nb, en: screenshot the screen (both plural sections, n = 0, 1, 2).
+  3. Check that the section (b) text changes language with the picker, and note whether section (a) follows the picker or the device language.
+  4. Note device model and iOS version.
+- **Device and iOS:** simulator only so far: iPhone 18 Pro simulator, iOS 27.2 (Xcode 27.2); device pending founder run
+- **Observation:** Simulator (device language English), by Claude. (a) `Bundle.main` lookup returns English for so, nb and en alike: `We removed 0 ID numbers.` / `…1 ID number.` / `…2 ID numbers.` The locale argument alone does not select the language; Bundle.main follows the device language. (b) The `.lproj` bundle lookup follows the picker and resolves the catalog entries for so, nb and en (exact strings under V-I). en plural forms differ correctly (1 number / 0, 2 numbers). Not evidence for a real device.
+- **Screenshot file:** _pending_ (founder device run)
+- **Verdict:** pending founder device run. Simulator indication: a locale override alone does not switch the catalog language; the `.lproj`-bundle route works. If the device agrees, the per-language lookup (fallback) is the path.
 - **Fallback (applies if false):** Per-language lookup table in `LocalizationController`
 
 ## V-I
 
 - **Claim:** Foundation applies Somali (so) plural rules and date formats
-- **Method:** _to be filled by the task that runs this spike._
-- **Device and iOS:** _pending_
-- **Observation:** _pending_
-- **Screenshot file:** _pending_
-- **Verdict:** pending
+- **Method:** Same screen as V-H (S6 Locale). Shows `Date.now.formatted(Date.FormatStyle(date: .long, locale:))` and `1180.formatted(.number.grouping(.automatic).locale(_))` for the picked locale, raw and unjudged. The founder judges whether the Somali output is acceptable. Founder device checklist:
+  1. On S6 Locale pick **so**, screenshot the plural lines (n = 0, 1, 2), the long date and the number.
+  2. Decide: are the Somali plural line, month name/date order and number grouping acceptable Somali? Note any change you want.
+  3. Glance at nb and en for sanity.
+- **Device and iOS:** simulator only so far: iPhone 18 Pro simulator, iOS 27.2 (Xcode 27.2); device pending founder run
+- **Observation:** Raw simulator outputs (no judgement by Claude; date = 2026-12-20, run on that day):
+  - so, plural via `.lproj`, n=0/1/2: `Waxaan saarnay 0 lambar aqoonsi.` / `Waxaan saarnay 1 lambar aqoonsi.` / `Waxaan saarnay 2 lambar aqoonsi.` (catalog so entries are `needs_review`; one and other are identical text); date: `Diseembar 20, 2026`; number 1180: `1,180`
+  - nb, plural: `Vi fjernet 0 ID-nummer.` / `…1 ID-nummer.` / `…2 ID-nummer.`; date: `20. desember 2026`; number: `1 180`
+  - en, plural: `We removed 0 ID numbers.` / `…1 ID number.` / `…2 ID numbers.`; date: `December 20, 2026`; number: `1,180`
+- **Screenshot file:** _pending_ (founder device run)
+- **Verdict:** pending founder judgement (founder device run and Somali review)
 - **Fallback (applies if false):** Hand-written plural handling for Somali; founder-approved date format string
 
 ## V-J
 
 - **Claim:** SwiftUI honours a language attribute on a text run for VoiceOver pronunciation
-- **Method:** _to be filled by the task that runs this spike._
-- **Device and iOS:** _pending_
-- **Observation:** _pending_
-- **Screenshot file:** _pending_
-- **Verdict:** pending
+- **Method:** SpikeLab S7 (`SpikeLab/Spikes/VoiceOverLanguageSpike.swift`) shows a Somali string from the catalog (`deadline.label`) followed by the Norwegian quote “Klagefristen er 6 uker fra datoen på dette brevet.” as an `AttributedString` run with `languageIdentifier = "nb"`, in one SwiftUI `Text`. Founder device checklist:
+  1. Install SpikeLab on the iPhone, open **S7 VoiceOver language (V-J)**.
+  2. Turn VoiceOver on (triple-click side button if set up, or Settings > Accessibility), focus the text and listen.
+  3. Note whether the quote is read with Norwegian pronunciation, or with Somali/English rules.
+  4. Optionally repeat with the device VoiceOver language set to English.
+  5. Note device model and iOS version.
+- **Device and iOS:** simulator build only (iPhone 18 Pro, iOS 27.2); VoiceOver speech not checked, device pending founder run
+- **Observation:** _pending_ (spoken output needs a device; the simulator build compiles and the screen shows both parts).
+- **Screenshot file:** _pending_ (founder device run)
+- **Verdict:** pending founder device run
 - **Fallback (applies if false):** UIKit label with the speech-language attribute for quote blocks
 
 ## V-K
 
 - **Claim:** iOS does not page app memory to disk
-- **Method:** _to be filled by the task that runs this spike._
-- **Device and iOS:** _pending_
-- **Observation:** _pending_
-- **Screenshot file:** _pending_
-- **Verdict:** pending
+- **Method:** Documentation-only, accepted residual; there is nothing to run. iOS has no swap file for app memory (anonymous pages are not written to disk; the system reclaims memory by terminating apps and compressing memory). Citation to be added — not verified. No SpikeLab code. Founder action: none beyond accepting the residual (the data-in-memory risk is covered by minimising lifetimes, see architecture 12).
+- **Device and iOS:** n/a (documentation only)
+- **Observation:** Not testable by the spike lab. Recorded as an accepted residual.
+- **Screenshot file:** n/a
+- **Verdict:** documentation-only; accepted residual (citation to be added — not verified)
 - **Fallback (applies if false):** Record as accepted residual; no further control available
 
 ## V-L
 
 - **Claim:** `Logger` treats interpolated dynamic values as private by default in release builds
-- **Method:** _to be filled by the task that runs this spike._
-- **Device and iOS:** _pending_
-- **Observation:** _pending_
-- **Screenshot file:** _pending_
-- **Verdict:** pending
+- **Method:** SpikeLab S8 (`SpikeLab/Spikes/LoggerSpike.swift`, the only SpikeLab file allowed to use Logger, ruling R14) logs `Logger(subsystem: "spike", category: "privacy").info("value: \(secret)")` with `secret = "SAK-2026-TEST-01"` and no privacy annotation. Founder device checklist:
+  1. Build and run SpikeLab on the iPhone in **Release** (scheme Run > Release, or `xcodebuild -configuration Release`); a Debug build may not redact.
+  2. Open **S8 Logger (V-L)**, tap "Log secret".
+  3. On the Mac, open Console.app, select the iPhone, filter by subsystem `spike` (and start streaming).
+  4. Screenshot the line. Expected: `value: <private>`. If the secret shows in clear text, the claim is false.
+  5. Note device model and iOS version.
+- **Device and iOS:** Release configuration builds for the simulator (`BUILD SUCCEEDED`); logging not observed, device pending founder run
+- **Observation:** _pending_ (Console output needs the device run).
+- **Screenshot file:** _pending_ (founder device run)
+- **Verdict:** pending founder device run
 - **Fallback (applies if false):** Facade already prevents interpolation; confirm nothing marks them public
 
 ## V-M

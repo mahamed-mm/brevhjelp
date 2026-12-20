@@ -29,6 +29,7 @@ targets:
     platform: iOS
     sources:
       - SpikeLab
+      - path: App/Resources/Localizable.xcstrings
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"

@@ -23,6 +23,15 @@ struct SpikeList: View {
         NavigationLink("S5 Settings link (V-M)") {
           SettingsLinkSpike()
         }
+        NavigationLink("S6 Locale (V-H, V-I)") {
+          LocaleSpike()
+        }
+        NavigationLink("S7 VoiceOver language (V-J)") {
+          VoiceOverLanguageSpike()
+        }
+        NavigationLink("S8 Logger (V-L)") {
+          LoggerSpike()
+        }
       }
       .navigationTitle("SpikeLab")
     }
