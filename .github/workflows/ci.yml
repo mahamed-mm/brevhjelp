@@ -1,0 +1,41 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python unit tests
+        run: python3 -m unittest discover -s tools/tests
+
+  architecture:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Architecture, logging and key-name checks
+        run: python3 tools/check_architecture.py
+      - name: Lint (swift format, default configuration)
+        run: |
+          paths=""
+          for p in App DocumentCore SpikeLab; do
+            [ -d "$p" ] && paths="$paths $p"
+          done
+          swift format lint --recursive $paths
+
+  package:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test DocumentCore
+        working-directory: DocumentCore
+        run: xcodebuild test -scheme DocumentCore-Package -destination "$(../tools/sim-destination.sh)"
+
+  app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app
+        run: xcodebuild build -project Brevhjelp.xcodeproj -scheme Brevhjelp -destination "$(tools/sim-destination.sh)"
