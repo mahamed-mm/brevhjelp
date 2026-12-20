@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		03C463C4CDAF2EA1A2C3095D /* BrevhjelpApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 268583F1AB51E6D2C51EC0C0 /* BrevhjelpApp.swift */; };
+		502E650A8671809EED4AED89 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D3CBA47C5CEB559EFCBF8FE8 /* Localizable.xcstrings */; };
 		A44C3FA679D83B5BC75EAD51 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0FD3251F02D304325F4D896 /* RootView.swift */; };
 /* End PBXBuildFile section */
 
@@ -15,6 +16,7 @@
 		268583F1AB51E6D2C51EC0C0 /* BrevhjelpApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrevhjelpApp.swift; sourceTree = "<group>"; };
 		96B2D1708A3E1ABE9B8465FE /* Brevhjelp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Brevhjelp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D0FD3251F02D304325F4D896 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		D3CBA47C5CEB559EFCBF8FE8 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		DABA6BB14908102B656C8F55 /* DocumentCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DocumentCore; path = DocumentCore; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -24,6 +26,7 @@
 			children = (
 				268583F1AB51E6D2C51EC0C0 /* BrevhjelpApp.swift */,
 				D0FD3251F02D304325F4D896 /* RootView.swift */,
+				F23299B80BAEDB4523AD6A8C /* Resources */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -53,6 +56,14 @@
 			name = Packages;
 			sourceTree = "<group>";
 		};
+		F23299B80BAEDB4523AD6A8C /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				D3CBA47C5CEB559EFCBF8FE8 /* Localizable.xcstrings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -61,6 +72,7 @@
 			buildConfigurationList = 4EC2521C7C5236B5E258D204 /* Build configuration list for PBXNativeTarget "Brevhjelp" */;
 			buildPhases = (
 				643FC06AA868679465759BEF /* Sources */,
+				39F072F00C3EF775EAF60ECB /* Resources */,
 			);
 			buildRules = (
 			);
@@ -90,6 +102,8 @@
 			knownRegions = (
 				Base,
 				en,
+				nb,
+				so,
 			);
 			mainGroup = B9E60B54046E5370C900C463;
 			minimizedProjectReferenceProxies = 1;
@@ -105,6 +119,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		39F072F00C3EF775EAF60ECB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				502E650A8671809EED4AED89 /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		643FC06AA868679465759BEF /* Sources */ = {
