@@ -85,6 +85,19 @@ class CheckArchitectureTests(unittest.TestCase):
         v = self.t.run()
         self.assertEqual(self.rules(v), ["log"] * 3)
 
+    def test_detects_each_log_form(self):
+        forms = ['debugPrint("x")', 'dump(x)', 'NSLog("x")', 'print ("x")', 'Logger.init(subsystem: "a", category: "b")']
+        for i, form in enumerate(forms):
+            self.t.write(f"DocumentCore/Sources/Schema/F{i}.swift", f"func f{i}() {{ {form} }}\n")
+        v = self.t.run()
+        self.assertEqual(self.rules(v), ["log"] * len(forms))
+
+    def test_key_exemption_is_only_the_test_file(self):
+        self.t.write("tools/tests/test_other.py", 'K = "ANTHROPIC_API_KEY"\n')
+        self.t.write("tools/tests/test_check_architecture.py", 'K = "ANTHROPIC_API_KEY"\n')
+        v = self.t.run()
+        self.assertEqual(v, ["key: tools/tests/test_other.py: contains ANTHROPIC_API_KEY"])
+
     def test_detects_key_name_outside_proxy(self):
         self.t.write("App/Config.swift", 'let k = "ANTHROPIC_API_KEY"\n')
         v = self.t.run()
