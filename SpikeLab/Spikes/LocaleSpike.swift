@@ -74,6 +74,25 @@ struct LocaleSpike: View {
         "c2 n=\(n) String(localized: LocalizationValue(\"redact.count.some \\(n)\"), .main, locale): \(interpolated)"
       )
     }
+    for n in [0, 1, 2] {
+      let text = String(
+        localized: "redact.count.some \(n)", table: "SpikePlurals", bundle: .main, locale: locale)
+      lines.append(
+        "c5 n=\(n) String(localized: \"redact.count.some \\(n)\", SpikePlurals, .main, locale): \(text)"
+      )
+    }
+    if let bundle = lproj(code) {
+      for n in [0, 1, 2] {
+        let text = String(
+          localized: "redact.count.some \(n)", table: "SpikePlurals", bundle: bundle, locale: locale
+        )
+        lines.append(
+          "c6 n=\(n) String(localized: \"redact.count.some \\(n)\", SpikePlurals, lproj, locale): \(text)"
+        )
+      }
+    } else {
+      lines.append("c6: no lproj for \(code)")
+    }
     if let url = Bundle.main.url(forResource: code, withExtension: "lproj") {
       let lprojResource = LocalizedStringResource(
         String.LocalizationValue(key), table: "Localizable", locale: locale, bundle: .atURL(url))

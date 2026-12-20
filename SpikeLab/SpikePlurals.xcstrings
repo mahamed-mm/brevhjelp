@@ -1,0 +1,65 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "redact.count.some %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "We removed %lld ID number."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "We removed %lld ID numbers."
+                }
+              }
+            }
+          }
+        },
+        "nb": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Vi fjernet %lld ID-nummer."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Vi fjernet %lld ID-nummer."
+                }
+              }
+            }
+          }
+        },
+        "so": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "needs_review",
+                  "value": "Waxaan saarnay %lld lambar aqoonsi."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "needs_review",
+                  "value": "Waxaan saarnay %lld lambar aqoonsi."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

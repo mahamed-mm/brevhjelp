@@ -30,6 +30,7 @@ targets:
     sources:
       - SpikeLab
       - path: App/Resources/Localizable.xcstrings
+      - path: SpikeLab/SpikePlurals.xcstrings
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
