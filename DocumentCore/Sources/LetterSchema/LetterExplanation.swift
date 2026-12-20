@@ -116,6 +116,15 @@ public struct WhatToDo: Codable, Sendable, Equatable {
     sourceQuote = try c.decode(String.self, forKey: .sourceQuote)
     uncertain = try c.decode(Bool.self, forKey: .uncertain)
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(textSo, forKey: .textSo)
+    try c.encode(textNbEasy, forKey: .textNbEasy)
+    try c.encode(textEn, forKey: .textEn)
+    try c.encode(sourceQuote, forKey: .sourceQuote)
+    try c.encode(uncertain, forKey: .uncertain)
+  }
 }
 
 public struct Contact: Codable, Sendable, Equatable {
@@ -135,6 +144,13 @@ public struct Contact: Codable, Sendable, Equatable {
     email = try c.decode(String?.self, forKey: .email)
     sourceQuote = try c.decode(String?.self, forKey: .sourceQuote)
   }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(phone, forKey: .phone)
+    try c.encode(email, forKey: .email)
+    try c.encode(sourceQuote, forKey: .sourceQuote)
+  }
 }
 
 public struct OfficialLink: Codable, Sendable, Equatable {
@@ -151,6 +167,12 @@ public struct OfficialLink: Codable, Sendable, Equatable {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     domain = try c.decode(DomainKey?.self, forKey: .domain)
     url = try c.decode(String?.self, forKey: .url)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(domain, forKey: .domain)
+    try c.encode(url, forKey: .url)
   }
 }
 
@@ -230,5 +252,31 @@ public struct LetterExplanation: Codable, Sendable, Equatable {
     needsHumanHelp = try c.decode(Bool.self, forKey: .needsHumanHelp)
     originalLanguageDetected = try c.decode(
       OriginalLanguage.self, forKey: .originalLanguageDetected)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(schemaVersion, forKey: .schemaVersion)
+    try c.encode(sender, forKey: .sender)
+    try c.encode(senderKey, forKey: .senderKey)
+    try c.encode(senderSourceQuote, forKey: .senderSourceQuote)
+    try c.encode(letterType, forKey: .letterType)
+    try c.encode(letterTypeSourceQuote, forKey: .letterTypeSourceQuote)
+    try c.encode(letterDate, forKey: .letterDate)
+    try c.encode(letterDateSourceQuote, forKey: .letterDateSourceQuote)
+    try c.encode(summarySo, forKey: .summarySo)
+    try c.encode(summaryNbEasy, forKey: .summaryNbEasy)
+    try c.encode(summaryEn, forKey: .summaryEn)
+    try c.encode(deadline, forKey: .deadline)
+    try c.encode(deadlineSourceQuote, forKey: .deadlineSourceQuote)
+    try c.encode(deadlineBasis, forKey: .deadlineBasis)
+    try c.encode(whatToDo, forKey: .whatToDo)
+    try c.encode(contact, forKey: .contact)
+    try c.encode(officialLink, forKey: .officialLink)
+    try c.encode(confidence, forKey: .confidence)
+    try c.encode(confidenceReasons, forKey: .confidenceReasons)
+    try c.encode(uncertainFields, forKey: .uncertainFields)
+    try c.encode(needsHumanHelp, forKey: .needsHumanHelp)
+    try c.encode(originalLanguageDetected, forKey: .originalLanguageDetected)
   }
 }

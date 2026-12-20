@@ -64,3 +64,20 @@ private func decode(_ text: String) throws -> LetterExplanation {
   let value = try StrictDecoder.make().decode(LetterExplanation.self, from: data)
   #expect(value.whatToDo.isEmpty)
 }
+
+@Test func roundTripsAllTwentyFixtures() throws {
+  for id in Fixtures.ids {
+    let decoded = try StrictDecoder.make().decode(
+      LetterExplanation.self, from: try Fixtures.letterJSON(id))
+    let encoded = try JSONEncoder().encode(decoded)
+    let again = try StrictDecoder.make().decode(LetterExplanation.self, from: encoded)
+    #expect(again == decoded, "\(id)")
+  }
+}
+
+@Test func encodesNullsExplicitly() throws {
+  let decoded = try decode(try l01Text())
+  let data = try JSONEncoder().encode(decoded)
+  let dict = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+  #expect(dict["deadline"] is NSNull)
+}
