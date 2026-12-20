@@ -15,14 +15,22 @@ struct LocaleSpike: View {
         }
         .pickerStyle(.segmented)
       }
-      Section("redact.count.some, Bundle.main lookup + locale formatting (V-H claim)") {
+      Section("(a) Bundle.main.localizedString (ignores locale by design, not the V-H API)") {
         ForEach([0, 1, 2], id: \.self) { n in
           Text("n=\(n): \(Self.plural(n, bundle: .main, locale: locale))")
         }
       }
-      Section("redact.count.some, language .lproj bundle + locale (fallback check)") {
+      Section("(b) Bundle.localizedString on the language .lproj bundle (lookup table fallback)") {
         ForEach([0, 1, 2], id: \.self) { n in
-          Text("n=\(n): \(Self.plural(n, bundle: Self.lproj(code), locale: locale))")
+          Text(
+            "n=\(n): "
+              + (Self.lproj(code).map { Self.plural(n, bundle: $0, locale: locale) }
+                ?? "no lproj for \(code)"))
+        }
+      }
+      Section("(c) V-H claim, fair test: String(localized:...locale:)") {
+        ForEach(Self.fairTest(locale: locale, code: code), id: \.self) { line in
+          Text(line).font(.system(.footnote, design: .monospaced))
         }
       }
       Section("Date.FormatStyle date: .long (V-I)") {
@@ -43,10 +51,54 @@ struct LocaleSpike: View {
     return String(format: format, locale: locale, n)
   }
 
-  private static func lproj(_ code: String) -> Bundle {
-    guard let path = Bundle.main.path(forResource: code, ofType: "lproj"),
-      let bundle = Bundle(path: path)
-    else { return .main }
-    return bundle
+  /// Each line names the call that produced it. The raw format is shown with `%lld` unresolved;
+  /// the plural lines then feed that format to `String(format:locale:)`.
+  private static func fairTest(locale: Locale, code: String) -> [String] {
+    var lines: [String] = []
+    let key = "redact.count.some"
+    let mainResource = LocalizedStringResource(
+      String.LocalizationValue(key), table: "Localizable", locale: locale, bundle: .main)
+    let rawMain = String(localized: mainResource)
+    lines.append("c1 String(localized: LocalizedStringResource(key, table, .main, locale)) raw:")
+    lines.append("   \(rawMain)")
+    for n in [0, 1, 2] {
+      lines.append(
+        "c1b n=\(n) String(format: rawMain, locale:): \(String(format: rawMain, locale: locale, n))"
+      )
+    }
+    for n in [0, 1, 2] {
+      let interpolated = String(
+        localized: String.LocalizationValue("redact.count.some \(n)"), table: "Localizable",
+        bundle: .main, locale: locale)
+      lines.append(
+        "c2 n=\(n) String(localized: LocalizationValue(\"redact.count.some \\(n)\"), .main, locale): \(interpolated)"
+      )
+    }
+    if let url = Bundle.main.url(forResource: code, withExtension: "lproj") {
+      let lprojResource = LocalizedStringResource(
+        String.LocalizationValue(key), table: "Localizable", locale: locale, bundle: .atURL(url))
+      let rawLproj = String(localized: lprojResource)
+      lines.append("c3 String(localized: LocalizedStringResource(key, table, lproj, locale)) raw:")
+      lines.append("   \(rawLproj)")
+      for n in [0, 1, 2] {
+        lines.append(
+          "c3b n=\(n) String(format: rawLproj, locale:): \(String(format: rawLproj, locale: locale, n))"
+        )
+      }
+      if let bundle = Bundle(url: url) {
+        let direct = String(
+          localized: String.LocalizationValue(key), table: "Localizable", bundle: bundle,
+          locale: locale)
+        lines.append("c4 String(localized: key, table, lproj Bundle, locale) raw: \(direct)")
+      }
+    } else {
+      lines.append("c3/c4: no lproj for \(code)")
+    }
+    return lines
+  }
+
+  private static func lproj(_ code: String) -> Bundle? {
+    guard let path = Bundle.main.path(forResource: code, ofType: "lproj") else { return nil }
+    return Bundle(path: path)
   }
 }

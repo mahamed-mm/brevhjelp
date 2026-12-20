@@ -125,15 +125,22 @@ note them in the observation and judge whether they come from VisionKit.
 ## V-H
 
 - **Claim:** String Catalogs resolve plurals and variations for an in-app locale override via `String(localized:bundle:locale:)`
-- **Method:** SpikeLab S6 (`SpikeLab/Spikes/LocaleSpike.swift`) has an in-app picker so / nb / en and shows `redact.count.some` for n = 0, 1, 2 two ways: (a) `Bundle.main.localizedString` then `String(format:locale:)`; (b) the same through the language's `.lproj` bundle. SpikeLab uses the same `App/Resources/Localizable.xcstrings` as a resource (project.yml). The key is the literal `redact.count.some` (value uses `%lld`), so the `String(localized:)` interpolation form (which builds the key `redact.count.some %lld`) cannot address it. Founder device checklist:
+- **Method:** SpikeLab S6 (`SpikeLab/Spikes/LocaleSpike.swift`) has an in-app picker so / nb / en and shows `redact.count.some` for n = 0, 1, 2 through several API forms, each line labelled with the call that produced it. SpikeLab uses the same `App/Resources/Localizable.xcstrings` as a resource (project.yml). The catalog key is the literal `redact.count.some` (value uses `%lld`). Forms: (a) `Bundle.main.localizedString` (ignores the locale by design, not the V-H API); (b) `localizedString` on the language `.lproj` bundle; (c1) `String(localized: LocalizedStringResource(key, table:, locale:, bundle: .main))`, then the result fed to `String(format:locale:)`; (c2) `String(localized: String.LocalizationValue("redact.count.some \(n)"), table:, bundle: .main, locale:)` (this builds the key `redact.count.some %lld`); (c3) as c1 with the `.lproj` bundle via `.atURL`; (c4) `String(localized:table:bundle:locale:)` on the `.lproj` `Bundle`. Founder device checklist:
   1. Install SpikeLab on the iPhone (device language not Somali), open **S6 Locale (V-H, V-I)**.
-  2. For each of so, nb, en: screenshot the screen (both plural sections, n = 0, 1, 2).
-  3. Check that the section (b) text changes language with the picker, and note whether section (a) follows the picker or the device language.
+  2. For each of so, nb, en: scroll to section (c) and screenshot it (plus (a) and (b)).
+  3. Note which lines change language with the picker, and which follow the device language.
   4. Note device model and iOS version.
-- **Device and iOS:** simulator only so far: iPhone 18 Pro simulator, iOS 27.2 (Xcode 27.2); device pending founder run
-- **Observation:** Simulator (device language English), by Claude. (a) `Bundle.main` lookup returns English for so, nb and en alike: `We removed 0 ID numbers.` / `…1 ID number.` / `…2 ID numbers.` The locale argument alone does not select the language; Bundle.main follows the device language. (b) The `.lproj` bundle lookup follows the picker and resolves the catalog entries for so, nb and en (exact strings under V-I). en plural forms differ correctly (1 number / 0, 2 numbers). Not evidence for a real device.
+- **Device and iOS:** simulator only so far: iPhone 18 Pro simulator, iOS 27.2 (Xcode 27.2), device language English; device pending founder run
+- **Observation (simulator, by Claude):**
+  - (a) `Bundle.main.localizedString`: English for so, nb and en alike (as expected: ignores the locale).
+  - (b) `.lproj` bundle lookup + `String(format:locale:)`: follows the picker (so: `Waxaan saarnay 0|1|2 lambar aqoonsi.`; nb: `Vi fjernet 0|1|2 ID-nummer.`; en: `We removed 0 ID numbers.` / `1 ID number.` / `2 ID numbers.`).
+  - (c1) `String(localized: LocalizedStringResource(key, table, .main, locale))` returns the raw string `%#@value@` (an unresolved plural spec) in so, nb and en. `String(format: raw, locale: locale, n)` on it gave the picked language: so `Waxaan saarnay 0|1|2 lambar aqoonsi.`; nb `Vi fjernet 0|1|2 ID-nummer.`. For en the device language is also English, so the line does not discriminate.
+  - (c2) `String(localized: LocalizationValue("redact.count.some \(n)"), .main, locale)`: returned the key text (`redact.count.some 0|1|2`) in every language, because the interpolated key is not in the catalog.
+  - (c3) `LocalizedStringResource` with the `.lproj` bundle: raw `%#@value@`; with `String(format:locale:)`: so, nb, en text following the picker (en: `We removed 0 ID numbers.` / `1 ID number.` / `2 ID numbers.`).
+  - (c4) `String(localized: key, table:, bundle: lproj Bundle, locale:)`: raw `%#@value@` (no formatting step applied).
+  Reading: with the literal key the locale override took effect through `LocalizedStringResource(…, locale:)` plus `String(format:locale:)`; whether `String(localized:)` alone ever resolves the plural for this key was not seen (it returns `%#@value@`). Not evidence for a real device.
 - **Screenshot file:** _pending_ (founder device run)
-- **Verdict:** pending founder device run. Simulator indication: a locale override alone does not switch the catalog language; the `.lproj`-bundle route works. If the device agrees, the per-language lookup (fallback) is the path.
+- **Verdict:** pending founder device run
 - **Fallback (applies if false):** Per-language lookup table in `LocalizationController`
 
 ## V-I
@@ -170,7 +177,7 @@ note them in the observation and judge whether they come from VisionKit.
 ## V-K
 
 - **Claim:** iOS does not page app memory to disk
-- **Method:** Documentation-only, accepted residual; there is nothing to run. iOS has no swap file for app memory (anonymous pages are not written to disk; the system reclaims memory by terminating apps and compressing memory). Citation to be added — not verified. No SpikeLab code. Founder action: none beyond accepting the residual (the data-in-memory risk is covered by minimising lifetimes, see architecture 12).
+- **Method:** Documentation-only, accepted residual; there is nothing to run. The claim that iOS does not page app memory to disk is to be confirmed from Apple documentation (citation to be added — not verified). No SpikeLab code. Founder action: none beyond accepting the residual (the data-in-memory risk is covered by minimising lifetimes, see architecture 12).
 - **Device and iOS:** n/a (documentation only)
 - **Observation:** Not testable by the spike lab. Recorded as an accepted residual.
 - **Screenshot file:** n/a
@@ -181,7 +188,7 @@ note them in the observation and judge whether they come from VisionKit.
 
 - **Claim:** `Logger` treats interpolated dynamic values as private by default in release builds
 - **Method:** SpikeLab S8 (`SpikeLab/Spikes/LoggerSpike.swift`, the only SpikeLab file allowed to use Logger, ruling R14) logs `Logger(subsystem: "spike", category: "privacy").info("value: \(secret)")` with `secret = "SAK-2026-TEST-01"` and no privacy annotation. Founder device checklist:
-  1. Build and run SpikeLab on the iPhone in **Release** (scheme Run > Release, or `xcodebuild -configuration Release`); a Debug build may not redact.
+  1. Build and run SpikeLab on the iPhone in **Release** (scheme Run > Release, or `xcodebuild -configuration Release`); run it without the Xcode debugger attached (Release build); with a debugger or a Debug build the value may show in clear text.
   2. Open **S8 Logger (V-L)**, tap "Log secret".
   3. On the Mac, open Console.app, select the iPhone, filter by subsystem `spike` (and start streaming).
   4. Screenshot the line. Expected: `value: <private>`. If the secret shows in clear text, the claim is false.
