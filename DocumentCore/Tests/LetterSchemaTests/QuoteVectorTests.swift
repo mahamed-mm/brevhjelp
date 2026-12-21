@@ -55,4 +55,20 @@ private func redacted(_ text: String) throws -> RedactedText {
       #expect(ok == (v.expected == "pass"), "match vector \(v.id)")
     }
   }
+
+  @Test func minimumLengthBoundary() throws {
+    let text = try redacted("Frist: abcdefgh og mer tekst")
+    #expect(!QuoteCheck.verifies("abcdefg", in: text))
+    #expect(QuoteCheck.verifies("abcdefgh", in: text))
+  }
+
+  @Test func minimumLengthCountsScalars() throws {
+    // "x" + combining acute has no precomposed form: 4 graphemes, 8 scalars.
+    let eight = "x\u{0301}x\u{0301}x\u{0301}x\u{0301}"
+    let seven = "x\u{0301}x\u{0301}x\u{0301}x"
+    let text = try redacted("før " + eight + " etter")
+    #expect(QuoteNormaliser.normalise(eight).unicodeScalars.count == 8)
+    #expect(QuoteCheck.verifies(eight, in: text))
+    #expect(!QuoteCheck.verifies(seven, in: text))
+  }
 }

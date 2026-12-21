@@ -53,13 +53,17 @@ public enum QuoteNormaliser {
       }
     }
     var out = Array(scalars)
-    while out.first == " " { out.removeFirst() }
-    while out.last == " " { out.removeLast() }
+    // After collapsing, at most one leading and one trailing space can exist.
+    if out.first == " " { out.removeFirst() }
+    if out.last == " " { out.removeLast() }
     var view = String.UnicodeScalarView()
     view.append(contentsOf: out)
-    // 6. Full default case folding. Foundation's `.caseInsensitive` folding
-    // passes the fold vectors (sharp s, capital sharp s, final sigma,
-    // Norwegian letters), so no hand-written CaseFolding.txt table is used.
+    // 6. Case folding with Foundation's `.caseInsensitive` (decision R24).
+    // Checked: the four fold vectors (sharp s, capital sharp s, final sigma,
+    // Norwegian letters) and spot checks of U+0130 and U+FB01 against Python
+    // casefold(). Known divergence from Python on 181 scalars: Cherokee
+    // U+13A0-13F5, U+13F8-13FD, U+AB70-ABBF and Cyrillic extended-C
+    // U+1C80-1C88 (see docs/decisions.md). No hand-written table is used.
     return String(view).folding(options: .caseInsensitive, locale: nil)
   }
 }

@@ -8,7 +8,7 @@ public enum QuoteCheck {
 
   public static func verifies(_ quote: String, in text: RedactedText) -> Bool {
     let nq = QuoteNormaliser.normalise(quote)
-    guard nq.count >= minimumLength else { return false }
+    guard nq.unicodeScalars.count >= minimumLength else { return false }
     let nt = QuoteNormaliser.normalise(text.value)
     let q = Array(nq.utf8)
     // Byte-level search, like Python's `in`: no canonical-equivalence matching.
