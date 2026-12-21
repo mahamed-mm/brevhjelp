@@ -116,6 +116,41 @@ class CheckArchitectureTests(unittest.TestCase):
         v = ca.check(self.t.root, lambda _r: m)
         self.assertEqual(self.rules(v), ["edge"])
 
+    def test_integration_test_target_allowed(self):
+        m = manifest()
+        m["targets"].append({
+            "name": "PipelineTests", "type": "test",
+            "dependencies": [{"target": [n, None]} for n in ca.EXPECTED_EDGES]})
+        self.assertEqual(ca.check(self.t.root, lambda _r: m), [])
+
+    def test_other_test_target_still_restricted(self):
+        m = manifest()
+        m["targets"].append({
+            "name": "PipelineTests", "type": "test",
+            "dependencies": [{"target": [n, None]} for n in ca.EXPECTED_EDGES]})
+        for t in m["targets"]:
+            if t["name"] == "RedactionTests":
+                t["dependencies"].append({"target": ["ExplainClient", None]})
+        v = ca.check(self.t.root, lambda _r: m)
+        self.assertEqual(
+            v, ["edge: RedactionTests: test target may depend only on Redaction, found ExplainClient"])
+
+    def test_unlisted_integration_target_rejected(self):
+        m = manifest()
+        m["targets"].append({
+            "name": "EverythingTests", "type": "test",
+            "dependencies": [{"target": ["Capture", None]}]})
+        v = ca.check(self.t.root, lambda _r: m)
+        self.assertEqual(v, ["edge: EverythingTests: unknown target"])
+
+    def test_integration_target_may_not_depend_on_unknown_target(self):
+        m = manifest()
+        m["targets"].append({
+            "name": "PipelineTests", "type": "test",
+            "dependencies": [{"target": ["Rogue", None]}]})
+        v = ca.check(self.t.root, lambda _r: m)
+        self.assertEqual(v, ["edge: PipelineTests: unknown dependency Rogue"])
+
     def test_closure_rejects_vision_path(self):
         v = self.t.run([("Redaction", "Recognition")])
         self.assertIn("closure: ExplainClient reaches Recognition", v)

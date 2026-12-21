@@ -25,6 +25,11 @@ EXPECTED_EDGES = {
     "LetterReview": ["DocumentText"],
 }
 
+# Integration test targets: the only test targets allowed to depend on any production
+# target (end-to-end pipeline tests, architecture 9.4 and 9.7). Every other test target
+# may depend only on the target it tests.
+INTEGRATION_TESTS = {"PipelineTests"}
+
 # Targets whose transitive closure must reach neither Capture nor Recognition.
 NO_VISION_CLOSURE = {"ExplainClient", "Redaction", "LetterSchema", "SecureStore"}
 CLOSURE_FORBIDDEN = ("Capture", "Recognition")
@@ -100,8 +105,11 @@ def check_edges(manifest):
         if test is not None:
             for dep in sorted(set(_deps(test)) - {name}):
                 violations.append(f"edge: {name}Tests: test target may depend only on {name}, found {dep}")
+    for name in sorted(INTEGRATION_TESTS & set(targets)):
+        for dep in sorted(set(_deps(targets[name])) - set(EXPECTED_EDGES)):
+            violations.append(f"edge: {name}: unknown dependency {dep}")
     for name, t in targets.items():
-        if name not in EXPECTED_EDGES and not (
+        if name not in EXPECTED_EDGES and name not in INTEGRATION_TESTS and not (
             name.endswith("Tests") and name[:-5] in EXPECTED_EDGES
         ):
             violations.append(f"edge: {name}: unknown target")

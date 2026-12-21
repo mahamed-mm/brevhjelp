@@ -1,0 +1,178 @@
+import ExplainClient
+import Foundation
+import LetterSchema
+import Testing
+
+/// Architecture 9.4: with history off, the pipeline writes nothing to disk.
+extension Pipeline {
+  @Suite struct NoDiskWriteTests {
+    enum Scenario: CaseIterable, CustomTestStringConvertible {
+      case explained
+      case cancelledMidFlight
+      case serviceError
+
+      var testDescription: String {
+        switch self {
+        case .explained: "explained"
+        case .cancelledMidFlight: "cancelled mid-flight"
+        case .serviceError: "HTTP 500"
+        }
+      }
+    }
+
+    @Test(arguments: Scenario.allCases)
+    func noDiskWriteDefaultPath(_ scenario: Scenario) async throws {
+      var rng = SystemRandomNumberGenerator()
+      let number = GeneratedIDNumbers.fodselsnummer(using: &rng)
+      let pages = try L01.pages(idNumber: number)
+      let mode: LocalStub.Mode =
+        switch scenario {
+        case .explained: .respond(status: 200, body: try L01.response())
+        case .cancelledMidFlight: .hang
+        case .serviceError: .respond(status: 500, body: Data("{}".utf8))
+        }
+      let stub = try await LocalStub(mode: mode)
+      defer { stub.stop() }
+
+      let before = try await DiskSnapshot.settled()
+      let task = Task { try await Chain.run(pages, endpoint: stub.endpoint) }
+      if scenario == .cancelledMidFlight {
+        try await waitUntil { !stub.bodies.isEmpty }
+        task.cancel()
+      }
+      let run = try await task.value
+      let after = DiskSnapshot.take()
+
+      switch scenario {
+      case .explained: #expect((try? run.result.get()) != nil)
+      case .cancelledMidFlight: #expect(failure(of: run) == .cancelled)
+      case .serviceError: #expect(failure(of: run) == .service)
+      }
+      #expect(after.changes(since: before) == [])
+      #expect(after.urlCacheDiskUsage == before.urlCacheDiskUsage)
+      // An exemption must not hide letter content: no exempt file that changed holds the
+      // number or the letter's text. Counted, so a failure prints neither.
+      let needles = [number, "Vedtak om dagpenger", "Eksempelveien"]
+      let holdingContent = after.exemptChanges(since: before)
+        .filter { DiskSnapshot.file($0, containsAnyOf: needles) }.count
+      #expect(holdingContent == 0)
+    }
+
+    private func failure(of run: ChainRun) -> ExplainFailure? {
+      if case .failure(let f) = run.result { f } else { nil }
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+      let deadline = Date().addingTimeInterval(30)
+      while !condition() {
+        try #require(Date() < deadline, "stub never received the request")
+        try await Task.sleep(for: .milliseconds(20))
+      }
+    }
+  }
+}
+
+/// Every regular file under `NSHomeDirectory()` (on the simulator, the whole device data
+/// folder) with its size and modification date, plus `URLCache.shared`'s disk usage.
+struct DiskSnapshot {
+  struct Stamp: Equatable {
+    let size: Int
+    let modified: Date
+  }
+
+  /// Paths (relative to the home folder) that may change during a run, each with its
+  /// reason. Matched as exact paths or folder prefixes. None is written by DocumentCore code,
+  /// and every exempt file that changed is still searched for the letter's content.
+  static let exempt: [(path: String, reason: String)] = [
+    (
+      "var/db/diagnostics",
+      "logd's unified log store and its own diagnostics log. On the simulator the home folder"
+        + " is the whole device data folder, and logd (another process) writes here whenever"
+        + " any process starts or logs. What this process logs is checked by 9.7."
+    ),
+    (
+      "var/db/uuidtext",
+      "logd's format-string tables, added the first time a binary image logs. Static strings"
+        + " from the binaries, never message arguments."
+    ),
+    (
+      "Library/Caches/com.apple.dt.xctest.tool/com.apple.metal/functions.list",
+      "Metal shader-cache index of the test runner, updated by the GPU stack the first time"
+        + " Vision runs in the process. Shader hashes only. Pending a controller ruling."
+    ),
+    (
+      "Library/Caches/com.apple.dt.xctest.tool/com.apple.metal/libraries.list",
+      "As functions.list: the Metal library index, updated on first Vision use in the process."
+    ),
+  ]
+
+  let files: [String: Stamp]
+  let urlCacheDiskUsage: Int
+
+  static func take() -> DiskSnapshot {
+    // Read first: the first access opens the runner's own URLCache database, which is the
+    // instrument's side effect and must land in the "before" picture, not in the diff.
+    let urlCacheDiskUsage = URLCache.shared.currentDiskUsage
+    let root = URL(fileURLWithPath: NSHomeDirectory()).standardizedFileURL
+    let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey]
+    var files: [String: Stamp] = [:]
+    let walker = FileManager.default.enumerator(
+      at: root, includingPropertiesForKeys: Array(keys), errorHandler: { _, _ in true })
+    while let url = walker?.nextObject() as? URL {
+      guard let values = try? url.resourceValues(forKeys: keys), values.isRegularFile == true
+      else { continue }
+      let path = String(url.standardizedFileURL.path.dropFirst(root.path.count + 1))
+      files[path] = Stamp(
+        size: values.fileSize ?? -1, modified: values.contentModificationDate ?? .distantPast)
+    }
+    return DiskSnapshot(files: files, urlCacheDiskUsage: urlCacheDiskUsage)
+  }
+
+  /// A snapshot taken once nothing under the home folder has changed (outside the exempt
+  /// paths) for `quiet`. On the simulator the home folder is the device data folder shared
+  /// with every system daemon, and after a boot they write all over it for a while; the
+  /// pipeline has not started yet, so waiting hides nothing it does.
+  static func settled(
+    quiet: Duration = .seconds(3), timeout: Duration = .seconds(600)
+  ) async throws -> DiskSnapshot {
+    let clock = ContinuousClock()
+    let deadline = clock.now + timeout
+    var last = take()
+    while true {
+      try await Task.sleep(for: quiet)
+      let next = take()
+      let foreign = next.changes(since: last).count
+      if foreign == 0 { return next }
+      try #require(clock.now < deadline, "device data folder never settled (\(foreign) changes)")
+      last = next
+    }
+  }
+
+  /// Added, changed and removed paths since `before`, sorted, minus the exempt paths.
+  func changes(since before: DiskSnapshot) -> [String] {
+    let paths = Set(files.keys).union(before.files.keys)
+    return paths.filter { files[$0] != before.files[$0] && !Self.isExempt($0) }.sorted()
+  }
+
+  /// Exempt paths that changed since `before`.
+  func exemptChanges(since before: DiskSnapshot) -> [String] {
+    let paths = Set(files.keys).union(before.files.keys)
+    return paths.filter { files[$0] != before.files[$0] && Self.isExempt($0) }.sorted()
+  }
+
+  /// True when the file at `path` (relative to the home folder) contains any of `needles`
+  /// as UTF-8 or UTF-16LE bytes. A missing file contains nothing.
+  static func file(_ path: String, containsAnyOf needles: [String]) -> Bool {
+    let url = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(path)
+    guard let data = try? Data(contentsOf: url) else { return false }
+    return needles.contains { needle in
+      [needle.data(using: .utf8), needle.data(using: .utf16LittleEndian)]
+        .compactMap { $0 }
+        .contains { data.range(of: $0) != nil }
+    }
+  }
+
+  private static func isExempt(_ path: String) -> Bool {
+    exempt.contains { path == $0.path || path.hasPrefix($0.path + "/") }
+  }
+}

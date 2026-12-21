@@ -6,6 +6,12 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "sync_fixtures.py"
 VECTORS = ("quote-normalisation-vectors.json", "quote-match-vectors.json")
+L01 = "L01-nav-vedtak.md"
+L01_TEXT = (
+    "# L01\n\n## Letter text (as recognised)\n\nNAV\n\n"
+    "## Expected output\n\n```json\n{\n  \"schema_version\": \"1.0\"\n}\n```\n\n"
+    "## Notes for scorer\n\n```json\n{}\n```\n")
+L01_JSON = '{\n  "schema_version": "1.0"\n}\n'
 
 
 def run(root, *flags):
@@ -20,10 +26,11 @@ class SyncFixturesTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.root = Path(self._tmp.name)
         (self.root / "evals" / "letters").mkdir(parents=True)
-        (self.root / "evals" / "letters" / "L01.md").write_text("letter one\n", encoding="utf-8")
+        (self.root / "evals" / "letters" / L01).write_text(L01_TEXT, encoding="utf-8")
         for name in VECTORS:
             (self.root / "evals" / name).write_text('[{"id": "x"}]\n', encoding="utf-8")
         self.vdest = self.root / "DocumentCore/Tests/LetterSchemaTests/Vectors"
+        self.pdest = self.root / "DocumentCore/Tests/PipelineTests/Fixtures"
 
     def test_copies_vector_files_byte_for_byte(self):
         result = run(self.root)
@@ -32,7 +39,7 @@ class SyncFixturesTests(unittest.TestCase):
             self.assertEqual(
                 (self.vdest / name).read_bytes(), (self.root / "evals" / name).read_bytes())
         letters = self.root / "DocumentCore/Tests/LetterSchemaTests/Letters"
-        self.assertTrue((letters / "L01.md").is_file())
+        self.assertTrue((letters / L01).is_file())
 
     def test_check_passes_after_sync(self):
         run(self.root)
@@ -60,6 +67,43 @@ class SyncFixturesTests(unittest.TestCase):
     def test_check_does_not_write(self):
         run(self.root, "--check")
         self.assertFalse(self.vdest.exists())
+        self.assertFalse(self.pdest.exists())
+
+    def test_copies_l01_and_its_response_into_pipeline_tests(self):
+        result = run(self.root)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            (self.pdest / L01).read_bytes(),
+            (self.root / "evals" / "letters" / L01).read_bytes())
+        self.assertEqual((self.pdest / "L01-response.json").read_text(encoding="utf-8"), L01_JSON)
+
+    def test_check_fails_when_pipeline_fixture_missing(self):
+        result = run(self.root, "--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"missing: PipelineTests/{L01}", result.stdout)
+        self.assertIn("missing: PipelineTests/L01-response.json", result.stdout)
+
+    def test_check_fails_when_l01_response_changes(self):
+        run(self.root)
+        changed = L01_TEXT.replace('"1.0"', '"2.0"')
+        (self.root / "evals" / "letters" / L01).write_text(changed, encoding="utf-8")
+        result = run(self.root, "--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"differs: PipelineTests/{L01}", result.stdout)
+        self.assertIn("differs: PipelineTests/L01-response.json", result.stdout)
+
+    def test_check_fails_on_stale_pipeline_fixture(self):
+        run(self.root)
+        (self.pdest / "L02.md").write_text("x", encoding="utf-8")
+        result = run(self.root, "--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("stale: PipelineTests/L02.md", result.stdout)
+
+    def test_sync_fails_when_l01_has_no_json_block(self):
+        (self.root / "evals" / "letters" / L01).write_text("# L01 without output\n", encoding="utf-8")
+        result = run(self.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(f"no expected-output JSON block: {L01}", result.stdout)
 
 
 if __name__ == "__main__":

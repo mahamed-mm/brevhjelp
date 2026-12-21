@@ -67,6 +67,15 @@ jobs:
       - name: Test DocumentCore
         working-directory: DocumentCore
         run: xcodebuild test -scheme DocumentCore-Package -destination "$(../tools/sim-destination.sh)"
+      # Architecture 9.4 and 9.7 in the release configuration. PipelineTests uses public API
+      # only, but Release builds every test bundle in the scheme and the unit-test bundles use
+      # @testable, so testability is switched on for this build.
+      - name: Pipeline tests in Release (architecture 9.4, 9.7)
+        working-directory: DocumentCore
+        run: >-
+          xcodebuild test -scheme DocumentCore-Package -configuration Release
+          ENABLE_TESTABILITY=YES -only-testing:PipelineTests
+          -destination "$(../tools/sim-destination.sh)"
 
   app:
     runs-on: macos-26

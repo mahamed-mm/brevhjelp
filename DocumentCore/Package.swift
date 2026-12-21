@@ -29,6 +29,14 @@ let package = Package(
         resources: name == "LetterSchema" ? [.copy("Letters"), .copy("Vectors")] : []
       ),
     ]
-  },
+  } + [
+    // End-to-end integration tests (architecture 9.4, 9.7): public API only, so they also
+    // run in Release. The only test target allowed to depend on every target.
+    .testTarget(
+      name: "PipelineTests",
+      dependencies: edges.map { .target(name: $0.0) },
+      resources: [.copy("Fixtures")]
+    )
+  ],
   swiftLanguageModes: [.v6]
 )
