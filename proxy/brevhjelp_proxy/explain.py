@@ -48,9 +48,9 @@ def _parse(reply: ProviderReply) -> tuple[dict | None, list[str]]:
         return None, ["reply has no content"]
     if len(reply.text.encode("utf-8", "surrogatepass")) > MAX_REPLY_BYTES:
         return None, ["reply is too large"]
-    try:
+    try:  # deep nesting raises RecursionError on some Pythons (3.12): invalid, never raised
         obj = json.loads(reply.text.strip(_JSON_WS))
-    except ValueError:
+    except (ValueError, RecursionError):
         return None, ["reply is not a single JSON object"]
     if not isinstance(obj, dict):
         return None, ["reply is not a single JSON object"]
@@ -58,6 +58,8 @@ def _parse(reply: ProviderReply) -> tuple[dict | None, list[str]]:
         json.dumps(obj, ensure_ascii=False).encode("utf-8")
     except UnicodeEncodeError:
         return None, ["reply holds invalid characters"]
+    except RecursionError:
+        return None, ["reply is not a single JSON object"]
     errors = validate(obj)
     return (obj, []) if not errors else (None, errors)
 

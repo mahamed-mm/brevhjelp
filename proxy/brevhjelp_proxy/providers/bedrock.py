@@ -99,9 +99,23 @@ class BedrockConfig:
         return cls(os.environ.get("BREVHJELP_REGION"), os.environ.get("BREVHJELP_MODEL_ID"))
 
 
+def timeouts_for(timeout_s: float) -> tuple[int, int]:
+    """Whole-second (read, connect) for one call of at most ``timeout_s`` (review M1).
+
+    The worst case of a call is connect + read, so the connect time comes out of the budget:
+    connect = min(5, t) rounded down, read = max(1, ceil(t - connect)), t capped at 45 s.
+    For t above 5 s the sum is ceil(t); below that the 1 s minimums can add up to 1 s, which
+    the explain flow's 2 s safety margin absorbs.
+    """
+    t = min(float(CALL_TIMEOUT_S), float(timeout_s))
+    connect = max(1, min(CONNECT_TIMEOUT_S, math.floor(t)))
+    read = max(1, math.ceil(t - connect))
+    return read, connect
+
+
 class BedrockProvider:
     """``Provider`` over the Converse API. ``client`` (tests: a Stubber-wrapped client) is used
-    as is; otherwise one bedrock-runtime client per whole-second read timeout (R29)."""
+    as is; otherwise one bedrock-runtime client per whole-second (read, connect) pair (R29)."""
 
     def __init__(self, config: BedrockConfig, approval: Approval, client=None, *,
                  structured_output: bool = False) -> None:
@@ -114,22 +128,22 @@ class BedrockProvider:
         self.config = config
         self.structured_output = bool(structured_output)
         self._injected = client
-        self._clients: dict[int, object] = {}
+        self._clients: dict[tuple[int, int], object] = {}
 
     def _client_for(self, timeout_s: float):
         if self._injected is not None:
             return self._injected
-        read = max(1, math.ceil(min(CALL_TIMEOUT_S, timeout_s)))
-        client = self._clients.get(read)
+        read, connect = timeouts_for(timeout_s)
+        client = self._clients.get((read, connect))
         if client is None:
             client = boto3.client(
                 "bedrock-runtime",
                 region_name=self.config.region,
                 config=Config(region_name=self.config.region,
                               read_timeout=read,
-                              connect_timeout=min(CONNECT_TIMEOUT_S, read),
+                              connect_timeout=connect,
                               retries={"total_max_attempts": 1}))
-            client = self._clients.setdefault(read, client)
+            client = self._clients.setdefault((read, connect), client)
         return client
 
     def _request(self, system: str, user: str) -> dict:

@@ -1,6 +1,8 @@
 """HTTP layer: routing, headers, rate limit, one log line (rules P3, P4, P10 i, P11, P12, P16).
 
 `handle` is transport-neutral; `lambda_handler` adapts a Function URL payload 2.0 event.
+The provider is built lazily, only for POST /v1/explain (I1): /health never needs one, and a
+provider that cannot be built (not approved, bad configuration) answers 503 with the log line.
 Only (system, user, timeout_s) ever reaches the provider. Client headers and the source IP are
 used for the content type and the rate-limit key and nowhere else. No cookies, no extra headers.
 """
@@ -11,7 +13,7 @@ import binascii
 import json
 import logging
 import time
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 from . import config, logline
 from .explain import explain
@@ -30,6 +32,20 @@ _BASE_HEADERS = {
     "Pragma": "no-cache",
     "Strict-Transport-Security": "max-age=31536000",
 }
+
+
+def _resolve(provider: Provider | None,
+             factory: Callable[[], Provider] | None) -> Provider | None:
+    """The provider to call, or None when it cannot be built (NotApproved, ValueError,
+    NotImplementedError, a missing module ...). The exception is dropped unread."""
+    if provider is not None:
+        return provider
+    if factory is None:
+        return None
+    try:
+        return factory()
+    except Exception:
+        return None
 
 
 class Response(NamedTuple):
@@ -60,8 +76,10 @@ def _rate_key(source_ip: str | None) -> str:
 
 
 def handle(method: str, path: str, headers: dict[str, str], body: bytes, source_ip: str, *,
-           provider: Provider, limiter: RateLimiter,
-           somali_confirmed: bool | None = None) -> Response:
+           provider: Provider | None = None,
+           provider_factory: Callable[[], Provider] | None = None,
+           limiter: RateLimiter, somali_confirmed: bool | None = None) -> Response:
+    """One request. Give ``provider``, or ``provider_factory`` to build it only when needed."""
     started = time.monotonic()
     ts = logline.utc_ts()
     rid = logline.new_rid()
@@ -89,16 +107,20 @@ def handle(method: str, path: str, headers: dict[str, str], body: bytes, source_
                     except RequestRejected as rejected:
                         response = _error(rejected.status, rejected.code)
                     else:
-                        confirmed = (config.somali_lists_confirmed() if somali_confirmed is None
-                                     else somali_confirmed)
-                        outcome = explain(req, provider, somali_confirmed=confirmed)
-                        provider_status = outcome.provider_status
-                        provider_ms = outcome.provider_ms
-                        quote_failures = outcome.quote_failures
-                        if outcome.body is None:
-                            response = _error(500, "upstream_unavailable")
+                        active = _resolve(provider, provider_factory)
+                        if active is None:  # fail closed: no provider, no call
+                            response = _error(503, "upstream_unavailable")
                         else:
-                            response = _respond(outcome.status, outcome.body)
+                            confirmed = (config.somali_lists_confirmed()
+                                         if somali_confirmed is None else somali_confirmed)
+                            outcome = explain(req, active, somali_confirmed=confirmed)
+                            provider_status = outcome.provider_status
+                            provider_ms = outcome.provider_ms
+                            quote_failures = outcome.quote_failures
+                            if outcome.body is None:
+                                response = _error(500, "upstream_unavailable")
+                            else:
+                                response = _respond(outcome.status, outcome.body)
         else:
             response = _error(404, "not_found")
     except BaseException:  # never let content reach any output; the line below is all we write
@@ -115,17 +137,23 @@ _provider: Provider | None = None
 _limiter: RateLimiter | None = None
 
 
-def _singletons() -> tuple[Provider, RateLimiter]:
-    global _provider, _limiter
+def _lambda_provider() -> Provider:
+    """The cached provider; a failed build raises and is retried on the next request."""
+    global _provider
     if _provider is None:
         _provider = config.provider_from_env()
+    return _provider
+
+
+def _lambda_limiter() -> RateLimiter:
+    global _limiter
     if _limiter is None:
         _limiter = RateLimiter()
-    return _provider, _limiter
+    return _limiter
 
 
 def lambda_handler(event: dict, context: object) -> dict:
-    provider, limiter = _singletons()
+    limiter = _lambda_limiter()
     http = (event.get("requestContext") or {}).get("http") or {}
     raw = event.get("body") or ""
     try:
@@ -135,6 +163,6 @@ def lambda_handler(event: dict, context: object) -> dict:
         body = b""
     response = handle(str(http.get("method") or ""), str(event.get("rawPath") or ""),
                       event.get("headers") or {}, body, http.get("sourceIp") or "",
-                      provider=provider, limiter=limiter)
+                      provider_factory=_lambda_provider, limiter=limiter)
     return {"statusCode": response.status, "headers": response.headers,
             "body": response.body.decode("utf-8"), "isBase64Encoded": False}

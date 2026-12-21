@@ -276,8 +276,8 @@ class RequestTests(_Offline):
 
     def test_client_config(self):
         provider = BedrockProvider(cfg("eu-central-1"), approval())
-        for timeout_s, read, connect in ((45, 45, 5), (60, 45, 5), (44.2, 45, 5), (12.3, 13, 5),
-                                         (3.2, 4, 4), (0.4, 1, 1), (-2, 1, 1)):
+        for timeout_s, read, connect in ((45, 40, 5), (60, 40, 5), (44.2, 40, 5), (12.3, 8, 5),
+                                         (5.5, 1, 5), (3.2, 1, 3), (0.4, 1, 1), (-2, 1, 1)):
             with self.subTest(timeout_s=timeout_s):
                 client = provider._client_for(timeout_s)
                 c = client.meta.config
@@ -289,6 +289,23 @@ class RequestTests(_Offline):
                 self.assertEqual(client.meta.service_model.service_name, "bedrock-runtime")
         self.assertIs(provider._client_for(44.2), provider._client_for(44.9))
         self.assertIsNot(provider._client_for(44), provider._client_for(30))
+        self.assertIsNot(provider._client_for(3.2), provider._client_for(1.5))  # (1,3) vs (1,1)
+
+    def test_connect_plus_read_never_exceeds_the_whole_second_budget(self):
+        import math
+        for tenths in range(51, 601):  # 5.1 s to 60 s
+            t = tenths / 10
+            read, connect = bedrock.timeouts_for(t)
+            with self.subTest(t=t):
+                self.assertEqual(read + connect, math.ceil(min(45, t)))
+                self.assertIsInstance(read, int)
+                self.assertIsInstance(connect, int)
+        for tenths in range(-20, 51):  # at or under 5 s: the 1 s minimums add at most 1 s
+            t = tenths / 10
+            read, connect = bedrock.timeouts_for(t)
+            with self.subTest(t=t):
+                self.assertGreaterEqual(min(read, connect), 1)
+                self.assertLessEqual(read + connect, max(1, math.ceil(t)) + 1)
 
     def test_wire_request_has_pinned_region_and_no_client_header(self):
         provider = BedrockProvider(cfg(), approval())

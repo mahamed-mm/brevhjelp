@@ -79,6 +79,14 @@ class ParseRequestTests(unittest.TestCase):
         self.assertRejected(400, "invalid_request", body(text=5))
         self.assertEqual(len(parse_request(body(text="a" * 40_000), JSON_CT).text), 40_000)
 
+    def test_lone_surrogate_text_is_invalid(self):
+        for escaped in ("\\ud800", "a\\udfffb", "\\ud800\\ud800"):
+            raw = ('{"schema_version": "1.0", "text": "%s", "page_count": 1}' % escaped).encode()
+            with self.subTest(escaped=escaped):
+                self.assertRejected(400, "invalid_request", raw)
+        paired = b'{"schema_version": "1.0", "text": "\\ud83d\\ude00", "page_count": 1}'
+        self.assertEqual(parse_request(paired, JSON_CT).text, "\U0001F600")
+
     def test_page_count(self):
         for bad in ("0", "11", "true", "false", "2.0", '"2"', "null", "-1"):
             raw = ('{"schema_version":"1.0","text":"a","page_count":%s}' % bad).encode()

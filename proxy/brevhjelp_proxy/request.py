@@ -71,6 +71,10 @@ def parse_request(body: bytes, content_type: str | None) -> ExplainRequest:
         raise _invalid()
     if not isinstance(text, str) or not 1 <= len(text) <= MAX_TEXT_CHARS:
         raise _invalid()
+    try:  # a JSON escape can carry a lone surrogate (T3); such text is not valid UTF-8 text
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise _invalid() from None
     if type(pages) is not int or not 1 <= pages <= MAX_PAGES:
         raise _invalid()
     return ExplainRequest(version, text, pages)

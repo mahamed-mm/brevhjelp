@@ -178,6 +178,28 @@ class SizeAndEncoding(unittest.TestCase):
                 self.assertEqual(len(provider.calls), 2)
                 self.assertEqual(out.body["sender"], EXPECTED["sender"])
 
+    def test_deep_nesting_never_raises(self):
+        """M2: a 100 000-deep array (size limit lifted so it reaches json.loads), a deep value
+        inside the size limit, and a RecursionError forced from json.loads are all invalid."""
+        from unittest import mock
+        from brevhjelp_proxy import explain as explain_module
+        deep = "[" * 100_000 + "]" * 100_000
+        inner = '{"a":' + "[" * 32_000 + "]" * 32_000 + "}"
+        with mock.patch.object(explain_module, "MAX_REPLY_BYTES", 10_000_000):
+            for bad in (deep, inner):
+                with self.subTest(chars=len(bad)):
+                    out, provider, _, _ = run([ok(bad), ok()])
+                    self.assertEqual((out.status, len(provider.calls)), (200, 2))
+                    self.assertEqual(out.body["sender"], EXPECTED["sender"])
+        with mock.patch.object(explain_module.json, "loads", side_effect=RecursionError):
+            obj, reasons = explain_module._parse(ok(GOOD))
+        self.assertIsNone(obj)
+        self.assertEqual(reasons, ["reply is not a single JSON object"])
+        with mock.patch.object(explain_module.json, "dumps", side_effect=RecursionError):
+            obj, reasons = explain_module._parse(ok(GOOD))
+        self.assertIsNone(obj)
+        self.assertEqual(reasons, ["reply is not a single JSON object"])
+
     def test_trace_has_one_entry_per_call(self):
         _, _, _, raw = run([ProviderReply(503, None), ok("nope"), ProviderTimeout()])
         self.assertEqual(raw, [None, "nope", None])

@@ -235,6 +235,102 @@ class LambdaTests(unittest.TestCase):
         self.assertEqual(self.call(self.event(None, False))["statusCode"], 400)
 
 
+UNFILLED = {"dpa_accepted_on": None, "dpa_terms_copy": None, "dpia_v1_v11_recorded_on": None,
+            "somali_items_supplied_on": None, "somali_lists_confirmed": False}
+
+
+def bedrock_env():
+    base = {k: v for k, v in os.environ.items() if not k.startswith("BREVHJELP_")}
+    base.update(BREVHJELP_PROVIDER="bedrock", BREVHJELP_REGION="eu-north-1",
+                BREVHJELP_MODEL_ID="eu.anthropic.claude-sonnet-5-5")
+    return mock.patch.dict(os.environ, base, clear=True)
+
+
+def temp_approval(test, data=UNFILLED):
+    """A TEMP approval file patched in as config._APPROVAL (never the committed one)."""
+    d = tempfile.TemporaryDirectory()
+    test.addCleanup(d.cleanup)
+    path = pathlib.Path(d.name) / "approval.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    p = mock.patch.object(config, "_APPROVAL", path)
+    p.start()
+    test.addCleanup(p.stop)
+    return path
+
+
+class LazyProviderTests(unittest.TestCase):
+    """I1: /health never builds a provider; an unbuildable provider is 503, fail closed."""
+
+    def setUp(self):
+        for p in (mock.patch.object(handler, "_provider", None),
+                  mock.patch.object(handler, "_limiter", RateLimiter())):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def event(self, method, path, body=None):
+        return {"rawPath": path, "headers": {"content-type": "application/json"},
+                "body": body, "isBase64Encoded": False,
+                "requestContext": {"http": {"method": method, "sourceIp": "203.0.113.10"}}}
+
+    def call(self, event):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            res = handler.lambda_handler(event, None)
+        return res, lines(out.getvalue()), err.getvalue()
+
+    def test_unapproved_bedrock_health_200_explain_503(self):
+        temp_approval(self)
+        with bedrock_env():
+            res, rows, err = self.call(self.event("GET", "/health"))
+            self.assertEqual(res["statusCode"], 200)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(list(rows[0]), KEYS)
+            self.assertEqual(err, "")
+            res, rows, err = self.call(self.event("POST", "/v1/explain", BODY.decode()))
+        self.assertEqual((res["statusCode"], res["body"]), (503, '{"error":"upstream_unavailable"}'))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(list(rows[0]), KEYS)
+        self.assertEqual(rows[0]["status"], 503)
+        self.assertEqual((rows[0]["provider_status"], rows[0]["provider_ms"]), (None, None))
+        self.assertEqual(err, "")
+        self.assertIsNone(handler._provider)  # the failed build is not cached
+
+    def test_invalid_request_is_still_400_without_a_provider(self):
+        temp_approval(self)
+        with bedrock_env():
+            res, rows, err = self.call(self.event("POST", "/v1/explain", "not json"))
+        self.assertEqual(res["statusCode"], 400)
+        self.assertEqual((len(rows), err), (1, ""))
+
+    def test_unbuildable_provider_variants_are_503(self):
+        for exc in (ValueError("x"), NotImplementedError(), ImportError("x"), RuntimeError(CANARY)):
+            with self.subTest(exc=type(exc).__name__), \
+                    mock.patch.object(config, "provider_from_env", side_effect=exc):
+                res, rows, err = self.call(self.event("POST", "/v1/explain", BODY.decode()))
+                self.assertEqual(res["statusCode"], 503)
+                self.assertNotIn(CANARY, res["body"] + err + json.dumps(rows))
+                self.assertEqual((len(rows), err), (1, ""))
+
+    def test_failed_build_is_retried_and_success_is_cached(self):
+        spy = Spy()
+        factory = mock.Mock(side_effect=[ValueError("not yet"), spy])
+        with mock.patch.object(config, "provider_from_env", factory):
+            statuses = [self.call(self.event("POST", "/v1/explain", BODY.decode()))[0]["statusCode"]
+                        for _ in range(3)]
+        self.assertEqual(statuses, [503, 200, 200])
+        self.assertEqual(factory.call_count, 2)
+        self.assertIs(handler._provider, spy)
+        self.assertEqual(len(spy.calls), 2)
+
+    def test_handle_without_any_provider_is_503(self):
+        out_, err_ = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out_), contextlib.redirect_stderr(err_):
+            resp = handler.handle("POST", "/v1/explain", JSON_CT, BODY, "203.0.113.7",
+                                  limiter=RateLimiter(), somali_confirmed=False)
+        self.assertEqual(resp.status, 503)
+        self.assertEqual((len(lines(out_.getvalue())), err_.getvalue()), (1, ""))
+
+
 class ConfigTests(unittest.TestCase):
     def env(self, **kw):
         base = {k: v for k, v in os.environ.items() if not k.startswith("BREVHJELP_")}
