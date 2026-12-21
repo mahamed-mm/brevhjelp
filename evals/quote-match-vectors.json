@@ -53,7 +53,7 @@
     "text": "Fristen for klage-\nfrist er 6 uker fra brevdato.",
     "quote": "Fristen for klagefrist er 6 uker fra brevdato.",
     "expected": "fail",
-    "reason": "The text has a word split across lines (\"klage- frist\" after step 2); a quote that repairs it fails (7.1: kept, not repaired)."
+    "reason": "The text has a word split across lines (\"klage- frist\" after step 3); a quote that repairs it fails (7.1: kept, not repaired)."
   },
   {
     "id": "hyphenated-word-as-written",
