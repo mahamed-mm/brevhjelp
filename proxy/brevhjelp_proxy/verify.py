@@ -1,0 +1,178 @@
+"""Per-field quote verification, docs/ai-pipeline.md 7.2.
+
+Mirrors DocumentCore/Sources/LetterSchema/QuoteGuard.swift rule for rule; where the two
+differ, section 7 wins. The input is a schema-valid explanation and the request's
+``text``; the result is a new object with every failure action applied, which stays
+schema-valid. Standard library only; nothing here logs or raises with letter content.
+"""
+from __future__ import annotations
+
+import copy
+from datetime import date
+
+from brevhjelp_proxy.contract.normalise import check_quote, normalise
+from brevhjelp_proxy.dates import add_period, parse_dates, parse_iso, parse_period
+
+_QUOTE_NOT_FOUND = "quote_not_found"
+_NO_CONTACT = "no_contact"
+
+# Reasons the proxy itself adds. They are never removed to make room (ruling R7).
+PROXY_REASONS = frozenset({
+    "quote_not_found", "no_contact", "link_dropped", "digits_blanked",
+    "advice_pattern_detected", "schema_invalid",
+})
+MAX_REASONS = 8  # schema 4.1: confidence_reasons maxItems
+
+
+def add_reason(expl: dict, reason: str) -> None:
+    """Add ``reason`` to ``expl["confidence_reasons"]`` in place, at most once.
+
+    The list never grows past the schema's 8: when it would, model-supplied reasons
+    (any not in PROXY_REASONS) are removed, last first, until it fits (ruling R7).
+    """
+    reasons: list = expl["confidence_reasons"]
+    if reason in reasons:
+        return
+    reasons.append(reason)
+    while len(reasons) > MAX_REASONS:
+        for i in range(len(reasons) - 1, -1, -1):
+            if reasons[i] not in PROXY_REASONS:
+                del reasons[i]
+                break
+        else:
+            break  # only proxy reasons left; there are fewer than 8 of them
+
+
+def verify(expl: dict, text: str) -> tuple[dict, int]:
+    """Return (a deep copy of ``expl`` with the 7.2 failure actions applied, failure count).
+
+    The count is the number of failed checks: one per failed field (letter date, sender,
+    letter type, deadline, contact) and one per removed ``what_to_do`` item. ``expl`` is
+    never changed.
+    """
+    out = copy.deepcopy(expl)
+    uncertain: list = out["uncertain_fields"]
+    failures = 0
+
+    def add(value: str, to: list) -> None:
+        if value not in to:
+            to.append(value)
+
+    def fail(*, cap: bool) -> None:
+        nonlocal failures
+        failures += 1
+        add_reason(out, _QUOTE_NOT_FOUND)
+        if cap and out["confidence"] == "high":
+            out["confidence"] = "medium"
+
+    def states(quote: str, day: date | None) -> bool:
+        return day is not None and day in parse_dates(quote)
+
+    # 1. Letter date first: the anchored deadline depends on it. A failure here only
+    # marks the field (ruling R25): no quote_not_found, no cap.
+    quote = out["letter_date_source_quote"]
+    if quote is not None:
+        if not (check_quote(text, quote) and states(quote, parse_iso(out["letter_date"]))):
+            out["letter_date"] = None
+            out["letter_date_source_quote"] = None
+            add("letter_date", uncertain)
+            failures += 1
+
+    # 2. Sender. The "sender name should appear in the quote" check is warn-only in 7.2,
+    # and the proxy writes nothing about content, so it has no effect here.
+    quote = out["sender_source_quote"]
+    if quote is not None and not check_quote(text, quote):
+        out["sender_source_quote"] = None
+        add("sender", uncertain)
+        fail(cap=True)
+
+    # 3. Letter type.
+    quote = out["letter_type_source_quote"]
+    if quote is not None and not check_quote(text, quote):
+        out["letter_type_source_quote"] = None
+        add("letter_type", uncertain)
+        fail(cap=True)
+
+    # 4. Deadline.
+    quote = out["deadline_source_quote"]
+    if quote is not None:
+        verified = check_quote(text, quote)
+        basis = out["deadline_basis"]
+        target = parse_iso(out["deadline"])
+        if basis == "absolute":
+            ok, cap = verified and states(quote, target), True
+        elif basis == "relative_anchored":
+            ok, cap = verified and _anchored_ok(out, quote, target), True
+        elif basis == "relative_unanchored":
+            ok, cap = verified and out["deadline"] is None, False
+        else:
+            # Schema-invalid (a quote without a basis); kept from the Swift for parity.
+            ok, cap = verified, True
+        if not ok:
+            out["deadline"] = None
+            out["deadline_source_quote"] = None
+            out["deadline_basis"] = None
+            fail(cap=cap)
+
+    # 5. Contact.
+    contact = out["contact"]
+    if any(contact[k] is not None for k in ("phone", "email", "source_quote")):
+        if not _contact_ok(contact, text):
+            out["contact"] = {"phone": None, "email": None, "source_quote": None}
+            add_reason(out, _NO_CONTACT)
+            fail(cap=True)
+
+    # 6. What to do: a failed item is removed; no cap (ruling R25).
+    kept = [item for item in out["what_to_do"] if check_quote(text, item["source_quote"])]
+    removed = len(out["what_to_do"]) - len(kept)
+    if removed:
+        out["what_to_do"] = kept
+        add_reason(out, _QUOTE_NOT_FOUND)
+        failures += removed
+
+    return out, failures
+
+
+def _anchored_ok(out: dict, quote: str, target: date | None) -> bool:
+    """deadline == letter_date + the period in the deadline quote, with the letter date
+    stated by its own (already verified) quote."""
+    anchor_quote = out["letter_date_source_quote"]
+    anchor = parse_iso(out["letter_date"])
+    if target is None or anchor_quote is None or anchor is None:
+        return False
+    if anchor not in parse_dates(anchor_quote):
+        return False
+    period = parse_period(quote)
+    if period is None:
+        return False
+    try:
+        return add_period(anchor, *period) == target
+    except (OverflowError, ValueError):
+        return False
+
+
+def _contact_ok(contact: dict, text: str) -> bool:
+    quote = contact["source_quote"]
+    if quote is None or not check_quote(text, quote):
+        return False
+    nq = normalise(quote)
+    phone = contact["phone"]
+    if phone is not None:
+        digits = _phone_digits(phone)
+        quote_digits = "".join(c for c in nq if "0" <= c <= "9")
+        if not digits or digits not in quote_digits:
+            return False
+    email = contact["email"]
+    if email is not None and normalise(email) not in nq:
+        return False
+    return True
+
+
+def _phone_digits(phone: str) -> str:
+    """Digits of a phone number after removing spaces, parentheses, hyphens and a
+    leading +47 (7.2). Unlike QuoteGuard.swift, a leading 0047 is kept: 7.2 names
+    +47 only."""
+    s = "".join(c for c in phone if not c.isspace() and c not in "()-")
+    if s.startswith("+47"):
+        s = s[3:]
+    return "".join(c for c in s if "0" <= c <= "9")

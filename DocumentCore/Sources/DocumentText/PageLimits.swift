@@ -60,9 +60,9 @@ public enum PageLimits {
 
   /// The cut runs before redaction, so it must not keep part of an ID number: a kept
   /// 10-digit prefix escapes the checksum path and, unlabelled, the label rule (review M1).
-  /// Removes trailing whitespace-separated tokens that hold a digit or no letter at all
-  /// (separators such as `-` or `.`), across line ends, until the last token has a letter
-  /// and no digit. A number that fitted whole is removed too: the safe direction, and only
+  /// Removes trailing whitespace-separated tokens that hold a digit, hold no letter at all
+  /// (separators such as `-` or `.`), or are made only of OCR confusables (`lO`, `S`: digits
+  /// read as letters, R45), across line ends, until the last token is none of these. A number that fitted whole is removed too: the safe direction, and only
   /// on a page already cut.
   private static func droppingCutNumber(_ lines: [TextLine]) -> [TextLine] {
     var lines = lines
@@ -75,7 +75,9 @@ public enum PageLimits {
           string.lastIndex(where: \.isWhitespace).map { string.index(after: $0) }
           ?? string.startIndex
         let token = string[tokenStart...]
-        guard token.contains(where: \.isNumber) || !token.contains(where: \.isLetter)
+        guard
+          token.contains(where: \.isNumber) || !token.contains(where: \.isLetter)
+            || token.allSatisfy({ OCRConfusables.digitValue($0) != nil })
         else { break }
         string.removeSubrange(tokenStart...)
       }

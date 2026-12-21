@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://brevhjelp.invalid/schemas/explanation-1.0.json",
+  "title": "Brevhjelp explanation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "sender", "sender_key", "sender_source_quote",
+    "letter_type", "letter_type_source_quote",
+    "letter_date", "letter_date_source_quote",
+    "summary_so", "summary_nb_easy", "summary_en",
+    "deadline", "deadline_source_quote", "deadline_basis",
+    "what_to_do", "contact", "official_link",
+    "confidence", "confidence_reasons", "uncertain_fields",
+    "needs_human_help", "original_language_detected"
+  ],
+  "$defs": {
+    "quote": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 400,
+      "description": "Verbatim substring of the input text after whitespace normalisation. Never paraphrased. Never crosses a page marker."
+    },
+    "nullableQuote": { "oneOf": [ { "$ref": "#/$defs/quote" }, { "type": "null" } ] },
+    "isoDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    },
+    "nullableDate": { "oneOf": [ { "$ref": "#/$defs/isoDate" }, { "type": "null" } ] },
+    "plainText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 700,
+      "not": { "pattern": "(?i)(https?://|www\\.|[a-z0-9-]+\\.(no|com|org|net)\\b)" },
+      "description": "No URLs, no domain names. Letter-type words and sender names are fine."
+    },
+    "shortText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "not": { "pattern": "(?i)(https?://|www\\.|[a-z0-9-]+\\.(no|com|org|net)\\b)" }
+    },
+    "senderKey": {
+      "type": "string",
+      "enum": ["nav", "skatteetaten", "udi", "helfo", "kommune", "lanekassen",
+               "husbanken", "politiet", "bank", "inkasso", "annet"]
+    },
+    "letterType": {
+      "type": "string",
+      "enum": ["vedtak", "varsel", "krav", "informasjon", "innkalling", "annet"]
+    },
+    "domainKey": {
+      "type": "string",
+      "enum": ["nav.no", "skatteetaten.no", "udi.no", "helfo.no", "helsenorge.no",
+               "politiet.no", "lanekassen.no", "husbanken.no", "altinn.no", "regjeringen.no"]
+    },
+    "confidenceReason": {
+      "type": "string",
+      "enum": [
+        "ocr_noisy", "text_too_short", "no_sender", "sender_unclear",
+        "letter_type_unclear", "no_letter_date", "no_deadline_found",
+        "relative_date_without_anchor", "conflicting_dates", "no_contact",
+        "language_unsupported", "not_a_letter", "multiple_letters",
+        "possible_injection",
+        "quote_not_found", "schema_invalid", "advice_pattern_detected", "link_dropped",
+        "digits_blanked"
+      ]
+    }
+  },
+  "properties": {
+    "schema_version": { "const": "1.0" },
+
+    "sender": {
+      "oneOf": [ { "$ref": "#/$defs/shortText" }, { "type": "null" } ],
+      "description": "Sender name as printed, e.g. 'NAV', 'Skatteetaten', 'Bergen kommune'. Null if unknown."
+    },
+    "sender_key": { "$ref": "#/$defs/senderKey" },
+    "sender_source_quote": { "$ref": "#/$defs/nullableQuote" },
+
+    "letter_type": { "$ref": "#/$defs/letterType" },
+    "letter_type_source_quote": { "$ref": "#/$defs/nullableQuote" },
+
+    "letter_date": { "$ref": "#/$defs/nullableDate" },
+    "letter_date_source_quote": { "$ref": "#/$defs/nullableQuote" },
+
+    "summary_so": { "$ref": "#/$defs/plainText" },
+    "summary_nb_easy": { "$ref": "#/$defs/plainText" },
+    "summary_en": { "$ref": "#/$defs/plainText" },
+
+    "deadline": { "$ref": "#/$defs/nullableDate" },
+    "deadline_source_quote": { "$ref": "#/$defs/nullableQuote" },
+    "deadline_basis": {
+      "oneOf": [
+        { "type": "string", "enum": ["absolute", "relative_anchored", "relative_unanchored"] },
+        { "type": "null" }
+      ],
+      "description": "absolute: the quoted sentence states the date. relative_anchored: the quoted sentence states a period and letter_date_source_quote states the start. relative_unanchored: a period is stated but its start is not in the letter (e.g. 'fra du mottok brevet'); deadline must then be null. null: no deadline sentence."
+    },
+
+    "what_to_do": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text_so", "text_nb_easy", "text_en", "source_quote", "uncertain"],
+        "properties": {
+          "text_so": { "$ref": "#/$defs/shortText" },
+          "text_nb_easy": { "$ref": "#/$defs/shortText" },
+          "text_en": { "$ref": "#/$defs/shortText" },
+          "source_quote": { "$ref": "#/$defs/quote" },
+          "uncertain": { "type": "boolean" }
+        }
+      }
+    },
+
+    "contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phone", "email", "source_quote"],
+      "properties": {
+        "phone": {
+          "oneOf": [ { "type": "string", "pattern": "^\\+?[0-9][0-9 ()\\-]{4,19}$" }, { "type": "null" } ],
+          "description": "As printed, e.g. '12 34 56 78' or '+47 12 34 56 78'. The client normalises for tel:."
+        },
+        "email": {
+          "oneOf": [ { "type": "string", "maxLength": 100, "pattern": "^[^@\\s]+@[^@\\s]+\\.[a-zA-Z]{2,}$" }, { "type": "null" } ]
+        },
+        "source_quote": { "$ref": "#/$defs/nullableQuote" }
+      },
+      "if": {
+        "anyOf": [
+          { "properties": { "phone": { "type": "string" } }, "required": ["phone"] },
+          { "properties": { "email": { "type": "string" } }, "required": ["email"] }
+        ]
+      },
+      "then": { "properties": { "source_quote": { "$ref": "#/$defs/quote" } } }
+    },
+
+    "official_link": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domain", "url"],
+      "properties": {
+        "domain": { "oneOf": [ { "$ref": "#/$defs/domainKey" }, { "type": "null" } ] },
+        "url": {
+          "oneOf": [ { "type": "string", "format": "uri" }, { "type": "null" } ],
+          "description": "Always null from the model. Filled by the proxy from the allowlist. The client ignores it unless it equals the canonical URL in the shipped allowlist for the same domain."
+        }
+      }
+    },
+
+    "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+    "confidence_reasons": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 8,
+      "items": { "$ref": "#/$defs/confidenceReason" }
+    },
+    "uncertain_fields": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "enum": ["sender", "letter_type", "letter_date", "contact"] }
+    },
+    "needs_human_help": { "type": "boolean" },
+    "original_language_detected": {
+      "type": "string",
+      "enum": ["nb", "nn", "en", "mixed", "other", "unknown"]
+    }
+  },
+
+  "allOf": [
+    {
+      "$comment": "A deadline date requires a quote and a computable basis.",
+      "if": { "properties": { "deadline": { "type": "string" } } },
+      "then": {
+        "properties": {
+          "deadline_source_quote": { "$ref": "#/$defs/quote" },
+          "deadline_basis": { "enum": ["absolute", "relative_anchored"] }
+        }
+      }
+    },
+    {
+      "$comment": "No basis means no quote and no date.",
+      "if": { "properties": { "deadline_basis": { "type": "null" } } },
+      "then": { "properties": { "deadline": { "type": "null" }, "deadline_source_quote": { "type": "null" } } }
+    },
+    {
+      "$comment": "Unanchored relative: quote present, date null.",
+      "if": { "properties": { "deadline_basis": { "const": "relative_unanchored" } } },
+      "then": { "properties": { "deadline": { "type": "null" }, "deadline_source_quote": { "$ref": "#/$defs/quote" } } }
+    },
+    {
+      "$comment": "Anchored relative needs the letter date and its quote.",
+      "if": { "properties": { "deadline_basis": { "const": "relative_anchored" } } },
+      "then": { "properties": { "letter_date": { "$ref": "#/$defs/isoDate" }, "letter_date_source_quote": { "$ref": "#/$defs/quote" } } }
+    },
+    {
+      "$comment": "Low confidence always asks for a human.",
+      "if": { "properties": { "confidence": { "const": "low" } } },
+      "then": { "properties": { "needs_human_help": { "const": true } } }
+    },
+    {
+      "$comment": "Not a letter is always low.",
+      "if": { "properties": { "confidence_reasons": { "contains": { "const": "not_a_letter" } } } },
+      "then": { "properties": { "confidence": { "const": "low" }, "letter_type": { "const": "annet" } } }
+    },
+    {
+      "$comment": "Allowlist pairing: a link is permitted only for the sender it belongs to. Banks, inkasso, kommune and annet get no link.",
+      "if": { "properties": { "sender_key": { "const": "nav" } } },
+      "then": { "properties": { "official_link": { "properties": { "domain": { "enum": ["nav.no", null] } } } } }
+    },
+    {
+      "if": { "properties": { "sender_key": { "const": "skatteetaten" } } },
+      "then": { "properties": { "official_link": { "properties": { "domain": { "enum": ["skatteetaten.no", "altinn.no", null] } } } } }
+    },
+    {
+      "if": { "properties": { "sender_key": { "const": "udi" } } },
+      "then": { "properties": { "official_link": { "properties": { "domain": { "enum": ["udi.no", null] } } } } }
+    },
+    {
+      "if": { "properties": { "sender_key": { "const": "helfo" } } },
+      "then": { "properties": { "official_link": { "properties": { "domain": { "enum": ["helfo.no", "helsenorge.no", null] } } } } }
+    },
+    {
+      "if": { "properties": { "sender_key": { "const": "politiet" } } },
+      "then": { "properties": { "official_link": { "properties": { "domain": { "enum": ["politiet.no", null] } } } } }
+    },
+    {
+      "if": { "properties": { "sender_key": { "const": "lanekassen" } } },
+      "then": { "properties": { "official_link": { "properties": { "domain": { "enum": ["lanekassen.no", null] } } } } }
+    },
+    {
+      "if": { "properties": { "sender_key": { "const": "husbanken" } } },
+      "then": { "properties": { "official_link": { "properties": { "domain": { "enum": ["husbanken.no", null] } } } } }
+    },
+    {
+      "if": { "properties": { "sender_key": { "enum": ["kommune", "bank", "inkasso", "annet"] } } },
+      "then": { "properties": { "official_link": { "properties": { "domain": { "type": "null" } } } } }
+    }
+  ]
+}

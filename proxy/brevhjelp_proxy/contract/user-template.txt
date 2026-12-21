@@ -1,0 +1,4 @@
+page_count: {page_count}
+<<<LETTER_TEXT>>>
+{text}
+<<<END_LETTER_TEXT>>>

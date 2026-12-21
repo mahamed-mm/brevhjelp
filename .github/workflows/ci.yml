@@ -24,8 +24,26 @@ jobs:
         run: python3 -m unittest evals/tools/test_normalise.py
       - name: Letter fixtures in sync
         run: python3 tools/sync_fixtures.py --check
+      - name: Proxy contract files in sync
+        run: python3 tools/sync_contract.py --check
       - name: String Catalog in sync with strings.md
         run: python3 tools/gen_strings.py --check
+
+  proxy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned dependencies (hashes required)
+        run: pip install --require-hashes -r proxy/requirements.txt -r proxy/requirements-dev.txt
+      - name: Proxy contract files in sync
+        run: python3 tools/sync_contract.py --check
+      - name: Proxy tests
+        run: python -m unittest discover -s proxy/tests -t proxy
+      - name: Eval harness tests (fixture provider only)
+        run: PYTHONPATH=proxy python -m unittest discover -s evals/tools
 
   architecture:
     runs-on: macos-26

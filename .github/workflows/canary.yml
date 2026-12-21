@@ -1,0 +1,39 @@
+name: canary
+
+# Staging canary: sends a per-run canary through the deployed proxy, then searches logs for it.
+# Runs only when the founder has set the repository variable CANARY_ROLE_ARN. No secrets.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['proxy/**']
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  canary:
+    if: vars.CANARY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.CANARY_ROLE_ARN }}
+          aws-region: ${{ vars.CANARY_REGION }}
+      - run: pip install --require-hashes -r proxy/requirements.txt
+      - env:  # repository variables reach the shell as environment, never as script text
+          CANARY_URL: ${{ vars.CANARY_URL }}
+          CANARY_FAULT_URL: ${{ vars.CANARY_FAULT_URL }}
+          CANARY_REGION: ${{ vars.CANARY_REGION }}
+          CANARY_LOG_GROUPS: ${{ vars.CANARY_LOG_GROUPS }}
+        run: >
+          python proxy/canary/run_canary.py
+          --url "$CANARY_URL"
+          --fault-url "$CANARY_FAULT_URL"
+          --region "$CANARY_REGION"
+          --log-groups "$CANARY_LOG_GROUPS"

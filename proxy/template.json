@@ -1,0 +1,303 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Transform": "AWS::Serverless-2016-10-31",
+  "Description": "Brevhjelp proxy: POST /v1/explain. EU only, stateless, no edge.",
+  "Rules": {
+    "EuRegionOnly": {
+      "Assertions": [
+        {
+          "Assert": {
+            "Fn::Contains": [
+              [
+                "eu-north-1",
+                "eu-central-1"
+              ],
+              {
+                "Ref": "AWS::Region"
+              }
+            ]
+          },
+          "AssertDescription": "Deploy only to eu-north-1 or eu-central-1."
+        }
+      ]
+    }
+  },
+  "Parameters": {
+    "Stage": {
+      "Type": "String",
+      "AllowedValues": [
+        "staging",
+        "production"
+      ],
+      "Default": "staging"
+    },
+    "ModelId": {
+      "Type": "String",
+      "AllowedPattern": "^eu\\..+",
+      "Description": "EU inference profile ID (starts with eu.)."
+    },
+    "InferenceProfileArn": {
+      "Type": "String",
+      "Description": "ARN of the EU inference profile."
+    },
+    "FoundationModelArns": {
+      "Type": "CommaDelimitedList",
+      "Description": "Foundation-model ARNs the EU profile routes to."
+    }
+  },
+  "Conditions": {
+    "IsStaging": {
+      "Fn::Equals": [
+        {
+          "Ref": "Stage"
+        },
+        "staging"
+      ]
+    }
+  },
+  "Resources": {
+    "ExplainLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${AWS::StackName}-explain"
+        },
+        "RetentionInDays": 7
+      }
+    },
+    "ExplainRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "least-privilege",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-explain"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-explain:*"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:InvokeModel"
+                  ],
+                  "Resource": [
+                    {
+                      "Ref": "InferenceProfileArn"
+                    }
+                  ]
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "bedrock:InvokeModel"
+                  ],
+                  "Resource": {
+                    "Ref": "FoundationModelArns"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "ExplainFunction": {
+      "Type": "AWS::Serverless::Function",
+      "Metadata": {
+        "BuildMethod": "makefile"
+      },
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": "${AWS::StackName}-explain"
+        },
+        "CodeUri": ".",
+        "Handler": "brevhjelp_proxy.handler.lambda_handler",
+        "Runtime": "python3.12",
+        "Architectures": [
+          "arm64"
+        ],
+        "Timeout": 55,
+        "MemorySize": 512,
+        "ReservedConcurrentExecutions": 10,
+        "Role": {
+          "Fn::GetAtt": [
+            "ExplainRole",
+            "Arn"
+          ]
+        },
+        "LoggingConfig": {
+          "LogFormat": "JSON",
+          "SystemLogLevel": "WARN",
+          "ApplicationLogLevel": "INFO",
+          "LogGroup": {
+            "Ref": "ExplainLogGroup"
+          }
+        },
+        "FunctionUrlConfig": {
+          "AuthType": "NONE"
+        },
+        "Environment": {
+          "Variables": {
+            "BREVHJELP_PROVIDER": "bedrock",
+            "BREVHJELP_STAGE": {
+              "Ref": "Stage"
+            },
+            "BREVHJELP_REGION": {
+              "Ref": "AWS::Region"
+            },
+            "BREVHJELP_STRUCTURED_OUTPUT": "off",
+            "BREVHJELP_MODEL_ID": {
+              "Ref": "ModelId"
+            }
+          }
+        }
+      }
+    },
+    "CanaryFaultLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/aws/lambda/${AWS::StackName}-canary-fault"
+        },
+        "RetentionInDays": 7
+      },
+      "Condition": "IsStaging"
+    },
+    "CanaryFaultRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "lambda.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "least-privilege",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents"
+                  ],
+                  "Resource": [
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-canary-fault"
+                    },
+                    {
+                      "Fn::Sub": "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${AWS::StackName}-canary-fault:*"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "Condition": "IsStaging"
+    },
+    "CanaryFaultFunction": {
+      "Type": "AWS::Serverless::Function",
+      "Metadata": {
+        "BuildMethod": "makefile"
+      },
+      "Properties": {
+        "FunctionName": {
+          "Fn::Sub": "${AWS::StackName}-canary-fault"
+        },
+        "CodeUri": ".",
+        "Handler": "brevhjelp_proxy.handler.lambda_handler",
+        "Runtime": "python3.12",
+        "Architectures": [
+          "arm64"
+        ],
+        "Timeout": 55,
+        "MemorySize": 512,
+        "ReservedConcurrentExecutions": 1,
+        "Role": {
+          "Fn::GetAtt": [
+            "CanaryFaultRole",
+            "Arn"
+          ]
+        },
+        "LoggingConfig": {
+          "LogFormat": "JSON",
+          "SystemLogLevel": "WARN",
+          "ApplicationLogLevel": "INFO",
+          "LogGroup": {
+            "Ref": "CanaryFaultLogGroup"
+          }
+        },
+        "FunctionUrlConfig": {
+          "AuthType": "NONE"
+        },
+        "Environment": {
+          "Variables": {
+            "BREVHJELP_PROVIDER": "fault",
+            "BREVHJELP_STAGE": "staging",
+            "BREVHJELP_REGION": {
+              "Ref": "AWS::Region"
+            },
+            "BREVHJELP_STRUCTURED_OUTPUT": "off"
+          }
+        }
+      },
+      "Condition": "IsStaging"
+    }
+  },
+  "Outputs": {
+    "ExplainUrl": {
+      "Value": {
+        "Fn::GetAtt": [
+          "ExplainFunctionUrl",
+          "FunctionUrl"
+        ]
+      }
+    },
+    "CanaryFaultUrl": {
+      "Condition": "IsStaging",
+      "Value": {
+        "Fn::GetAtt": [
+          "CanaryFaultFunctionUrl",
+          "FunctionUrl"
+        ]
+      }
+    }
+  }
+}

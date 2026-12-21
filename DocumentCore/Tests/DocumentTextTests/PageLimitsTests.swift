@@ -70,3 +70,31 @@ func cutNeverKeepsPartOfANumber(offset: Int) throws {
 }
 
 private func hasDigit(_ text: String) -> Bool { text.contains(where: \.isNumber) }
+
+// R45: a trailing token made only of OCR confusables (`lO`, `S`, `|!`) is digits misread as
+// letters. It stopped the old loop, so the true digits before it survived the cut.
+// The fake number uses a committed never-valid prefix (010203 123).
+
+@Test(arguments: ["S", "lO", "OI", "Z", "|!"])
+func cutDropsTrailingConfusableToken(tail: String) throws {
+  let number = "010203 123 "
+  let filler = String(
+    repeating: "x", count: PageLimits.maxCharacters - 1 - number.count - tail.count)
+  let doc = try RecognizedDocument(pages: [page(1, filler + " " + number + tail + " slutt")])
+  let text = PageLimits.apply(doc).document.joinedText
+  #expect(text.count <= PageLimits.maxCharacters)
+  let lastToken = text.split(whereSeparator: \.isWhitespace).last ?? ""
+  #expect(!lastToken.allSatisfy { OCRConfusables.digitValue($0) != nil })
+  #expect(!text.contains("010203"))
+  #expect(longestDigitRun(text) < 9)
+}
+
+private func longestDigitRun(_ text: String) -> Int {
+  var best = 0
+  var run = 0
+  for c in text {
+    run = c.isNumber ? run + 1 : 0
+    best = max(best, run)
+  }
+  return best
+}

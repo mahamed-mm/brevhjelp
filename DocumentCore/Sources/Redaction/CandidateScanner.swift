@@ -1,3 +1,5 @@
+import DocumentText
+
 /// A run of digit-like characters that could be a Norwegian national ID number.
 /// Holds letter content: not Codable, description is counts only.
 struct Candidate: Equatable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -72,15 +74,7 @@ enum CandidateScanner {
   /// Digit value of a character, ignoring the context-dependent `D`.
   private static func baseValue(_ c: Character) -> Int? {
     if c.isASCII, let d = c.wholeNumberValue { return d }
-    switch c {
-    case "O", "o", "Q": return 0
-    case "I", "l", "|", "!", "í", "ì": return 1
-    case "S", "s": return 5
-    case "B": return 8
-    case "Z", "z": return 2
-    case "G": return 6
-    default: return nil
-    }
+    return OCRConfusables.digitValue(c)
   }
 
   /// For each position: true when its token (maximal run of non-separators) holds a true digit.

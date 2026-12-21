@@ -1,0 +1,15 @@
+# Copy to samconfig.toml (git-ignored) and fill in. The founder runs `sam build` and `sam deploy`.
+version = 0.1
+
+[staging.deploy.parameters]
+stack_name = "brevhjelp-proxy-staging"
+region = "eu-north-1"
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+resolve_s3 = true
+parameter_overrides = [
+  "Stage=staging",
+  "ModelId=eu.REPLACE-WITH-INFERENCE-PROFILE-ID",
+  "InferenceProfileArn=arn:aws:bedrock:eu-north-1:ACCOUNT_ID:inference-profile/eu.REPLACE-WITH-INFERENCE-PROFILE-ID",
+  "FoundationModelArns=arn:aws:bedrock:eu-north-1::foundation-model/REPLACE-MODEL-ID,arn:aws:bedrock:eu-central-1::foundation-model/REPLACE-MODEL-ID",
+]
