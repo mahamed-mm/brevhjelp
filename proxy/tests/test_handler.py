@@ -255,9 +255,14 @@ class ConfigTests(unittest.TestCase):
         with self.env(BREVHJELP_PROVIDER="fault", BREVHJELP_STAGE="staging"):
             self.assertTrue(hasattr(config.provider_from_env(), "complete"))
 
-    def test_bedrock_not_implemented(self):
-        with self.env(BREVHJELP_PROVIDER="bedrock"), self.assertRaises(NotImplementedError):
-            config.provider_from_env()
+    def test_bedrock_refuses_before_approval(self):
+        from brevhjelp_proxy.providers.bedrock import NotApproved
+        with self.env(BREVHJELP_PROVIDER="bedrock"), self.assertRaises(ValueError):
+            config.provider_from_env()  # no Region or model ID
+        with self.env(BREVHJELP_PROVIDER="bedrock", BREVHJELP_REGION="eu-north-1",
+                      BREVHJELP_MODEL_ID="eu.anthropic.claude-sonnet-5-5"), \
+                self.assertRaises(NotApproved):
+            config.provider_from_env()  # committed approval.json: no DPA
 
     def test_fixture_default_dir(self):
         with self.env(BREVHJELP_PROVIDER="fixture"):

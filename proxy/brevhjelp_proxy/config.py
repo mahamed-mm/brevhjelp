@@ -1,4 +1,4 @@
-"""Environment and approval configuration (rules P4, P16; rulings R23, R26).
+"""Environment and approval configuration (rules P4, P9, P14, P16; rulings R23, R26, R30).
 
 Reads only `BREVHJELP_*` variables and `config/approval.json`. Nothing here logs or prints.
 """
@@ -24,6 +24,14 @@ def somali_lists_confirmed(path: Path | None = None) -> bool:
     return isinstance(data, dict) and data.get("somali_lists_confirmed") is True
 
 
+def structured_output_from_env() -> bool:
+    """`BREVHJELP_STRUCTURED_OUTPUT`: `on` or `off`; missing means off (R30)."""
+    value = os.environ.get("BREVHJELP_STRUCTURED_OUTPUT", "off")
+    if value not in ("on", "off"):
+        raise ValueError("BREVHJELP_STRUCTURED_OUTPUT must be on or off")
+    return value == "on"
+
+
 def provider_from_env() -> Provider:
     name = os.environ.get("BREVHJELP_PROVIDER")
     if name == "fixture":
@@ -35,5 +43,8 @@ def provider_from_env() -> Provider:
         from .providers.fault import FaultProvider
         return FaultProvider()
     if name == "bedrock":
-        raise NotImplementedError("the Bedrock provider arrives in Task 11")
+        # Refuses (NotApproved) until approval.json records the DPA, DPIA and Somali items.
+        from .providers.bedrock import BedrockConfig, BedrockProvider, load_approval
+        return BedrockProvider(BedrockConfig.from_env(), load_approval(_APPROVAL),
+                               structured_output=structured_output_from_env())
     raise ValueError("BREVHJELP_PROVIDER must be fixture, fault or bedrock")
