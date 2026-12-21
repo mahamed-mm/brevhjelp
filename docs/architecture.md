@@ -426,14 +426,15 @@ The client runs the verification of `docs/ai-pipeline.md` section 7
 unchanged, on the `text` bytes it still holds in memory (the same
 `RedactedText` it sent), so proxy and client verify identical input with
 an identical algorithm. Normalisation is pipeline 7.1, applied to both text
-and quote, and nothing else: Unicode NFC; every whitespace run (space, tab,
-NBSP, narrow NBSP, line feed, carriage return, form feed, U+2028/2029) to
-one space, trimmed; soft hyphens and zero-width characters removed;
+and quote, and nothing else: Unicode NFC; soft hyphens and zero-width characters
+removed first; then every whitespace run (space, tab, NBSP, narrow NBSP,
+line feed, carriage return, form feed, U+2028/2029) to one space, trimmed;
 quotation marks unified to `'` and `"`; dashes unified to `-`; Unicode
 default case folding. Punctuation is kept. A word hyphenated across a line
 break is kept as is, so a quote that "repairs" it fails, the safe side. The
 check (7.2): the normalised quote is a substring of the normalised text,
-contains no normalised page marker, and is at least 8 characters long;
+contains no normalised page marker, does not contain the normalised
+redaction token, and is at least 8 characters long;
 then the per-field extra checks (date parsing for absolute and anchored
 deadlines, contact digits in the contact quote, substring for
 what-the-letter-says items) with the failure actions listed there. Because

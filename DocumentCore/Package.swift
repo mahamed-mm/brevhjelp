@@ -26,7 +26,7 @@ let package = Package(
         name: "\(name)Tests",
         dependencies: [.target(name: name)],
         exclude: name == "Redaction" ? ["MustNotCompile"] : [],
-        resources: name == "LetterSchema" ? [.copy("Letters")] : []
+        resources: name == "LetterSchema" ? [.copy("Letters"), .copy("Vectors")] : []
       ),
     ]
   },
