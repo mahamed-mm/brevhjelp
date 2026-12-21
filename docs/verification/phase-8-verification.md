@@ -92,3 +92,7 @@ Test counts were reproduced by the full package run (248 post-fix; the per-targe
 ## Verdict
 
 All verifiable items pass on the simulator and in local tooling: 58 + 4 Python tests, `architecture OK`, fixtures in sync, lint clean, 248 package tests and 4 Release PipelineTests green, both app builds succeed, and xcodegen is reproducible with no diff. Every fix-wave finding (I1, M2–M6, T1a, T1c, T5c, T6-1, T8a, T8d, T10a, T14b, T15a) checks out in the files; M1 is partly fixed with the R45 residual accurately described and parked. Gate 8 cannot close yet: CI, V-C (blocking), V-A, the phone runs of 9.4 and 9.5, V-F 6b and the founder's coverage decision and "APPROVED" are outside what I can verify.
+
+## Gate 8 outcome (2026-12-21)
+
+Passed by founder decision on simulator evidence ("Simulator is enough, APPROVED"). Simulator pre-runs of all six device items are recorded in `phase-8-device.md` and contradict no claim. The phone runs (V-C, V-A, items 4, 5 and 6b) are carried to the start of Phase 11; until V-C passes on a phone no real letter is scanned. Coverage is accepted as reported. See `docs/decisions.md`, 2026-12-21, "Gate 8 passed on simulator evidence".

@@ -4,6 +4,8 @@ These are the Gate 8 items that only a real iPhone can answer. Claude cannot run
 "pending founder device run" until you fill the result template and keep the screenshot or capture file.
 Verdict values: pass / fail / not verifiable.
 
+> **Gate 8 outcome (2026-12-21):** the founder passed Gate 8 on the simulator pre-run evidence below ("Simulator is enough, APPROVED"; `docs/decisions.md`). The six phone runs are not dropped: they move to the start of Phase 11 and their verdicts stay pending until then. The synthetic-letters-only rule below still holds.
+
 **Synthetic letters only.** Print the synthetic eval letters from `evals/letters/` (L01 is `evals/letters/L01-nav-vedtak.md`).
 Never scan a real letter, yours or anyone else's, for any item below. This applies until item 1 (V-C) passes, and
 TestFlight (Phase 13) is not allowed to start before it passes.
@@ -167,4 +169,4 @@ If a landscape page OCRs badly: record it. The fix (apply orientation when conve
 
 ## What happens after
 
-Fill the six result templates, keep the files, and tell Claude. Claude records the verdicts in `docs/verification/phase-8-verification.md` and `docs/decisions.md`. Gate 8 needs: item 1 passed (blocking), items 2, 4 and 5 checked on a phone, and your reply "APPROVED". Items 3 and 6 feed Phase 10 and Phase 12 if they surface problems. CI must also be green after your push (Claude never pushes).
+**Since Gate 8 passed on simulator evidence, run these at the start of Phase 11.** Fill the six result templates, keep the files, and tell Claude. Claude records the verdicts in `docs/verification/phase-8-verification.md` and `docs/decisions.md`. Gate 8 needs: item 1 passed (blocking), items 2, 4 and 5 checked on a phone, and your reply "APPROVED". Items 3 and 6 feed Phase 10 and Phase 12 if they surface problems. CI must also be green after your push (Claude never pushes).
