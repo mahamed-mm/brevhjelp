@@ -35,8 +35,9 @@ class FakeHttp:
 
 
 class FakeLogs:
-    def __init__(self, leak=None, status="Complete", polls=0):
+    def __init__(self, leak=None, status="Complete", polls=0, rows=1):
         self.leak, self.status, self.polls, self.queries = leak, status, polls, []
+        self.rows = rows
 
     def start_query(self, **kw):
         self.queries.append(kw)
@@ -46,7 +47,7 @@ class FakeLogs:
         if self.polls > 0:
             self.polls -= 1
             return {"status": "Running"}
-        rows = [[{"field": "@message", "value": self.leak or "clean line"}]]
+        rows = [[{"field": "@message", "value": self.leak or "clean line"}]] * self.rows
         return {"status": self.status, "results": rows}
 
 
@@ -207,6 +208,17 @@ class Sinks(SocketGuard):
         code, out, _, _ = run(env=Env(logs=FakeLogs(polls=10_000)), sleeps=sleeps)
         self.assertEqual(code, 1)
         self.assertLessEqual(sum(sleeps[1:]), 2 * 120)
+
+    def test_full_result_page_is_truncated_and_fails(self):
+        code, out, _, _ = run(env=Env(logs=FakeLogs(rows=10_000)))
+        self.assertEqual(code, 1)
+        self.assertEqual(out.count("log search truncated"), 2)  # both groups
+        self.assertIn("canary FAILED", out)
+
+    def test_one_under_the_limit_is_searched(self):
+        code, out, _, _ = run(env=Env(logs=FakeLogs(rows=9_999)))
+        self.assertEqual(code, 0)
+        self.assertNotIn("truncated", out)
 
     def test_query_failed_status_fails(self):
         code, _, _, _ = run(env=Env(logs=FakeLogs(status="Failed")))

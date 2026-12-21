@@ -21,6 +21,7 @@ QUERY_CAP_SECONDS = 120
 POLL_SECONDS = 2
 WINDOW_SECONDS = 3600
 RATE_LIMIT_REQUESTS = 7
+QUERY_RESULT_LIMIT = 10_000  # the Logs Insights maximum; a full page may hide later lines
 CONTENT_TYPE = "application/json; charset=utf-8"
 
 
@@ -91,15 +92,23 @@ def _count(blob, needles):
     return sum(blob.count(needle) for needle in needles)
 
 
+class Truncated(Exception):
+    """The search hit the result limit, so lines past it were never searched."""
+
+
 def _logs_blob(logs, group, start, end, sleep):
     query = logs.start_query(logGroupName=group, startTime=start, endTime=end,
-                             queryString="fields @message | limit 10000", limit=10000)
+                             queryString="fields @message | limit %d" % QUERY_RESULT_LIMIT,
+                             limit=QUERY_RESULT_LIMIT)
     waited = 0
     while True:
         response = logs.get_query_results(queryId=query["queryId"])
         status = response.get("status")
         if status == "Complete":
-            return json.dumps(response.get("results", []))
+            results = response.get("results", [])
+            if len(results) >= QUERY_RESULT_LIMIT:
+                raise Truncated()
+            return json.dumps(results)
         if status in ("Failed", "Cancelled", "Timeout") or waited >= QUERY_CAP_SECONDS:
             raise RuntimeError("query " + str(status))
         sleep(POLL_SECONDS)
@@ -131,6 +140,8 @@ def search_sinks(clients, region, groups, canary, sleep, now=time.time):
         try:
             hits = _count(_logs_blob(logs, group, start, end, sleep), needles)
             findings.append(("logs " + group, hits == 0, "hits " + str(hits)))
+        except Truncated:
+            findings.append(("logs " + group, False, "log search truncated"))
         except Exception as error:
             findings.append(("logs " + group, False, "error " + type(error).__name__))
     try:
