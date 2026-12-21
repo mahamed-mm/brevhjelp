@@ -46,7 +46,7 @@ def _parse(reply: ProviderReply) -> tuple[dict | None, list[str]]:
     """The reply as one JSON object, or content-free reasons it is not."""
     if reply.text is None:
         return None, ["reply has no content"]
-    if len(reply.text.encode("utf-8")) > MAX_REPLY_BYTES:
+    if len(reply.text.encode("utf-8", "surrogatepass")) > MAX_REPLY_BYTES:
         return None, ["reply is too large"]
     try:
         obj = json.loads(reply.text.strip(_JSON_WS))
@@ -54,6 +54,10 @@ def _parse(reply: ProviderReply) -> tuple[dict | None, list[str]]:
         return None, ["reply is not a single JSON object"]
     if not isinstance(obj, dict):
         return None, ["reply is not a single JSON object"]
+    try:  # lone surrogates inside strings cannot be encoded; treat as invalid
+        json.dumps(obj, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:
+        return None, ["reply holds invalid characters"]
     errors = validate(obj)
     return (obj, []) if not errors else (None, errors)
 
@@ -66,7 +70,7 @@ class _Flow:
         self.start = clock()
         self.provider_status: int | None = None
         self.provider_ms: int | None = None
-        self.raw: list[str] = []
+        self.raw: list[str | None] = []
 
     def remaining(self) -> float:
         return self.budget_s - (self.clock() - self.start)
@@ -83,8 +87,7 @@ class _Flow:
         self.provider_ms = (self.provider_ms or 0) + spent
         if reply is not None:
             self.provider_status = reply.status
-            if reply.text is not None:
-                self.raw.append(reply.text)
+        self.raw.append(reply.text if reply is not None else None)
         return reply
 
     def outcome(self, status: int, body: dict | None, failures: int = 0) -> Outcome:
@@ -100,7 +103,7 @@ class _Flow:
         reply = self.call(user)
         if reply is None:
             return self.error(504, "upstream_timeout")
-        if reply.status in (429,) or 500 <= reply.status <= 599:
+        if reply.status == 429 or 500 <= reply.status <= 599:
             if self.remaining() < MIN_RETRY_REMAINING_S:
                 return self.error(502, "upstream_unavailable")
             self.sleep(1.0)
@@ -118,10 +121,11 @@ class _Flow:
             return got
         reply: ProviderReply = got
         schema_used = advice_used = False
-        held = None  # the finished object whose advice hits triggered the advice regeneration
+        # Once an advice regeneration is triggered, ``held`` is that verified object; every
+        # later failure ends with its advice fallback. Minimal only if nothing ever validated.
+        held = None
         while True:
             obj, errors = _parse(reply)
-            previous = None  # the finished object an advice regeneration replaces
             if obj is None:
                 if schema_used or self.remaining() < MIN_REGEN_REMAINING_S:
                     if held is not None:  # R16b: keep the verified object, blank the hits
@@ -139,12 +143,12 @@ class _Flow:
                         done.explanation, done.advice_paths), done.quote_failures)
                 advice_used = True
                 note = "Rewrite without advising: " + ", ".join(done.advice_paths)
-                previous = held = done
+                held = done
             again = self.call(base + "\n\n" + note)
             if again is None or again.status != 200:  # R17
-                if previous is not None:
+                if held is not None:
                     return self.outcome(200, apply_advice_fallback(
-                        previous.explanation, previous.advice_paths), previous.quote_failures)
+                        held.explanation, held.advice_paths), held.quote_failures)
                 return self.minimal()
             reply = again
 
@@ -152,7 +156,7 @@ class _Flow:
 def explain_traced(req: ExplainRequest, provider: Provider, *, budget_s: float = 50.0,
                    clock: Callable[[], float] = time.monotonic,
                    sleep: Callable[[float], None] = time.sleep,
-                   somali_confirmed: bool = False) -> tuple[Outcome, list[str]]:
+                   somali_confirmed: bool = False) -> tuple[Outcome, list[str | None]]:
     flow = _Flow(req, provider, budget_s, clock, sleep, somali_confirmed)
     return flow.run(), flow.raw
 

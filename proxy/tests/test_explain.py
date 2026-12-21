@@ -48,7 +48,7 @@ def run(replies, delays=None, req=REQ, **kw):
     return out, provider, clock, raw
 
 
-def with_url():
+def with_advice():
     e = copy.deepcopy(EXPECTED)
     e["summary_en"] = "We recommend that you wait."
     return json.dumps(e)
@@ -147,15 +147,51 @@ class SchemaRegeneration(unittest.TestCase):
                 self.assertEqual(clock.sleeps, [])
 
 
+class SizeAndEncoding(unittest.TestCase):
+    def padded(self, total_bytes):
+        base = GOOD.encode("utf-8")
+        return (base + b" " * (total_bytes - len(base))).decode("utf-8")
+
+    def test_exactly_64kib_is_size_valid_and_one_more_is_not(self):
+        out, provider, _, _ = run([ok(self.padded(65_536))])
+        self.assertEqual(len(provider.calls), 1)
+        self.assertEqual(out.body["sender"], EXPECTED["sender"])
+        out, provider, _, _ = run([ok(self.padded(65_537)), ok()])
+        self.assertEqual(len(provider.calls), 2)
+        self.assertIn("reply is too large", provider.calls[1][1])
+
+    def test_multibyte_reply_over_by_bytes_is_invalid(self):
+        text = GOOD + " " * 10 + "å" * 33_000  # under 65 536 characters, over in bytes
+        self.assertLess(len(text), 65_536)
+        self.assertGreater(len(text.encode("utf-8")), 65_536)
+        out, provider, _, _ = run([ok(text), ok()])
+        self.assertEqual(len(provider.calls), 2)
+        self.assertIn("reply is too large", provider.calls[1][1])
+
+    def test_lone_surrogates_never_raise(self):
+        e = copy.deepcopy(EXPECTED)
+        e["sender"] = "x\ud800y"
+        for bad in ("\ud800" + GOOD, json.dumps(e, ensure_ascii=True)):
+            with self.subTest(bad=bad[:12]):
+                out, provider, _, _ = run([ok(bad), ok()])
+                self.assertEqual(out.status, 200)
+                self.assertEqual(len(provider.calls), 2)
+                self.assertEqual(out.body["sender"], EXPECTED["sender"])
+
+    def test_trace_has_one_entry_per_call(self):
+        _, _, _, raw = run([ProviderReply(503, None), ok("nope"), ProviderTimeout()])
+        self.assertEqual(raw, [None, "nope", None])
+
+
 class AdviceRegeneration(unittest.TestCase):
     def test_hit_then_clean(self):
-        out, provider, _, _ = run([ok(with_url()), ok()])
+        out, provider, _, _ = run([ok(with_advice()), ok()])
         self.assertEqual(len(provider.calls), 2)
         self.assertIn("\n\nRewrite without advising: /summary_en", provider.calls[1][1])
         self.assertEqual(out.body["summary_en"], EXPECTED["summary_en"])
 
     def test_hit_twice_applies_fallback(self):
-        out, provider, _, _ = run([ok(with_url()), ok(with_url())])
+        out, provider, _, _ = run([ok(with_advice()), ok(with_advice())])
         self.assertEqual(len(provider.calls), 2)
         self.assertEqual(out.body["summary_en"], NEUTRAL_EN)
         self.assertEqual(out.body["confidence"], "low")
@@ -164,20 +200,20 @@ class AdviceRegeneration(unittest.TestCase):
     def test_regeneration_call_fails_keeps_fallback_of_previous(self):
         for second in (ProviderReply(500, None), ProviderTimeout()):
             with self.subTest(second=repr(second)):
-                out, _, _, _ = run([ok(with_url()), second])
+                out, _, _, _ = run([ok(with_advice()), second])
                 self.assertEqual(out.status, 200)
                 self.assertEqual(out.body["summary_en"], NEUTRAL_EN)
                 self.assertEqual(out.body["confidence"], "low")
 
     def test_invalid_after_advice_regeneration_gets_schema_regeneration(self):
-        out, provider, _, _ = run([ok(with_url()), ok("nope"), ok()])
+        out, provider, _, _ = run([ok(with_advice()), ok("nope"), ok()])
         self.assertEqual(len(provider.calls), 3)
         self.assertIn("Your previous output was invalid", provider.calls[2][1])
         self.assertEqual(out.body["summary_en"], EXPECTED["summary_en"])
 
     def test_invalid_advice_regeneration_falls_back_on_previous(self):
         # schema regeneration already spent on the first (invalid) reply
-        out, provider, _, _ = run([ok("nope"), ok(with_url()), ok("```json\n" + GOOD + "\n```")])
+        out, provider, _, _ = run([ok("nope"), ok(with_advice()), ok("```json\n" + GOOD + "\n```")])
         self.assertEqual(len(provider.calls), 3)
         self.assertEqual(out.status, 200)
         self.assertEqual(out.body["summary_en"], NEUTRAL_EN)
@@ -188,13 +224,32 @@ class AdviceRegeneration(unittest.TestCase):
         self.assertEqual(validate(out.body), [])
 
     def test_invalid_advice_regeneration_without_budget_falls_back_on_previous(self):
-        out, provider, _, _ = run([ok(with_url()), ok("```json\n{}\n```"), ok()], [0.0, 36.0])
+        out, provider, _, _ = run([ok(with_advice()), ok("```json\n{}\n```"), ok()], [0.0, 36.0])
         self.assertEqual(len(provider.calls), 2)
         self.assertEqual(out.body["summary_en"], NEUTRAL_EN)
         self.assertEqual(out.body["sender"], EXPECTED["sender"])
 
+    def test_failed_schema_regeneration_after_advice_keeps_verified_object(self):
+        for third in (ProviderReply(503, None), ProviderTimeout()):
+            with self.subTest(third=repr(third)):
+                out, provider, _, _ = run([ok(with_advice()), ok("nope"), third])
+                self.assertEqual(len(provider.calls), 3)
+                self.assertEqual(out.body["summary_en"], NEUTRAL_EN)
+                self.assertEqual(out.body["sender"], EXPECTED["sender"])
+                self.assertEqual(out.body["confidence"], "low")
+
+    def test_valid_schema_regeneration_with_advice_hits_gets_fallback_not_more_calls(self):
+        # advice regeneration used on call 2; call 3 (schema regeneration) is valid but
+        # still advises -> advice fallback on that newest finished object, no 4th call
+        e = copy.deepcopy(EXPECTED)
+        e["summary_en"] = "You should wait."
+        out, provider, _, _ = run([ok(with_advice()), ok("nope"), ok(json.dumps(e))])
+        self.assertEqual(len(provider.calls), 3)
+        self.assertEqual(out.body["summary_en"], NEUTRAL_EN)
+        self.assertEqual(validate(out.body), [])
+
     def test_at_most_three_calls(self):
-        out, provider, _, _ = run([ok("nope"), ok(with_url()), ok(with_url()), ok()])
+        out, provider, _, _ = run([ok("nope"), ok(with_advice()), ok(with_advice()), ok()])
         self.assertEqual(len(provider.calls), 3)
         self.assertEqual(out.body["summary_en"], NEUTRAL_EN)
 
@@ -260,7 +315,7 @@ class Budget(unittest.TestCase):
         self.assertEqual(len(provider.calls), 1)
 
     def test_slow_advice_hit_gets_fallback_not_regeneration(self):
-        out, provider, _, _ = run([ok(with_url()), ok()], [40.0, 0.0])
+        out, provider, _, _ = run([ok(with_advice()), ok()], [40.0, 0.0])
         self.assertEqual(len(provider.calls), 1)
         self.assertEqual(out.body["summary_en"], NEUTRAL_EN)
 
