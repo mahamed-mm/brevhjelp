@@ -13,3 +13,9 @@ DocumentCore/.build/
 
 # Local signing values (founder device run)
 Config/Signing.local.xcconfig
+
+# Python virtual environments
+proxy/.venv/
+
+# AWS SAM build output
+proxy/.aws-sam/

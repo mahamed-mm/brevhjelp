@@ -1,0 +1,84 @@
+{
+  "nav.no": {
+    "url": "https://www.nav.no/",
+    "senders": [
+      "nav"
+    ]
+  },
+  "skatteetaten.no": {
+    "url": "https://www.skatteetaten.no/",
+    "senders": [
+      "skatteetaten"
+    ]
+  },
+  "udi.no": {
+    "url": "https://www.udi.no/",
+    "senders": [
+      "udi"
+    ]
+  },
+  "helfo.no": {
+    "url": "https://www.helfo.no/",
+    "senders": [
+      "helfo"
+    ]
+  },
+  "helsenorge.no": {
+    "url": "https://www.helsenorge.no/",
+    "senders": [
+      "helfo"
+    ]
+  },
+  "politiet.no": {
+    "url": "https://www.politiet.no/",
+    "senders": [
+      "politiet"
+    ]
+  },
+  "lanekassen.no": {
+    "url": "https://lanekassen.no/",
+    "senders": [
+      "lanekassen"
+    ]
+  },
+  "husbanken.no": {
+    "url": "https://www.husbanken.no/",
+    "senders": [
+      "husbanken"
+    ]
+  },
+  "altinn.no": {
+    "url": "https://www.altinn.no/",
+    "senders": [
+      "skatteetaten"
+    ]
+  },
+  "regjeringen.no": {
+    "url": "https://www.regjeringen.no/",
+    "senders": []
+  },
+  "kommune": {
+    "url": null,
+    "senders": [
+      "kommune"
+    ]
+  },
+  "bank": {
+    "url": null,
+    "senders": [
+      "bank"
+    ]
+  },
+  "inkasso": {
+    "url": null,
+    "senders": [
+      "inkasso"
+    ]
+  },
+  "annet": {
+    "url": null,
+    "senders": [
+      "annet"
+    ]
+  }
+}
