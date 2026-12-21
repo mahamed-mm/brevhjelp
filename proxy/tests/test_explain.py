@@ -175,6 +175,24 @@ class AdviceRegeneration(unittest.TestCase):
         self.assertIn("Your previous output was invalid", provider.calls[2][1])
         self.assertEqual(out.body["summary_en"], EXPECTED["summary_en"])
 
+    def test_invalid_advice_regeneration_falls_back_on_previous(self):
+        # schema regeneration already spent on the first (invalid) reply
+        out, provider, _, _ = run([ok("nope"), ok(with_url()), ok("```json\n" + GOOD + "\n```")])
+        self.assertEqual(len(provider.calls), 3)
+        self.assertEqual(out.status, 200)
+        self.assertEqual(out.body["summary_en"], NEUTRAL_EN)
+        self.assertEqual(out.body["confidence"], "low")
+        self.assertIn("advice_pattern_detected", out.body["confidence_reasons"])
+        self.assertEqual(out.body["sender"], EXPECTED["sender"])
+        self.assertEqual(out.body["contact"], EXPECTED["contact"])
+        self.assertEqual(validate(out.body), [])
+
+    def test_invalid_advice_regeneration_without_budget_falls_back_on_previous(self):
+        out, provider, _, _ = run([ok(with_url()), ok("```json\n{}\n```"), ok()], [0.0, 36.0])
+        self.assertEqual(len(provider.calls), 2)
+        self.assertEqual(out.body["summary_en"], NEUTRAL_EN)
+        self.assertEqual(out.body["sender"], EXPECTED["sender"])
+
     def test_at_most_three_calls(self):
         out, provider, _, _ = run([ok("nope"), ok(with_url()), ok(with_url()), ok()])
         self.assertEqual(len(provider.calls), 3)

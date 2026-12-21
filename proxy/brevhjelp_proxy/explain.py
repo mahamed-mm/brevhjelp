@@ -1,7 +1,8 @@
 """The explain flow (docs/ai-pipeline.md P6, P9, P10; plan rulings R1, R4, R16-R19).
 
 Call the provider, validate, regenerate at most once per reason, keep inside the time
-budget and always end with a schema-valid object or an error outcome. Never logs, prints
+budget and always end with a schema-valid object or an error outcome. The 429/5xx retry of the
+first call is a transport retry outside the three-attempt cap (R16a); the budget bounds it. Never logs, prints
 or raises for provider behaviour; no letter text is placed in any exception or message.
 """
 from __future__ import annotations
@@ -117,11 +118,15 @@ class _Flow:
             return got
         reply: ProviderReply = got
         schema_used = advice_used = False
+        held = None  # the finished object whose advice hits triggered the advice regeneration
         while True:
             obj, errors = _parse(reply)
             previous = None  # the finished object an advice regeneration replaces
             if obj is None:
                 if schema_used or self.remaining() < MIN_REGEN_REMAINING_S:
+                    if held is not None:  # R16b: keep the verified object, blank the hits
+                        return self.outcome(200, apply_advice_fallback(
+                            held.explanation, held.advice_paths), held.quote_failures)
                     return self.minimal()
                 schema_used = True
                 note = "Your previous output was invalid: " + "; ".join(errors)
@@ -134,7 +139,7 @@ class _Flow:
                         done.explanation, done.advice_paths), done.quote_failures)
                 advice_used = True
                 note = "Rewrite without advising: " + ", ".join(done.advice_paths)
-                previous = done
+                previous = held = done
             again = self.call(base + "\n\n" + note)
             if again is None or again.status != 200:  # R17
                 if previous is not None:
