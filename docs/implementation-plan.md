@@ -194,6 +194,7 @@ the DPA signed, and the model ID pinned to the non-retention class.
 
 **Goal:** the real app, the real proxy and the real model together, proven to keep every privacy promise.
 
+- **Gate 8 carry-over (first, before wiring):** the founder runs `docs/verification/phase-8-device.md` items 1–6 on the phone. Item 1 (V-C) blocks every real letter and TestFlight; items 4 and 5 prove no disk write and the storage attributes (9.4, 9.5) on a phone.
 - **Wiring:** join app + core + staging proxy; end-to-end runs on device with synthetic letters printed on paper (L01–L20), never real ones.
 - **Leak audit** (architecture section 5): on device, inspect the app container, tmp, caches, Spotlight, backups (iCloud and Finder) and the app-switcher snapshot after every flow, with history off and on.
 - **Network observation:** a proxy-side capture of what leaves the phone. Only the three fields and the two pinned headers may appear.

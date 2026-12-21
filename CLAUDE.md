@@ -1,7 +1,7 @@
 # Brevhjelp — project rules for Claude Code
 
 ## Status: BUILD. Gate 6 passed 2026-12-20 ("APPROVED — START BUILD").
-Current phase: 8 (DocumentCore on-device pipeline) — code complete on branch phase-8 (not pushed); final review and independent verification done (29 passed, 0 failed, 11 not verifiable: phone, CI, founder decisions). Awaiting Gate 8: the founder's phone checklist docs/verification/phase-8-device.md (V-C blocking: no real letter is scanned until it passes), CI on push, coverage decision and "APPROVED". Residual R45 (page-cut confusables) is Phase 9's first task.
+Current phase: 9 (proxy + provider + evals), not started; the Phase 9 plan comes first and opens with R45 (page-cut confusable residual), which must land before any proxy traffic. Gate 8 passed 2026-12-21 on simulator evidence (founder decision); the phone checklist docs/verification/phase-8-device.md moves to the start of Phase 11, and no real letter is scanned until its item 1 (V-C) passes on a phone.
 
 ## What we are building
 Brevhjelp is a Somali-first iOS app that explains official Norwegian letters
@@ -79,7 +79,7 @@ identifier, no UI language; Accept-Language and User-Agent headers pinned.
 | 5 Design system | design/design-system.md | 5 |
 | 6 UI screens | design/mockups/ (10 screens, Somali + one NB + one EN) | 6 FINAL (passed 2026-12-20) |
 | 7 Foundations + device spikes | project, DocumentCore skeleton, CI checks, spikes V-A to V-M | 7 (passed 2026-12-20) |
-| 8 DocumentCore pipeline | on-device capture → OCR → redaction → schema → store | 8 |
+| 8 DocumentCore pipeline | on-device capture → OCR → redaction → schema → store | 8 (passed 2026-12-21, simulator evidence) |
 | 9 Proxy + provider + evals | POST /v1/explain (P1–P17), canary test, eval harness | 9 |
 | 10 App screens | SwiftUI screens vs mock proxy, snapshots | 10 |
 | 11 Integration + privacy | leak audit, network observation, DPIA traceability | 11 |
