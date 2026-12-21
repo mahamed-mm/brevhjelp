@@ -259,7 +259,11 @@ struct ExplainClientTests {
         return nil
       }
     }
-    while StubProtocol.state.captured.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+    let deadline = ContinuousClock.now + .seconds(30)
+    while StubProtocol.state.captured.isEmpty {
+      try #require(ContinuousClock.now < deadline, "stub never received the request")
+      try await Task.sleep(for: .milliseconds(10))
+    }
     task.cancel()
     let failure = await task.value
     #expect(failure == .cancelled)

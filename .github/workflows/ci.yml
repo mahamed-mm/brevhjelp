@@ -47,6 +47,7 @@ jobs:
 
   architecture:
     runs-on: macos-26
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode (pinned)
@@ -71,6 +72,7 @@ jobs:
 
   package:
     runs-on: macos-26
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode (pinned)
@@ -97,6 +99,7 @@ jobs:
 
   app:
     runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Select Xcode (pinned)
