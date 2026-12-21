@@ -235,7 +235,7 @@ public enum LetterReader {
     _ pattern: String, in text: String
   ) -> [(location: Int, groups: [String])] {
     // The patterns are literals fixed at build time.
-    let regex = try! NSRegularExpression(pattern: pattern)
+    let regex = try! NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
     let range = NSRange(text.startIndex..., in: text)
     return regex.matches(in: text, range: range).map { match in
       (

@@ -162,6 +162,18 @@ private func ymd(_ y: Int, _ m: Int, _ d: Int) -> DateComponents {
     #expect(result.letterDate?.isSure == true)
   }
 
+  @Test func letterDateMonthNameCapitalised() {
+    let result = readBack(["NAV", "Dato: 10. Desember 2026"])
+    #expect(result.letterDate?.value == ymd(2026, 12, 10))
+    #expect(result.letterDate?.isSure == true)
+  }
+
+  @Test func letterDateMonthNameUppercase() {
+    let result = readBack(["NAV", "Dato: 10. DESEMBER 2026"])
+    #expect(result.letterDate?.value == ymd(2026, 12, 10))
+    #expect(result.letterDate?.isSure == true)
+  }
+
   @Test func letterDateShortYear() {
     let result = readBack(["NAV", "Dato: 10.12.26"])
     #expect(result.letterDate?.value == ymd(2026, 12, 10))
