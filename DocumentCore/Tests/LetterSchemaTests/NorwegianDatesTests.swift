@@ -45,6 +45,43 @@ import Testing
     #expect(result == ymd(2027, 2, 28))
   }
 
+  /// Review T10a: `DateComponents ==` also compares calendar, time zone and every other
+  /// field, so a runtime whose `dateComponents(from:)` fills one more field would make an
+  /// anchored deadline fail. The deadline checks compare year, month and day only.
+  @Test func sameDayComparesYearMonthDayOnly() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    let withCalendar = DateComponents(
+      calendar: calendar, timeZone: calendar.timeZone, year: 2027, month: 1, day: 21)
+    var withEra = ymd(2027, 1, 21)
+    withEra.era = 1
+    var withHour = ymd(2027, 1, 21)
+    withHour.hour = 0
+    for extra in [withCalendar, withEra, withHour] {
+      #expect(extra != ymd(2027, 1, 21))
+      #expect(NorwegianDates.sameDay(extra, ymd(2027, 1, 21)))
+      #expect(NorwegianDates.sameDay(ymd(2027, 1, 21), extra))
+    }
+    #expect(!NorwegianDates.sameDay(ymd(2027, 1, 22), ymd(2027, 1, 21)))
+    #expect(!NorwegianDates.sameDay(ymd(2027, 2, 21), ymd(2027, 1, 21)))
+    #expect(!NorwegianDates.sameDay(ymd(2028, 1, 21), ymd(2027, 1, 21)))
+    #expect(!NorwegianDates.sameDay(DateComponents(year: 2027, month: 1), ymd(2027, 1, 21)))
+    #expect(!NorwegianDates.sameDay(DateComponents(), DateComponents()))
+  }
+
+  /// The anchored check end to end with an anchor carrying a calendar and time zone:
+  /// `adding` may return such components, and the result must still match the target.
+  @Test func addedDateWithExtraFieldsMatchesTarget() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    let anchor = DateComponents(
+      calendar: calendar, timeZone: calendar.timeZone, year: 2026, month: 12, day: 10)
+    let sum = NorwegianDates.adding(DateComponents(day: 42), to: anchor)
+    #expect(NorwegianDates.sameDay(sum, ymd(2027, 1, 21)))
+    #expect(NorwegianDates.contains(NorwegianDates.dates(in: "10.12.2026"), anchor))
+    #expect(!NorwegianDates.contains(NorwegianDates.dates(in: "11.12.2026"), anchor))
+  }
+
   @Test func addsDays() {
     #expect(
       NorwegianDates.adding(DateComponents(day: 42), to: ymd(2026, 12, 10)) == ymd(2027, 1, 21))

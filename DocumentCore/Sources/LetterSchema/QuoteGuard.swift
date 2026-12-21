@@ -29,7 +29,7 @@ public enum QuoteGuard {
       let target = letterDate.flatMap(NorwegianDates.components(iso:))
       let ok =
         QuoteCheck.verifies(quote, in: text)
-        && target.map { NorwegianDates.dates(in: quote).contains($0) } == true
+        && target.map { NorwegianDates.contains(NorwegianDates.dates(in: quote), $0) } == true
       if !ok {
         letterDate = nil
         letterDateQuote = nil
@@ -63,7 +63,8 @@ public enum QuoteGuard {
       switch basis {
       case .absolute:
         let ok =
-          verified && target.map { NorwegianDates.dates(in: quote).contains($0) } == true
+          verified
+          && target.map { NorwegianDates.contains(NorwegianDates.dates(in: quote), $0) } == true
         if !ok {
           deadline = nil
           deadlineQuote = nil
@@ -74,10 +75,10 @@ public enum QuoteGuard {
         var ok = false
         if verified, let target, let anchorQuote = letterDateQuote,
           let anchor = letterDate.flatMap(NorwegianDates.components(iso:)),
-          NorwegianDates.dates(in: anchorQuote).contains(anchor),
+          NorwegianDates.contains(NorwegianDates.dates(in: anchorQuote), anchor),
           let period = NorwegianDates.period(in: quote)
         {
-          ok = NorwegianDates.adding(period, to: anchor) == target
+          ok = NorwegianDates.sameDay(NorwegianDates.adding(period, to: anchor), target)
         }
         if !ok {
           deadline = nil

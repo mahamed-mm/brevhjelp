@@ -87,6 +87,19 @@ enum NorwegianDates {
     return cal.dateComponents([.year, .month, .day], from: end)
   }
 
+  /// True when both carry the same year, month and day. Every other field (calendar,
+  /// time zone, era, hour, …) is ignored: `DateComponents ==` compares them too, so two
+  /// equal days built different ways could differ (review T10a). Missing fields never match.
+  static func sameDay(_ a: DateComponents, _ b: DateComponents) -> Bool {
+    guard let year = a.year, let month = a.month, let day = a.day else { return false }
+    return b.year == year && b.month == month && b.day == day
+  }
+
+  /// True when `dates` holds a date on the same day as `date` (see `sameDay`).
+  static func contains(_ dates: [DateComponents], _ date: DateComponents) -> Bool {
+    dates.contains { sameDay($0, date) }
+  }
+
   /// Parses `YYYY-MM-DD`.
   static func components(iso: String) -> DateComponents? {
     let parts = iso.split(separator: "-", omittingEmptySubsequences: false)
