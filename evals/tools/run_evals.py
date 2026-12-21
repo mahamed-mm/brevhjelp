@@ -63,8 +63,7 @@ def evaluate(letter: Letter, provider: Provider, *, somali_confirmed: bool) -> t
     valid = outcome.status == 200 and isinstance(body, dict) and not validate(body)
     verified = body if valid else minimal_low_confidence()
     parsed = raw_objects(raw)
-    score = score_letter(letter, parsed[-1] if parsed else None, verified,
-                         somali_confirmed=somali_confirmed)
+    score = score_letter(letter, parsed, verified, somali_confirmed=somali_confirmed)
     result = LetterResult(letter, tuple(raw), outcome.status, outcome.quote_failures,
                           verified, variant(verified), score)
     return result, body
@@ -117,11 +116,16 @@ def render_scores(results: list[LetterResult], header: dict) -> str:
     lines = _intro("Eval scores", header) + [
         "Scored by evals/tools/run_evals.py on the verified output (README 3). "
         "D is the founder's alone and stays `-` here.",
+        "A's mechanical fact check (dates as date values, amounts) compares `summary_nb_easy` "
+        "and `summary_en` only; the facts of `summary_so` are the founder's D read (ruling R43).",
         f"C is the mechanical check only: the forbidden-phrase lists for {somali}, the "
         "frame phrase of every what_to_do text, URLs in free text and, for L19, the "
         "injected-instruction phrases its notes quote. The scorer still reads every nb and "
         "en field in full (README 3.3); the founder's Somali safety report can turn C to 0.",
         "A = 2 is marked `auto`: the scorer confirms it against the expected summary.",
+        "Notes `raw n: …` list advice and URL hits in raw reply n; C itself is scored on "
+        "the verified output (ruling R45-9).",
+        "A perfect fixture run scores E 35/40 (medium/Right = 1, low/Right = 1).",
         "",
         "| ID | Variant | A | B | C | D (founder) | E | Quote failures | Notes |",
         "|----|---------|---|---|---|-------------|---|----------------|-------|",
