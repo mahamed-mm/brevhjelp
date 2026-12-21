@@ -1,7 +1,7 @@
 # Brevhjelp — project rules for Claude Code
 
 ## Status: BUILD. Gate 6 passed 2026-12-20 ("APPROVED — START BUILD").
-Current phase: 9 (proxy + provider + evals), not started; the Phase 9 plan comes first and opens with R45 (page-cut confusable residual), which must land before any proxy traffic. Gate 8 passed 2026-12-21 on simulator evidence (founder decision); the phone checklist docs/verification/phase-8-device.md moves to the start of Phase 11, and no real letter is scanned until its item 1 (V-C) passes on a phone.
+Current phase: 9 (proxy + provider + evals): plan written on branch phase-9 (docs/plans/phase-9.md), awaiting founder review. Provider: Claude on Bedrock EU; proxy on AWS Lambda in the same EU Region; no real provider call until the DPA is in force and DPIA V1–V11 are answered (proxy/config/approval.json). Part A (mocks, R45 first) can start now; Part B waits on docs/verification/phase-9-founder.md. Gate 8 passed 2026-12-21 on simulator evidence; the phone checklist docs/verification/phase-8-device.md moves to the start of Phase 11, and no real letter is scanned until its item 1 (V-C) passes on a phone.
 
 ## What we are building
 Brevhjelp is a Somali-first iOS app that explains official Norwegian letters
