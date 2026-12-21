@@ -38,6 +38,14 @@ targets:
       - SpikeLab
       - path: App/Resources/Localizable.xcstrings
       - path: SpikeLab/SpikePlurals.xcstrings
+    dependencies:
+      # S4b (Phase 8 review I1): the shipped privacy cover, chips and redaction.
+      - package: DocumentCore
+        product: PrivacyUI
+      - package: DocumentCore
+        product: Redaction
+      - package: DocumentCore
+        product: DocumentText
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"

@@ -89,10 +89,12 @@ flowchart TB
         direction TB
         subgraph GEN["Generic targets (Egenkontroll reuses)"]
             Capture["Capture<br/>VisionKit document camera wrapper,<br/>CapturedPage (not Codable), quality check"]
-            Recognition["Recognition<br/>Vision text recognition,<br/>RecognizedDocument (not Codable), page markers"]
+            DocumentText["DocumentText<br/>Vision-free text model:<br/>RecognizedDocument (not Codable), page marker"]
+            Recognition["Recognition<br/>Vision text recognition,<br/>fills the DocumentText model"]
             Redaction["Redaction<br/>engine + RedactedText type,<br/>pluggable rules, count only"]
             Schema["Schema<br/>envelope, schema_version,<br/>strict decoding, Validated protocol"]
             ExplainClient["ExplainClient<br/>ephemeral URLSession, no cache,<br/>accepts RedactedText only"]
+            DiagnosticLog["DiagnosticLog<br/>the only logging facade,<br/>fixed-vocabulary events"]
             SecureStore["SecureStore<br/>opt-in records, Protection Complete,<br/>backup-excluded, deleteAll"]
             PrivacyUI["PrivacyUI<br/>Privacy Cover, Redaction Chip renderer,<br/>SensitiveText"]
         end
@@ -111,6 +113,7 @@ flowchart TB
     A1 --> PrivacyUI
     A2 --> Capture
     A2 --> Recognition
+    A2 --> DocumentText
     A2 --> LetterReview
     A2 --> Redaction
     A2 --> ExplainClient
@@ -118,28 +121,35 @@ flowchart TB
     A2 --> SecureStore
 
     Recognition --> Capture
-    Redaction --> Recognition
-    LetterReview --> Recognition
+    Recognition --> DocumentText
+    Redaction --> DocumentText
+    LetterReview --> DocumentText
     ExplainClient --> Redaction
     ExplainClient --> Schema
+    ExplainClient --> DiagnosticLog
+    SecureStore --> DiagnosticLog
     LetterSchema --> Schema
     LetterSchema --> Redaction
     PrivacyUI --> Redaction
 
     E1 --> Capture
+    E1 --> DocumentText
     E1 --> Recognition
     E1 --> Redaction
     E1 --> ExplainClient
     E1 --> Schema
     E1 --> SecureStore
     E1 --> PrivacyUI
+    E1 --> DiagnosticLog
     E2 --> Schema
 ```
 
 Arrows are compile-time dependencies ("imports"). The absence of an arrow
-is the point: `ExplainClient` has no path to `Capture` or `Recognition`, so
-it cannot name an image or an unredacted document. `SecureStore` has no
-path to `Recognition` either. The package manifest encodes these edges
+is the point: the transitive closure of `ExplainClient`, `Redaction`,
+`LetterSchema` and `SecureStore` contains neither `Capture` nor
+`Recognition`, so none of them can link Vision or VisionKit. The text model
+and page marker live in the Vision-free `DocumentText` target (review M2);
+`Recognition` only fills it. The package manifest encodes these edges
 after Gate 6; until then this diagram is the contract.
 
 ### 2.2 Target responsibilities
@@ -147,14 +157,16 @@ after Gate 6; until then this diagram is the contract.
 | Target | Owns | Depends on | Must never import | Reused by Egenkontroll |
 |---|---|---|---|---|
 | `Capture` | Wraps `VNDocumentCameraViewController` (VisionKit) in a `UIViewControllerRepresentable`; returns an ordered array of `CapturedPage` (an in-memory image plus page index); `QualityCheck` producing a per-page verdict (sharp / blurry / too little content) using Accelerate or Core Image on the returned image; `isSupported` check for devices and the simulator. | VisionKit, UIKit, Accelerate or Core Image | Foundation networking, Vision text types | Yes |
-| `Recognition` | Runs `VNRecognizeTextRequest` (accurate level, language correction on, recognition languages Norwegian bokmål and English, nynorsk if supported, see section 12) per page; returns `RecognizedDocument` = ordered `RecognizedPage`s, each with `TextLine`s (string, normalised bounding box, confidence); joins pages with the page-marker literal defined in `docs/ai-pipeline.md`; computes `textDensity` for the "too little text" decision. | Vision, `Capture` (for `CapturedPage`) | Networking, `Schema` | Yes |
-| `Redaction` | `RedactionEngine` applying an ordered list of `RedactionRule`s to a `RecognizedDocument` and producing `RedactedText` plus a `RedactionReport` (count, and the token spans for Redaction Preview highlighting; spans are memory-only and never logged or persisted, R-7); `NorwegianIDRule`, which implements `docs/ai-pipeline.md` section 2 exactly (section 3.4); the `RedactedText` type with a non-public initialiser so only the engine can mint it; the fixed replacement token `[ID number removed]`. Pure Swift, no UI, no I/O. | `Recognition` (text model only) | UIKit, networking, file system | Yes (engine); `NorwegianIDRule` optional |
+| `DocumentText` | `RecognizedDocument`, `RecognizedPage`, `TextLine` (not `Codable`, counts-only description) and `PageMarker`, the page-marker literal and page join defined in `docs/ai-pipeline.md`. Pure Swift, so `Redaction` and `LetterReview` can read the text model without linking Vision. | Foundation | Vision, VisionKit, UIKit, networking | Yes |
+| `Recognition` | Runs `VNRecognizeTextRequest` (accurate level, language correction on, recognition languages Norwegian bokmål and English, nynorsk if supported, see section 12) per page; returns the `DocumentText` model (`RecognizedDocument` = ordered `RecognizedPage`s, each with `TextLine`s: string, normalised bounding box, confidence), joining pages with `PageMarker`; computes `textDensity` for the "too little text" decision. | Vision, `Capture` (for `CapturedPage`), `DocumentText` | Networking, `Schema` | Yes |
+| `Redaction` | `RedactionEngine` applying an ordered list of `RedactionRule`s to a `RecognizedDocument` and producing `RedactedText` plus a `RedactionReport` (count, and the token spans for Redaction Preview highlighting; spans are memory-only and never logged or persisted, R-7); `NorwegianIDRule`, which implements `docs/ai-pipeline.md` section 2 exactly (section 3.4); the `RedactedText` type with a non-public initialiser so only the engine can mint it; the fixed replacement token `[ID number removed]`. Pure Swift, no UI, no I/O. | `DocumentText` | UIKit, networking, file system, Vision, VisionKit | Yes (engine); `NorwegianIDRule` optional |
 | `Schema` | `Envelope` (schema_version, confidence enum, needs_human_help), `Validated` protocol (a decoded response must pass semantic checks before use), strict `JSONDecoder` configuration (unknown enum case fails closed), fixture loading for tests. Generic over the payload type. | Foundation | Everything else | Yes |
-| `ExplainClient` | Builds an `ExplainRequest` from `RedactedText` plus `DocumentMeta` (page count only; `ui_language` was removed, pipeline 3.1); sends it once over an ephemeral `URLSession` with `urlCache` nil, cookies off, foreground only; classifies errors as offline-before-send or service (section 3.6); validates the response via `Schema`; holds the built request in memory for a user-tapped retry; exposes cancel. Generic over request and response payload. | Foundation, `Redaction` (for `RedactedText`), `Schema` | UIKit, Vision, VisionKit, `Capture`, `Recognition`, `SecureStore` | Yes |
-| `SecureStore` | A record store for small `Codable` values under Application Support with Data Protection Complete, backup exclusion, an index file carrying only list-row fields, `deleteRecord`, `deleteAll`, and `purgeEverything` (the R-20 enumeration helper). Knows nothing about letters. | Foundation | `Recognition`, `Capture`, networking | Yes |
+| `DiagnosticLog` | The only logging facade (`Log.swift` is the single file allowed to construct a `Logger`); fixed-vocabulary events, no free text, no letter content. | Foundation, os | Vision, VisionKit, UIKit, networking | Yes |
+| `ExplainClient` | Builds an `ExplainRequest` from `RedactedText` plus `DocumentMeta` (page count only; `ui_language` was removed, pipeline 3.1); sends it once over an ephemeral `URLSession` with `urlCache` nil, cookies off, foreground only; every send failure is a service failure (no offline class: superseded by the V-G fallback, decisions 2026-12-20; section 3.6); validates the response via `Schema`; holds the built request in memory for a user-tapped retry; exposes cancel. Generic over request and response payload. | Foundation, `Redaction` (for `RedactedText`), `Schema`, `DiagnosticLog` | UIKit, Vision, VisionKit, `Capture`, `Recognition`, `DocumentText`, `SecureStore` | Yes |
+| `SecureStore` | A record store for small `Codable` values under Application Support with Data Protection Complete, backup exclusion, an index file carrying only list-row fields, `deleteRecord`, `deleteAll`, and `purgeEverything` (the R-20 enumeration helper). Knows nothing about letters. | Foundation, `DiagnosticLog` | `Recognition`, `Capture`, `DocumentText`, networking | Yes |
 | `PrivacyUI` | `PrivacyCover` modifier (scene-phase driven overlay); `RedactionChipText` renderer that turns the sentinel in `RedactedText` into an inline chip in the UI language with its own accessibility element; `SensitiveText` wrapper that disables selection, context menus and copy. | SwiftUI, `Redaction` (for the sentinel) | Networking | Yes |
-| `LetterSchema` | `LetterExplanation` `Codable` type mirroring the JSON schema in `docs/ai-pipeline.md`; `QuoteGuard` (verbatim check with the normalisation set in section 3.7); `AllowlistGuard` with the shipped allowlist data (domains, and sender contact numbers if Q18 is accepted); `ResultRouting` (high/medium → Result, low or needs_human_help → Low Confidence A, failed deadline on a date-bearing type → Low Confidence B); letter-type label keys. | `Schema`, `Redaction` (for `RedactedText` in the quote guard) | UIKit, networking | No |
-| `LetterReview` | On-device pattern matchers that fill Text Review: sender string from letterhead lines against a small sender name list, letter date, one date-bearing sentence. Returns candidates with a confidence tag for the amber "Check this" state. Never computes or labels a deadline. | `Recognition` | Networking | No |
+| `LetterSchema` | `LetterExplanation` `Codable` type mirroring the JSON schema in `docs/ai-pipeline.md`; `QuoteGuard` (verbatim check with the normalisation set in section 3.7); `AllowlistGuard` with the shipped allowlist data (domains, and sender contact numbers if Q18 is accepted); `ResultRouting` (high/medium → Result, low or needs_human_help → Low Confidence A, failed deadline on a date-bearing type → Low Confidence B); letter-type label keys. | `Schema`, `Redaction` (for `RedactedText` in the quote guard) | UIKit, networking, Vision, VisionKit | No |
+| `LetterReview` | On-device pattern matchers that fill Text Review: sender string from letterhead lines against a small sender name list, letter date, one date-bearing sentence. Returns candidates with a confidence tag for the amber "Check this" state. Never computes or labels a deadline. | `DocumentText` | Vision, VisionKit, UIKit, networking | No |
 | App: screens | The 13 screens and sheets in `design/screens.md`, navigation stack, confirm dialogs. | all of the above | | |
 | App: `ScanSession` | One object per scan that owns `[CapturedPage]`, `RecognizedDocument`, `RedactedText`, the built `ExplainRequest`, and the `LetterExplanation`; set to nil on Done, "No, scan again", "Start over", Cancel from the Scanner, or process termination. The only place letter data is held. | | | |
 | App: `LocalizationController` | In-app language choice, bundle and locale injection, layout direction (section 6). | | | |
@@ -164,7 +176,9 @@ after Gate 6; until then this diagram is the contract.
 ### 2.3 What Egenkontroll reuses and what it adds
 
 Egenkontroll (photo + voice → checklist → PDF for plumbers) imports the
-seven generic targets unchanged. It adds its own `ChecklistSchema` (built
+nine generic targets unchanged (`Capture`, `DocumentText`, `Recognition`,
+`Redaction`, `Schema`, `DiagnosticLog`, `ExplainClient`, `SecureStore`,
+`PrivacyUI`). It adds its own `ChecklistSchema` (built
 on `Schema`), `SpeechCapture` (Speech framework; a second capture source
 feeding the same `ExplainClient`), and `PDFRender`. It does not import
 `LetterSchema` or `LetterReview` and therefore has no Norwegian letter
@@ -371,16 +385,22 @@ logged.
 - Session: `URLSessionConfiguration.ephemeral`, `urlCache` set to nil,
   `httpCookieStorage` nil, `httpShouldSetCookies` false,
   `urlCredentialStorage` nil, `waitsForConnectivity` false (an offline
-  failure must surface immediately so the honest offline sentence can be
-  shown), TLS as enforced by App Transport Security defaults. Never a
+  failure must surface immediately; it is shown as a service failure, since
+  the offline sentence is superseded by the V-G fallback, see below), TLS as enforced by App Transport Security defaults. Never a
   background session configuration, which persists bodies to disk.
 - Timeouts: 15 s to connect (`timeoutIntervalForRequest` covers idle time
   between bytes), 60 s total (`timeoutIntervalForResource`), matching the
   "usually under a minute" copy. The proxy's own upstream timeout is
   shorter (section 8) so the client normally receives a status, not a
   timeout.
-- Error classification, which drives the two Error Card sentences
-  (screens.md 2.8, S3 condition 4):
+- **Superseded by the V-G fallback (decisions 2026-12-20):** there is no
+  offline-before-send class. `ExplainFailure` has no offline case, every
+  send failure is a service failure, and `processing.error.offline` ("has
+  not left your phone") is never shown. The table below is kept as the
+  record of the original design, which returns only if a later device
+  check makes `countOfBytesSent` trustworthy and a decision row says so.
+- Error classification as originally designed (superseded, see above),
+  which drove the two Error Card sentences (screens.md 2.8, S3 condition 4):
 
   | Condition | Class | Copy |
   |---|---|---|
@@ -400,6 +420,7 @@ logged.
   discards them with the session.
 - Stop: cancels the task. The copy never claims the text did not leave
   (F9).
+- Redirects (R34): the session delegate refuses every HTTP redirect, because a 307/308 would re-send the POST body to another host. A redirect response counts as a service failure, is never followed and never decoded (leak row L32).
 - Validation (pipeline 7.3): decode with the strict decoder from `Schema`;
   run the payload's `Validated` checks (schema 4.1, known
   `schema_version`, body at most 64 KB). A response that fails is not an
@@ -416,14 +437,15 @@ The client runs the verification of `docs/ai-pipeline.md` section 7
 unchanged, on the `text` bytes it still holds in memory (the same
 `RedactedText` it sent), so proxy and client verify identical input with
 an identical algorithm. Normalisation is pipeline 7.1, applied to both text
-and quote, and nothing else: Unicode NFC; every whitespace run (space, tab,
-NBSP, narrow NBSP, line feed, carriage return, form feed, U+2028/2029) to
-one space, trimmed; soft hyphens and zero-width characters removed;
+and quote, and nothing else: Unicode NFC; soft hyphens and zero-width characters
+removed first; then every whitespace run (space, tab, NBSP, narrow NBSP,
+line feed, carriage return, form feed, U+2028/2029) to one space, trimmed;
 quotation marks unified to `'` and `"`; dashes unified to `-`; Unicode
 default case folding. Punctuation is kept. A word hyphenated across a line
 break is kept as is, so a quote that "repairs" it fails, the safe side. The
 check (7.2): the normalised quote is a substring of the normalised text,
-contains no normalised page marker, and is at least 8 characters long;
+contains no normalised page marker, does not contain the normalised
+redaction token, and is at least 8 characters long;
 then the per-field extra checks (date parsing for absolute and anchored
 deadlines, contact digits in the contact quote, substring for
 what-the-letter-says items) with the failure actions listed there. Because
@@ -432,10 +454,13 @@ safe; that is required, not merely acceptable (privacy review Phase 4,
 answer 2).
 
 Both implementations are tested against one shared vector file,
-`evals/quote-normalisation-vectors.json` (to be created at build: raw
-string and expected normalised string pairs, plus quote/text pairs with
-expected pass or fail), run by the client test target and by the proxy
-repository's CI, so the two cannot drift apart (P4-5).
+`evals/quote-normalisation-vectors.json` (raw string and expected
+normalised string pairs), with its companion `evals/quote-match-vectors.json`
+(quote/text pairs with expected pass or fail; decisions 2026-12-20). Both
+exist since Phase 8 and are copied into the `LetterSchemaTests` bundle by
+`tools/sync_fixtures.py`, which CI checks; they are run by the client test
+target and, from Phase 9, by the proxy repository's CI, so the two cannot
+drift apart (P4-5).
 
 ### 3.8 Concurrency and memory
 
@@ -595,6 +620,7 @@ controlled.
 | L29 | Hostname and DNS metadata | The proxy hostname is visible to the local network operator and DNS resolver (a mosque's or café's Wi-Fi), revealing that someone is using the app, though never what | Non-descriptive proxy hostname that does not contain the app name or "brev"; encrypted DNS and Encrypted Client Hello where the platform and iOS version allow (verify per host); never a hostname per sender or per letter type | medium (platform-dependent) |
 | L30 | TestFlight feedback screenshots | Testers can attach screenshots to TestFlight feedback, which goes to App Store Connect | TestFlight instructions tell testers to scan only the synthetic eval letters, never a real letter; feedback screenshots are reviewed and deleted after triage | high for our process, low for tester behaviour |
 | L31 | Data detectors and Live Text | A UIKit text renderer with data detectors on makes addresses and numbers tappable (address → Maps hand-off, number → call sheet); an image view with `ImageAnalysisInteraction` offers Live Text, copy and look-up on the page photo | `dataDetectorTypes` empty on every text renderer in the Original Text Panel and Full text viewer; no `ImageAnalysisInteraction` on any page image; both enforced in `SensitiveText` and the viewer's image component; a release-checklist tap test confirms no detector menus appear | high |
+| L32 | HTTP redirect from the proxy or an impostor | A 307/308 makes `URLSession` re-send the POST with the redacted text to another host | The session delegate refuses every redirect; a redirect is a service failure and is never followed or decoded (ruling R34) | high |
 
 Least certain controls, for the privacy-reviewer: L14 (snapshot timing,
 including the slow swipe-up case), L21 (VisionKit temporaries), L22

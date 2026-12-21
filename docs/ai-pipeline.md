@@ -1089,11 +1089,13 @@ in memory.
 ### 7.1 Normalisation, applied to both the text and the quote
 
 1. Unicode NFC.
-2. Replace every run of whitespace (space, tab, NBSP U+00A0, narrow NBSP
-   U+202F, line feed, carriage return, form feed, U+2028/2029) with one
-   space; trim.
-3. Remove soft hyphens (U+00AD) and zero-width characters (U+200B–U+200D,
+2. Remove soft hyphens (U+00AD) and zero-width characters (U+200B–U+200D,
    U+FEFF).
+3. Replace every run of whitespace (space, tab, NBSP U+00A0, narrow NBSP
+   U+202F, line feed, carriage return, form feed, U+2028/2029) with one
+   space; trim. Removal comes first so that a zero-width character between
+   two spaces does not leave two spaces behind, which would fail a real
+   quote.
 4. Unify quotation marks: `‘ ’ ‚ ‛ ′ ´ \`` → `'`; `“ ” „ ‟ « » ″` → `"`.
 5. Unify dashes: `– — ‒ − ―` → `-`.
 6. Case-fold (Unicode default case folding). A quote that matches except
@@ -1101,7 +1103,7 @@ in memory.
    a deadline.
 
 Nothing else is changed. In particular, the hyphen in a word split across
-lines ("klage- frist" after step 2) is kept: the model is told to quote
+lines ("klage- frist" after step 3) is kept: the model is told to quote
 exactly, and a model that "repairs" the word fails the check. That is the
 safe direction.
 
@@ -1113,8 +1115,13 @@ non-null:
 ```
 normalised(quote) is a substring of normalised(text)
 AND normalised(quote) does not contain a normalised page marker ("- page " followed by digits followed by " -")
+AND normalised(quote) does not contain "[id number removed]"
 AND length(normalised(quote)) >= 8
 ```
+
+The token condition exists because the token stands where the on-device
+redaction removed an ID number: a quote containing it is not wording from
+the letter, and the user could not check it against the original.
 
 Additional checks per field:
 

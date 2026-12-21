@@ -1,0 +1,15 @@
+// Documentation of intent; this file is not compiled (excluded in Package.swift).
+//
+// Only the redaction engine may mint a `RedactedText`, so the network client
+// can never be handed unredacted letter text. Code outside the `Redaction`
+// module, compiled without `@testable`, must fail to build here:
+//
+//   error: 'RedactedText' initializer is inaccessible due to 'internal' protection level
+
+import Redaction
+
+let unredacted = RedactedText(engineOutput: "Fødselsnummer: 010203 12345")
+
+// The only public route to a `RedactedText`:
+//
+//   let (text, report) = RedactionEngine(rules: [NorwegianIDRule()]).redact(document)

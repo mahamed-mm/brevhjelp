@@ -1,0 +1,302 @@
+// DocumentText arrives transitively through Redaction (tests only, ruling R4).
+import DocumentText
+import Foundation
+import Redaction
+import Schema
+import Testing
+
+@testable import ExplainClient
+
+struct TestPayload: ValidatedPayload, Equatable {
+  static let knownSchemaVersions: Set<String> = ["1.0"]
+  let schemaVersion: String
+  let value: String
+
+  enum CodingKeys: String, CodingKey {
+    case schemaVersion = "schema_version"
+    case value
+  }
+
+  func isSemanticallyValid() -> Bool { !value.isEmpty }
+}
+
+struct Captured: Sendable {
+  var method: String?
+  var headers: [String: String]
+  var body: Data
+}
+
+final class StubState: @unchecked Sendable {
+  private let lock = NSLock()
+  private var _handler: (@Sendable (URLRequest) -> Result<(Int, Data), Error>)?
+  private var _captured: [Captured] = []
+  private var _hangs = false
+  private var _redirect: Int?
+
+  var handler: (@Sendable (URLRequest) -> Result<(Int, Data), Error>)? {
+    get { lock.withLock { _handler } }
+    set { lock.withLock { _handler = newValue } }
+  }
+  var captured: [Captured] { lock.withLock { _captured } }
+  var hangs: Bool {
+    get { lock.withLock { _hangs } }
+    set { lock.withLock { _hangs = newValue } }
+  }
+  var redirectStatus: Int? {
+    get { lock.withLock { _redirect } }
+    set { lock.withLock { _redirect = newValue } }
+  }
+  func record(_ c: Captured) { lock.withLock { _captured.append(c) } }
+  func reset() {
+    lock.withLock {
+      _handler = nil
+      _captured = []
+      _hangs = false
+      _redirect = nil
+    }
+  }
+}
+
+final class StubProtocol: URLProtocol, @unchecked Sendable {
+  static let state = StubState()
+
+  override class func canInit(with request: URLRequest) -> Bool { true }
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+  override func startLoading() {
+    var body = request.httpBody ?? Data()
+    if let stream = request.httpBodyStream {
+      stream.open()
+      var buffer = [UInt8](repeating: 0, count: 4096)
+      while stream.hasBytesAvailable {
+        let n = stream.read(&buffer, maxLength: buffer.count)
+        if n <= 0 { break }
+        body.append(buffer, count: n)
+      }
+      stream.close()
+    }
+    Self.state.record(
+      Captured(
+        method: request.httpMethod, headers: request.allHTTPHeaderFields ?? [:], body: body))
+    if Self.state.hangs { return }
+    if let status = Self.state.redirectStatus {
+      let response = HTTPURLResponse(
+        url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+        headerFields: ["Location": "https://other.example.test/collect"])!
+      var next = URLRequest(url: URL(string: "https://other.example.test/collect")!)
+      next.httpMethod = "POST"
+      client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
+      // A refused redirect delivers the 3xx response itself as the final response.
+      client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+      client?.urlProtocol(self, didLoad: validJSON)
+      client?.urlProtocolDidFinishLoading(self)
+      return
+    }
+    guard let handler = Self.state.handler else {
+      client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+      return
+    }
+    switch handler(request) {
+    case .success(let (status, data)):
+      let response = HTTPURLResponse(
+        url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
+      client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+      client?.urlProtocol(self, didLoad: data)
+      client?.urlProtocolDidFinishLoading(self)
+    case .failure(let error):
+      client?.urlProtocol(self, didFailWithError: error)
+    }
+  }
+
+  override func stopLoading() {}
+}
+
+private func makeClient() -> ExplainClient {
+  ExplainClient(
+    endpoint: URL(string: "https://proxy.example.test/v1/explain")!,
+    userAgent: "Brevhjelp/1",
+    protocolClasses: [StubProtocol.self])
+}
+
+private func redacted(_ text: String) throws -> RedactedText {
+  let page = RecognizedPage(
+    number: 1,
+    lines: [TextLine(string: text, boundingBox: .zero, confidence: 1)])
+  let document = try RecognizedDocument(pages: [page])
+  return RedactionEngine(rules: []).redact(document).text
+}
+
+private func makeRequest(_ text: String = "Hei, dette er en test.", pages: Int = 2) throws
+  -> ExplainRequest
+{
+  ExplainRequest.make(
+    text: try redacted(text), meta: DocumentMeta(pageCount: pages), schemaVersion: "1.0")
+}
+
+private let validJSON = Data(#"{"schema_version":"1.0","value":"ok"}"#.utf8)
+
+@Suite(.serialized)
+struct ExplainClientTests {
+  init() { StubProtocol.state.reset() }
+
+  @Test func bodyHasExactlyThreeKeys() async throws {
+    StubProtocol.state.handler = { _ in .success((200, validJSON)) }
+    let request = try makeRequest("Hei verden", pages: 3)
+    _ = try await makeClient().send(request, expecting: TestPayload.self)
+    let body = try #require(StubProtocol.state.captured.first?.body)
+    let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+    #expect(Set(object.keys) == ["schema_version", "text", "page_count"])
+    #expect(object["schema_version"] as? String == "1.0")
+    #expect(object["page_count"] as? Int == 3)
+    #expect((object["text"] as? String)?.contains("Hei verden") == true)
+  }
+
+  @Test func textIsNFCBytes() throws {
+    let decomposed = "Ole\u{0301} og a\u{030A}"
+    let request = try makeRequest(decomposed)
+    let object = try #require(
+      try JSONSerialization.jsonObject(with: request.body) as? [String: Any])
+    let text = try #require(object["text"] as? String)
+    #expect(Array(text.utf8) == Array(text.precomposedStringWithCanonicalMapping.utf8))
+    #expect(!text.unicodeScalars.contains { $0.value == 0x0301 || $0.value == 0x030A })
+  }
+
+  @Test func headersExact() async throws {
+    StubProtocol.state.handler = { _ in .success((200, validJSON)) }
+    _ = try await makeClient().send(try makeRequest(), expecting: TestPayload.self)
+    let captured = try #require(StubProtocol.state.captured.first)
+    #expect(captured.method == "POST")
+    let headers = Dictionary(
+      captured.headers.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a })
+    let required: [String: String] = [
+      "content-type": "application/json; charset=utf-8",
+      "accept": "application/json",
+      "accept-language": "*",
+      "user-agent": "Brevhjelp/1",
+    ]
+    for (name, value) in required { #expect(headers[name] == value) }
+    let allowed = Set(required.keys).union([
+      "accept-encoding", "content-length", "host", "connection",
+    ])
+    #expect(Set(headers.keys).isSubset(of: allowed))
+  }
+
+  @Test func clientSourceNeverReadsLocale() throws {
+    let directory = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("Sources/ExplainClient")
+    let files = try FileManager.default.contentsOfDirectory(
+      at: directory, includingPropertiesForKeys: nil
+    ).filter { $0.pathExtension == "swift" }
+    #expect(!files.isEmpty)
+    for file in files {
+      let source = try String(contentsOf: file, encoding: .utf8)
+      #expect(!source.contains("Locale"))
+      #expect(!source.contains("preferredLanguages"))
+    }
+  }
+
+  @Test func redirectIsService() async throws { try await redirect(status: 307) }
+  @Test func redirect308IsService() async throws { try await redirect(status: 308) }
+
+  private func redirect(status: Int) async throws {
+    StubProtocol.state.redirectStatus = status
+    await #expect(throws: ExplainFailure.service) {
+      _ = try await makeClient().send(try makeRequest(), expecting: TestPayload.self)
+    }
+    #expect(StubProtocol.state.captured.count == 1)
+  }
+
+  @Test func sessionConfiguration() {
+    let configuration = makeClient().sessionConfiguration
+    #expect(configuration.urlCache == nil)
+    #expect(configuration.httpCookieStorage == nil)
+    #expect(configuration.httpShouldSetCookies == false)
+    #expect(configuration.urlCredentialStorage == nil)
+    #expect(configuration.waitsForConnectivity == false)
+    #expect(configuration.timeoutIntervalForRequest == 15)
+    #expect(configuration.timeoutIntervalForResource == 60)
+    #expect(configuration.identifier == nil)  // not a background session
+  }
+
+  @Test func retrySendsIdenticalBytes() async throws {
+    StubProtocol.state.handler = { _ in .success((200, validJSON)) }
+    let request = try makeRequest()
+    let client = makeClient()
+    _ = try await client.send(request, expecting: TestPayload.self)
+    _ = try await client.send(request, expecting: TestPayload.self)
+    let captured = StubProtocol.state.captured
+    #expect(captured.count == 2)
+    #expect(captured[0].body == captured[1].body)
+    #expect(captured[0].body == request.body)
+  }
+
+  @Test func http500IsService() async throws {
+    StubProtocol.state.handler = { _ in .success((500, validJSON)) }
+    await #expect(throws: ExplainFailure.service) {
+      _ = try await makeClient().send(try makeRequest(), expecting: TestPayload.self)
+    }
+  }
+
+  @Test func offlineIsService() async throws {
+    StubProtocol.state.handler = { _ in .failure(URLError(.notConnectedToInternet)) }
+    await #expect(throws: ExplainFailure.service) {
+      _ = try await makeClient().send(try makeRequest(), expecting: TestPayload.self)
+    }
+  }
+
+  @Test func cancelIsCancelled() async throws {
+    StubProtocol.state.hangs = true
+    let request = try makeRequest()
+    let client = makeClient()
+    let task = Task { () async -> ExplainFailure? in
+      do {
+        _ = try await client.send(request, expecting: TestPayload.self)
+        return nil
+      } catch let failure as ExplainFailure {
+        return failure
+      } catch {
+        return nil
+      }
+    }
+    while StubProtocol.state.captured.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+    task.cancel()
+    let failure = await task.value
+    #expect(failure == .cancelled)
+  }
+
+  @Test func invalidJSONIsSchemaInvalid() async throws {
+    StubProtocol.state.handler = { _ in .success((200, Data("not json".utf8))) }
+    let response = try await makeClient().send(try makeRequest(), expecting: TestPayload.self)
+    guard case .schemaInvalid = response else {
+      Issue.record("expected schemaInvalid")
+      return
+    }
+  }
+
+  @Test func oversizeIsSchemaInvalid() async throws {
+    StubProtocol.state.handler = { _ in .success((200, Data(count: 65_537))) }
+    let response = try await makeClient().send(try makeRequest(), expecting: TestPayload.self)
+    guard case .schemaInvalid = response else {
+      Issue.record("expected schemaInvalid")
+      return
+    }
+  }
+
+  @Test func validPayloadIsValid() async throws {
+    StubProtocol.state.handler = { _ in .success((200, validJSON)) }
+    let response = try await makeClient().send(try makeRequest(), expecting: TestPayload.self)
+    guard case .valid(let payload) = response else {
+      Issue.record("expected valid")
+      return
+    }
+    #expect(payload == TestPayload(schemaVersion: "1.0", value: "ok"))
+  }
+
+  @Test func requestDescriptionHasNoText() throws {
+    let request = try makeRequest("Hemmelig tekst her")
+    #expect(request.description == "ExplainRequest(bytes: \(request.body.count))")
+    #expect(!"\(request)".contains("Hemmelig"))
+    #expect(!request.debugDescription.contains("Hemmelig"))
+  }
+}

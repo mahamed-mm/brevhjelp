@@ -25,6 +25,20 @@ enum Fixtures {
 }
 
 extension Fixtures {
+  /// The recognised letter text and the expected-response JSON of one fixture.
+  static func letterAndJSON(_ id: String) throws -> (text: String, json: Data) {
+    let dir = try lettersDirectory()
+    let names = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+    guard let name = names.first(where: { $0.hasPrefix(id + "-") && $0.hasSuffix(".md") }) else {
+      throw FixtureError.notFound(id)
+    }
+    let file = try String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8)
+    guard let start = file.range(of: "## Letter text (as recognised)\n"),
+      let end = file.range(of: "\n## Expected output", range: start.upperBound..<file.endIndex)
+    else { throw FixtureError.noJSONBlock(id) }
+    return (String(file[start.upperBound..<end.lowerBound]), try letterJSON(id))
+  }
+
   fileprivate static func lettersDirectory() throws -> URL {
     guard let url = Bundle.module.resourceURL?.appendingPathComponent("Letters") else {
       throw FixtureError.notFound("Letters")

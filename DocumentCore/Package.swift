@@ -3,14 +3,16 @@ import PackageDescription
 
 let edges: [(String, [String])] = [
   ("Capture", []),
-  ("Recognition", ["Capture"]),
-  ("Redaction", ["Recognition"]),
+  ("DocumentText", []),
+  ("Recognition", ["Capture", "DocumentText"]),
+  ("Redaction", ["DocumentText"]),
   ("Schema", []),
-  ("ExplainClient", ["Redaction", "Schema"]),
-  ("SecureStore", []),
+  ("DiagnosticLog", []),
+  ("ExplainClient", ["Redaction", "Schema", "DiagnosticLog"]),
+  ("SecureStore", ["DiagnosticLog"]),
   ("PrivacyUI", ["Redaction"]),
   ("LetterSchema", ["Schema", "Redaction"]),
-  ("LetterReview", ["Recognition"]),
+  ("LetterReview", ["DocumentText"]),
 ]
 
 let package = Package(
@@ -23,9 +25,18 @@ let package = Package(
       .testTarget(
         name: "\(name)Tests",
         dependencies: [.target(name: name)],
-        resources: name == "LetterSchema" ? [.copy("Letters")] : []
+        exclude: name == "Redaction" ? ["MustNotCompile"] : [],
+        resources: name == "LetterSchema" ? [.copy("Letters"), .copy("Vectors")] : []
       ),
     ]
-  },
+  } + [
+    // End-to-end integration tests (architecture 9.4, 9.7): public API only, so they also
+    // run in Release. The only test target allowed to depend on every target.
+    .testTarget(
+      name: "PipelineTests",
+      dependencies: edges.map { .target(name: $0.0) },
+      resources: [.copy("Fixtures")]
+    )
+  ],
   swiftLanguageModes: [.v6]
 )

@@ -53,7 +53,7 @@
     "text": "Fristen for klage-\nfrist er 6 uker fra brevdato.",
     "quote": "Fristen for klagefrist er 6 uker fra brevdato.",
     "expected": "fail",
-    "reason": "The text has a word split across lines (\"klage- frist\" after step 2); a quote that repairs it fails (7.1: kept, not repaired)."
+    "reason": "The text has a word split across lines (\"klage- frist\" after step 3); a quote that repairs it fails (7.1: kept, not repaired)."
   },
   {
     "id": "hyphenated-word-as-written",
@@ -96,6 +96,20 @@
     "quote": "og saksnummer SAK-2026-TEST-01.",
     "expected": "pass",
     "reason": "A quote from the part of the sentence after the token passes."
+  },
+  {
+    "id": "quote-contains-token",
+    "text": "Fødselsnummer: [ID number removed]. Klagefristen er 6 uker.",
+    "quote": "Fødselsnummer: [ID number removed].",
+    "expected": "fail",
+    "reason": "A quote that contains the redaction token is never accepted: the sentence carries no letter wording a user can rely on."
+  },
+  {
+    "id": "same-sentence-without-token",
+    "text": "Fødselsnummer: [ID number removed]. Klagefristen er 6 uker.",
+    "quote": "Klagefristen er 6 uker.",
+    "expected": "pass",
+    "reason": "The next sentence of the same text, without the token, passes."
   },
   {
     "id": "empty-quote",

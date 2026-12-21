@@ -13,25 +13,39 @@ from pathlib import Path
 
 EXPECTED_EDGES = {
     "Capture": [],
-    "Recognition": ["Capture"],
-    "Redaction": ["Recognition"],
+    "DocumentText": [],
+    "Recognition": ["Capture", "DocumentText"],
+    "Redaction": ["DocumentText"],
     "Schema": [],
-    "ExplainClient": ["Redaction", "Schema"],
-    "SecureStore": [],
+    "DiagnosticLog": [],
+    "ExplainClient": ["Redaction", "Schema", "DiagnosticLog"],
+    "SecureStore": ["DiagnosticLog"],
     "PrivacyUI": ["Redaction"],
     "LetterSchema": ["Schema", "Redaction"],
-    "LetterReview": ["Recognition"],
+    "LetterReview": ["DocumentText"],
 }
 
+# Integration test targets: the only test targets allowed to depend on any production
+# target (end-to-end pipeline tests, architecture 9.4 and 9.7). Every other test target
+# may depend only on the target it tests.
+INTEGRATION_TESTS = {"PipelineTests"}
+
+# Targets whose transitive closure must reach neither Capture nor Recognition.
+NO_VISION_CLOSURE = {"ExplainClient", "Redaction", "LetterSchema", "SecureStore"}
+CLOSURE_FORBIDDEN = ("Capture", "Recognition")
+
 FORBIDDEN_IMPORTS = {
-    "ExplainClient": {"UIKit", "Vision", "VisionKit", "Capture", "Recognition", "SecureStore"},
-    "SecureStore": {"Vision", "VisionKit", "Capture", "Recognition", "Network"},
-    "Redaction": {"UIKit", "Network"},
-    "LetterSchema": {"UIKit", "Network"},
-    "LetterReview": {"UIKit", "Network"},
+    "ExplainClient": {"UIKit", "Vision", "VisionKit", "Capture", "Recognition", "SecureStore",
+                      "DocumentText"},
+    "SecureStore": {"Vision", "VisionKit", "Capture", "Recognition", "Network", "DocumentText"},
+    "Redaction": {"UIKit", "Network", "Vision", "VisionKit"},
+    "LetterSchema": {"UIKit", "Network", "Vision", "VisionKit"},
+    "LetterReview": {"UIKit", "Network", "Vision", "VisionKit"},
     "Capture": {"Network", "Vision"},
     "Recognition": {"Network", "Schema"},
     "PrivacyUI": {"Network"},
+    "DocumentText": {"Vision", "VisionKit", "UIKit", "Network"},
+    "DiagnosticLog": {"Vision", "VisionKit", "UIKit", "Network"},
 }
 # Schema may import nothing except Foundation (the stdlib "Swift" is implicit).
 ONLY_FOUNDATION = {"Schema"}
@@ -41,13 +55,30 @@ IMPORT_RE = re.compile(
     r"import\s+(\w+\s+)?(?P<mod>\w+)"
 )
 LOG_RE = re.compile(r"\b(print|debugPrint|dump|NSLog|os_log)\s*\(|\bLogger(\.init)?\s*\(")
+# The only file allowed to construct a Logger.
+LOG_EXEMPT = {"DocumentCore/Sources/DiagnosticLog/Log.swift"}
 KEY_NAMES = ("ANTHROPIC_API_KEY", "AWS_SECRET_ACCESS_KEY", "MISTRAL_API_KEY", "sk-ant-")
 KEY_EXEMPT_PREFIXES = ("proxy/", "docs/", "tools/check_architecture.py",
                        "tools/tests/test_check_architecture.py")
 
 
 def strip_comment(line):
-    return line.split("//", 1)[0]
+    """Cut a trailing `//` comment, ignoring `//` inside a double-quoted string."""
+    in_string = False
+    i = 0
+    while i < len(line):
+        c = line[i]
+        if in_string:
+            if c == "\\":
+                i += 1
+            elif c == '"':
+                in_string = False
+        elif c == '"':
+            in_string = True
+        elif line.startswith("//", i):
+            return line[:i]
+        i += 1
+    return line
 
 
 def dump_package(root):
@@ -74,11 +105,30 @@ def check_edges(manifest):
         if test is not None:
             for dep in sorted(set(_deps(test)) - {name}):
                 violations.append(f"edge: {name}Tests: test target may depend only on {name}, found {dep}")
+    for name in sorted(INTEGRATION_TESTS & set(targets)):
+        for dep in sorted(set(_deps(targets[name])) - set(EXPECTED_EDGES)):
+            violations.append(f"edge: {name}: unknown dependency {dep}")
     for name, t in targets.items():
-        if name not in EXPECTED_EDGES and not (
+        if name not in EXPECTED_EDGES and name not in INTEGRATION_TESTS and not (
             name.endswith("Tests") and name[:-5] in EXPECTED_EDGES
         ):
             violations.append(f"edge: {name}: unknown target")
+    return violations
+
+
+def check_closure(manifest):
+    deps = {t["name"]: _deps(t) for t in manifest["targets"]}
+    violations = []
+    for name in sorted(NO_VISION_CLOSURE):
+        seen, stack = set(), list(deps.get(name, []))
+        while stack:
+            d = stack.pop()
+            if d not in seen:
+                seen.add(d)
+                stack.extend(deps.get(d, []))
+        for bad in CLOSURE_FORBIDDEN:
+            if bad in seen:
+                violations.append(f"closure: {name} reaches {bad}")
     return violations
 
 
@@ -116,6 +166,8 @@ def check_imports(root):
 def check_logs(root):
     violations = []
     for f in swift_files(Path(root) / "DocumentCore" / "Sources"):
+        if f.relative_to(root).as_posix() in LOG_EXEMPT:
+            continue
         for n, line in enumerate(f.read_text(errors="replace").splitlines(), 1):
             m = LOG_RE.search(strip_comment(line))
             if m:
@@ -150,7 +202,8 @@ def check_keys(root):
 
 def check(root, manifest_loader=dump_package):
     root = Path(root)
-    return (check_edges(manifest_loader(root)) + check_imports(root)
+    manifest = manifest_loader(root)
+    return (check_edges(manifest) + check_closure(manifest) + check_imports(root)
             + check_logs(root) + check_keys(root))
 
 

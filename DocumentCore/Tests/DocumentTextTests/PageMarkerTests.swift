@@ -1,6 +1,6 @@
 import Testing
 
-@testable import Recognition
+@testable import DocumentText
 
 @Test func markerOne() {
   #expect(PageMarker.literal(page: 1) == "\u{2014} Page 1 \u{2014}")

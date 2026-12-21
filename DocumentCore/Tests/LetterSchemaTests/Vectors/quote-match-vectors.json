@@ -1,0 +1,121 @@
+[
+  {
+    "id": "exact-sentence",
+    "text": "Vedtak om dagpenger. Du har rett til å klage. Klagefristen er 6 uker fra du mottok vedtaket. Klagen sender du til NAV Arbeid og ytelser.",
+    "quote": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "expected": "pass",
+    "reason": "Exact sentence copied from the text."
+  },
+  {
+    "id": "case-and-quotes-and-dashes",
+    "text": "Svar innen 14 dager – ellers «stenger» vi saken din.",
+    "quote": "SVAR INNEN 14 DAGER - ELLERS \"STENGER\" VI SAKEN DIN.",
+    "expected": "pass",
+    "reason": "Differences in case, curly quotes and dash type are removed by 7.1 on both sides."
+  },
+  {
+    "id": "whitespace-and-nbsp",
+    "text": "Du må sende meldekort\nhver 14. dag,  uten unntak.",
+    "quote": "du må sende meldekort hver 14. dag, uten unntak",
+    "expected": "pass",
+    "reason": "Line breaks, NBSP and runs of spaces collapse to one space."
+  },
+  {
+    "id": "unicode-nfc",
+    "text": "Kontakt oss på telefon 12 34 56 78.",
+    "quote": "Kontakt oss på telefon 12 34 56 78.",
+    "expected": "pass",
+    "reason": "A decomposed å in the quote matches a precomposed å in the text (step 1)."
+  },
+  {
+    "id": "length-exactly-8",
+    "text": "Frist: 6 uker fra brevdato.",
+    "quote": "Frist: 6",
+    "expected": "pass",
+    "reason": "Boundary: a normalised quote of exactly 8 characters passes."
+  },
+  {
+    "id": "length-7",
+    "text": "Frist: 6 uker fra brevdato.",
+    "quote": "rist: 6",
+    "expected": "fail",
+    "reason": "Boundary: 7 characters is below the minimum of 8, although it is a substring."
+  },
+  {
+    "id": "not-a-substring",
+    "text": "Vedtak om dagpenger. Du har rett til å klage. Klagefristen er 6 uker fra du mottok vedtaket. Klagen sender du til NAV Arbeid og ytelser.",
+    "quote": "Klagefristen er seks uker etter at du fikk vedtaket.",
+    "expected": "fail",
+    "reason": "The model paraphrased: the quote is not in the text."
+  },
+  {
+    "id": "hyphenated-word-repaired",
+    "text": "Fristen for klage-\nfrist er 6 uker fra brevdato.",
+    "quote": "Fristen for klagefrist er 6 uker fra brevdato.",
+    "expected": "fail",
+    "reason": "The text has a word split across lines (\"klage- frist\" after step 3); a quote that repairs it fails (7.1: kept, not repaired)."
+  },
+  {
+    "id": "hyphenated-word-as-written",
+    "text": "Fristen for klage-\nfrist er 6 uker fra brevdato.",
+    "quote": "Fristen for klage- frist er 6 uker fra brevdato.",
+    "expected": "pass",
+    "reason": "The same split word quoted as written passes."
+  },
+  {
+    "id": "crosses-page-marker",
+    "text": "Du må svare innen fristen. — Page 2 — Fristen er 14 dager fra brevdato.",
+    "quote": "Du må svare innen fristen. — Page 2 — Fristen er 14 dager",
+    "expected": "fail",
+    "reason": "The quote runs across a page marker; the marker is in the text, so it is a substring but still fails."
+  },
+  {
+    "id": "crosses-page-marker-ascii-hyphen",
+    "text": "Du må svare innen fristen. — Page 12 — Fristen er 14 dager fra brevdato.",
+    "quote": "svare innen fristen. - Page 12 - Fristen er 14 dager",
+    "expected": "fail",
+    "reason": "A quote that writes the marker with plain hyphens also contains a normalised marker."
+  },
+  {
+    "id": "either-side-of-page-marker",
+    "text": "Du må svare innen fristen. — Page 2 — Fristen er 14 dager fra brevdato.",
+    "quote": "Fristen er 14 dager fra brevdato.",
+    "expected": "pass",
+    "reason": "Quotes that stay on one side of the marker pass."
+  },
+  {
+    "id": "spans-redaction-token-with-invented-digits",
+    "text": "Fakturaen gjelder fødselsnummer [ID number removed] og saksnummer SAK-2026-TEST-01.",
+    "quote": "Fakturaen gjelder fødselsnummer 00000000000 og saksnummer SAK-2026-TEST-01.",
+    "expected": "fail",
+    "reason": "Fail safe (privacy review Phase 4, answer 2): the text holds the token; a quote that puts digits where the token is does not match the redacted text."
+  },
+  {
+    "id": "avoids-redaction-token",
+    "text": "Fakturaen gjelder fødselsnummer [ID number removed] og saksnummer SAK-2026-TEST-01.",
+    "quote": "og saksnummer SAK-2026-TEST-01.",
+    "expected": "pass",
+    "reason": "A quote from the part of the sentence after the token passes."
+  },
+  {
+    "id": "quote-contains-token",
+    "text": "Fødselsnummer: [ID number removed]. Klagefristen er 6 uker.",
+    "quote": "Fødselsnummer: [ID number removed].",
+    "expected": "fail",
+    "reason": "A quote that contains the redaction token is never accepted: the sentence carries no letter wording a user can rely on."
+  },
+  {
+    "id": "same-sentence-without-token",
+    "text": "Fødselsnummer: [ID number removed]. Klagefristen er 6 uker.",
+    "quote": "Klagefristen er 6 uker.",
+    "expected": "pass",
+    "reason": "The next sentence of the same text, without the token, passes."
+  },
+  {
+    "id": "empty-quote",
+    "text": "Vedtak om dagpenger. Du har rett til å klage. Klagefristen er 6 uker fra du mottok vedtaket. Klagen sender du til NAV Arbeid og ytelser.",
+    "quote": "",
+    "expected": "fail",
+    "reason": "An empty quote is shorter than 8 characters."
+  }
+]

@@ -1,7 +1,7 @@
 # Brevhjelp — project rules for Claude Code
 
 ## Status: BUILD. Gate 6 passed 2026-12-20 ("APPROVED — START BUILD").
-Current phase: 8 (DocumentCore on-device pipeline) — next step is the Phase 8 task plan (docs/plans/phase-8.md). Gate 7 passed 2026-12-20 ("V-I fine, APPROVED"): spikes settled on simulator evidence with safe fallbacks. V-C (on-device OCR) is a blocking Gate 8 item: no real letter is scanned until a phone run proves it. Phases 7–14: docs/implementation-plan.md. See docs/decisions.md.
+Current phase: 8 (DocumentCore on-device pipeline) — code complete on branch phase-8 (not pushed); final review and independent verification done (29 passed, 0 failed, 11 not verifiable: phone, CI, founder decisions). Awaiting Gate 8: the founder's phone checklist docs/verification/phase-8-device.md (V-C blocking: no real letter is scanned until it passes), CI on push, coverage decision and "APPROVED". Residual R45 (page-cut confusables) is Phase 9's first task.
 
 ## What we are building
 Brevhjelp is a Somali-first iOS app that explains official Norwegian letters
