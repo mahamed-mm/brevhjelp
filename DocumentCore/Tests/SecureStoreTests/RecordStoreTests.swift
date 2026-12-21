@@ -127,4 +127,73 @@ let isSimulator: Bool = {
       #expect(v.fileProtection == .complete)
     }
   }
+
+  @Test func corruptRecordDoesNotBlockSave() async throws {
+    let dir = tempDir()
+    defer { cleanup(dir) }
+    let store = RecordStore<Rec>(directory: dir)
+    try await store.save(Rec(id: UUID(), title: "a", body: "1"))
+    try Data("garbage".utf8).write(to: dir.appendingPathComponent("\(UUID().uuidString).json"))
+    let b = Rec(id: UUID(), title: "b", body: "2")
+    try await store.save(b)
+    #expect(try await store.index().contains(b.indexRow))
+    #expect(try await store.load(id: b.id)?.body == "2")
+  }
+
+  @Test func corruptRecordDoesNotBlockDelete() async throws {
+    let dir = tempDir()
+    defer { cleanup(dir) }
+    let store = RecordStore<Rec>(directory: dir)
+    let a = Rec(id: UUID(), title: "a", body: "1")
+    let b = Rec(id: UUID(), title: "b", body: "2")
+    try await store.save(a)
+    try await store.save(b)
+    try Data("garbage".utf8).write(to: dir.appendingPathComponent("\(UUID().uuidString).json"))
+    try await store.delete(id: a.id)
+    #expect(
+      !FileManager.default.fileExists(
+        atPath: dir.appendingPathComponent("\(a.id.uuidString).json").path))
+    #expect(try await store.index() == [b.indexRow])
+    // A corrupt record can itself be deleted by id.
+    let bad = UUID()
+    try Data("garbage".utf8).write(to: dir.appendingPathComponent("\(bad.uuidString).json"))
+    try await store.delete(id: bad)
+    #expect(
+      !FileManager.default.fileExists(
+        atPath: dir.appendingPathComponent("\(bad.uuidString).json").path))
+    #expect(try await store.index() == [b.indexRow])
+  }
+
+  @Test func missingIndexRebuiltFromReadableRecords() async throws {
+    let dir = tempDir()
+    defer { cleanup(dir) }
+    let store = RecordStore<Rec>(directory: dir)
+    let a = Rec(id: UUID(), title: "a", body: "1")
+    let b = Rec(id: UUID(), title: "b", body: "2")
+    try await store.save(a)
+    try await store.save(b)
+    try Data("garbage".utf8).write(to: dir.appendingPathComponent("\(UUID().uuidString).json"))
+    try FileManager.default.removeItem(at: dir.appendingPathComponent("index.json"))
+    let c = Rec(id: UUID(), title: "c", body: "3")
+    try await store.save(c)
+    let rows = try await store.index()
+    #expect(Set(rows.map(\.id)) == [a.id, b.id, c.id])
+    #expect(rows.count == 3)
+  }
+
+  @Test func saveKeepsIndexConsistentAfterFailure() async throws {
+    let dir = tempDir()
+    defer { cleanup(dir) }
+    let store = RecordStore<Rec>(directory: dir)
+    try await store.save(Rec(id: UUID(), title: "a", body: "1"))
+    // A directory where index.json belongs makes the index write fail deterministically.
+    let indexURL = dir.appendingPathComponent("index.json")
+    try FileManager.default.removeItem(at: indexURL)
+    try FileManager.default.createDirectory(at: indexURL, withIntermediateDirectories: false)
+    let b = Rec(id: UUID(), title: "b", body: "2")
+    await #expect(throws: StoreFailure.self) { try await store.save(b) }
+    #expect(
+      !FileManager.default.fileExists(
+        atPath: dir.appendingPathComponent("\(b.id.uuidString).json").path))
+  }
 }
