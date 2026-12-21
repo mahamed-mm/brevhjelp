@@ -19,3 +19,6 @@ proxy/.venv/
 
 # AWS SAM build output
 proxy/.aws-sam/
+
+# Founder's SAM deploy config (copied from samconfig.example.toml)
+proxy/samconfig.toml
