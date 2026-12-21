@@ -1,6 +1,7 @@
 import ExplainClient
 import Foundation
 import LetterSchema
+import Redaction
 import Testing
 
 /// Architecture 9.4: with history off, the pipeline writes nothing to disk.
@@ -43,7 +44,8 @@ extension Pipeline {
     private func attempt(_ scenario: Scenario) async throws -> [String] {
       var rng = SystemRandomNumberGenerator()
       let number = GeneratedIDNumbers.fodselsnummer(using: &rng)
-      let pages = try L01.pages(idNumber: number)
+      let canary = NoContentInLogsTests.canary
+      let pages = try L01.pages(idNumber: number, reference: canary)
       let mode: LocalStub.Mode =
         switch scenario {
         case .explained: .respond(status: 200, body: try L01.response())
@@ -69,13 +71,24 @@ extension Pipeline {
       case .cancelledMidFlight: #expect(failure(of: run) == .cancelled)
       case .serviceError: #expect(failure(of: run) == .service)
       }
+      // OCR read the canary, so a persisted request body would carry it.
+      let carriesCanary = String(decoding: run.request.body, as: UTF8.self).contains(canary)
+      #expect(carriesCanary)
       #expect(after.urlCacheDiskUsage == before.urlCacheDiskUsage)
-      // An exemption must not hide letter content: no exempt file that changed holds this
-      // run's rendered number. Only the number: it is fresh per run, so it can match neither
-      // a string literal of this binary (logd copies those into var/db/uuidtext) nor old log
-      // entries. Counted, so a failure prints nothing.
+      // An exemption must not hide letter content. Every exempt file that changed is searched
+      // for this run's rendered number: fresh per run, so it can match neither a string
+      // literal of this binary (logd copies those into var/db/uuidtext) nor old log entries
+      // (ruling R40). Files of the background-URLSession daemon are also searched for what a
+      // persisted request body would hold, the canary and the redaction token (ruling R42).
+      // Counted, so a failure prints nothing.
       let holdingContent = after.exemptChanges(since: before)
-        .filter { DiskSnapshot.file($0, containsAnyOf: [number]) }.count
+        .filter { path in
+          let needles =
+            path.hasPrefix(DiskSnapshot.backgroundSessionFolder + "/")
+            ? [number, canary, RedactedText.token] : [number]
+          return DiskSnapshot.file(path, containsAnyOf: needles)
+        }
+        .count
       #expect(holdingContent == 0)
       return after.changes(since: before)
     }
@@ -105,6 +118,9 @@ struct DiskSnapshot {
   /// Paths (relative to the home folder) that may change during a run, each with its
   /// reason. Matched as exact paths or folder prefixes. None is written by DocumentCore code,
   /// and every exempt file that changed is still searched for the letter's content.
+  /// Where a background URLSession would persist a request body (leak L6).
+  static let backgroundSessionFolder = "Library/com.apple.nsurlsessiond"
+
   static let exempt: [(path: String, reason: String)] = [
     (
       "var/db/diagnostics",
@@ -118,10 +134,11 @@ struct DiskSnapshot {
         + " from the binaries, never message arguments (ruling R40)."
     ),
     (
-      "Library/com.apple.nsurlsessiond",
+      backgroundSessionFolder,
       "nsurlsessiond's task database (background transfers). The daemon writes it on its own"
         + " every 20 to 60 s with no test running; ExplainClient's ephemeral in-process session"
-        + " never uses background transfer."
+        + " never uses background transfer. Its changed files are searched for the canary,"
+        + " the token and the number (ruling R42)."
     ),
     (
       "Library/Caches/com.apple.dt.xctest.tool/com.apple.metal/functions.list",
