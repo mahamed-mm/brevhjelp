@@ -44,6 +44,7 @@ class ForbiddenPhrases(unittest.TestCase):
         self.assertIn("sørg for", nb)
         self.assertIn("du har krav på", nb)  # "(unless ... verbatim quote)" is kept
         self.assertIn("du vil ikke få", nb)  # wrapped across two prompt lines
+        self.assertEqual(len(nb), 19)  # a prompt edit that drops a phrase is caught
         for instruction in ("klag", "søk", "betal"):
             self.assertNotIn(instruction, nb)
 
@@ -55,6 +56,7 @@ class ForbiddenPhrases(unittest.TestCase):
         # "(as your voice)" and the "appeal" / "pay" / "apply" instruction group.
         for excluded in ("you need to", "appeal", "pay", "apply"):
             self.assertNotIn(excluded, en)
+        self.assertEqual(len(en), 15)
 
     def test_so_list(self):
         so = forbidden_phrases("so")
@@ -239,6 +241,41 @@ class BlankDigits(unittest.TestCase):
                 self.assertTrue(blanked)
                 self.assertEqual(out["summary_en"], "Number [number removed] here.")
 
+    def test_unicode_separators_are_caught(self):
+        runs = {
+            "NBSP": "010203\u00a012345",
+            "narrow NBSP": "010203\u202f12345",
+            "tab": "010203\t12345",
+            "en dash": "010203\u201312345",
+            "em dash": "010203\u201412345",
+            "minus sign": "010203\u221212345",
+            "hyphen U+2010": "010203\u201012345",
+            "ZWSP inside a group": "0102\u200b03 12345",
+            "soft hyphen": "010203\u00ad12345",
+            "invisibles around a separator": "010203\u200b \ufeff12345",
+            "invisibles only": "0\u200c1\u200d0203\u00ad\u00ad12345",
+        }
+        for label, run in runs.items():
+            with self.subTest(separator=label):
+                out, blanked = blank_digits(framed(summary_en=f"Number {run} here."))
+                self.assertTrue(blanked)
+                self.assertEqual(out["summary_en"], "Number [number removed] here.")
+
+    def test_two_separators_in_a_row_break_the_run(self):
+        for text in ("Number 01020  312345 here.", "Number 01020\u00a0 312345 here.",
+                     "Number 01020-.312345 here."):
+            with self.subTest(text=text):
+                e = framed(summary_en=text)
+                out, blanked = blank_digits(e)
+                self.assertFalse(blanked)
+                self.assertEqual(out, e)
+
+    def test_many_invisibles_without_a_run_are_fast(self):
+        # Each gap splits one way, so a near-miss does not backtrack exponentially.
+        text = ("1" + "\u200b" * 60) * 9 + "x"
+        out, blanked = blank_digits(framed(summary_so=text))
+        self.assertFalse(blanked)
+
     def test_short_runs_kept(self):
         kept = (
             "Ring 12 34 56 78 for spørsmål.",       # phone, 8 digits
@@ -274,14 +311,33 @@ class BlankDigits(unittest.TestCase):
         self.assertEqual(validate(e), [])
         out, blanked = blank_digits(e)
         self.assertTrue(blanked)
-        self.assertEqual(len(out["what_to_do"][0]["text_en"]), 200)
-        self.assertNotIn("010203", out["what_to_do"][0]["text_en"])
+        result = out["what_to_do"][0]["text_en"]
+        self.assertLessEqual(len(result), 200)
+        self.assertNotIn("010203", result)
         self.assertEqual(validate(out), [])
 
         summary = "y" * (700 - len(RUN_10)) + RUN_10
         out, _ = blank_digits(framed(summary_so=summary))
-        self.assertEqual(len(out["summary_so"]), 700)
+        self.assertLessEqual(len(out["summary_so"]), 700)
         self.assertEqual(validate(out), [])
+
+    def test_cut_never_splits_a_token(self):
+        # After blanking, the token spans 185..201 and the cut would fall at 199.
+        prefix = "The letter says " + "x" * (185 - 16)
+        text = prefix + RUN_10 + " end"
+        self.assertEqual(len(text), 200)
+        out, _ = blank_digits(with_item(text_en=text))
+        self.assertEqual(out["what_to_do"][0]["text_en"], prefix + "…")
+        self.assertEqual(validate(out), [])
+
+    def test_cut_keeps_a_whole_token_before_the_limit(self):
+        text = "The letter says " + RUN_10 + " " + "z" * (200 - 16 - 11 - 1)
+        self.assertEqual(len(text), 200)
+        out, _ = blank_digits(with_item(text_en=text))
+        result = out["what_to_do"][0]["text_en"]
+        self.assertTrue(result.startswith("The letter says [number removed] z"))
+        self.assertEqual(len(result), 200)
+        self.assertTrue(result.endswith("…"))
 
     def test_reason_added_once_and_input_unchanged(self):
         e = framed(summary_en=f"A {RUN_10}.", summary_nb_easy=f"B {RUN_10}.",

@@ -155,8 +155,15 @@ def url_hits(expl: dict) -> list[str]:
 
 # --- Digit scan (P10 f2, ruling R10) -----------------------------------------------
 
-_DIGIT_RUN = re.compile(r"[0-9](?:[ ./-]?[0-9]){9,}")  # ASCII digits only
+# Between two ASCII digits (R10): at most one separator, plus any number of invisible
+# characters, which never count as the separator and never break the run (review I1:
+# NBSP, narrow NBSP and Unicode dashes are how typeset numbers are grouped). Written so
+# that each gap splits only one way, which keeps a failed match linear.
+_INVISIBLE = "[\u00ad\u200b\u200c\u200d\ufeff]"
+_SEPARATOR = "[ \t\u00a0\u202f./\\-\u2010-\u2015\u2212]"
+_DIGIT_RUN = re.compile(f"[0-9](?:{_INVISIBLE}*(?:{_SEPARATOR}{_INVISIBLE}*)?[0-9]){{9,}}")
 NUMBER_REMOVED = "[number removed]"
+_TOKEN = re.compile(re.escape(NUMBER_REMOVED))
 
 
 def _max_length(ref: str) -> int:
@@ -169,9 +176,15 @@ _ITEM_MAX = _max_length("shortText")
 
 def _blank(value: str, limit: int) -> str:
     out = _DIGIT_RUN.sub(NUMBER_REMOVED, value)
+    if len(out) <= limit:
+        return out
     # The token is longer than a 10-digit run, so a text near its limit is cut back
-    # to stay schema-valid.
-    return out if len(out) <= limit else out[: limit - 1] + "…"
+    # to stay schema-valid, never through a token.
+    cut = limit - 1
+    for m in _TOKEN.finditer(out):
+        if m.start() < cut < m.end():
+            cut = m.start()
+    return out[:cut] + "…"
 
 
 def blank_digits(expl: dict) -> tuple[dict, bool]:
