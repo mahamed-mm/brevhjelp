@@ -17,6 +17,17 @@ public enum ExplainResponse<P: ValidatedPayload>: Sendable {
   case schemaInvalid
 }
 
+/// Refuses every redirect so a 307/308 can never re-send the POST body to another host.
+final class RedirectRefuser: NSObject, URLSessionTaskDelegate, Sendable {
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+    completionHandler: @escaping @Sendable (URLRequest?) -> Void
+  ) {
+    completionHandler(nil)
+  }
+}
+
 /// The only code that sends letter-derived text off the device.
 public final class ExplainClient: Sendable {
   private let endpoint: URL
@@ -42,7 +53,8 @@ public final class ExplainClient: Sendable {
     }
     self.endpoint = endpoint
     self.userAgent = userAgent
-    self.session = URLSession(configuration: configuration)
+    self.session = URLSession(
+      configuration: configuration, delegate: RedirectRefuser(), delegateQueue: nil)
   }
 
   deinit {

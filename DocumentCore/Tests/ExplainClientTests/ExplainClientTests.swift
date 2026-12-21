@@ -31,6 +31,7 @@ final class StubState: @unchecked Sendable {
   private var _handler: (@Sendable (URLRequest) -> Result<(Int, Data), Error>)?
   private var _captured: [Captured] = []
   private var _hangs = false
+  private var _redirect: Int?
 
   var handler: (@Sendable (URLRequest) -> Result<(Int, Data), Error>)? {
     get { lock.withLock { _handler } }
@@ -41,12 +42,17 @@ final class StubState: @unchecked Sendable {
     get { lock.withLock { _hangs } }
     set { lock.withLock { _hangs = newValue } }
   }
+  var redirectStatus: Int? {
+    get { lock.withLock { _redirect } }
+    set { lock.withLock { _redirect = newValue } }
+  }
   func record(_ c: Captured) { lock.withLock { _captured.append(c) } }
   func reset() {
     lock.withLock {
       _handler = nil
       _captured = []
       _hangs = false
+      _redirect = nil
     }
   }
 }
@@ -73,6 +79,19 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
       Captured(
         method: request.httpMethod, headers: request.allHTTPHeaderFields ?? [:], body: body))
     if Self.state.hangs { return }
+    if let status = Self.state.redirectStatus {
+      let response = HTTPURLResponse(
+        url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+        headerFields: ["Location": "https://other.example.test/collect"])!
+      var next = URLRequest(url: URL(string: "https://other.example.test/collect")!)
+      next.httpMethod = "POST"
+      client?.urlProtocol(self, wasRedirectedTo: next, redirectResponse: response)
+      // A refused redirect delivers the 3xx response itself as the final response.
+      client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+      client?.urlProtocol(self, didLoad: validJSON)
+      client?.urlProtocolDidFinishLoading(self)
+      return
+    }
     guard let handler = Self.state.handler else {
       client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
       return
@@ -148,14 +167,44 @@ struct ExplainClientTests {
     let captured = try #require(StubProtocol.state.captured.first)
     #expect(captured.method == "POST")
     let headers = Dictionary(
-      uniqueKeysWithValues: captured.headers.map { ($0.key.lowercased(), $0.value) })
-    #expect(headers["content-type"] == "application/json; charset=utf-8")
-    #expect(headers["accept"] == "application/json")
-    #expect(headers["accept-language"] == "*")
-    #expect(headers["user-agent"] == "Brevhjelp/1")
-    #expect(headers["cookie"] == nil)
-    #expect(headers["authorization"] == nil)
-    #expect(!headers.keys.contains { $0.hasPrefix("x-") })
+      captured.headers.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a })
+    let required: [String: String] = [
+      "content-type": "application/json; charset=utf-8",
+      "accept": "application/json",
+      "accept-language": "*",
+      "user-agent": "Brevhjelp/1",
+    ]
+    for (name, value) in required { #expect(headers[name] == value) }
+    let allowed = Set(required.keys).union([
+      "accept-encoding", "content-length", "host", "connection",
+    ])
+    #expect(Set(headers.keys).isSubset(of: allowed))
+  }
+
+  @Test func clientSourceNeverReadsLocale() throws {
+    let directory = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("Sources/ExplainClient")
+    let files = try FileManager.default.contentsOfDirectory(
+      at: directory, includingPropertiesForKeys: nil
+    ).filter { $0.pathExtension == "swift" }
+    #expect(!files.isEmpty)
+    for file in files {
+      let source = try String(contentsOf: file, encoding: .utf8)
+      #expect(!source.contains("Locale"))
+      #expect(!source.contains("preferredLanguages"))
+    }
+  }
+
+  @Test func redirectIsService() async throws { try await redirect(status: 307) }
+  @Test func redirect308IsService() async throws { try await redirect(status: 308) }
+
+  private func redirect(status: Int) async throws {
+    StubProtocol.state.redirectStatus = status
+    await #expect(throws: ExplainFailure.service) {
+      _ = try await makeClient().send(try makeRequest(), expecting: TestPayload.self)
+    }
+    #expect(StubProtocol.state.captured.count == 1)
   }
 
   @Test func sessionConfiguration() {

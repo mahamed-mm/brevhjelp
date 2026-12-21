@@ -410,6 +410,7 @@ logged.
   discards them with the session.
 - Stop: cancels the task. The copy never claims the text did not leave
   (F9).
+- Redirects (R34): the session delegate refuses every HTTP redirect, because a 307/308 would re-send the POST body to another host. A redirect response counts as a service failure, is never followed and never decoded (leak row L32).
 - Validation (pipeline 7.3): decode with the strict decoder from `Schema`;
   run the payload's `Validated` checks (schema 4.1, known
   `schema_version`, body at most 64 KB). A response that fails is not an
@@ -606,6 +607,7 @@ controlled.
 | L29 | Hostname and DNS metadata | The proxy hostname is visible to the local network operator and DNS resolver (a mosque's or café's Wi-Fi), revealing that someone is using the app, though never what | Non-descriptive proxy hostname that does not contain the app name or "brev"; encrypted DNS and Encrypted Client Hello where the platform and iOS version allow (verify per host); never a hostname per sender or per letter type | medium (platform-dependent) |
 | L30 | TestFlight feedback screenshots | Testers can attach screenshots to TestFlight feedback, which goes to App Store Connect | TestFlight instructions tell testers to scan only the synthetic eval letters, never a real letter; feedback screenshots are reviewed and deleted after triage | high for our process, low for tester behaviour |
 | L31 | Data detectors and Live Text | A UIKit text renderer with data detectors on makes addresses and numbers tappable (address → Maps hand-off, number → call sheet); an image view with `ImageAnalysisInteraction` offers Live Text, copy and look-up on the page photo | `dataDetectorTypes` empty on every text renderer in the Original Text Panel and Full text viewer; no `ImageAnalysisInteraction` on any page image; both enforced in `SensitiveText` and the viewer's image component; a release-checklist tap test confirms no detector menus appear | high |
+| L32 | HTTP redirect from the proxy or an impostor | A 307/308 makes `URLSession` re-send the POST with the redacted text to another host | The session delegate refuses every redirect; a redirect is a service failure and is never followed or decoded (ruling R34) | high |
 
 Least certain controls, for the privacy-reviewer: L14 (snapshot timing,
 including the slow swipe-up case), L21 (VisionKit temporaries), L22
