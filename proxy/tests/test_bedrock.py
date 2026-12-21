@@ -33,6 +33,8 @@ CLEAN_PROMPT = "A system prompt with no Somali placeholders."
 APPROVED = {"dpa_accepted_on": "2027-01-10", "dpa_terms_copy": "docs/legal/dpa-2027-01-10.pdf",
             "dpia_v1_v11_recorded_on": "2027-01-11", "somali_items_supplied_on": "2027-01-12",
             "somali_lists_confirmed": False}
+UNFILLED = {"dpa_accepted_on": None, "dpa_terms_copy": None, "dpia_v1_v11_recorded_on": None,
+            "somali_items_supplied_on": None, "somali_lists_confirmed": False}
 
 # --- network guard -----------------------------------------------------------------------
 _ATTEMPTS: list[str] = []
@@ -122,8 +124,11 @@ class ApprovalTests(_Offline):
         self.assertEqual(str(caught.exception), caught.exception.reason)
         return caught.exception.reason
 
-    def test_committed_file_is_not_approved_for_the_dpa(self):
-        self.assertEqual(self.reason(config._APPROVAL), "dpa")
+    def test_unfilled_file_is_not_approved_for_the_dpa(self):
+        """The committed file's shape (every field null) refuses as ``dpa``. A TEMP copy, so a
+        filled proxy/config/approval.json never turns this test red (review I4)."""
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.reason(self.write(d, UNFILLED)), "dpa")
 
     def test_reasons_in_order(self):
         with tempfile.TemporaryDirectory() as d:
@@ -160,6 +165,9 @@ class ApprovalTests(_Offline):
         self.assertEqual(caught.exception.reason, "somali")
 
     def test_committed_prompt_refuses_while_it_has_placeholders(self):
+        """Deliberate release tripwire: reads the committed system prompt. The founder's
+        Somali-items commit (the one that replaces every ``[SO:`` placeholder) updates this
+        test in the same commit; until then it proves the prompt still refuses."""
         committed = contract._text("system-prompt.txt")
         self.assertIn("[SO:", committed)  # today; update this line when the founder fills them
         with mock.patch.object(contract, "SYSTEM_PROMPT", committed), \
@@ -219,8 +227,12 @@ class ConfigTests(_Offline):
     def test_provider_from_env_bedrock_refuses_without_the_dpa(self):
         env = {"BREVHJELP_PROVIDER": "bedrock", "BREVHJELP_REGION": "eu-north-1",
                "BREVHJELP_MODEL_ID": MODEL}
-        with mock.patch.dict(os.environ, env), self.assertRaises(NotApproved) as caught:
-            config.provider_from_env()
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "approval.json"
+            path.write_text(json.dumps(UNFILLED))
+            with mock.patch.dict(os.environ, env), mock.patch.object(config, "_APPROVAL", path), \
+                    self.assertRaises(NotApproved) as caught:
+                config.provider_from_env()
         self.assertEqual(caught.exception.reason, "dpa")
         with mock.patch.dict(os.environ, {"BREVHJELP_PROVIDER": "bedrock"}), \
                 self.assertRaises(ValueError):

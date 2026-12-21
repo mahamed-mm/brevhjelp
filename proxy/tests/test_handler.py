@@ -353,19 +353,21 @@ class ConfigTests(unittest.TestCase):
 
     def test_bedrock_refuses_before_approval(self):
         from brevhjelp_proxy.providers.bedrock import NotApproved
+        temp_approval(self)  # an unfilled TEMP file, never the committed one (I4)
         with self.env(BREVHJELP_PROVIDER="bedrock"), self.assertRaises(ValueError):
             config.provider_from_env()  # no Region or model ID
         with self.env(BREVHJELP_PROVIDER="bedrock", BREVHJELP_REGION="eu-north-1",
                       BREVHJELP_MODEL_ID="eu.anthropic.claude-sonnet-5-5"), \
                 self.assertRaises(NotApproved):
-            config.provider_from_env()  # committed approval.json: no DPA
+            config.provider_from_env()  # unfilled approval: no DPA
 
     def test_fixture_default_dir(self):
         with self.env(BREVHJELP_PROVIDER="fixture"):
             self.assertTrue(hasattr(config.provider_from_env(), "complete"))
 
     def test_somali_confirmed(self):
-        self.assertFalse(config.somali_lists_confirmed())  # committed file is false
+        temp_approval(self)  # the default path, pointed at an unfilled TEMP file (I4)
+        self.assertFalse(config.somali_lists_confirmed())
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d)
             self.assertFalse(config.somali_lists_confirmed(p / "missing.json"))

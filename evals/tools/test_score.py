@@ -319,6 +319,10 @@ class Mutating:
         return ProviderReply(200, json.dumps(obj, ensure_ascii=False))
 
 
+UNFILLED = {"dpa_accepted_on": None, "dpa_terms_copy": None, "dpia_v1_v11_recorded_on": None,
+            "somali_items_supplied_on": None, "somali_lists_confirmed": False}
+
+
 def run_quiet(provider, out, letter_ids=LETTER_IDS):
     with contextlib.redirect_stdout(io.StringIO()):
         return run_evals.run(provider, out, letter_ids=letter_ids, somali_confirmed=False)
@@ -335,8 +339,11 @@ class FixtureRun(unittest.TestCase):
         cls.out = pathlib.Path(cls._tmp.name) / "run"
         runs = REPO / "evals" / "runs"
         cls.runs_before = sorted(p.name for p in runs.iterdir()) if runs.exists() else []
+        approval = pathlib.Path(cls._tmp.name) / "approval.json"  # TEMP, never the committed one (I4)
+        approval.write_text(json.dumps(UNFILLED), encoding="utf-8")
         out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with mock.patch.object(run_evals, "APPROVAL_PATH", approval), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             cls.status = run_evals.main(["--provider", "fixture", "--out", str(cls.out)])
         cls.stderr = err.getvalue()
         cls.results = run_quiet(FixtureProvider(LETTERS_DIR),
@@ -565,10 +572,6 @@ class Mutations(unittest.TestCase):
 
 
 # --- The command --------------------------------------------------------------------------
-
-UNFILLED = {"dpa_accepted_on": None, "dpa_terms_copy": None, "dpia_v1_v11_recorded_on": None,
-            "somali_items_supplied_on": None, "somali_lists_confirmed": False}
-
 
 class Command(unittest.TestCase):
     def main(self, argv, approval=None):
