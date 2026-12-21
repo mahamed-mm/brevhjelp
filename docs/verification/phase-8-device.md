@@ -97,10 +97,11 @@ If a landscape page OCRs badly: record it. The fix (apply orientation when conve
 1. Run `PipelineTests` on the phone, from the repo root:
    `cd DocumentCore && xcodebuild test -scheme DocumentCore-Package -destination 'platform=iOS,id=<UDID>' -only-testing:PipelineTests`
    (package tests run on a device need signing; if `xcodebuild` refuses, say so in the observation and run the same tests from Xcode against the phone). Keep the phone unlocked for the whole run (up to a few minutes: the settle wait is up to 600 s).
-2. Record the line `Test run with 3 tests ... passed` or the failures. A failure names a scenario, never content.
+2. Record the line `Test run with 4 tests ... passed` or the failures. A failure names a scenario, never content.
+   - The R37 Metal exemption is matched by its path relative to the runner's home folder, `Library/Caches/<runner folder>/com.apple.metal/functions.list` and `libraries.list`, so it also covers the phone's runner container, whose folder name is not known in advance (review M6). If `noDiskWriteDefaultPath` still fails and the only files it would name are Metal or GPU cache files in another place, do not judge it yourself: record it as "R37 case, other path" and tell Claude. (The failure message lists the paths that changed in every attempt, never content.)
 3. In **SpikeLab S1**, run **"Scan, read every page image, then snapshot (decisive for V-B)"** once more (two pages) and screenshot both "Container diff" sections.
 
-**Pass condition:** `PipelineTests` all pass on the phone (3 tests); the SpikeLab S1 "images read" snapshot shows an **empty** diff in both sections (or only system-owned files you name and judge not to be VisionKit content).
+**Pass condition:** `PipelineTests` all pass on the phone (4 tests); the SpikeLab S1 "images read" snapshot shows an **empty** diff in both sections (or only system-owned files you name and judge not to be VisionKit content).
 
 **Result**
 - **Device and iOS:** _pending_

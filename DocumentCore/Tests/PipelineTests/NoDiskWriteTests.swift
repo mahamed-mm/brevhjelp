@@ -93,6 +93,29 @@ extension Pipeline {
       return after.changes(since: before)
     }
 
+    /// Review M6: the R37 Metal exemption matches the runner-relative path on the simulator
+    /// and on a phone, and nothing else. Pure path logic, no pipeline run.
+    @Test func metalExemptionIsRunnerRelative() {
+      let exempt = [
+        "Library/Caches/com.apple.dt.xctest.tool/com.apple.metal/functions.list",
+        "Library/Caches/com.apple.dt.xctest.tool/com.apple.metal/libraries.list",
+        "Library/Caches/com.example.DocumentCoreTests.xctrunner/com.apple.metal/functions.list",
+        "Library/Caches/com.apple.metal/libraries.list",
+      ]
+      let notExempt = [
+        "Library/Caches/com.apple.dt.xctest.tool/com.apple.metal/other.list",
+        "Library/Caches/runner/com.apple.metal/functions.list.tmp",
+        "Library/Caches/runner/nested/com.apple.metal/functions.list",
+        "Library/Caches/runner/com.apple.metal/12345/functions.data",
+        "Library/Application Support/runner/com.apple.metal/functions.list",
+        "tmp/com.apple.metal/functions.list",
+        "Library/Caches//com.apple.metal/functions.list",
+        "Library/Caches/runner/functions.list",
+      ]
+      #expect(exempt.allSatisfy(DiskSnapshot.isExempt))
+      #expect(!notExempt.contains(where: DiskSnapshot.isExempt))
+    }
+
     private func failure(of run: ChainRun) -> ExplainFailure? {
       if case .failure(let f) = run.result { f } else { nil }
     }
@@ -140,16 +163,26 @@ struct DiskSnapshot {
         + " never uses background transfer. Its changed files are searched for the canary,"
         + " the token and the number (ruling R42)."
     ),
-    (
-      "Library/Caches/com.apple.dt.xctest.tool/com.apple.metal/functions.list",
-      "Metal shader-cache index of the test runner, updated by the GPU stack the first time"
-        + " Vision runs in the process. Shader hashes only. Exempt by controller ruling R37."
-    ),
-    (
-      "Library/Caches/com.apple.dt.xctest.tool/com.apple.metal/libraries.list",
-      "As functions.list: the Metal library index, updated on first Vision use in the process."
-    ),
   ]
+
+  /// Metal shader-cache index files of the test runner (ruling R37): `functions.list` and
+  /// `libraries.list`, updated by the GPU stack the first time Vision runs in the process.
+  /// Shader hashes only. Matched by their path relative to the runner's home folder,
+  /// `Library/Caches/<runner folder>/com.apple.metal/<file>` (or directly under
+  /// `Library/Caches/com.apple.metal/`), never by an absolute folder: on the simulator the
+  /// runner folder is `com.apple.dt.xctest.tool`, on a phone the home folder is the runner
+  /// app's container and the folder name is not known in advance (review M6). Like every
+  /// exempt path, a changed file is still searched for the run's number.
+  static let metalCacheIndexFiles: Set<String> = ["functions.list", "libraries.list"]
+
+  static func isMetalCacheIndex(_ path: String) -> Bool {
+    let parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+    guard parts.count == 4 || parts.count == 5, parts[0] == "Library", parts[1] == "Caches",
+      let file = parts.last, metalCacheIndexFiles.contains(file)
+    else { return false }
+    return parts[parts.count - 2] == "com.apple.metal"
+      && parts.dropLast().allSatisfy { !$0.isEmpty }
+  }
 
   let files: [String: Stamp]
   let urlCacheDiskUsage: Int
@@ -218,7 +251,8 @@ struct DiskSnapshot {
     }
   }
 
-  private static func isExempt(_ path: String) -> Bool {
+  static func isExempt(_ path: String) -> Bool {
     exempt.contains { path == $0.path || path.hasPrefix($0.path + "/") }
+      || isMetalCacheIndex(path)
   }
 }
