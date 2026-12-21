@@ -28,7 +28,7 @@ private func loadVectors<T: Decodable>(_ name: String, as type: T.Type) throws -
 
 /// Mints a `RedactedText` from an arbitrary string through the public
 /// "no redaction" path (empty rule list).
-private func redacted(_ text: String) throws -> RedactedText {
+func redacted(_ text: String) throws -> RedactedText {
   let page = RecognizedPage(
     number: 1, lines: [TextLine(string: text, boundingBox: .zero, confidence: 1)])
   let document = try RecognizedDocument(pages: [page])

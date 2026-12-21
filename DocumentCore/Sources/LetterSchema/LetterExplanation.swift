@@ -108,6 +108,16 @@ public struct WhatToDo: Codable, Sendable, Equatable {
     case uncertain
   }
 
+  public init(
+    textSo: String, textNbEasy: String, textEn: String, sourceQuote: String, uncertain: Bool
+  ) {
+    self.textSo = textSo
+    self.textNbEasy = textNbEasy
+    self.textEn = textEn
+    self.sourceQuote = sourceQuote
+    self.uncertain = uncertain
+  }
+
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     textSo = try c.decode(String.self, forKey: .textSo)
@@ -138,6 +148,12 @@ public struct Contact: Codable, Sendable, Equatable {
     case sourceQuote = "source_quote"
   }
 
+  public init(phone: String?, email: String?, sourceQuote: String?) {
+    self.phone = phone
+    self.email = email
+    self.sourceQuote = sourceQuote
+  }
+
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     phone = try c.decode(String?.self, forKey: .phone)
@@ -161,6 +177,11 @@ public struct OfficialLink: Codable, Sendable, Equatable {
   enum CodingKeys: String, CodingKey {
     case domain
     case url
+  }
+
+  public init(domain: DomainKey?, url: String?) {
+    self.domain = domain
+    self.url = url
   }
 
   public init(from decoder: any Decoder) throws {
@@ -225,6 +246,54 @@ public struct LetterExplanation: Codable, Sendable, Equatable {
     case uncertainFields = "uncertain_fields"
     case needsHumanHelp = "needs_human_help"
     case originalLanguageDetected = "original_language_detected"
+  }
+
+  public init(
+    schemaVersion: String,
+    sender: String?,
+    senderKey: SenderKey,
+    senderSourceQuote: String?,
+    letterType: LetterType,
+    letterTypeSourceQuote: String?,
+    letterDate: String?,
+    letterDateSourceQuote: String?,
+    summarySo: String,
+    summaryNbEasy: String,
+    summaryEn: String,
+    deadline: String?,
+    deadlineSourceQuote: String?,
+    deadlineBasis: DeadlineBasis?,
+    whatToDo: [WhatToDo],
+    contact: Contact,
+    officialLink: OfficialLink,
+    confidence: Confidence,
+    confidenceReasons: [ConfidenceReason],
+    uncertainFields: [UncertainField],
+    needsHumanHelp: Bool,
+    originalLanguageDetected: OriginalLanguage
+  ) {
+    self.schemaVersion = schemaVersion
+    self.sender = sender
+    self.senderKey = senderKey
+    self.senderSourceQuote = senderSourceQuote
+    self.letterType = letterType
+    self.letterTypeSourceQuote = letterTypeSourceQuote
+    self.letterDate = letterDate
+    self.letterDateSourceQuote = letterDateSourceQuote
+    self.summarySo = summarySo
+    self.summaryNbEasy = summaryNbEasy
+    self.summaryEn = summaryEn
+    self.deadline = deadline
+    self.deadlineSourceQuote = deadlineSourceQuote
+    self.deadlineBasis = deadlineBasis
+    self.whatToDo = whatToDo
+    self.contact = contact
+    self.officialLink = officialLink
+    self.confidence = confidence
+    self.confidenceReasons = confidenceReasons
+    self.uncertainFields = uncertainFields
+    self.needsHumanHelp = needsHumanHelp
+    self.originalLanguageDetected = originalLanguageDetected
   }
 
   public init(from decoder: any Decoder) throws {
