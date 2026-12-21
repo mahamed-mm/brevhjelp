@@ -144,6 +144,38 @@ private func ymd(_ y: Int, _ m: Int, _ d: Int) -> DateComponents {
     #expect(result.dateSentence?.isSure == true)
   }
 
+  @Test func dateSentenceWithMonthName() {
+    let result = readBack(["Fristen for å klage er 15. januar 2027. Send klagen til NAV."])
+    #expect(result.dateSentence?.value == "Fristen for å klage er 15. januar 2027.")
+    #expect(result.dateSentence?.isSure == true)
+  }
+
+  @Test func dateSentenceShortYear() {
+    let result = readBack(["Svar innen 05.01.27."])
+    #expect(result.dateSentence?.value == "Svar innen 05.01.27.")
+    #expect(result.dateSentence?.isSure == true)
+  }
+
+  @Test func letterDateMonthName() {
+    let result = readBack(["NAV", "Dato: 10. desember 2026"])
+    #expect(result.letterDate?.value == ymd(2026, 12, 10))
+    #expect(result.letterDate?.isSure == true)
+  }
+
+  @Test func letterDateShortYear() {
+    let result = readBack(["NAV", "Dato: 10.12.26"])
+    #expect(result.letterDate?.value == ymd(2026, 12, 10))
+    #expect(result.letterDate?.isSure == true)
+  }
+
+  @Test func ordinalDotDoesNotSplit() {
+    let result = readBack(["Du må betale innen", "1. mars 2027 til konto. Takk."])
+    #expect(result.dateSentence?.value == "Du må betale innen 1. mars 2027 til konto.")
+    // A dot after a number that is not followed by a month still ends the sentence.
+    let other = readBack(["Du har 3. Nå gjelder 01.02.2027."])
+    #expect(other.dateSentence?.value == "Nå gjelder 01.02.2027.")
+  }
+
   @Test func noDeadlineWording() {
     let sample = ReadBack(sender: nil, letterDate: nil, dateSentence: nil)
     let labels = Mirror(reflecting: sample).children.compactMap(\.label)

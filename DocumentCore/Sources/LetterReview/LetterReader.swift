@@ -108,7 +108,17 @@ public enum LetterReader {
 
   // MARK: Letter date
 
-  private static let numericDate = #"(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)"#
+  private static let monthNames = [
+    "januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september",
+    "oktober", "november", "desember",
+  ]
+  private static let monthAlternatives = monthNames.joined(separator: "|")
+  /// dd.mm.yyyy or dd.mm.yy.
+  private static let numericDate = #"(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)"#
+  /// d. <month> yyyy.
+  private static let namedDate =
+    #"(?<!\d)(\d{1,2})\.\s*("# + monthAlternatives + #")(?![\p{L}])\s*(\d{4})(?!\d)"#
+  private static let ordinalBeforeMonth = #"(?<!\d)\d{1,2}$"#
   private static let datoLabel = #"^\s*dato\s*:"#
 
   private static func letterDate(in lines: [String]) -> Found<DateComponents>? {
@@ -122,14 +132,23 @@ public enum LetterReader {
   }
 
   private static func firstValidDate(in text: String) -> DateComponents? {
-    for groups in captureGroups(numericDate, in: text) {
-      guard groups.count == 3, let day = Int(groups[0]), let month = Int(groups[1]),
-        let year = Int(groups[2])
+    var found: [(location: Int, components: DateComponents)] = []
+    for match in captureMatches(numericDate, in: text) {
+      guard match.groups.count == 3, let day = Int(match.groups[0]),
+        let month = Int(match.groups[1]), var year = Int(match.groups[2])
       else { continue }
-      let components = DateComponents(year: year, month: month, day: day)
-      if isRealDate(components) { return components }
+      if match.groups[2].count == 2 { year += 2000 }
+      found.append((match.location, DateComponents(year: year, month: month, day: day)))
     }
-    return nil
+    for match in captureMatches(namedDate, in: text) {
+      guard match.groups.count == 3, let day = Int(match.groups[0]),
+        let index = monthNames.firstIndex(of: match.groups[1].lowercased()),
+        let year = Int(match.groups[2])
+      else { continue }
+      found.append((match.location, DateComponents(year: year, month: index + 1, day: day)))
+    }
+    return found.sorted { $0.location < $1.location }
+      .first { isRealDate($0.components) }?.components
   }
 
   private static func isRealDate(_ components: DateComponents) -> Bool {
@@ -158,7 +177,10 @@ public enum LetterReader {
   private static func dateSentence(in document: RecognizedDocument) -> Found<String>? {
     let text = document.pages.map(\.text).joined(separator: "\n")
     for sentence in sentences(in: text) {
-      guard matches(numericDate, in: sentence) || matches(period, in: sentence) else { continue }
+      guard
+        matches(numericDate, in: sentence) || matches(namedDate, in: sentence)
+          || matches(period, in: sentence)
+      else { continue }
       let sure =
         sentence.range(of: frist, options: .caseInsensitive) != nil
         || matches(innen, in: sentence)
@@ -178,6 +200,10 @@ public enum LetterReader {
       guard character == "." || character == "!" || character == "?" else { continue }
       let atEnd = index + 1 == characters.count
       if atEnd || characters[index + 1].isWhitespace {
+        if character == "." && !atEnd && isOrdinalDay(before: current, after: characters, at: index)
+        {
+          continue
+        }
         result.append(current)
         current = ""
       }
@@ -189,20 +215,35 @@ public enum LetterReader {
     }
   }
 
+  /// True for the dot of an ordinal day: "15." followed by whitespace and a month name.
+  private static func isOrdinalDay(
+    before current: String, after characters: [Character], at index: Int
+  ) -> Bool {
+    let body = String(current.dropLast())
+    guard matches(ordinalBeforeMonth, in: body) else { return false }
+    let rest = String(characters[(index + 1)...].prefix(20))
+    return matches("^\\s*(" + monthAlternatives + ")(?![\\p{L}])", in: rest)
+  }
+
   // MARK: Regex helpers
 
   private static func matches(_ pattern: String, in text: String) -> Bool {
     text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
   }
 
-  private static func captureGroups(_ pattern: String, in text: String) -> [[String]] {
+  private static func captureMatches(
+    _ pattern: String, in text: String
+  ) -> [(location: Int, groups: [String])] {
     // The patterns are literals fixed at build time.
     let regex = try! NSRegularExpression(pattern: pattern)
     let range = NSRange(text.startIndex..., in: text)
     return regex.matches(in: text, range: range).map { match in
-      (1..<match.numberOfRanges).compactMap { index in
-        Range(match.range(at: index), in: text).map { String(text[$0]) }
-      }
+      (
+        match.range.location,
+        (1..<match.numberOfRanges).compactMap { index in
+          Range(match.range(at: index), in: text).map { String(text[$0]) }
+        }
+      )
     }
   }
 }
