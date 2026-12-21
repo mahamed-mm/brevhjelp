@@ -42,6 +42,7 @@ SpikeLab S1 and S2 are the Phase 7 spikes and are used as they are. For V-F (ite
 **Result**
 - **Device and iOS:** _pending_
 - **Observation:** _pending (offline chars/lines/time; capture interval and packet count; identical yes/no)_
+- **Simulator pre-run (Claude, 2026-12-21; iPhone 18 Pro simulator, iOS 27.2 — NOT device evidence):** SpikeLab S2 on the synthetic L01 page: 1 220 characters, 28 lines, 0.78–1.40 s, "Vedtak om dagpenger" found; `nb-NO` and `nn-NO` supported. Network: SpikeLab (a Mac process under the simulator) sampled across two OCR runs — `lsof -i` every 0.5 s for 20 s showed no socket; `nettop -P -p <pid>` once a second for 30 s showed no flow. Airplane mode and a whole-device `rvictl`/`tcpdump` capture are impossible on the simulator (it shares the Mac's network stack; tcpdump needs sudo), and system daemons on a real phone are not observed here, so V-C stays blocking until the phone run.
 - **Screenshot file:** _pending (offline result, online result)_
 - **Capture file:** _pending (`<file>.pcap`)_
 - **Verdict:** _pending founder device run_
@@ -64,6 +65,7 @@ If it fails: stop and tell Claude. Reconsider OCR; this blocks G1.
 **Result**
 - **Device and iOS:** _pending_
 - **Observation:** _pending (callbacks, pages, overlay; portrait result; landscape result)_
+- **Simulator pre-run (Claude, 2026-12-21):** not runnable — the simulator has no document camera.
 - **Screenshot file:** _pending_
 - **Verdict:** _pending founder device run_
 
@@ -84,6 +86,7 @@ If a landscape page OCRs badly: record it. The fix (apply orientation when conve
 **Result**
 - **Device and iOS:** _pending_
 - **Observation:** _pending (layout used; label and number line positions)_
+- **Proxy pre-run (Claude, 2026-12-21; macOS Vision, `.accurate`, nb-NO + en-US — NOT the iOS device engine):** a synthetic two-column letterhead (left: sender block; right: Dato / Saksnummer / `Fødselsnummer: 010203 12345` / Vår referanse / Side 1 av 2; body below) OCR'd as left column, then right column, then body, without interleaving; `Fødselsnummer: 010203 12345` stayed on one line. Consistent with R27; the phone run decides.
 - **Screenshot file:** _pending_
 - **Verdict:** _pending founder device run_
 
@@ -106,6 +109,7 @@ If a landscape page OCRs badly: record it. The fix (apply orientation when conve
 **Result**
 - **Device and iOS:** _pending_
 - **Observation:** _pending (test run summary; diff contents)_
+- **Simulator pre-run (Claude, 2026-12-21):** `xcodebuild test -only-testing:PipelineTests` on the iPhone 18 Pro simulator: 4 tests in 4 suites passed after 73 s, `** TEST SUCCEEDED **`. Not device evidence (no real VisionKit scan, simulator container).
 - **Screenshot file:** _pending_
 - **Verdict:** _pending founder device run_
 
@@ -126,6 +130,7 @@ If a landscape page OCRs badly: record it. The fix (apply orientation when conve
 **Result**
 - **Device and iOS:** _pending_
 - **Observation:** _pending (summary line; protection test passed/skipped)_
+- **Simulator pre-run (Claude, 2026-12-21):** `-only-testing:SecureStoreTests`: 12 tests passed; `savedFilesHaveCompleteProtection` skipped ("The simulator does not report Data Protection"). Log lines `[SecureStore] skipped unreadable record` are the fixed messages from the corrupt-record tests (no path or content).
 - **Screenshot file:** _pending_
 - **Verdict:** _pending founder device run_
 
@@ -154,6 +159,7 @@ If a landscape page OCRs badly: record it. The fix (apply orientation when conve
 **Result**
 - **Device and iOS:** _pending_
 - **Observation:** _pending (switcher, slow swipe, Control Centre, Notification Centre, call; long-press; VoiceOver; 6a only if run, marked as background)_
+- **Simulator pre-run of 6b (Claude, 2026-12-21; NOT device evidence):** S4b, fresh launch, S4 not opened first. Status line: "PrivacyCoverController installed on this window scene". App switcher (slow swipe up): SpikeLab card fully blank, no letter text, case number or chip. Control Centre: plain grey behind, no text. Notification Centre: opaque, no app content. Long-press on the SensitiveText letter: no menu, no selection, no copy. The chip is its own accessibility element labelled "ID number removed" (VoiceOver speech itself not checked; no VoiceOver on the simulator). Incoming call not testable on the simulator. Which mechanism drew the blank card (SwiftUI or UIKit window) cannot be told apart here.
 - **Screenshot file:** _pending_
 - **Verdict (6b):** _pending founder device run_
 
