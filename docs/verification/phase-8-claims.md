@@ -50,9 +50,37 @@ Per-target counts (Swift Testing, simulator): DocumentTextTests 21, DiagnosticLo
 | V-C passes on a phone | **Pending, blocking** (device item 1) |
 | V-A checked on a phone | **Pending** (device item 2) |
 | Gate 7 fallbacks built: V-B, V-F, V-G, V-L | Claimed: `ContainerPurge`, `PrivacyCoverController`, `ExplainClient` (no offline class), `DiagnosticLog` |
-| Package code coverage reported | Not yet reported (founder decides sufficiency; no target) |
+| Package code coverage reported | Reported, simulator: see "Fix wave: package code coverage" below (founder decides sufficiency; no target is set) |
 | CI green, `architecture OK` | `architecture OK` re-run today; CI run link after the founder's push |
 | Founder replies "APPROVED" | Pending |
+
+## Fix wave (2026-12-21, after the whole-branch review)
+
+The fix wave for `docs/verification/phase-8-review.md` (I1, M1–M6, T1a, T1c, T5c, T6-1, T8a, T8d, T10a, T14b, T15a) changed the counts above. The rows above are the creator's claims before the fix wave and are left as written; these are the counts after it (simulator, iPhone 18 Pro, iOS 27.2, 2026-12-21):
+
+- `cd DocumentCore && xcodebuild test -scheme DocumentCore-Package -destination "$(../tools/sim-destination.sh)" -enableCodeCoverage YES` → `** TEST SUCCEEDED **`. Swift Testing: 12 test runs, **248 tests**, all passed (`savedFilesHaveCompleteProtection` skipped on the simulator, as before).
+- Per target: DocumentTextTests 24 (+3, M1), DiagnosticLogTests 3, RedactionTests 69 (+1 M1 end to end, +1 T5c), SchemaTests 8, LetterSchemaTests 65 (+2 T10a, +2 M4), CaptureTests 6, RecognitionTests 5, LetterReviewTests 28, SecureStoreTests 12 (T14b changes an existing device-only test), PrivacyUITests 8, ExplainClientTests 16, PipelineTests 4 (+1 M6 path test).
+- PipelineTests in Release (`-configuration Release ENABLE_TESTABILITY=YES -only-testing:PipelineTests`): 4 tests passed.
+
+### Fix wave: package code coverage (review M5)
+
+Command: the package test run above with `-enableCodeCoverage YES -resultBundlePath <path>`, then `xcrun xccov view --report --only-targets <path>`. Simulator only. Line coverage of the production targets:
+
+| Target | Files | Line coverage | Where the uncovered lines are |
+|---|---|---|---|
+| Capture | 3 | 77.53% (138/178) | `DocumentCameraView.swift` 0% (VisionKit camera; the simulator cannot present it, device items 2 and 4) |
+| DiagnosticLog | 1 | 100.00% (19/19) | |
+| DocumentText | 4 | 99.38% (159/160) | |
+| ExplainClient | 2 | 95.79% (91/95) | |
+| LetterReview | 1 | 99.45% (180/181) | |
+| LetterSchema | 8 | 97.63% (576/590) | |
+| PrivacyUI | 4 | 39.62% (63/159) | SwiftUI views: `PrivacyCover.swift` 0%, `SensitiveText.swift` 0%, `RedactionChipText.swift` 17.91% (view bodies are not rendered by unit tests; deferred T15d, Phase 10 snapshot tests; S4b device item 6b exercises them); `PrivacyCoverController.swift` 83.61% |
+| Recognition | 1 | 95.65% (66/69) | |
+| Redaction | 5 | 99.21% (375/378) | |
+| Schema | 2 | 100.00% (15/15) | |
+| SecureStore | 2 | 75.33% (171/227) | `ContainerPurge.swift` 39.29% (error paths, deferred T14c), `RecordStore.swift` 87.13% |
+
+How to read it: `PipelineTests` links every target, and xccov counts the code it runs in its own row (91.19%, 2392/2623 lines over 40 files, test helpers included), not in the rows above. So the rows above are what each target's own unit tests (and the other bundles that load the shared package frameworks) reach; the end-to-end chain adds to that, not shown per target. No coverage target is set; the founder decides whether this is enough for Gate 8.
 
 ## Incident and cleanup for the founder (Task 17)
 
