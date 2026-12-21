@@ -349,3 +349,36 @@ public struct LetterExplanation: Codable, Sendable, Equatable {
     try c.encode(originalLanguageDetected, forKey: .originalLanguageDetected)
   }
 }
+
+// Counts only (review M4, ruling R11): these types hold verbatim letter quotes, the
+// contact phone and email, and summaries of the letter, so interpolation,
+// `String(describing:)`, `String(reflecting:)` and `dump` never show a field value.
+// Enum fields are left out too: the sender key and letter type say who wrote and why.
+// The types stay `Codable`: decoding and opt-in history need it.
+
+extension LetterExplanation: CustomStringConvertible, CustomDebugStringConvertible,
+  CustomReflectable
+{
+  public var description: String {
+    "LetterExplanation(whatToDo: \(whatToDo.count), deadline: \(deadline != nil), "
+      + "confidenceReasons: \(confidenceReasons.count))"
+  }
+  public var debugDescription: String { description }
+  public var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
+}
+
+extension WhatToDo: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+  public var description: String {
+    "WhatToDo(quoteCharacters: \(sourceQuote.count), uncertain: \(uncertain))"
+  }
+  public var debugDescription: String { description }
+  public var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
+}
+
+extension Contact: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+  public var description: String {
+    "Contact(phone: \(phone != nil), email: \(email != nil), sourceQuote: \(sourceQuote != nil))"
+  }
+  public var debugDescription: String { description }
+  public var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
+}
