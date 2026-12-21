@@ -8,8 +8,9 @@ import json
 import pathlib
 import unittest
 
+from brevhjelp_proxy.contract import SCHEMA
 from brevhjelp_proxy.schema_check import validate
-from brevhjelp_proxy.verify import verify
+from brevhjelp_proxy.verify import PROXY_REASONS, add_reason, verify
 
 LETTER = (
     "NAV Arbeid og ytelser\nDato: 10.12.2026\nFødselsnummer: [ID number removed]\n"
@@ -355,6 +356,52 @@ class BaseCheck(VerifyCase):
         r, n = self.run_verify(e)
         self.assertEqual(r, e)
         self.assertEqual(n, 0)
+
+
+MODEL_REASONS = [
+    "ocr_noisy", "text_too_short", "no_sender", "sender_unclear", "letter_type_unclear",
+    "no_letter_date", "conflicting_dates", "relative_date_without_anchor",
+]
+
+
+class ReasonsCap(VerifyCase):
+    """Ruling R7: confidence_reasons never exceeds the schema's 8; proxy reasons stay."""
+
+    def test_proxy_reasons_are_schema_reasons(self):
+        enum = set(SCHEMA["$defs"]["confidenceReason"]["enum"])
+        self.assertLessEqual(PROXY_REASONS, enum)
+        self.assertTrue(set(MODEL_REASONS).isdisjoint(PROXY_REASONS))
+        self.assertEqual(SCHEMA["properties"]["confidence_reasons"]["maxItems"], 8)
+
+    def test_reasons_cap_keeps_proxy_reasons(self):
+        model = MODEL_REASONS[:7]
+        e = base(confidence_reasons=list(model),
+                 contact={"phone": "+47 55 55 33 34", "email": None, "source_quote": PHONE_QUOTE})
+        self.assertEqual(validate(e), [])
+        r, n = self.run_verify(e)
+        reasons = r["confidence_reasons"]
+        self.assertEqual(len(reasons), 8)
+        self.assertIn("no_contact", reasons)
+        self.assertIn("quote_not_found", reasons)
+        self.assertEqual(reasons[:6], model[:6])
+        self.assertEqual(reasons, model[:6] + ["no_contact", "quote_not_found"])
+        self.assertEqual(n, 1)
+
+    def test_add_reason_drops_last_model_reason(self):
+        e = {"confidence_reasons": list(MODEL_REASONS)}
+        add_reason(e, "link_dropped")
+        self.assertEqual(e["confidence_reasons"], MODEL_REASONS[:7] + ["link_dropped"])
+
+    def test_add_reason_skips_last_proxy_reason_when_dropping(self):
+        e = {"confidence_reasons": MODEL_REASONS[:6] + ["quote_not_found", "no_contact"]}
+        add_reason(e, "digits_blanked")
+        self.assertEqual(e["confidence_reasons"],
+                         MODEL_REASONS[:5] + ["quote_not_found", "no_contact", "digits_blanked"])
+
+    def test_add_reason_no_duplicate_and_no_drop(self):
+        e = {"confidence_reasons": MODEL_REASONS[:7] + ["quote_not_found"]}
+        add_reason(e, "quote_not_found")
+        self.assertEqual(e["confidence_reasons"], MODEL_REASONS[:7] + ["quote_not_found"])
 
 
 class ConfidenceCap(VerifyCase):

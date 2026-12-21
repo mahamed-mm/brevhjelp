@@ -16,6 +16,32 @@ from brevhjelp_proxy.dates import add_period, parse_dates, parse_iso, parse_peri
 _QUOTE_NOT_FOUND = "quote_not_found"
 _NO_CONTACT = "no_contact"
 
+# Reasons the proxy itself adds. They are never removed to make room (ruling R7).
+PROXY_REASONS = frozenset({
+    "quote_not_found", "no_contact", "link_dropped", "digits_blanked",
+    "advice_pattern_detected", "schema_invalid",
+})
+MAX_REASONS = 8  # schema 4.1: confidence_reasons maxItems
+
+
+def add_reason(expl: dict, reason: str) -> None:
+    """Add ``reason`` to ``expl["confidence_reasons"]`` in place, at most once.
+
+    The list never grows past the schema's 8: when it would, model-supplied reasons
+    (any not in PROXY_REASONS) are removed, last first, until it fits (ruling R7).
+    """
+    reasons: list = expl["confidence_reasons"]
+    if reason in reasons:
+        return
+    reasons.append(reason)
+    while len(reasons) > MAX_REASONS:
+        for i in range(len(reasons) - 1, -1, -1):
+            if reasons[i] not in PROXY_REASONS:
+                del reasons[i]
+                break
+        else:
+            break  # only proxy reasons left; there are fewer than 8 of them
+
 
 def verify(expl: dict, text: str) -> tuple[dict, int]:
     """Return (a deep copy of ``expl`` with the 7.2 failure actions applied, failure count).
@@ -25,7 +51,6 @@ def verify(expl: dict, text: str) -> tuple[dict, int]:
     never changed.
     """
     out = copy.deepcopy(expl)
-    reasons: list = out["confidence_reasons"]
     uncertain: list = out["uncertain_fields"]
     failures = 0
 
@@ -36,7 +61,7 @@ def verify(expl: dict, text: str) -> tuple[dict, int]:
     def fail(*, cap: bool) -> None:
         nonlocal failures
         failures += 1
-        add(_QUOTE_NOT_FOUND, reasons)
+        add_reason(out, _QUOTE_NOT_FOUND)
         if cap and out["confidence"] == "high":
             out["confidence"] = "medium"
 
@@ -94,7 +119,7 @@ def verify(expl: dict, text: str) -> tuple[dict, int]:
     if any(contact[k] is not None for k in ("phone", "email", "source_quote")):
         if not _contact_ok(contact, text):
             out["contact"] = {"phone": None, "email": None, "source_quote": None}
-            add(_NO_CONTACT, reasons)
+            add_reason(out, _NO_CONTACT)
             fail(cap=True)
 
     # 6. What to do: a failed item is removed; no cap (ruling R25).
@@ -102,7 +127,7 @@ def verify(expl: dict, text: str) -> tuple[dict, int]:
     removed = len(out["what_to_do"]) - len(kept)
     if removed:
         out["what_to_do"] = kept
-        add(_QUOTE_NOT_FOUND, reasons)
+        add_reason(out, _QUOTE_NOT_FOUND)
         failures += removed
 
     return out, failures
