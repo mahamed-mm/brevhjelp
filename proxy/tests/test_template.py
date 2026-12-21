@@ -130,9 +130,21 @@ class TemplateTests(unittest.TestCase):
         m = (PROXY / "Makefile").read_text()
         for tgt in ("build-ExplainFunction:", "build-CanaryFaultFunction:"):
             self.assertIn(tgt, m)
-        self.assertIn("python3 -m pip install --require-hashes --no-deps -r requirements.txt -t $(ARTIFACTS_DIR)", m)
-        self.assertIn("cp config/approval.json", m)
-        self.assertIn("__pycache__", m)
+            self.assertIn(tgt + "\n\t$(call build)\n", m)
+        recipe = m.split("define build\n", 1)[1].split("endef", 1)[0].splitlines()
+        self.assertEqual(recipe[0], '\ttest -n "$(ARTIFACTS_DIR)"')  # the guard comes first
+        self.assertIn('\tmkdir -p "$(ARTIFACTS_DIR)/config" "$(ARTIFACTS_DIR)/brevhjelp_proxy"', recipe)
+        self.assertIn('\tcp -R brevhjelp_proxy/. "$(ARTIFACTS_DIR)/brevhjelp_proxy/"', recipe)
+        self.assertIn('\tfind "$(ARTIFACTS_DIR)/brevhjelp_proxy" -name __pycache__ -prune '
+                      '-exec rm -rf {} +', recipe)
+        self.assertIn('\tcp config/approval.json "$(ARTIFACTS_DIR)/config/approval.json"', recipe)
+        self.assertIn('\tpython3 -m pip install --require-hashes --no-deps -r requirements.txt '
+                      '-t "$(ARTIFACTS_DIR)"', recipe)
+        for line in recipe:
+            if "$(ARTIFACTS_DIR)" in line:  # every use is quoted
+                self.assertNotRegex(line, r'(?<!")\$\(ARTIFACTS_DIR\)')
+            if "rm " in line:  # rm only on paths inside the guarded artifacts dir
+                self.assertIn('find "$(ARTIFACTS_DIR)/', line)
         for bad in ("tests", ".venv", ".aws-sam", "cp -R .", "cp -r ."):
             self.assertNotIn(bad, m)
 

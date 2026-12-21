@@ -16,7 +16,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn("<<<LETTER_TEXT>>>", USER_TEMPLATE)
         self.assertIn("{text}", USER_TEMPLATE)
         self.assertIs(SCHEMA["additionalProperties"], False)
-        self.assertTrue(SYSTEM_PROMPT.startswith(SYSTEM_PROMPT.lstrip()))
+        self.assertFalse(SYSTEM_PROMPT[:1].isspace())
         self.assertFalse(SYSTEM_PROMPT.endswith("\n"))
 
 

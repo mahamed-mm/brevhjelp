@@ -22,3 +22,6 @@ proxy/.aws-sam/
 
 # Founder's SAM deploy config (copied from samconfig.example.toml)
 proxy/samconfig.toml
+
+# Python bytecode caches
+__pycache__/

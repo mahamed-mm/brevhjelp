@@ -78,9 +78,11 @@ def body_for(text: str) -> bytes:
 
 
 def without_quotes(node):
-    """The JSON value with every ``*_source_quote`` field dropped."""
+    """The JSON value with every ``*_source_quote`` and bare ``source_quote`` field dropped
+    (contact and what_to_do items carry the bare one)."""
     if isinstance(node, dict):
-        return {k: without_quotes(v) for k, v in node.items() if not k.endswith("_source_quote")}
+        return {k: without_quotes(v) for k, v in node.items()
+                if not (k == "source_quote" or k.endswith("_source_quote"))}
     if isinstance(node, list):
         return [without_quotes(v) for v in node]
     return node
