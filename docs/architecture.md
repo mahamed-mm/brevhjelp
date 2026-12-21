@@ -388,10 +388,14 @@ logged.
   failure must surface immediately; it is shown as a service failure, since
   the offline sentence is superseded by the V-G fallback, see below), TLS as enforced by App Transport Security defaults. Never a
   background session configuration, which persists bodies to disk.
-- Timeouts: 15 s to connect (`timeoutIntervalForRequest` covers idle time
-  between bytes), 60 s total (`timeoutIntervalForResource`), matching the
-  "usually under a minute" copy. The proxy's own upstream timeout is
-  shorter (section 8) so the client normally receives a status, not a
+- Timeouts: `timeoutIntervalForRequest` is URLSession's idle timer, not a
+  connect timeout: it restarts whenever data arrives and also runs while the
+  client waits for the first response byte, so a proxy that buffers its
+  answer for up to 50 s would be cut by today's 15 s. Phase 10's first
+  `ExplainClient` task raises it to 58 s, with its test (ruling R50,
+  decisions 2026-12-21). The total stays 60 s (`timeoutIntervalForResource`),
+  matching the "usually under a minute" copy. The proxy's own budget is
+  shorter (50 s, section 8) so the client normally receives a status, not a
   timeout.
 - **Superseded by the V-G fallback (decisions 2026-12-20):** there is no
   offline-before-send class. `ExplainFailure` has no offline case, every

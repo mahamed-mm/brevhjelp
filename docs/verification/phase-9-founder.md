@@ -44,6 +44,8 @@ Supply these (pipeline section 10, questions 4 and 6). You approve all Somali te
 - The neutral sentence (Somali version of "This part could not be shown.").
 
 Check: each one is written down in full. The system prompt has no `[SO:` placeholder left once Claude fills them in.
+
+When Claude replaces the `[SO:` placeholders, the same commit also updates the release tripwire test (`test_committed_prompt_refuses_while_it_has_placeholders` in `proxy/tests/test_bedrock.py`), which fails on purpose once the placeholders are gone. The header line of the Somali forbidden list in the system prompt must keep its form, `Somali, forbidden:` (today `Somali, forbidden [SO: …]:`), followed by at least one phrase. Otherwise the proxy refuses to start (fail-closed): it reads the lists from the prompt when it loads.
 Evidence: the file or message where you gave them, and the date for item 9 (`somali_items_supplied_on`). If you confirm the Somali advice-phrase lists, say so; Claude then sets `somali_lists_confirmed` to true.
 
 ## 6. Rate limits and log retention
@@ -163,13 +165,13 @@ curl -i <ExplainUrl>/health
 
 It must answer `200`. Evidence: the status line (not the URL).
 
-Until item 9 is done, the proxy still refuses to call Bedrock. That is correct.
+Until item 9 is done, the proxy still refuses to call Bedrock: `/health` answers `200`, and `POST /v1/explain` answers `503` with `{"error":"upstream_unavailable"}` (one log line each, nothing else). That is correct. After item 9 and the redeploy, the next explain request builds the Bedrock client.
 
 ## 9. Fill `proxy/config/approval.json`
 
 - Tell Claude the dates and paths: DPA accepted on (item 2), the terms copy path (item 2), DPIA V1–V11 recorded on (item 4), Somali items supplied on (item 5), and whether the Somali lists are confirmed.
 - Claude edits the file and shows you the diff. You commit and push it yourself, then redeploy with the item 8 commands.
-- Check: `BedrockProvider` constructs only when the first four fields are filled and the system prompt has no `[SO:` placeholder. The committed file today has every field `null`.
+- Check: `BedrockProvider` constructs only when the first four fields are filled and the system prompt has no `[SO:` placeholder. The committed file today has every field `null`. The tests never read this file (they use temporary copies), so filling it cannot turn CI red; only the tripwire test in item 5 changes, in the Somali-items commit.
 - Evidence: the commit.
 
 ## After items 1–9
@@ -183,3 +185,10 @@ PYTHONPATH=proxy python3 evals/tools/run_evals.py --provider bedrock
 ```
 
 The canary then runs from GitHub (push to `main` touching `proxy/**`, or Actions, "canary", "Run workflow"). It exits 0 only if every path answered as expected and every search found zero hits.
+
+Read its result with these limits in mind:
+
+- **Rate.** Each run spends 10 counted requests from one IP on the fault function (3 error paths and 7 rate-limit requests; the oversized body is refused before it is counted). The limit is 6 a minute and 40 an hour per IP, so run it at most 4 times an hour and wait at least 60 s between runs. Otherwise a run fails falsely with `429` on a path that expects another status.
+- **CloudTrail.** The CloudTrail lookup covers management events only and lags up to about 15 minutes, so "0 hits" there is necessary, not sufficient. The CloudWatch Logs Insights search of both log groups is the main check. A log search that returns the 10 000-line limit fails the run as "log search truncated", because lines past the limit were never searched.
+- **Which deployment.** A run on push tests the deployment that is live, which may be older than the push: staging is deployed by hand (item 8). Redeploy first if the push changed the proxy.
+- **Permissions.** The `logs:GetQueryResults` fallback in item 7 (`Resource` `"*"` for that one action, recorded in `docs/decisions.md`) still applies.
