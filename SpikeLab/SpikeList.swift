@@ -17,6 +17,9 @@ struct SpikeList: View {
         NavigationLink("S4 Snapshot cover (V-F)") {
           SnapshotCoverSpike()
         }
+        NavigationLink("S4b PrivacyUI cover (V-F, shipped code)") {
+          PrivacyUISpike()
+        }
         NavigationLink("S5 Bytes sent (V-G)") {
           BytesSentSpike()
         }

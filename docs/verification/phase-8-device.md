@@ -17,7 +17,7 @@ TestFlight (Phase 13) is not allowed to start before it passes.
 5. **A reachable phone**: cabled (or paired over the network), unlocked, trusted by the Mac. Find its id with `xcrun xctrace list devices` or Xcode > Window > Devices. Below it is called `<UDID>`.
 6. Note the **device model and iOS version** once; every item records it.
 
-Not built yet, said plainly: SpikeLab's S4 (V-F spike) still uses the Phase 7 spike cover, **not** the new `PrivacyUI` package target (see item 6). SpikeLab S1 and S2 are the Phase 7 spikes and are used as they are.
+SpikeLab S1 and S2 are the Phase 7 spikes and are used as they are. For V-F (item 6), SpikeLab has two screens: **S4** is the Phase 7 spike (a different mechanism), and **S4b** runs the shipped `PrivacyUI` code (review I1). Item 6 is decided on S4b.
 
 ---
 
@@ -133,30 +133,32 @@ If a landscape page OCRs badly: record it. The fix (apply orientation when conve
 
 ## 6. V-F (R32): privacy cover on a real scene
 
-**Why:** the Task 15 tests prove the controller reacts to the notifications and shows a text-free window, but not that a real `UIWindowScene` delivers them in the app switcher, Control Centre, Notification Centre and an incoming call.
+**Why:** the Task 15 tests prove the controller reacts to the notifications and shows a text-free window, but not that a real `UIWindowScene` delivers them in time for the app switcher, Control Centre, Notification Centre and an incoming call. Timing is the open risk (L14, the least certain control).
 
-**What is not built yet:** SpikeLab S4 still shows the Phase 7 spike cover, not the new `PrivacyUI` target (`PrivacyCoverController`, `SensitiveText`). So this item has two parts:
-- **6a (can run today):** the S4 steps below exercise the Phase 7 fallback, which is the same mechanism (`willResignActive` overlay window above alert level, plus `ignoreSnapshotOnNextApplicationLaunch`). It is useful evidence for the mechanism but is **not** evidence for the new code.
-- **6b (needs wiring first):** S4 (or a small test screen) must be wired to `PrivacyUI` before the new controller can be checked. Tell Claude if you want that done; until then 6b is **not verifiable** and stays open for Phase 10.
+**Which screen:** two SpikeLab screens exist, and they are **not** the same mechanism:
+- **6a (optional, background only): S4 Snapshot cover**, the Phase 7 spike. It covers on `scenePhase` in SwiftUI, and its UIKit switch shows an overlay on `UIApplication.willResignActiveNotification`, received through a Combine publisher. That is a different notification, delivery path and timing from the shipped code, so a pass here is **not** evidence for V-F. Run it only if you want to compare; never record it as the V-F result.
+- **6b (the V-F result): S4b PrivacyUI cover (V-F, shipped code).** It runs the code the app ships: `PrivacyCoverController.shared.install(in:)` on the window scene, which observes `UIScene.willDeactivateNotification` and shows its overlay window (above alert level, plus `ignoreSnapshotOnNextApplicationLaunch`) synchronously, before the notification post returns (`queue: nil`, review T15a); and the SwiftUI `.privacyCover()` modifier, shown whenever `scenePhase != .active`. The fake text is drawn with `SensitiveText`, and a fake ID line with a never-valid number is redacted by `RedactionEngine(rules: [NorwegianIDRule()])` and drawn with `RedactionChipText` (chip label "ID number removed").
+- The overlay stays installed until SpikeLab quits. If you run 6a, run it **before** 6b, or quit SpikeLab from the switcher in between.
+- Simulator only (not device evidence): on the iPhone 18 Pro simulator (iOS 27.2) the S4b card in the app switcher showed a blank cover, no text, and the cover went away on return; a long-press on the fake text showed no menu (fix wave, 2026-12-21).
 
-**Steps (6a, and 6b once wired)**
-1. Open S4 with the cover active and the fake text "SAK-2026-TEST-01, Hodan" on screen.
-2. **App switcher:** swipe up and pause, open the switcher, screenshot the card. Also try a **slow swipe, paused halfway**.
+**Steps (6b on S4b; the same steps on S4 for 6a)**
+1. Open **S4b**. Check the Status section reads "PrivacyCoverController installed on this window scene." The fake text "SAK-2026-TEST-01, Hodan" and the chip "ID number removed" are on screen.
+2. **App switcher:** swipe up and pause, open the switcher, screenshot the card. Also try a **slow swipe, paused halfway**, and screenshot while paused.
 3. **Control Centre** (swipe down from the top right) and **Notification Centre** (swipe down from the top left): while open, take a device screenshot; then go Home and screenshot the switcher card.
 4. **Incoming call** from another phone: take a screenshot during the banner or the full-screen call, then the switcher card.
-5. **Long-press:** long-press the text shown through `SensitiveText` (6b only). No menu, no copy, no share, no Look Up must appear.
-6. **VoiceOver (6b only):** turn VoiceOver on and move through the redaction chips. Each chip reads as its own element with a meaningful label (Task 15 minor: the chip stack and reading order).
+5. **Long-press** the fake text (drawn with `SensitiveText`). No menu, no copy, no share, no Look Up must appear (review T15c: the empty `.contextMenu {}` must not add one).
+6. **VoiceOver:** turn VoiceOver on and move through the redacted text. The chip reads as its own element with the label "ID number removed".
 
-**Pass condition:** in every case the card and the live screen show the cover, never the fake text; no menu appears on long-press; VoiceOver reads each chip.
+**Pass condition (6b):** in every case the card and the live screen show the cover, never the fake text; no menu appears on long-press; VoiceOver reads the chip as its own element.
 
 **Result**
 - **Device and iOS:** _pending_
-- **Observation:** _pending (switcher, slow swipe, Control Centre, Notification Centre, call; long-press; VoiceOver; 6a or 6b)_
+- **Observation:** _pending (switcher, slow swipe, Control Centre, Notification Centre, call; long-press; VoiceOver; 6a only if run, marked as background)_
 - **Screenshot file:** _pending_
-- **Verdict:** _pending founder device run (6b: not verifiable until PrivacyUI is wired into a screen)_
+- **Verdict (6b):** _pending founder device run_
 
 ---
 
 ## What happens after
 
-Fill the five or six result templates, keep the files, and tell Claude. Claude records the verdicts in `docs/verification/phase-8-verification.md` and `docs/decisions.md`. Gate 8 needs: item 1 passed (blocking), items 2, 4 and 5 checked on a phone, and your reply "APPROVED". Items 3 and 6 feed Phase 10 and Phase 12 if they surface problems. CI must also be green after your push (Claude never pushes).
+Fill the six result templates, keep the files, and tell Claude. Claude records the verdicts in `docs/verification/phase-8-verification.md` and `docs/decisions.md`. Gate 8 needs: item 1 passed (blocking), items 2, 4 and 5 checked on a phone, and your reply "APPROVED". Items 3 and 6 feed Phase 10 and Phase 12 if they surface problems. CI must also be green after your push (Claude never pushes).

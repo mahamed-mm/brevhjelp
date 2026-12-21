@@ -32,18 +32,24 @@ public final class PrivacyCoverController {
 
   /// Internal seam: observes notifications posted by `object`. Tests pass a
   /// plain object and no scene, so no `UIWindowScene` is needed.
+  ///
+  /// `queue: nil` runs the block synchronously on the posting thread, before
+  /// `post` returns, so the cover is up before UIKit takes the app-switcher
+  /// snapshot (L14). With `queue: .main` that only held because the main queue
+  /// happens to run inline when posted on the main thread (review T15a). UIKit
+  /// posts scene notifications on the main thread; `assumeIsolated` traps if not.
   func observe(object: AnyObject, scene: UIWindowScene?) {
     for token in tokens { center.removeObserver(token) }
     hide()
     self.scene = scene
     tokens = [
       center.addObserver(
-        forName: UIScene.willDeactivateNotification, object: object, queue: .main
+        forName: UIScene.willDeactivateNotification, object: object, queue: nil
       ) { [weak self] _ in
         MainActor.assumeIsolated { self?.show() }
       },
       center.addObserver(
-        forName: UIScene.didActivateNotification, object: object, queue: .main
+        forName: UIScene.didActivateNotification, object: object, queue: nil
       ) { [weak self] _ in
         MainActor.assumeIsolated { self?.hide() }
       },
