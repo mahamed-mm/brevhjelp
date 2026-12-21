@@ -5,9 +5,11 @@ import Vision
 
 @testable import Recognition
 
-// Vision's perform(_:) is synchronous and has hung on CI simulators (Phase 9 CI, run
-// 50755180735). The limit names the stuck test in the log; the job timeout ends the run.
-@Suite(.timeLimit(.minutes(2))) struct TextRecognizerTests {
+// On CI this suite hung with its three Vision requests started at once (Phase 9 CI, run
+// 50755180735), while the pipeline suites, which recognise one page at a time, finished.
+// Serialized for that reason. perform(_:) is synchronous, so the limit cannot stop a hang;
+// it names the stuck test in the log, and the job timeout ends the run.
+@Suite(.serialized, .timeLimit(.minutes(2))) struct TextRecognizerTests {
   @Test func recognisesSyntheticL01() async throws {
     let page = CapturedPage(number: 1, image: RenderedPages.page())
     let document = try await TextRecognizer().recognize([page])
