@@ -22,15 +22,17 @@ enum L01 {
   }
 
   /// Two rendered pages of the L01 letter. The fixture's token line is dropped from page 1,
-  /// and page 2 opens with a labelled mode V number, so the only ID number in the
-  /// recognised text is the generated one.
-  static func pages(idNumber: String) throws -> [CapturedPage] {
+  /// and page 2 opens with a labelled mode V number (and, when given, a `Referanse:` line),
+  /// so the only ID number in the recognised text is the generated one and everything
+  /// checked downstream has passed through OCR.
+  static func pages(idNumber: String, reference: String? = nil) throws -> [CapturedPage] {
     let text = try letterText()
     guard text.contains(idLine), let split = text.range(of: pageBreakBefore) else {
       throw FixtureError.unexpectedLayout("L01")
     }
     let first = String(text[..<split.lowerBound]).replacingOccurrences(of: idLine, with: "")
-    let second = "Fødselsnummer: \(idNumber)\n\n" + text[split.lowerBound...]
+    let referenceLine = reference.map { "Referanse: \($0)\n" } ?? ""
+    let second = referenceLine + "Fødselsnummer: \(idNumber)\n\n" + text[split.lowerBound...]
     return [
       CapturedPage(number: 1, image: RenderedPages.page(text: first)),
       CapturedPage(number: 2, image: RenderedPages.page(text: second)),
@@ -65,10 +67,8 @@ struct ChainRun: Sendable {
 /// The default path of the pipeline, public API only: OCR → read-back → redaction →
 /// request → send → guards → routing. No `RecordStore` anywhere (history off).
 enum Chain {
-  static func run(
-    _ pages: [CapturedPage], endpoint: URL, extraLines: [String] = []
-  ) async throws -> ChainRun {
-    let document = try await adding(extraLines, to: TextRecognizer().recognize(pages))
+  static func run(_ pages: [CapturedPage], endpoint: URL) async throws -> ChainRun {
+    let document = try await TextRecognizer().recognize(pages)
     let readBack = LetterReader.readBack(document)
     let (redacted, report) = RedactionEngine(rules: [NorwegianIDRule()]).redact(document)
     let request = ExplainRequest.make(
@@ -94,14 +94,4 @@ enum Chain {
     return .explained(AllowlistGuard.apply(to: QuoteGuard.apply(to: e, text: text)))
   }
 
-  /// The recognised document with `lines` appended to its last page.
-  private static func adding(
-    _ lines: [String], to document: RecognizedDocument
-  ) throws -> RecognizedDocument {
-    guard !lines.isEmpty, let last = document.pages.last else { return document }
-    let extra = lines.map { TextLine(string: $0, boundingBox: .zero, confidence: 1) }
-    let pages =
-      document.pages.dropLast() + [RecognizedPage(number: last.number, lines: last.lines + extra)]
-    return try RecognizedDocument(pages: Array(pages))
-  }
 }
