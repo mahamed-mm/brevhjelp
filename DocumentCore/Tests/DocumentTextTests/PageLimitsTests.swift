@@ -32,3 +32,41 @@ private func pages(_ count: Int, characters: Int) throws -> RecognizedDocument {
   #expect(result.document.joinedText.count == 40_000)
   #expect(result.truncated)
 }
+
+// Review M1: the cut runs before redaction, so it must not keep part of a number. A kept
+// 10-digit prefix of an ID number escapes both the checksum path (needs 11) and, without a
+// label, the label rule, and 10 digits of a fødselsnummer determine the 11th.
+// The fake number uses a committed never-valid prefix (010203 123).
+
+@Test(arguments: 0...13)
+func cutNeverKeepsPartOfANumber(offset: Int) throws {
+  // The number starts `offset` characters before the limit: cut inside it, or ending at it.
+  for number in ["010203 12345", "01020312345", "010203-12345"] where offset <= number.count {
+    let filler = String(repeating: "x", count: PageLimits.maxCharacters - offset - 1)
+    let doc = try RecognizedDocument(pages: [page(1, filler + " " + number + " slutt")])
+    let result = PageLimits.apply(doc)
+    #expect(result.truncated)
+    #expect(result.document.joinedText.count <= PageLimits.maxCharacters)
+    #expect(!hasDigit(result.document.joinedText))
+    #expect(result.document.joinedText.hasSuffix("x"))
+  }
+}
+
+@Test func cutRemovesANumberSplitAcrossLines() throws {
+  let filler = String(repeating: "x", count: PageLimits.maxCharacters - 8)
+  let doc = try RecognizedDocument(pages: [page(1, filler, "010203", "12345 slutt")])
+  let result = PageLimits.apply(doc)
+  #expect(result.truncated)
+  #expect(!hasDigit(result.document.joinedText))
+  #expect(result.document.pages[0].lines.count == 1)
+  #expect(result.document.joinedText.hasSuffix("x"))
+}
+
+@Test func cutKeepsTheLabelButNotItsNumber() throws {
+  let filler = String(repeating: "x", count: PageLimits.maxCharacters - 25)
+  let doc = try RecognizedDocument(pages: [page(1, filler + " Fødselsnr: 010203 12345 slutt")])
+  let text = PageLimits.apply(doc).document.joinedText
+  #expect(text.hasSuffix(" Fødselsnr:"))
+}
+
+private func hasDigit(_ text: String) -> Bool { text.contains(where: \.isNumber) }
