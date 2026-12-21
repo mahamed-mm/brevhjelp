@@ -120,7 +120,7 @@ If a landscape page OCRs badly: record it. The fix (apply orientation when conve
    The phone must be **unlocked** (the test writes files).
 2. Check the result lists `savedFilesHaveCompleteProtection()` as **passed**, not skipped.
 
-**Pass condition:** all 12 `SecureStoreTests` pass on the phone, with `savedFilesHaveCompleteProtection` passed (files carry complete file protection, are excluded from backup, and the index holds only index rows).
+**Pass condition:** all 12 `SecureStoreTests` pass on the phone, with `savedFilesHaveCompleteProtection` passed (the store's directory, the index file and the record file all carry complete file protection; files are excluded from backup, and the index holds only index rows).
 
 **Result**
 - **Device and iOS:** _pending_

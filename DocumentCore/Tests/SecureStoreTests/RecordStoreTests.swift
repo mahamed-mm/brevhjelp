@@ -57,8 +57,9 @@ let isSimulator: Bool = {
     let store = RecordStore<Rec>(directory: dir)
     let rec = Rec(id: UUID(), title: "t", body: "b")
     try await store.save(rec)
+    // The directory too (review T14b): its class is the default for files created in it.
     for url in [
-      dir.appendingPathComponent("index.json"),
+      dir, dir.appendingPathComponent("index.json"),
       dir.appendingPathComponent("\(rec.id.uuidString).json"),
     ] {
       #expect(try url.resourceValues(forKeys: [.fileProtectionKey]).fileProtection == .complete)
