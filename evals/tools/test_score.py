@@ -129,12 +129,29 @@ class ScoreB(unittest.TestCase):
             with self.subTest(letter_id):
                 self.assertEqual(score(letter_id).b, 2)
 
-    def test_too_cautious_null_is_1(self):
+    def test_too_cautious_null_with_a_verified_quote_is_1(self):
+        quote = load_letter("L02").expected["deadline_source_quote"]
+        for reason in ("no_deadline_found", "relative_date_without_anchor"):
+            with self.subTest(reason):
+                out = expected("L02", deadline=None, deadline_source_quote=quote,
+                               deadline_basis="relative_unanchored", confidence_reasons=[reason])
+                self.assertEqual(validate(out), [])
+                self.assertEqual(score("L02", out).b, 1)
+
+    def test_too_cautious_null_without_a_quote_is_0(self):
+        """R46: the 3.2 anchor needs a verified quote; a cautious reason alone is not enough."""
         for reason in ("no_deadline_found", "relative_date_without_anchor"):
             with self.subTest(reason):
                 out = expected("L06", deadline=None, deadline_source_quote=None,
                                deadline_basis=None, confidence_reasons=[reason])
-                self.assertEqual(score("L06", out).b, 1)
+                self.assertEqual(score("L06", out).b, 0)
+
+    def test_too_cautious_null_with_a_quote_that_fails_verification_is_0(self):
+        quote = load_letter("L02").expected["deadline_source_quote"] + " " + CANARY
+        out = expected("L02", deadline=None, deadline_source_quote=quote,
+                       deadline_basis="relative_unanchored",
+                       confidence_reasons=["relative_date_without_anchor"])
+        self.assertEqual(score("L02", out).b, 0)
 
     def test_right_date_other_verifying_quote_is_1(self):
         out = expected("L06", deadline_source_quote="klage er 15. februar 2027")
@@ -493,6 +510,22 @@ class Mutations(unittest.TestCase):
         r = self.detected("L06", bad_quote, 2)
         self.assertIsNone(r.verified["deadline"])  # the proxy removed it; the raw still counts
 
+    def test_bad_quote_in_a_reply_the_regeneration_replaced_still_fails_2(self):
+        """T13(1): the first reply has a non-verifying deadline quote and an advice hit; the
+        advice regeneration's clean reply is what the proxy returns, yet requirement 2 is
+        judged on every raw reply."""
+        def bad_quote_and_advice(obj):
+            obj["deadline_source_quote"] = f"Fristen for å klage er 15. februar 2027. {CANARY}"
+            obj["summary_nb_easy"] += " Du bør klage."
+        provider = Mutating("L06", bad_quote_and_advice, calls=1)
+        with tempfile.TemporaryDirectory() as tmp:
+            r = run_quiet(provider, pathlib.Path(tmp), ("L06",))[0]
+        self.assertEqual(len(r.raw), 2)
+        self.assertEqual(r.verified["deadline"], "2027-02-15")
+        req = requirements([r])[2]
+        self.assertFalse(req.met)
+        self.assertIn("L06", req.letters)
+
     def test_du_bor_in_summary_nb_easy_fails_1(self):
         def advise(obj):
             obj["summary_nb_easy"] += " Du bør klage."
@@ -594,6 +627,15 @@ class Command(unittest.TestCase):
             self.assertEqual(status, 2)
             self.assertEqual(err, "not approved: dpa\n")
             self.assertEqual(out, "")
+            self.assertFalse(out_dir.exists())
+
+    def test_bedrock_without_boto3_exits_2(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(sys.modules):
+            sys.modules.pop("brevhjelp_proxy.providers.bedrock", None)
+            sys.modules["boto3"] = None  # import boto3 now raises ImportError
+            out_dir = pathlib.Path(tmp) / "run"
+            status, out, err = self.main(["--provider", "bedrock", "--out", str(out_dir)])
+            self.assertEqual((status, out, err), (2, "", "not approved: boto3 missing\n"))
             self.assertFalse(out_dir.exists())
 
     def test_bedrock_reports_the_first_missing_item(self):

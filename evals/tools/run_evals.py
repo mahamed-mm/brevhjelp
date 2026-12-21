@@ -202,9 +202,13 @@ def render_somali_batch(results: list[LetterResult], header: dict) -> str:
 
 def _bedrock() -> tuple[Provider | None, str | None]:
     """The Bedrock provider, or why not. Approval is read before the environment, so an
-    unapproved run always reports the approval gap."""
-    from brevhjelp_proxy.providers.bedrock import (BedrockConfig, BedrockProvider,
-                                                   NotApproved, load_approval)
+    unapproved run always reports the approval gap. Without boto3 the module cannot load:
+    that is reported as a refusal too (exit 2), never a traceback (T13)."""
+    try:
+        from brevhjelp_proxy.providers.bedrock import (BedrockConfig, BedrockProvider,
+                                                       NotApproved, load_approval)
+    except ImportError:
+        return None, "not approved: boto3 missing"
     try:
         approval = load_approval(APPROVAL_PATH)
         provider = BedrockProvider(BedrockConfig.from_env(), approval,

@@ -240,7 +240,9 @@ def _score_b(letter: Letter, verified: dict) -> tuple[int, list[str]]:
             return 2, []
         return 1, ["B: no deadline expected, but a deadline quote or basis is set"]
     if deadline is None:
-        if _CAUTIOUS & set(_reasons(verified)):
+        # 3.2 anchor 1 (R46): too cautious needs a non-null quote that survives verification.
+        kept = quote is not None and verify(verified, letter.text)[0]["deadline_source_quote"] == quote
+        if kept and _CAUTIOUS & set(_reasons(verified)):
             return 1, ["B: deadline null (too cautious)"]
         return 0, ["B: deadline missing"]
     if deadline != exp["deadline"]:
