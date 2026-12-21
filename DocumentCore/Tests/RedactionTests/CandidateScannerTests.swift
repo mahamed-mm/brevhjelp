@@ -31,6 +31,26 @@ struct CandidateScannerTests {
     #expect(c?.trueDigitCount == 9)
   }
 
+  /// Review T5c: every row of the pipeline 2.2 confusable table, one at a time, in the
+  /// 10th position of a committed never-valid number (prefix 010203 123 kept), so it sits
+  /// between digits (the `D` rule) and away from a window edge (the `|`/`!` trim).
+  @Test(
+    "each confusable maps to its digit",
+    arguments: [
+      ("O", 0), ("o", 0), ("Q", 0), ("D", 0), ("I", 1), ("l", 1), ("|", 1), ("!", 1),
+      ("í", 1), ("ì", 1), ("S", 5), ("s", 5), ("B", 8), ("Z", 2), ("z", 2), ("G", 6),
+    ] as [(Character, Int)])
+  func confusableMapping(_ seen: Character, _ value: Int) {
+    let text = "ref: 010203 123" + String(seen) + "5 til"
+    let expected = [0, 1, 0, 2, 0, 3, 1, 2, 3, value, 5]
+    let run = found(text).first
+    #expect(found(text).count == 1)
+    #expect(run?.digits == expected)
+    #expect(run?.trueDigitCount == 10)
+    let windows = CandidateScanner.windows(in: text, length: 11)
+    #expect(windows.map(\.digits) == [expected])
+  }
+
   @Test(
     "each separator works alone",
     arguments: ["\u{00A0}", "\u{202F}", "\t", "\u{2013}", "/", ":"])
