@@ -59,6 +59,24 @@ struct EngineInvariantTests {
     }
     #expect(modeVRuns == recallSet.count * 5)
     #expect(modeVHeld == modeVRuns)
+
+    // Shapes that only the window search finds (rulings R16, R18, R21), so a
+    // regression of the rule to maximal runs fails the oracle here.
+    var shapesHeld = 0
+    var shapeRuns = 0
+    for _ in 0..<5 {
+      let n = ModeV.digitString(GeneratedIDNumbers.make(.fodselsnummer, using: &rng))
+      let spaced = "\(n.prefix(6)) \(n.suffix(5))"
+      let shapes = [
+        "Dato 01.02.2026 \(spaced)", "1 2 3 4 5 6 \(spaced)", "Skjema OOO1O \(spaced)",
+        "Ref \(n)| side", "Ref \(n)l side", "I\(spaced)",
+      ]
+      for shape in shapes {
+        shapeRuns += 1
+        if try invariantsHold(input: shape) { shapesHeld += 1 }
+      }
+    }
+    #expect(shapesHeld == shapeRuns)
   }
 
   @Test func emptyRuleListIsNoRedaction() throws {

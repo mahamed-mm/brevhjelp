@@ -285,6 +285,22 @@ struct RecallSetTests {
     #expect(ok)
   }
 
+  // MARK: Ruling R21: a confusable letter glued at a group edge (a table border read as l or I).
+
+  @Test func trailingConfusableGluedCaught() throws {
+    let l = try allCaught(expected: "Ref \(t)l side") { "Ref \($0)l side" }
+    let spacedI = try allCaught(expected: "Ref \(t)I") { "Ref \(spaced($0))I" }
+    #expect(l)
+    #expect(spacedI)
+  }
+
+  @Test func leadingConfusableGluedCaught() throws {
+    let i = try allCaught(expected: "Ref I\(t) side") { "Ref I\($0) side" }
+    let spacedL = try allCaught(expected: "l\(t) side") { "l\(spaced($0)) side" }
+    #expect(i)
+    #expect(spacedL)
+  }
+
   @Test func idSplitByPageMarkerNotJoined() throws {
     var rng = SystemRandomNumberGenerator()
     var joined = false

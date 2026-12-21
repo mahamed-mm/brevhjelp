@@ -21,9 +21,12 @@ enum Redact {
     engine.redact(try RecognizedDocument(pages: [page(1, [text])]))
   }
 
-  /// True when the output has no 11-digit-like run that passes mod-11.
+  /// True when the output has no 11-digit-like window that passes mod-11.
+  /// Uses the scanner's window search (whole groups, per-window limits, edge
+  /// trimming: rulings R16, R18, R21) and the checksum directly, never
+  /// `NorwegianIDRule`, so a regression in the rule's decision is caught here.
   static func noValidRun(in text: String) -> Bool {
-    !CandidateScanner.candidates(in: text, digitCounts: 11...11)
+    !CandidateScanner.windows(in: text, length: 11)
       .contains { NorwegianIDChecksum.isValid($0.digits) }
   }
 

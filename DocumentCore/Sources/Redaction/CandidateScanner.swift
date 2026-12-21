@@ -140,7 +140,9 @@ extension CandidateScanner {
     let end: Int
     let values: [Int]
     let trueDigits: [Bool]
-    /// Leading and trailing `|`/`!`, which a window may leave out (ruling R16).
+    /// Leading and trailing confusable letters (`|`, `!`, `l`, `I`, `O`, …: any
+    /// digit-like character that is not `0`–`9`), which a window may leave out:
+    /// a glued table border is often read as one (rulings R16, R21).
     let leadingTrimmable: Int
     let trailingTrimmable: Int
   }
@@ -152,11 +154,10 @@ extension CandidateScanner {
     let isPassable: Bool
   }
 
-  private static let trimmable: Set<Character> = ["|", "!"]
-
   /// Every window of `length` digit-like characters made of contiguous whole
   /// groups of a stretch: groups joined only by separators. A window may drop
-  /// leading `|`/`!` from its first group and trailing ones from its last. The
+  /// any number of the leading confusable letters of its first group and of
+  /// the trailing ones of its last group. The
   /// 2.2 limits hold per window: at most 6 separators, never two
   /// non-whitespace separators in a row, at least `length − 3` true digits.
   /// A page marker contains no separator-only gap, so it always ends a stretch.
@@ -177,8 +178,8 @@ extension CandidateScanner {
           }
           let inner = groups[first...last].reduce(0) { $0 + $1.values.count }
           if inner - groups[last].values.count - groups[first].leadingTrimmable > length { break }
-          for lead in Set([0, groups[first].leadingTrimmable]) {
-            for trail in Set([0, groups[last].trailingTrimmable]) {
+          for lead in 0...groups[first].leadingTrimmable {
+            for trail in 0...groups[last].trailingTrimmable {
               guard inner - lead - trail == length else { continue }
               if let window = candidate(
                 groups[first...last], dropping: lead, trail, chars: chars, indices: indices,
@@ -235,8 +236,8 @@ extension CandidateScanner {
         trueDigits.append(isTrueDigit(chars[end]))
         end += 1
       }
-      let leading = chars[i..<end].prefix { trimmable.contains($0) }.count
-      let trailing = chars[i..<end].reversed().prefix { trimmable.contains($0) }.count
+      let leading = trueDigits.prefix { !$0 }.count
+      let trailing = trueDigits.reversed().prefix { !$0 }.count
       groups.append(
         Group(
           start: i, end: end, values: values, trueDigits: trueDigits,

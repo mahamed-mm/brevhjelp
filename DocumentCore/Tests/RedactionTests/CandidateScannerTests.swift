@@ -147,3 +147,12 @@ struct CandidateWindowTests {
     #expect(windows("010203 og 12345").isEmpty)
   }
 }
+
+extension CandidateWindowTests {
+  @Test func confusablesTrimmedAtWindowEdges() {
+    #expect(windows("01020312345l") == ["01020312345"])
+    #expect(windows("I010203 12345") == ["010203 12345"])
+    #expect(windows("lI01020312345") == ["01020312345"])
+    #expect(windows("lO1020312345").contains("O1020312345"))
+  }
+}
