@@ -162,7 +162,7 @@ struct Card<Content: View>: View {
           .strokeBorder(Color(.border), lineWidth: Size.edge)
       }
       .shadow(
-        color: Color(.textPrimary).opacity(Elevation.opacity), radius: Elevation.blur,
+        color: Color(.textPrimary).opacity(Elevation.opacity), radius: Elevation.radius,
         y: Elevation.offset)
   }
 }
@@ -270,7 +270,7 @@ NAMES = {
         "var c: Color { .secondary }",
         "var c: Color {\n  switch s { case .a: .secondary }\n}",
         "func c() -> Color { return .primary }",
-        "view.shadow(color: .link, radius: Elevation.blur)",
+        "view.shadow(color: .link, radius: Elevation.radius)",
         "view.foregroundStyle(on ? Color(.primary) : .secondary)",
         "view.background(Color.primary)",
         "let c = UIColor.label",
@@ -425,6 +425,19 @@ class SourceRuleTests(Base):
                          [("App/Model/X.swift", 1, "letter-result")])
         self.assertEqual(self.found(line, "App/Debug/X.swift"),
                          [("App/Debug/X.swift", 1, "letter-result")])
+
+    def test_the_phones_languages_are_read_only_by_system_words(self):
+        line = "let l = Locale.preferredLanguages\n"
+        self.assertEqual(self.found(line, "App/Localization/SystemWords.swift"), [])
+        for path in ("App/Localization/AppLanguage.swift", "App/Model/SystemWords.swift",
+                     "App/Screens/SystemWords.swift", "App/Debug/X.swift"):
+            with self.subTest(path=path):
+                self.assertEqual(self.found(line, path), [(path, 1, "phone-locale")])
+        for name in ("current", "autoupdatingCurrent"):
+            with self.subTest(name=name):
+                path = "App/Localization/SystemWords.swift"
+                self.assertEqual(self.found(f"let l = Locale.{name}\n", path),
+                                 [(path, 1, "phone-locale")])
 
     def test_dump_is_banned_everywhere(self):
         for path in ("App/History/X.swift", "App/Debug/X.swift"):

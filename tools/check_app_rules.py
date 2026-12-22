@@ -30,6 +30,10 @@ TYPE_STYLE = "App/DesignSystem/TypeStyle.swift"
 USER_DEFAULTS_FILES = {
     "App/Model/AppSettings.swift", "App/Model/UsageCounters.swift", "App/Model/Dependencies.swift"}
 HISTORY = "App/History/"
+# The only file that reads the phone's languages: the name of Apple's permission button
+# follows the phone, not the app.
+SYSTEM_WORDS = "App/Localization/SystemWords.swift"
+PHONE_LANGUAGES_RE = re.compile(r"Locale\s*\.\s*preferredLanguages\b")
 
 # The design system's own files, which name the values everything else refers to.
 TOKEN_FILES = {TOKENS} | {f"App/DesignSystem/{name}.swift"
@@ -409,6 +413,8 @@ def check_source(rel, source, tokens):
             or (rule == "raw-font" and rel == TYPE_STYLE)
             or (rule == "user-defaults" and rel in USER_DEFAULTS_FILES)
             or (rule == "letter-result" and rel.startswith(HISTORY))
+            or (rule == "phone-locale" and rel == SYSTEM_WORDS
+                and PHONE_LANGUAGES_RE.match(code, index))
             or (rule == "left-right" and ORIENTATION_RE.search(before(code, index))))
         line = line_of(index)
         if not allowed:

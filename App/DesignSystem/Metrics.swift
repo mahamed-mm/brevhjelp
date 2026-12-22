@@ -65,7 +65,9 @@ enum Size {
 /// The soft shadow of sheets and the Error Card, in `textPrimary`; light appearance only
 /// (design-system 4.4).
 enum Elevation {
-  static let blur: CGFloat = 8
+  /// 4.4's "8 pt blur" is a design tool's figure; SwiftUI's shadow radius is half of it.
+  static let radius: CGFloat = 4
+  /// Downwards: `y: offset`, `x: 0`.
   static let offset: CGFloat = 2
   static let opacity: Double = 0.12
 }
