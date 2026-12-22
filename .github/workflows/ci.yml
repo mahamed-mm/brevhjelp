@@ -56,22 +56,40 @@ jobs:
       - name: Eval harness tests (fixture provider only)
         run: PYTHONPATH=proxy python -m unittest discover -s evals/tools
 
+  # Linux, in the official Swift image: only one macOS job gets a runner at a time on this
+  # account, and a second one waiting 15 minutes is cancelled unrun (run 51015017884).
+  # Linting and the manifest check need no Xcode. The image is pinned to the Swift that
+  # macos-26 ships with Xcode 26.6 (Swift 6.3.3), so lint rules match.
   architecture:
-    runs-on: macos-26
+    runs-on: ubuntu-latest
+    container: swift:6.3.3-noble
     timeout-minutes: 20
     steps:
+      - name: Install git and python3 if the image lacks them
+        run: |
+          if ! command -v git >/dev/null || ! command -v python3 >/dev/null; then
+            apt-get update && apt-get install -y --no-install-recommends git python3
+          fi
       - uses: actions/checkout@v4
-      - name: Select Xcode (pinned)
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: ${{ env.XCODE_VERSION }}
       - name: Record toolchain
         run: |
-          xcodebuild -version
           swift --version
           swift format --version
+          python3 --version
+      # Xcode 26.6's swift format reports 6.3.0 and the Linux toolchain's reports 6.3.3 (run
+      # 51018534650); both are the Swift 6.3 release line. Any 6.3.x passes; another minor
+      # version fails, since its rules may differ.
+      - name: swift format is the release line the lint rules were written for
+        run: |
+          v="$(swift format --version)"
+          case "$v" in
+            6.3.*) echo "swift format $v (6.3 line)" ;;
+            *) echo "swift format $v, expected 6.3.x"; exit 1 ;;
+          esac
       - name: Architecture, logging and key-name checks
-        run: python3 tools/check_architecture.py
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          python3 tools/check_architecture.py
       - name: Lint (swift format, default configuration)
         run: |
           paths=""
