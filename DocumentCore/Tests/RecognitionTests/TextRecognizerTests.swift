@@ -90,12 +90,20 @@ import Vision
       [CapturedPage(number: 1, image: image), CapturedPage(number: 2, image: image)])
     #expect(document.pages.map(\.number) == [1, 2])
     // Pages are never renumbered: anything but 1, 2, 3 … in order is refused.
-    for numbers in [[2], [1, 3], [2, 1]] {
+  }
+
+  @Test func badPageNumbersStartNoWork() async throws {
+    let image = RenderedPages.page()
+    let caller = Caller()
+    let recognizer = TextRecognizer(workHook: { caller.hookThenCancel() })
+    // Pages are never renumbered: anything but 1, 2, 3 … in order is refused.
+    for numbers in [[2], [1, 3], [2, 1], [1, 1]] {
       let pages = numbers.map { CapturedPage(number: $0, image: image) }
       await #expect(throws: RecognitionFailure.visionFailed) {
-        try await TextRecognizer().recognize(pages)
+        try await recognizer.recognize(pages)
       }
     }
+    #expect(caller.hookCount == 0)
   }
 }
 

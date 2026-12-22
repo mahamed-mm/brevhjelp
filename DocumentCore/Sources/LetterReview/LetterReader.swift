@@ -139,6 +139,11 @@ public enum LetterReader {
   }
 
   private static func firstValidDate(in text: String) -> DateComponents? {
+    dates(in: text).first(where: isRealDate)
+  }
+
+  /// Everything written as a date, in text order, including days that do not exist.
+  private static func dates(in text: String) -> [DateComponents] {
     var found: [(location: Int, components: DateComponents)] = []
     for match in captureMatches(numericDate, in: text) {
       guard match.groups.count == 3, let day = Int(match.groups[0]),
@@ -154,8 +159,7 @@ public enum LetterReader {
       else { continue }
       found.append((match.location, DateComponents(year: year, month: index + 1, day: day)))
     }
-    return found.sorted { $0.location < $1.location }
-      .first { isRealDate($0.components) }?.components
+    return found.sorted { $0.location < $1.location }.map(\.components)
   }
 
   private static func isRealDate(_ components: DateComponents) -> Bool {
@@ -181,14 +185,16 @@ public enum LetterReader {
   private static let frist = "frist"
   private static let innen = regex(wholeWord("innen"))
 
-  /// The first sentence with a date that exists, or with a period. An impossible date on its
-  /// own is passed over, as for the letter date.
+  /// The first sentence with a date or a period. An impossible date may be a misread one, so
+  /// its sentence is kept for the user to check, as not sure.
   private static func dateSentence(in text: String) -> Found<String>? {
     for sentence in sentences(in: text) {
-      guard firstValidDate(in: sentence) != nil || matches(period, in: sentence) else { continue }
-      let sure =
+      let written = dates(in: sentence)
+      guard !written.isEmpty || matches(period, in: sentence) else { continue }
+      let worded =
         sentence.range(of: frist, options: .caseInsensitive) != nil
         || matches(innen, in: sentence)
+      let sure = worded && written.allSatisfy(isRealDate)
       return Found(value: sentence, isSure: sure)
     }
     return nil

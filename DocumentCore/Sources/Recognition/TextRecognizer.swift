@@ -27,6 +27,10 @@ public struct TextRecognizer: Sendable {
   {
     // Before the work exists, so a caller that is already cancelled starts none of it.
     if Task.isCancelled { throw .cancelled }
+    // Also before the work: `RecognizedDocument` would refuse these only after Vision ran.
+    guard pages.enumerated().allSatisfy({ $0.element.number == $0.offset + 1 }) else {
+      throw .visionFailed
+    }
     let hook = workHook
     // Detached to keep Vision off the caller's actor. It does not inherit cancellation, so
     // the handler passes it on.
