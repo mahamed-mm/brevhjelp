@@ -1,3 +1,4 @@
+import CoreGraphics
 import DocumentText
 import Foundation
 import LetterSchema
@@ -40,6 +41,23 @@ struct Letter {
           number: index + 1,
           lines: text.split(separator: "\n").map {
             TextLine(string: String($0), boundingBox: .zero, confidence: 1)
+          })
+      })
+  }
+
+  /// The same text with every line a paragraph of its own: each stands higher on the page than
+  /// the line before it.
+  static func everyLineApart(_ document: RecognizedDocument) throws -> RecognizedDocument {
+    try RecognizedDocument(
+      pages: document.pages.map { page in
+        let step = 1 / Double(page.lines.count)
+        return RecognizedPage(
+          number: page.number,
+          lines: page.lines.enumerated().map { index, line in
+            TextLine(
+              string: line.string,
+              boundingBox: CGRect(x: 0.1, y: step * Double(index), width: 0.8, height: step / 2),
+              confidence: line.confidence)
           })
       })
   }

@@ -103,6 +103,38 @@ import Testing
     try expectWithinLimits(letter, pages: 9)
   }
 
+  /// Both letters fit exactly as one block of text; the empty lines take them over.
+  @Test func limitsHoldWithEmptyLines() throws {
+    let lines = Array(repeating: String(repeating: "x", count: 49), count: 800)
+    let full = try Letter.document(pages: ["x" + lines.joined(separator: "\n")])
+    #expect(full.joinedText.unicodeScalars.count == 40_000)
+    #expect(!LetterPipeline.prepare(full).wasTruncated)
+
+    let letter = LetterPipeline.prepare(try Letter.everyLineApart(full))
+    #expect(letter.wasTruncated)
+    try expectWithinLimits(letter, pages: 1)
+    #expect(letter.text.value.ranges(of: "\n\n").count > 780)
+    #expect(letter.text.value.unicodeScalars.count > 39_900)
+
+    var dense = try Letter.document(pages: [Self.denseLine])
+    var count = 1
+    while uncutBodySize(dense) <= 49_152 - 100 {
+      count += 1
+      dense = try Letter.document(
+        pages: [Array(repeating: Self.denseLine, count: count).joined(separator: "\n")])
+    }
+    let filler = String(repeating: "x", count: 49_152 - uncutBodySize(dense))
+    dense = try Letter.document(pages: [filler + dense.joinedText])
+    #expect(uncutBodySize(dense) == 49_152)
+    #expect(!LetterPipeline.prepare(dense).wasTruncated)
+
+    let denseLetter = LetterPipeline.prepare(try Letter.everyLineApart(dense))
+    #expect(denseLetter.wasTruncated)
+    try expectWithinLimits(denseLetter, pages: 1)
+    #expect(denseLetter.text.value.contains("\n\n"))
+    #expect(denseLetter.request.body.count > 49_000)
+  }
+
   @Test(arguments: Letter.ids)
   func ordinaryLettersAreSentUncut(id: String) throws {
     let document = try Letter(id).document
@@ -198,6 +230,24 @@ import Testing
     #expect(explanation.deadlineSourceQuote == nil)
     #expect(explanation.confidenceReasons.contains(.quoteNotFound))
     #expect(result.variant == .lowConfidenceB)
+  }
+
+  @Test func aQuoteAcrossAParagraphGapIsVerified() throws {
+    let page = "Vedtak om dagpenger\nDu kan klage på vedtaket.\nFristen er 6 uker."
+    let document = try Letter.everyLineApart(Letter.document(pages: [page]))
+    let text = LetterPipeline.prepare(document).text
+    #expect(text.value.contains("vedtaket.\n\nFristen"))
+    #expect(QuoteCheck.verifies("Du kan klage på vedtaket. Fristen er 6 uker.", in: text))
+    #expect(QuoteCheck.verifies("Du kan klage på vedtaket.\nFristen er 6 uker.", in: text))
+    #expect(!QuoteCheck.verifies("Du kan klage på vedtaket.Fristen er 6 uker.", in: text))
+    // Every quote of every letter, however its lines are set apart.
+    for id in Letter.ids {
+      let letter = try Letter(id)
+      let answer = try letter.answer()
+      let prepared = LetterPipeline.prepare(try Letter.everyLineApart(letter.document))
+      #expect(prepared.text.value.contains("\n\n"))
+      #expect(LetterPipeline.conclude(.valid(answer), for: prepared).explanation == answer)
+    }
   }
 
   @Test func schemaInvalidIsVariantA() throws {

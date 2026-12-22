@@ -47,8 +47,9 @@ public enum LetterPipeline {
   ///
   /// The page limit comes first, so `page_count` and the redaction count describe the text that
   /// is sent; the cut never leaves part of a number behind (see `PageLimits`). Only the finished
-  /// request shows its real size: the token is longer than an ID number, and characters can take
-  /// several bytes. When it is too large, the document is cut anew by the measured excess.
+  /// request shows its real size: the token is longer than an ID number, empty lines come between
+  /// the paragraphs, and characters can take several bytes. When it is too large, the document is
+  /// cut anew by the measured excess.
   public static func prepare(_ document: RecognizedDocument) -> PreparedLetter {
     let engine = RedactionEngine(rules: [NorwegianIDRule()])
     var budget = PageLimits.maxCharacters

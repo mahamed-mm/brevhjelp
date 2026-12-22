@@ -19,7 +19,8 @@ extension RedactionReport: CustomStringConvertible, CustomDebugStringConvertible
 
 /// Runs redaction rules over a recognised document and mints the only
 /// `RedactedText` values. An empty rule list is the explicit "no redaction"
-/// path (architecture 2.3).
+/// path (architecture 2.3). The rules see `RecognizedDocument.joinedText`; an
+/// empty line between paragraphs is added to their result.
 public struct RedactionEngine: Sendable {
   private let rules: [any RedactionRule]
 
@@ -33,22 +34,36 @@ public struct RedactionEngine: Sendable {
     let text = document.joinedText
     let removed = Self.merged(rules.flatMap { $0.ranges(in: text) }, in: text)
 
+    // Paragraphs are set apart only here. A rule that met an empty line could miss a number: its
+    // label must be on the line before, and it may hold only so many separators. A gap inside a
+    // number goes with the number.
+    let gaps = ParagraphGaps.lineEnds(in: document).filter { end in
+      !removed.contains { $0.contains(end) }
+    }
+    let edits =
+      (removed.map { (range: $0, replacement: RedactedText.token) }
+      + gaps.map { (range: $0..<$0, replacement: "\n") })
+      .sorted { $0.range.lowerBound < $1.range.lowerBound }
+
     // Replace right to left so the offsets still to be used stay valid.
     var output = text
-    for range in removed.reversed() {
-      let lower = output.utf8.index(output.utf8.startIndex, offsetBy: range.lowerBound)
-      let upper = output.utf8.index(lower, offsetBy: range.count)
-      output.replaceSubrange(lower..<upper, with: RedactedText.token)
+    for edit in edits.reversed() {
+      let lower = output.utf8.index(output.utf8.startIndex, offsetBy: edit.range.lowerBound)
+      let upper = output.utf8.index(lower, offsetBy: edit.range.count)
+      output.replaceSubrange(lower..<upper, with: edit.replacement)
     }
 
-    // Token spans in the output: each earlier replacement shifts by (token − removed) bytes.
-    let tokenLength = RedactedText.token.utf8.count
+    // Token spans in the output: each earlier edit shifts by (added − removed) bytes.
     var shift = 0
     var spans: [Range<String.Index>] = []
-    for range in removed {
-      let lower = output.utf8.index(output.utf8.startIndex, offsetBy: range.lowerBound + shift)
-      spans.append(lower..<output.utf8.index(lower, offsetBy: tokenLength))
-      shift += tokenLength - range.count
+    for edit in edits {
+      let length = edit.replacement.utf8.count
+      if !edit.range.isEmpty {
+        let lower = output.utf8.index(
+          output.utf8.startIndex, offsetBy: edit.range.lowerBound + shift)
+        spans.append(lower..<output.utf8.index(lower, offsetBy: length))
+      }
+      shift += length - edit.range.count
     }
     return (RedactedText(engineOutput: output), RedactionReport(count: spans.count, spans: spans))
   }
