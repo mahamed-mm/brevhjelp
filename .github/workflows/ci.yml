@@ -36,6 +36,10 @@ jobs:
         run: python3 tools/sync_contract.py --check
       - name: String Catalog in sync with strings.md
         run: python3 tools/gen_strings.py --check
+      - name: Colour tokens in sync with the design system
+        run: python3 tools/gen_tokens.py --check
+      - name: No raw colours, sizes or sentences in the app
+        run: python3 tools/check_app_rules.py --check
 
   proxy:
     runs-on: ubuntu-latest

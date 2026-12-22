@@ -1,0 +1,301 @@
+import contextlib
+import io
+import plistlib
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import check_app_rules as rules  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+
+TOKENS = """enum ColorToken: String, CaseIterable {
+  case bg
+  case surface
+  case textPrimary = "text-primary"
+}
+"""
+
+# (line, rule): each is exactly one violation in App/Screens/X.swift.
+VIOLATIONS = [
+    ('Text("Hei")', "literal-string"),
+    ('Button("OK") {}', "literal-string"),
+    ('view.navigationTitle("X")', "literal-string"),
+    ('view.accessibilityLabel("Lukk")', "literal-string"),
+    ('view.accessibilityHint("Sender")', "literal-string"),
+    ('view.accessibilityValue("Valgt")', "literal-string"),
+    ('view.accessibilityIdentifier("send")', "literal-string"),
+    ('Text(verbatim: "Hei")', "literal-string"),
+    ('Text("\\(count)")', "literal-string"),
+    ('PrimaryButton("Send", symbol: .paperplane) {}', "literal-string"),
+    ('let title = "Hei"', "literal-string"),
+    ('Color.red', "raw-colour"),
+    ('Color.accentColor', "raw-colour"),
+    ('Color(.systemBackground)', "raw-colour"),
+    ('Color(.backgrnd)', "raw-colour"),
+    ('Color(red: 0.1, green: 0.2, blue: 0.3)', "raw-colour"),
+    ('Color(.sRGB, white: 0.5, opacity: 1)', "raw-colour"),
+    ('Color("bg")', "literal-string"),
+    ('view.background(UIColor.systemBackground)', "raw-colour"),
+    ('let c = UIColor(white: 0, alpha: 1)', "raw-colour"),
+    ('let c = #colorLiteral(red: 1, green: 0, blue: 0, alpha: 1)', "raw-colour"),
+    ('view.foregroundStyle(.blue)', "raw-colour"),
+    ('view.foregroundStyle(.secondary)', "raw-colour"),
+    ('view.tint(on ? .primary : .surface)', "raw-colour"),
+    ('let fill: Color = .white', "raw-colour"),
+    ('view.padding(13)', "raw-size"),
+    ('view.padding(.top, 4)', "raw-size"),
+    ('VStack(spacing: 7) {}', "raw-size"),
+    ('RoundedRectangle(cornerRadius: 9)', "raw-size"),
+    ('view.cornerRadius(9)', "raw-size"),
+    ('view.frame(width: 72)', "raw-size"),
+    ('view.frame(maxWidth: .infinity, minHeight: 56)', "raw-size"),
+    ('Spacer(minLength: 7)', "raw-size"),
+    ('view.font(.system(size: 12))', "raw-font"),
+    ('view.font(.caption)', "raw-font"),
+    ('let f = Font.system(size: 12)', "raw-font"),
+    ('view.lineLimit(1)', "line-limit"),
+    ('view.minimumScaleFactor(0.5)', "line-limit"),
+    ('WKWebView()', "web-view"),
+    ('@AppStorage var x = 0', "letter-storage"),
+    ('@SceneStorage var x = 0', "letter-storage"),
+    ('UserDefaults.standard.set(x, forKey: key)', "user-defaults"),
+    ('print(x)', "logging"),
+    ('NSLog(format)', "logging"),
+    ('os_log(format)', "logging"),
+    ('let log = Logger(', "logging"),
+    ('dump(letter)', "dump"),
+    ('let m = Mirror(reflecting: letter)', "dump"),
+    ('let e = RedactionEngine(', "safety-internals"),
+    ('ExplainRequest.make(', "safety-internals"),
+    ('QuoteGuard.', "safety-internals"),
+    ('AllowlistGuard.', "safety-internals"),
+    ('ResultRouting.', "safety-internals"),
+    ('let r = LetterResult(alreadyGuarded: nil)', "letter-result"),
+    ('let r: LetterResult = .init(alreadyGuarded: nil)', "letter-result"),
+    ('view.alignment(.left)', "left-right"),
+    ('label.textAlignment = NSTextAlignment.right', "left-right"),
+    ('let l = Locale.current', "phone-locale"),
+    ('let l = Locale.autoupdatingCurrent', "phone-locale"),
+    ('URLSession.shared', "network"),
+    ('let s = URLSession(configuration: c)', "network"),
+]
+
+CLEAN = [
+    'Text(copy)',
+    'Text(quote)',
+    'Text(verbatim: quote)',
+    'Text(l10n.text(.langContinue))',
+    'Button(l10n.text(.langContinue), action: onContinue)',
+    'view.accessibilityLabel(title).identified(by: .langContinue)',
+    'Color(.bg)',
+    'Color(.textPrimary)',
+    'Color(selected ? .bg : .surface)',
+    'Color(token)',
+    'Color.clear',
+    'view.foregroundStyle(Color(.textPrimary))',
+    'PrimaryButton(title, symbol: .paperplane, action: send)',
+    'if role == .primary {}',
+    'VStack(spacing: 0) {}',
+    'VStack(alignment: .leading, spacing: Space.s4) {}',
+    'view.padding()',
+    'view.padding(.horizontal, Space.screenMargin)',
+    'view.padding(0)',
+    'RoundedRectangle(cornerRadius: Radius.card)',
+    'view.frame(minHeight: Size.button)',
+    'view.frame(width: Size.thumbnail.width, height: Size.thumbnail.height)',
+    'view.frame(maxWidth: .infinity, alignment: .leading)',
+    'view.typeStyle(.paragraph)',
+    'let joined = parts.joined(separator: "\\n")',
+    'TextField("", text: $value)',
+    'view.environment(\\.locale, Locale(identifier: "nb"))',
+    '// Text("Hei") and print(x) are only words here',
+    '/* Color.red\n   .padding(13) /* nested */ URLSession.shared */',
+    'let preview = sprint(x)',
+    'let n: LetterResult? = nil',
+]
+
+
+class Base(unittest.TestCase):
+    def root(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.write(root, "App/DesignSystem/ColorToken.swift", TOKENS)
+        self.plists(root)
+        return root
+
+    def write(self, root, path, text):
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def plists(self, root, debug=None, release=None):
+        debug = debug if debug is not None else {
+            "BHExplainEndpoint": "http://127.0.0.1:8787/v1/explain"}
+        release = release if release is not None else {"BHExplainEndpoint": ""}
+        for name, value in (("Debug", debug), ("Release", release)):
+            target = root / f"Config/App-{name}.plist"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(plistlib.dumps(value))
+
+    def found(self, text, path="App/Screens/X.swift"):
+        root = self.root()
+        self.write(root, path, text)
+        return [(v.path, v.line, v.rule) for v in rules.check(root)]
+
+
+class SourceRuleTests(Base):
+    def test_each_violation_line_is_one_violation(self):
+        for line, rule in VIOLATIONS:
+            with self.subTest(line=line):
+                self.assertEqual(self.found("import SwiftUI\n" + line + "\n"),
+                                 [("App/Screens/X.swift", 2, rule)])
+
+    def test_clean_file_has_no_violation(self):
+        for line in CLEAN:
+            with self.subTest(line=line):
+                self.assertEqual(self.found(line + "\n"), [])
+        self.assertEqual(self.found("\n".join(CLEAN) + "\n"), [])
+
+    def test_call_split_over_lines_is_caught_at_the_literal_or_number(self):
+        for text, line, rule in [
+            ('Text(\n  "Hei"\n)\n', 2, "literal-string"),
+            ('view\n  .padding(\n    .top,\n    13)\n', 4, "raw-size"),
+            ('view.foregroundStyle(\n  .blue)\n', 2, "raw-colour"),
+            ('Color(\n  .systemBackground)\n', 1, "raw-colour"),
+            ('ExplainRequest\n  .make(\n', 1, "safety-internals"),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(self.found(text), [("App/Screens/X.swift", line, rule)])
+
+    def test_multiline_and_raw_strings_are_literals(self):
+        for text in ('Text("""\n  Hei\n  """)\n', 'Text(#"Hei "du""#)\n'):
+            with self.subTest(text=text):
+                self.assertEqual([r for _, _, r in self.found(text)], ["literal-string"])
+
+    def test_comment_marker_inside_a_string_does_not_hide_the_code_after_it(self):
+        self.assertEqual(self.found('let u = url("//"); print(u)\n', "App/Model/X.swift"),
+                         [("App/Model/X.swift", 1, "logging")])
+
+    def test_code_inside_interpolation_is_checked(self):
+        self.assertEqual(self.found('let s = "\\(Locale.current)"\n', "App/Model/X.swift"),
+                         [("App/Model/X.swift", 1, "phone-locale")])
+
+    def test_outside_view_folders_only_shown_strings_are_literals(self):
+        self.assertEqual(self.found('let key = "historyEnabled"\n', "App/Model/X.swift"), [])
+        self.assertEqual(self.found('Text("Hei")\n', "App/Model/X.swift"),
+                         [("App/Model/X.swift", 1, "literal-string")])
+        for line in ('Image(systemName: "gear")', 'label.accessibilityLabel = "Lukk"'):
+            with self.subTest(line=line):
+                self.assertEqual(self.found(line + "\n", "App/Model/X.swift"),
+                                 [("App/Model/X.swift", 1, "literal-string")])
+
+    def test_view_folders(self):
+        for path in ("App/Screens/A/B.swift", "App/DesignSystem/Components/B.swift",
+                     "App/RootView.swift"):
+            with self.subTest(path=path):
+                self.assertEqual(self.found('let t = "Hei"\n', path),
+                                 [(path, 1, "literal-string")])
+
+    def test_debug_is_exempt_from_the_literal_rules_only(self):
+        path = "App/Debug/X.swift"
+        for line in ('Text("Hei")', 'Color.red', 'view.padding(13)'):
+            with self.subTest(line=line):
+                self.assertEqual(self.found(line + "\n", path), [])
+        for line, rule in [("print(x)", "logging"), ("view.lineLimit(1)", "line-limit"),
+                           ("view.font(.caption)", "raw-font"),
+                           ("UserDefaults.standard", "user-defaults"),
+                           ("URLSession.shared", "network")]:
+            with self.subTest(line=line):
+                self.assertEqual(self.found(line + "\n", path), [(path, 1, rule)])
+
+    def test_user_defaults_is_allowed_in_three_files(self):
+        for name in ("AppSettings", "UsageCounters", "Dependencies"):
+            self.assertEqual(self.found("let d: UserDefaults\n", f"App/Model/{name}.swift"), [])
+        for path in ("App/Model/AppModel.swift", "App/Screens/AppSettings.swift"):
+            self.assertEqual(self.found("let d: UserDefaults\n", path),
+                             [(path, 1, "user-defaults")])
+
+    def test_letter_result_is_built_only_under_history(self):
+        line = "let r = LetterResult(alreadyGuarded: nil)\n"
+        self.assertEqual(self.found(line, "App/History/HistoryStore.swift"), [])
+        self.assertEqual(self.found(line, "App/Model/X.swift"),
+                         [("App/Model/X.swift", 1, "letter-result")])
+        self.assertEqual(self.found(line, "App/Debug/X.swift"),
+                         [("App/Debug/X.swift", 1, "letter-result")])
+
+    def test_dump_is_banned_everywhere(self):
+        for path in ("App/History/X.swift", "App/Debug/X.swift"):
+            self.assertEqual(self.found("dump(x)\n", path), [(path, 1, "dump")])
+
+    def test_font_is_set_only_by_type_style(self):
+        self.assertEqual(
+            self.found("content.font(.body)\n", "App/DesignSystem/TypeStyle.swift"), [])
+
+    def test_generated_files_are_exempt(self):
+        self.assertEqual(
+            self.found('enum L10nKey: String { case print = "Text(x)" }\nprint(x)\n',
+                       "App/Localization/L10nKey.swift"), [])
+
+
+class PlistRuleTests(Base):
+    def plist_rules(self, **kwargs):
+        root = self.root()
+        self.plists(root, **kwargs)
+        return [(v.path, v.rule) for v in rules.check(root)]
+
+    def test_loopback_debug_hosts_pass(self):
+        for host in ("127.0.0.1", "localhost", "[::1]"):
+            with self.subTest(host=host):
+                url = f"http://{host}:8787/v1/explain"
+                self.assertEqual(self.plist_rules(debug={"BHExplainEndpoint": url}), [])
+
+    def test_other_debug_hosts_fail(self):
+        for url in ("https://api.example.com/v1/explain", "http://127.0.0.1.example.com/x",
+                    "http://127.0.0.1@example.com/x", "http://192.168.1.2:8787/x", ""):
+            with self.subTest(url=url):
+                self.assertEqual(self.plist_rules(debug={"BHExplainEndpoint": url}),
+                                 [("Config/App-Debug.plist", "plist")])
+
+    def test_release_endpoint_must_be_empty(self):
+        for value in ({"BHExplainEndpoint": "http://127.0.0.1:8787/v1/explain"}, {}):
+            with self.subTest(value=value):
+                self.assertEqual(self.plist_rules(release=value),
+                                 [("Config/App-Release.plist", "plist")])
+
+    def test_release_has_no_transport_exception(self):
+        value = {"BHExplainEndpoint": "",
+                 "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True}}
+        self.assertEqual(self.plist_rules(release=value),
+                         [("Config/App-Release.plist", "plist")])
+
+    def test_missing_plist_fails(self):
+        root = self.root()
+        (root / "Config/App-Release.plist").rename(root / "Config/other.plist")
+        self.assertEqual([(v.path, v.rule) for v in rules.check(root)],
+                         [("Config/App-Release.plist", "plist")])
+
+
+class CommandTests(Base):
+    def run_tool(self, root):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = rules.main(["--check", "--root", str(root)])
+        return code, out.getvalue()
+
+    def test_reports_file_line_and_rule(self):
+        root = self.root()
+        self.write(root, "App/Screens/X.swift", "\nprint(x)\n")
+        code, output = self.run_tool(root)
+        self.assertEqual(code, 1)
+        self.assertIn("App/Screens/X.swift:2: logging:", output)
+
+    def test_repository_passes(self):
+        self.assertEqual(self.run_tool(ROOT), (0, "app rules OK\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -49,6 +49,11 @@ targets:
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         SWIFT_EMIT_LOC_STRINGS: NO
+        # Colours are reached through ColorToken only; generated symbols would also make
+        # `Color(.bg)` ambiguous.
+        ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
+        # There is no app icon yet; the catalog holds colour sets only.
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
         PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
