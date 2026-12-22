@@ -4,16 +4,28 @@ import SwiftUI
 @MainActor @Observable final class LocalizationController {
   private(set) var language: AppLanguage
 
-  init(language: AppLanguage) {
+  private let bundle: (AppLanguage) -> Bundle?
+  private let onFault: (L10nKey) -> Void
+
+  /// `onFault` is told the key of a text that cannot be shown. It gets no argument values: they
+  /// may be letter text. The default stops a Debug build and does nothing in Release.
+  init(
+    language: AppLanguage,
+    bundle: @escaping (AppLanguage) -> Bundle? = { $0.bundle },
+    onFault: @escaping (L10nKey) -> Void = { assertionFailure("No text for \($0.rawValue)") }
+  ) {
     self.language = language
+    self.bundle = bundle
+    self.onFault = onFault
   }
 
   func setLanguage(_ language: AppLanguage) {
     self.language = language
   }
 
-  /// The text for `key`, or "" when the arguments are not the ones it takes (`L10nKey.arguments`):
-  /// formatting those would show "%@" or crash.
+  /// The text for `key`. When the arguments are not the ones it takes (`L10nKey.arguments`), or
+  /// the language's strings are missing, it calls `onFault` and gives "": formatting those
+  /// arguments would show "%@" or crash.
   func text(_ key: L10nKey, _ arguments: any CVarArg...) -> String {
     text(key, arguments: arguments)
   }
@@ -25,8 +37,11 @@ import SwiftUI
       && zip(arguments, expected).allSatisfy { argument, kind in
         kind == .number ? argument is Int : argument is String
       }
-    guard fits, let bundle = language.bundle else { return "" }
-    let format = bundle.localizedString(forKey: key.rawValue, value: nil, table: nil)
+    guard fits, let strings = bundle(language) else {
+      onFault(key)
+      return ""
+    }
+    let format = strings.localizedString(forKey: key.rawValue, value: nil, table: nil)
     // Passing the looked-up string straight on keeps its plural forms.
     return arguments.isEmpty
       ? format : String(format: format, locale: language.locale, arguments: arguments)
@@ -40,9 +55,11 @@ import SwiftUI
   }
 
   /// A letter date: its year, month and day are Gregorian. Any calendar or time zone in `day`
-  /// is ignored. nil when a part is missing or there is no such day.
+  /// is ignored. nil when a part is missing, there is no such day or the year is before 1900,
+  /// which only a misread gives.
   func date(_ day: DateComponents) -> String? {
-    guard let year = day.year, let month = day.month, let dayOfMonth = day.day else { return nil }
+    guard let year = day.year, let month = day.month, let dayOfMonth = day.day, year >= 1900
+    else { return nil }
     let calendar = gregorian(in: .gmt)
     let wanted = DateComponents(year: year, month: month, day: dayOfMonth)
     guard wanted.isValidDate(in: calendar), let instant = calendar.date(from: wanted) else {

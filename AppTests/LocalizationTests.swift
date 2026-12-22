@@ -68,9 +68,19 @@ struct LocalizationTests {
     #expect(controller(.en).text(.pageMarker, "%@ 100%") == "Page %@ 100%")
   }
 
-  /// A missing, extra or wrongly typed argument gives no text: never "%@", never a crash.
+  @Test func twoArgumentsKeepTheirPlaces() {
+    #expect(
+      controller(.nb).text(.resultSenderType, "NAV", "vedtak") == "Fra NAV. Dette er vedtak.")
+    #expect(
+      controller(.so).text(.resultSenderType, "NAV", "vedtak")
+        == "Waxaa soo diray NAV. Tani waa vedtak.")
+  }
+
+  /// A missing, extra or wrongly typed argument gives no text (never "%@", never a crash)
+  /// and is reported by its key alone.
   @Test func wrongArgumentsGiveNoText() {
-    let english = controller(.en)
+    var faults: [L10nKey] = []
+    let english = LocalizationController(language: .en, onFault: { faults.append($0) })
     #expect(english.text(.pageMarker).isEmpty)
     #expect(english.text(.pageMarker, "1", "2").isEmpty)
     #expect(english.text(.pageMarker, 2).isEmpty)
@@ -78,6 +88,39 @@ struct LocalizationTests {
     #expect(english.text(.redactCountSome).isEmpty)
     #expect(english.text(.redactCountSome, "1").isEmpty)
     #expect(english.text(.langContinue, "x").isEmpty)
+    #expect(
+      faults == [
+        .pageMarker, .pageMarker, .pageMarker, .deniedA11yStep, .redactCountSome,
+        .redactCountSome, .langContinue,
+      ])
+    #expect(english.text(.pageMarker, "2") == "Page 2")
+    #expect(faults.count == 7)
+  }
+
+  @Test func aMissingLanguageBundleIsReported() {
+    var faults: [L10nKey] = []
+    let broken = LocalizationController(
+      language: .so, bundle: { _ in nil }, onFault: { faults.append($0) })
+    #expect(broken.text(.langContinue).isEmpty)
+    #expect(faults == [.langContinue])
+  }
+
+  /// A year before 1900 is a misread, not a date to show.
+  @Test func yearsBefore1900AreNotDates() {
+    let english = controller(.en)
+    #expect(english.date(iso: "0027-01-23") == nil)
+    #expect(english.date(iso: "1899-12-31") == nil)
+    #expect(english.date(iso: "1900-01-01") == "1 January 1900")
+    #expect(english.date(DateComponents(year: 27, month: 1, day: 23)) == nil)
+    #expect(english.date(DateComponents(year: 1899, month: 12, day: 31)) == nil)
+    #expect(english.date(DateComponents(year: 1900, month: 1, day: 1)) == "1 January 1900")
+  }
+
+  @Test func theCameraSentenceIsInTheSomaliBundle() throws {
+    let somali = try #require(AppLanguage.so.bundle)
+    let sentence = somali.localizedString(
+      forKey: "NSCameraUsageDescription", value: nil, table: "InfoPlist")
+    #expect(sentence == controller(.so).text(.primerSentence))
   }
 
   @Test(arguments: AppLanguage.allCases)
