@@ -10,6 +10,8 @@ picture without a row, a row without its pictures, or a frame that nothing names
 - **Tier 1**: 1 picture (Somali light at the default size). `rtl.` forces right-to-left
   layout, `contrast.` turns on Increase Contrast.
 - **—** in the Figma column: `screens.md` defines the state and Figma has no frame for it.
+- `components.<name>` shows one component in its states. `code-map.md` names the Figma component
+  it is compared with, which is not a screen frame.
 
 One `snapshot("<state id>", .<tier>)` call in `SnapshotTests/` makes the pictures of a state, and
 the checker compares its tier with the row. A screen that is too high and does not scroll fails;
@@ -90,6 +92,17 @@ not of the app: compare the bar in the default-size picture.
 | `contrast.result.medium` | — | 1 |
 | `contrast.promise` | — | 1 |
 | `contrast.history.list` | — | 1 |
+| `components.primary_button` | — | S |
+| `components.secondary_button` | — | S |
+| `components.quiet_link` | — | S |
+| `components.sentence_heading` | — | S |
+| `components.sheet_header` | — | S |
+| `components.icon_row` | — | S |
+| `components.option_row` | — | S |
+| `components.card` | — | S |
+| `components.settings_row` | — | S |
+| `components.empty_state` | — | S |
+| `components.screen_scaffold` | — | S |
 
 ## Frames without a picture
 

@@ -88,10 +88,13 @@ import SwiftUI
 }
 
 extension View {
-  /// Gives the views below the app language's locale and writing direction.
+  /// Gives the views below the app language's locale and writing direction, and the controller
+  /// itself for the two components that have words of their own (`ScreenScaffold`'s Back and
+  /// `OptionRow`'s current language).
   func localized(by controller: LocalizationController) -> some View {
     environment(\.locale, controller.language.locale)
       .environment(\.layoutDirection, controller.language.layoutDirection)
+      .environment(controller)
   }
 
   /// UI tests find an element by the copy key of the text it shows.

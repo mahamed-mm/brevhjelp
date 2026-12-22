@@ -85,6 +85,7 @@ class MetricsTests(unittest.TestCase):
                 ("Size", "outline", 1.5, "1.5 pt outline"),
                 ("Size", "ring", 2, "2 pt ring"),
                 ("Size", "ringGap", 2, "2 pt outside the edge"),
+                ("Size", "emptyStateMax", 320, "max width 320"),
                 ("Space", "chipLine", 2, "2 pt extra line\nspacing"),
                 # SwiftUI's shadow radius is half a design tool's blur.
                 ("Elevation", "radius", 8 / 2, "8 pt blur"),

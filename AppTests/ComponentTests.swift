@@ -1,0 +1,407 @@
+import SwiftUI
+import Testing
+import UIKit
+
+@testable import Brevhjelp
+
+@MainActor
+struct ComponentTests {
+  private static func text(_ key: L10nKey, _ language: AppLanguage = .so) -> String {
+    LocalizationController(language: language).text(key)
+  }
+
+  // MARK: Size
+
+  /// What a component wants on a screen with margins.
+  private func size(_ component: some View) -> CGSize {
+    UIHostingController(
+      rootView: component.dynamicTypeSize(.large)
+        .localized(by: LocalizationController(language: .so))
+    ).sizeThatFits(in: CGSize(width: 362, height: CGFloat.greatestFiniteMagnitude))
+  }
+
+  @Test func buttonHeights() {
+    let buttons = [
+      size(PrimaryButton(Self.text(.primerCta), symbol: .docViewfinder) {}),
+      size(PrimaryButton(Self.text(.primerCta), symbol: .docViewfinder, isEnabled: false) {}),
+      size(SecondaryButton(Self.text(.primerNotNow), symbol: .chevronBackward) {}),
+      size(SecondaryButton(Self.text(.resultDelete), symbol: .trash, role: .destructive) {}),
+    ]
+    for button in buttons {
+      #expect(button.height >= 56)
+      #expect(button.width == 362)
+    }
+    // A long label gets more lines, never smaller text.
+    let long = Self.text(.pickerProvenance)
+    #expect(size(PrimaryButton(long, symbol: .docViewfinder) {}).height > 100)
+    #expect(size(SecondaryButton(long, symbol: .docViewfinder) {}).height > 100)
+  }
+
+  @Test func quietLinkTarget() {
+    let link = size(QuietLink(Self.text(.unreadClose)) {})
+    #expect(link.height >= 44)
+    // As wide as its text and 8 pt on both sides (4.3).
+    let words = size(Text(verbatim: Self.text(.unreadClose)).typeStyle(.body))
+    #expect(abs(link.width - words.width - 16) < 1)
+    #expect(size(QuietLink(Self.text(.pickerProvenance)) {}).height > 60)
+  }
+
+  @Test func rowHeights() {
+    let rows = [
+      size(OptionRow(Self.text(.langOptionSo), languageTag: "so", state: .selected) {}),
+      size(OptionRow(Self.text(.pickerNav), languageTag: nil, state: .navigates) {}),
+      size(SettingsRow(Self.text(.settingsAbout), value: nil, line: nil, style: .normal) {}),
+    ]
+    for row in rows {
+      #expect(row.height >= 56)
+      #expect(row.width == 362)
+    }
+  }
+
+  @Test func closeControlTarget() async throws {
+    let header = try await HostedView {
+      SheetHeader(Self.text(.aisheetHeading), closeTitle: Self.text(.sheetClose)) {}
+    }
+    let close = try header.element("Xir")
+    #expect(close.frame.width >= 44 && close.frame.height >= 44)
+  }
+
+  /// The value goes under the label when they do not fit on one line.
+  @Test func longSettingsValueDropsBelow() {
+    func row(value: String) -> CGFloat {
+      size(SettingsRow(Self.text(.settingsHistory), value: value, line: nil, style: .normal) {})
+        .height
+    }
+    #expect(row(value: Self.text(.settingsHistoryOff)) == 56)
+    #expect(row(value: Self.text(.settingsHistoryTurnOffButton)) > 70)
+  }
+
+  /// 5.4 starts at AX3.
+  @Test func symbolsLeaveTheLineFromAX3() {
+    let sizes = DynamicTypeSize.allCases
+    #expect(sizes.filter(\.stacksSymbols) == [.accessibility3, .accessibility4, .accessibility5])
+  }
+
+  // MARK: Buttons
+
+  @Test func disabledButtonDoesNotFire() async throws {
+    var taps = 0
+    for isEnabled in [true, false] {
+      taps = 0
+      let hosted = try await HostedView {
+        PrimaryButton(Self.text(.primerCta), symbol: .docViewfinder, isEnabled: isEnabled) {
+          taps += 1
+        }
+      }
+      let button = try hosted.onlyElement()
+      #expect(button.label == "Sawir warqad")
+      #expect(button.traits.contains(.button))
+      #expect(button.traits.contains(.notEnabled) == !isEnabled)
+      button.activate()
+      #expect(taps == (isEnabled ? 1 : 0))
+    }
+  }
+
+  /// Every control is one button that says its text, not its symbol, and does its action once.
+  @Test func controlsAreButtons() async throws {
+    var taps = 0
+    let tap = { taps += 1 }
+    let words = Self.text(.settingsDeleteAll)
+    let controls: [(String, AnyView)] = [
+      ("secondary", AnyView(SecondaryButton(words, symbol: .chevronBackward, action: tap))),
+      (
+        "destructive",
+        AnyView(SecondaryButton(words, symbol: .trash, role: .destructive, action: tap))
+      ),
+      ("link", AnyView(QuietLink(words, symbol: .gearshape, action: tap))),
+      ("option", AnyView(OptionRow(words, languageTag: nil, state: .navigates, action: tap))),
+      (
+        "settings",
+        AnyView(
+          SettingsRow(
+            words, value: nil, line: nil, symbol: .heart, style: .destructive, action: tap))
+      ),
+    ]
+    for (name, control) in controls {
+      taps = 0
+      let element = try await HostedView { control }.onlyElement()
+      #expect(element.label == words, "\(name)")
+      #expect(element.traits.contains(.button), "\(name)")
+      element.activate()
+      #expect(taps == 1, "\(name)")
+    }
+  }
+
+  // MARK: Rows
+
+  @Test func optionRowTraits() async throws {
+    func row(_ state: OptionRow.State, _ language: AppLanguage = .so) async throws
+      -> HostedView.Element
+    {
+      try await HostedView(language: language) {
+        OptionRow(Self.text(.langOptionNb), languageTag: "nb", state: state) {}
+      }.onlyElement()
+    }
+    #expect(try await row(.selected).traits.contains(.selected))
+    #expect(try await row(.selected).value == "")
+    for state in [OptionRow.State.unselected, .current, .navigates] {
+      #expect(try await !row(state).traits.contains(.selected))
+    }
+    #expect(try await row(.current).value == "Luqadda hadda")
+    #expect(try await row(.current, .en).value == "Current language")
+    #expect(try await row(.unselected).value == "")
+    #expect(try await row(.navigates).value == "")
+  }
+
+  /// A language's own name is spoken in that language, and the rest in the app's.
+  @Test func optionRowLanguage() async throws {
+    func languages(_ tag: String?) async throws -> [String] {
+      try await HostedView {
+        OptionRow(Self.text(.langOptionNb), languageTag: tag, state: .current) {}
+      }.onlyElement().spokenLanguages.map { String($0.prefix(2)) }
+    }
+    #expect(try await languages("nb") == ["nb"])
+    #expect(try await languages("en") == ["en"])
+    #expect(try await languages(nil) == ["so"])
+  }
+
+  @Test func iconRowIsOneElement() async throws {
+    let words = Self.text(.deniedStep1)
+    let plain = try await HostedView { IconRow(symbol: .lockShield, text: words) }.onlyElement()
+    #expect(plain.label == words)
+    #expect(!plain.traits.contains(.button))
+    let numbered = try await HostedView {
+      IconRow(symbol: .gearshape, number: 1, text: words)
+    }.onlyElement()
+    #expect(numbered.label == "1, \(words)")
+    let withoutSymbol = try await HostedView {
+      IconRow(symbol: nil, number: 2, text: words)
+    }.onlyElement()
+    #expect(withoutSymbol.label == "2, \(words)")
+  }
+
+  /// Camera Denied says "Step 1 of 3" (6.5): the screen gives the row a label of its own.
+  @Test func aLabelFromOutsideReplacesTheIconRowsOwn() async throws {
+    let l10n = LocalizationController(language: .so)
+    let label = "\(l10n.text(.deniedA11yStep, "1", "3")), \(l10n.text(.deniedStep1))"
+    let row = try await HostedView {
+      IconRow(symbol: .gearshape, number: 1, text: l10n.text(.deniedStep1))
+        .accessibilityLabel(Text(verbatim: label))
+    }.onlyElement()
+    #expect(row.label == "Tallaabada 1 ee 3, Fur Dejinta")
+  }
+
+  @Test func settingsRowIsOneElement() async throws {
+    let title = Self.text(.settingsHistory)
+    let off = Self.text(.settingsHistoryOff)
+    let line = Self.text(.settingsHistoryOffLine)
+    let row = try await HostedView {
+      SettingsRow(title, value: off, line: line, symbol: .clockArrowCirclepath, style: .normal) {}
+    }.onlyElement()
+    #expect(row.label == title)
+    #expect(row.value == "\(off), \(line)")
+    #expect(row.traits.contains(.button))
+    // With no action there is nothing to open (6.23).
+    let fixed = try await HostedView {
+      SettingsRow(title, value: off, line: nil, style: .normal, action: nil)
+    }.onlyElement()
+    #expect(fixed.label == title)
+    #expect(fixed.value == off)
+    #expect(!fixed.traits.contains(.button))
+  }
+
+  // MARK: Headings and containers
+
+  @Test func headings() async throws {
+    let heading = try await HostedView { SentenceHeading(Self.text(.reviewHeading)) }.onlyElement()
+    #expect(heading.traits.contains(.header))
+    let sheet = try await HostedView {
+      SheetHeader(Self.text(.aisheetHeading), closeTitle: Self.text(.sheetClose)) {}
+    }
+    #expect(sheet.elements.map(\.label) == [Self.text(.aisheetHeading), "Xir"])
+    #expect(sheet.elements.map { $0.traits.contains(.header) } == [true, false])
+    let empty = try await HostedView {
+      EmptyState(symbol: .tray, text: Self.text(.historyEmpty))
+    }.onlyElement()
+    #expect(empty.label == Self.text(.historyEmpty))
+    #expect(!empty.traits.contains(.header))
+  }
+
+  /// The title is also heard first when the Close control stands above it.
+  @Test func sheetTitleIsReadBeforeClose() async throws {
+    var closed = 0
+    let sheet = try await HostedView(textSize: .accessibilityExtraExtraExtraLarge) {
+      SheetHeader(Self.text(.aisheetHeading), closeTitle: Self.text(.sheetClose)) { closed += 1 }
+    }
+    let labels = sheet.elements.map(\.label)
+    #expect(labels == [Self.text(.aisheetHeading), "Xir"])
+    let title = try sheet.element(Self.text(.aisheetHeading))
+    #expect(try sheet.element("Xir").frame.maxY <= title.frame.minY)
+    try sheet.element("Xir").activate()
+    #expect(closed == 1)
+  }
+
+  /// A card is not one element: what is in it can be reached and used.
+  @Test func cardContentIsReachable() async throws {
+    var taps = 0
+    let card = try await HostedView {
+      Card(header: Self.text(.resultSummaryLabel), symbol: .sparkles) {
+        Text(verbatim: RunningExample.explanation.summarySo).typeStyle(.paragraph)
+        QuietLink(Self.text(.sheetClose)) { taps += 1 }
+      }
+    }
+    #expect(
+      card.elements.map(\.label) == [
+        Self.text(.resultSummaryLabel), RunningExample.explanation.summarySo, "Xir",
+      ])
+    #expect(card.elements.map { $0.traits.contains(.header) } == [true, false, false])
+    try card.element("Xir").activate()
+    #expect(taps == 1)
+    let plain = try await HostedView {
+      Card(header: nil, symbol: nil) { Text(verbatim: Self.text(.reviewStatus)) }
+    }
+    #expect(plain.elements.map(\.label) == [Self.text(.reviewStatus)])
+  }
+
+  // MARK: Screen
+
+  private struct SecondPage<Page: View>: View {
+    @ViewBuilder let page: Page
+    @State private var path = [1]
+
+    var body: some View {
+      NavigationStack(path: $path) {
+        Color(.bg).navigationDestination(for: Int.self) { _ in page }
+      }
+    }
+  }
+
+  /// The scaffold as the second page of a stack.
+  private func pushed(
+    back: (() -> Void)?, title: String? = nil, language: AppLanguage = .so,
+    textSize: UIContentSizeCategory = .large, lines: Int = 1
+  ) async throws -> HostedView {
+    try await HostedView(language: language, textSize: textSize) {
+      SecondPage {
+        ScreenScaffold(title: title, back: back) {
+          ForEach(0..<lines, id: \.self) { _ in
+            Text(verbatim: Self.text(.privacyRow1)).typeStyle(.body)
+          }
+        } buttons: {
+          PrimaryButton(Self.text(.langContinue), symbol: .checkmarkCircle) {}
+        }
+      }
+    }
+  }
+
+  @Test(arguments: [(AppLanguage.so, "Dib u noqo"), (.nb, "Tilbake"), (.en, "Back")])
+  func backButtonLabel(language: AppLanguage, label: String) async throws {
+    var backs = 0
+    let screen = try await pushed(back: { backs += 1 }, language: language)
+    let button = try screen.element(label)
+    #expect(button.traits.contains(.button))
+    button.activate()
+    #expect(backs == 1)
+    // Ours is the only one: the system's would speak the phone's language.
+    #expect(screen.elements.count { $0.traits.contains(.button) } == 2)
+  }
+
+  @Test func noBackButtonWithoutBack() async throws {
+    let screen = try await pushed(back: nil)
+    #expect(screen.elements.map(\.label) == [Self.text(.privacyRow1), Self.text(.langContinue)])
+  }
+
+  @Test func toolbarTitle() async throws {
+    let screen = try await pushed(back: {}, title: Self.text(.settingsTitle))
+    let title = try screen.element("Dejinta")
+    #expect(title.traits.contains(.header))
+    // Leading: right after the back button.
+    let back = try screen.element("Dib u noqo")
+    #expect(title.frame.minX > back.frame.maxX)
+    #expect(title.frame.minX < 100)
+  }
+
+  /// The two-finger scrub goes back from the content, the pinned buttons and the back button.
+  @Test func escapeGoesBack() async throws {
+    var backs = 0
+    let screen = try await pushed(back: { backs += 1 })
+    for label in [Self.text(.privacyRow1), Self.text(.langContinue), "Dib u noqo"] {
+      backs = 0
+      #expect(try screen.element(label).escape(), "\(label)")
+      #expect(backs == 1, "\(label)")
+    }
+    #expect(try await !pushed(back: nil).element(Self.text(.privacyRow1)).escape())
+  }
+
+  /// Processing has no Back, and there the gesture means Stop (6.18).
+  @Test func aScreenWithoutBackCanGiveEscapeItsOwnMeaning() async throws {
+    var stops = 0
+    let screen = try await HostedView {
+      ScreenScaffold(title: nil, back: nil) {
+        Text(verbatim: Self.text(.processingSending))
+      } buttons: {
+        SecondaryButton(Self.text(.processingStop), symbol: .stopCircle) {}
+      }
+      .accessibilityAction(.escape) { stops += 1 }
+    }
+    #expect(try screen.element(Self.text(.processingSending)).escape())
+    #expect(try screen.element(Self.text(.processingStop)).escape())
+    #expect(stops == 2)
+  }
+
+  /// Pinned at normal sizes; at the end of the scroll at accessibility sizes (4.3).
+  @Test(arguments: [
+    (UIContentSizeCategory.large, true), (.extraExtraExtraLarge, true),
+    (.accessibilityMedium, false), (.accessibilityExtraExtraExtraLarge, false),
+  ])
+  func buttonsArePinnedAtNormalSizes(textSize: UIContentSizeCategory, isPinned: Bool) async throws {
+    let screen = try await pushed(back: {}, textSize: textSize, lines: 40)
+    let button = try screen.element(Self.text(.langContinue))
+    #expect((button.frame.maxY <= HostedView.size.height) == isPinned)
+    // Read after the content, wherever it stands.
+    let labels = screen.elements.map(\.label)
+    #expect(labels.count { $0 == Self.text(.privacyRow1) } == 40)
+    #expect(
+      try #require(labels.lastIndex(of: Self.text(.privacyRow1)))
+        < #require(labels.firstIndex(of: Self.text(.langContinue))))
+  }
+
+  /// Where the swipe back may start. The swipe itself is tested in the running app.
+  @Test func swipeBack() async throws {
+    func maySwipe(_ screen: HostedView) throws -> [Bool] {
+      let navigation = try #require(screen.navigation)
+      var gestures = [navigation.interactivePopGestureRecognizer]
+      if #available(iOS 26.0, *) {
+        gestures.append(navigation.interactiveContentPopGestureRecognizer)
+      }
+      return try gestures.map { gesture in
+        let gesture = try #require(gesture)
+        return gesture.isEnabled
+          && gesture.delegate?.gestureRecognizerShouldBegin?(gesture) ?? true
+      }
+    }
+    #expect(try await maySwipe(pushed(back: {})) == [true, true])
+    #expect(try await maySwipe(pushed(back: nil)) == [false, false])
+    let root = try await HostedView {
+      NavigationStack {
+        ScreenScaffold(title: nil, back: {}) {
+          Text(verbatim: Self.text(.privacyRow1))
+        } buttons: {
+        }
+      }
+    }
+    // Nothing to go back to. The second swipe is the system's own here.
+    #expect(try maySwipe(root).first == false)
+  }
+  /// The page underneath must not be left with the answers of a page that is gone.
+  @Test func theSystemGetsItsSwipesBack() async throws {
+    let screen = try await pushed(back: nil)
+    let navigation = try #require(screen.navigation)
+    let swipe = try #require(navigation.interactivePopGestureRecognizer)
+    #expect(swipe.delegate is BackSwipe.Controller)
+    navigation.popViewController(animated: false)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(navigation.viewControllers.count == 1)
+    #expect(swipe.delegate != nil && !(swipe.delegate is BackSwipe.Controller))
+  }
+}

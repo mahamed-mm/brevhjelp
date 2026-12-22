@@ -60,6 +60,8 @@ enum Size {
   static let thumbnail = CGSize(width: 72, height: 96)
   /// The widest a paragraph gets (3.2).
   static let paragraphMax: CGFloat = 560
+  /// The widest the sentence of an Empty State gets (6.22).
+  static let emptyStateMax: CGFloat = 320
 }
 
 /// The soft shadow of sheets and the Error Card, in `textPrimary`; light appearance only

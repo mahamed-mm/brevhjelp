@@ -1,0 +1,19 @@
+# Code map
+
+Which Swift file draws which component of the Figma file `LahLIw3nnbtC8IWQJEDCnA`.
+`tools/check_snapshots.py` checks that every file named here exists. Where Figma and
+`design-system.md` differ, the code follows `design-system.md`.
+
+| Figma component | Node | Design system | Swift file |
+|---|---|---|---|
+| Button, Style=Primary | 13:66 | 6.1 | `App/DesignSystem/Components/PrimaryButton.swift` |
+| Button, Style=Secondary and Destructive | 13:66 | 6.2 | `App/DesignSystem/Components/SecondaryButton.swift` |
+| Quiet Link | 17:142 | 6.3 | `App/DesignSystem/Components/QuietLink.swift` |
+| — (the heading text of each screen) | — | 6.4 | `App/DesignSystem/Components/SentenceHeading.swift` |
+| Sheet, its header | 43:189 | 3.1, 4.3 | `App/DesignSystem/Components/SheetHeader.swift` |
+| Icon Row | 14:119 | 6.5 | `App/DesignSystem/Components/IconRow.swift` |
+| Option Row | 14:108 | 6.6 | `App/DesignSystem/Components/OptionRow.swift` |
+| Card, Style=Default | 14:154 | 6.7 | `App/DesignSystem/Components/Card.swift` |
+| Settings Row | 14:220 | 6.23 | `App/DesignSystem/Components/SettingsRow.swift` |
+| Empty State | 14:221 | 6.22 | `App/DesignSystem/Components/EmptyState.swift` |
+| Nav Bar, Style=Title | 16:131 | 3.1, 4 | `App/DesignSystem/Components/ScreenScaffold.swift` |

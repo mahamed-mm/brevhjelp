@@ -62,6 +62,16 @@ enum Symbol: String, CaseIterable {
     }
   }
 
+  /// Whether we must mirror it in right-to-left layouts (5.3). The chevrons, `text.quote` and
+  /// `arrow.up.forward.square` must mirror too, and the system does that itself.
+  var needsMirroring: Bool {
+    switch self {
+    case .docViewfinder, .docText, .docOnDoc, .docBadgePlus, .docTextMagnifyingglass, .paperplane:
+      true
+    default: false
+    }
+  }
+
   static func resolve(
     _ preferred: String, fallback: String?,
     exists: (String) -> Bool = { UIImage(systemName: $0) != nil }
