@@ -33,6 +33,29 @@ private func pages(_ count: Int, characters: Int) throws -> RecognizedDocument {
   #expect(result.truncated)
 }
 
+/// The proxy counts code points, so a letter with combining characters is longer to it than to
+/// Swift. The cut never splits a character.
+@Test func limitCountsUnicodeScalars() throws {
+  let result = PageLimits.apply(
+    try RecognizedDocument(pages: [page(1, "y" + String(repeating: "x\u{0301}", count: 25_000))]))
+  #expect(result.truncated)
+  let text = result.document.joinedText
+  #expect(text.unicodeScalars.count == 39_999)
+  #expect(text.last == "x\u{0301}")
+}
+
+@Test func smallerBudgetIsRespected() throws {
+  let doc = try pages(3, characters: 100)
+  let two = PageLimits.apply(doc, budget: 250)
+  #expect(two.truncated)
+  #expect(two.document.pageCount == 2)
+  let cut = PageLimits.apply(doc, budget: 40)
+  #expect(cut.document.joinedText.count == 40)
+  for budget in [0, -5] {
+    #expect(PageLimits.apply(doc, budget: budget).document.joinedText.isEmpty)
+  }
+}
+
 // Review M1: the cut runs before redaction, so it must not keep part of a number. A kept
 // 10-digit prefix of an ID number escapes both the checksum path (needs 11) and, without a
 // label, the label rule, and 10 digits of a fødselsnummer determine the 11th.

@@ -1,6 +1,7 @@
 import Foundation
 
-/// Page and size limits for what is sent for explanation.
+/// Page and size limits for what is sent for explanation. Characters are counted as Unicode
+/// scalars, as the proxy counts them.
 public enum PageLimits {
   public static let softCap = 6
   public static let hardCap = 10
@@ -11,51 +12,64 @@ public enum PageLimits {
   }
 
   /// Drops whole pages from the end until both limits hold. A single page
-  /// that is still too long is cut at `maxCharacters`, and then stepped back
-  /// past anything that may be part of a number (see `droppingCutNumber`).
-  public static func apply(_ document: RecognizedDocument) -> (
-    document: RecognizedDocument, truncated: Bool
-  ) {
+  /// that is still too long is cut at `budget`, and then stepped back past
+  /// anything that may be part of a number (see `droppingCutNumber`).
+  /// A `budget` below `maxCharacters` leaves room for text that redaction adds;
+  /// at 0 or less the result has no text.
+  public static func apply(
+    _ document: RecognizedDocument, budget: Int = maxCharacters
+  ) -> (document: RecognizedDocument, truncated: Bool) {
     var pages = document.pages
     var truncated = false
 
     func joinedCount(_ pages: [RecognizedPage]) -> Int {
-      RecognizedDocument(validatedPages: pages).joinedText.count
+      RecognizedDocument(validatedPages: pages).joinedText.unicodeScalars.count
     }
 
-    while pages.count > 1 && (pages.count > hardCap || joinedCount(pages) > maxCharacters) {
+    while pages.count > 1 && (pages.count > hardCap || joinedCount(pages) > budget) {
       pages.removeLast()
       truncated = true
     }
 
-    if joinedCount(pages) > maxCharacters {
-      pages = [cut(pages[0])]
+    if joinedCount(pages) > budget {
+      pages = [cut(pages[0], to: budget)]
       truncated = true
     }
     return (RecognizedDocument(validatedPages: pages), truncated)
   }
 
-  private static func cut(_ page: RecognizedPage) -> RecognizedPage {
+  private static func cut(_ page: RecognizedPage, to budget: Int) -> RecognizedPage {
     var kept: [TextLine] = []
     var used = 0
     for line in page.lines {
       let string = line.string.precomposedStringWithCanonicalMapping
       let separator = kept.isEmpty ? 0 : 1
-      let remaining = maxCharacters - used - separator
+      let remaining = budget - used - separator
       if remaining <= 0 { break }
-      if string.count <= remaining {
+      let length = string.unicodeScalars.count
+      if length <= remaining {
         kept.append(
           TextLine(string: string, boundingBox: line.boundingBox, confidence: line.confidence))
-        used += separator + string.count
+        used += separator + length
       } else {
         kept.append(
           TextLine(
-            string: String(string.prefix(remaining)), boundingBox: line.boundingBox,
+            string: prefix(of: string, scalars: remaining), boundingBox: line.boundingBox,
             confidence: line.confidence))
         break
       }
     }
     return RecognizedPage(number: page.number, lines: droppingCutNumber(kept))
+  }
+
+  /// The longest prefix of whole characters with at most `limit` scalars.
+  private static func prefix(of string: String, scalars limit: Int) -> String {
+    var used = 0
+    return String(
+      string.prefix { character in
+        used += character.unicodeScalars.count
+        return used <= limit
+      })
   }
 
   /// The cut runs before redaction, so it must not keep part of an ID number: a kept

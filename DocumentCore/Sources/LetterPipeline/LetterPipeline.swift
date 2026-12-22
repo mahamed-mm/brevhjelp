@@ -31,9 +31,9 @@ public struct LetterResult: Sendable, Equatable {
   public let explanation: LetterExplanation?
   public let variant: ResultVariant
 
-  /// For an explanation that has already been through `LetterPipeline.conclude`, such as a
-  /// saved one: nothing is checked here.
-  public init(explanation: LetterExplanation?) {
+  /// Only for an explanation that already went through `LetterPipeline.conclude`, such as a
+  /// saved letter's: nothing is checked here.
+  public init(alreadyGuarded explanation: LetterExplanation?) {
     self.explanation = explanation
     self.variant = LetterPipeline.variant(of: explanation)
   }
@@ -42,15 +42,32 @@ public struct LetterResult: Sendable, Equatable {
 /// The one safety order for a letter, on both sides of the network call. Callers send
 /// `PreparedLetter.request` themselves; no other step is theirs.
 public enum LetterPipeline {
+  /// The caller checks `Readability` first: a document without text gives a request with empty
+  /// text, which the proxy refuses.
+  ///
   /// The page limit comes first, so `page_count` and the redaction count describe the text that
-  /// is sent; the cut never leaves part of a number behind (see `PageLimits`).
+  /// is sent; the cut never leaves part of a number behind (see `PageLimits`). The token is
+  /// longer than an ID number, so redaction can push the text over the limit again. Then the
+  /// document is cut anew, with room reserved for that growth.
   public static func prepare(_ document: RecognizedDocument) -> PreparedLetter {
-    let (limited, wasTruncated) = PageLimits.apply(document)
-    let (text, report) = RedactionEngine(rules: [NorwegianIDRule()]).redact(limited)
-    let request = ExplainRequest.make(
-      text: text, meta: DocumentMeta(pageCount: limited.pageCount), schemaVersion: "1.0")
-    return PreparedLetter(
-      text: text, removedCount: report.count, request: request, wasTruncated: wasTruncated)
+    let engine = RedactionEngine(rules: [NorwegianIDRule()])
+    var budget = PageLimits.maxCharacters
+    while true {
+      let (limited, wasTruncated) = PageLimits.apply(document, budget: budget)
+      let (text, report) = engine.redact(limited)
+      let length = text.value.unicodeScalars.count
+      if length <= PageLimits.maxCharacters {
+        let request = ExplainRequest.make(
+          text: text, meta: DocumentMeta(pageCount: limited.pageCount), schemaVersion: "1.0")
+        return PreparedLetter(
+          text: text, removedCount: report.count, request: request, wasTruncated: wasTruncated)
+      }
+      // The loop ends: the limited text fits `budget` and `length` is over the maximum, so
+      // `growth` is more than `maxCharacters - budget` and the next budget is smaller. At 0
+      // there is no text left.
+      let growth = length - limited.joinedText.unicodeScalars.count
+      budget = PageLimits.maxCharacters - growth
+    }
   }
 
   /// `letter` must be the one whose request was answered: quotes are checked against its text.
@@ -60,9 +77,9 @@ public enum LetterPipeline {
     switch response {
     case .valid(let answer):
       let quoted = QuoteGuard.apply(to: answer, text: letter.text)
-      return LetterResult(explanation: AllowlistGuard.apply(to: quoted))
+      return LetterResult(alreadyGuarded: AllowlistGuard.apply(to: quoted))
     case .schemaInvalid:
-      return LetterResult(explanation: nil)
+      return LetterResult(alreadyGuarded: nil)
     }
   }
 
@@ -71,8 +88,10 @@ public enum LetterPipeline {
     guard let explanation else { return ResultRouting.route(.schemaInvalid) }
     let variant = ResultRouting.route(.explained(explanation))
     // Not in `ResultRouting`, which is the pipeline's section 8 table: this follows from the
-    // app's copy, where variant B says "We understood who sent this".
-    if variant == .lowConfidenceB && explanation.sender == nil { return .lowConfidenceA }
+    // app's copy, where variant B says "We understood who sent this". A sender without a
+    // verified quote is not known (row 2); one that is only marked uncertain is.
+    let senderIsKnown = explanation.sender != nil && explanation.senderSourceQuote != nil
+    if variant == .lowConfidenceB && !senderIsKnown { return .lowConfidenceA }
     return variant
   }
 }

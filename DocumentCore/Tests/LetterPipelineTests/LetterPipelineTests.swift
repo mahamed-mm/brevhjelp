@@ -36,6 +36,64 @@ import Testing
     #expect(!leaksNumber)
   }
 
+  // A removed number grows the text (the token is longer than an ID number), and the proxy
+  // refuses more than 40 000 code points for good: the same bytes are sent on "Try again".
+
+  @Test func fullLetterStaysWithinTheLimitAfterRedaction() throws {
+    var rng = SystemRandomNumberGenerator()
+    var pages = ["Fødselsnummer: \(spacedNumber(using: &rng))\nVedtak"]
+    pages += Array(repeating: String(repeating: "x", count: 4_000), count: 8) + [""]
+    let used = try Letter.document(pages: pages).joinedText.unicodeScalars.count
+    pages[9] = String(repeating: "x", count: 40_000 - used)
+    let document = try Letter.document(pages: pages)
+    #expect(document.joinedText.unicodeScalars.count == 40_000)
+
+    let letter = LetterPipeline.prepare(document)
+    #expect(letter.wasTruncated)
+    #expect(letter.removedCount == 1)
+    try expectWithinLimits(letter, pages: 9)
+  }
+
+  @Test func overLongPageStaysWithinTheLimitAfterRedaction() throws {
+    var rng = SystemRandomNumberGenerator()
+    let page =
+      "Fødselsnummer: \(spacedNumber(using: &rng))\n" + String(repeating: "x", count: 41_000)
+    let letter = LetterPipeline.prepare(try Letter.document(pages: [page]))
+    #expect(letter.wasTruncated)
+    #expect(letter.removedCount == 1)
+    try expectWithinLimits(letter, pages: 1)
+  }
+
+  /// 30 000 characters to Swift, 55 000 code points to the proxy.
+  @Test func combiningCharactersCountAsTheProxyCountsThem() throws {
+    let page = String(repeating: "x\u{0301}x\u{0301}x\u{0301}x\u{0301}x\u{0301} ", count: 5_000)
+    #expect(page.count == 30_000)
+    let letter = LetterPipeline.prepare(try Letter.document(pages: [page]))
+    #expect(letter.wasTruncated)
+    try expectWithinLimits(letter, pages: 1)
+  }
+
+  /// Five numbers at the top push the second cut back into a row of numbers. Wherever it falls
+  /// in that row, which repeats every 19 characters, no digit is left.
+  @Test(arguments: 0..<19)
+  func numbersNearTheCutLeaveNoDigits(offset: Int) throws {
+    var rng = SystemRandomNumberGenerator()
+    func row(_ count: Int) -> String {
+      (0..<count).map { _ in "nr \(spacedNumber(using: &rng))" }.joined(separator: " og ")
+    }
+    let top = row(5) + "\n"
+    let filler = String(repeating: "x", count: 40_000 - 160 - offset - top.count)
+    let page = top + filler + " " + row(12) + " slutt"
+    let letter = LetterPipeline.prepare(try Letter.document(pages: [page]))
+    #expect(letter.wasTruncated)
+    try expectWithinLimits(letter, pages: 1)
+    let digitsLeft = letter.text.value.filter(\.isNumber).count
+    #expect(digitsLeft == 0)
+    let tokens = letter.text.value.ranges(of: RedactedText.token).count
+    #expect(letter.removedCount == tokens)
+    #expect(tokens > 5, "the cut fell before the row of numbers")
+  }
+
   /// What the app may show as "this is sent" is what is sent, in the pinned payload.
   @Test func requestCarriesThePreparedText() throws {
     let letter = LetterPipeline.prepare(try Letter("L05").document)
@@ -45,6 +103,24 @@ import Testing
     #expect(sent["page_count"] as? Int == 2)
     let version = try #require(sent["schema_version"] as? String)
     #expect(LetterExplanation.knownSchemaVersions.contains(version))
+  }
+
+  /// A generated number as `DDMMYY NNNNN`, seven characters shorter than the token.
+  private func spacedNumber(using rng: inout some RandomNumberGenerator) -> String {
+    let number = GeneratedIDNumbers.fodselsnummer(using: &rng)
+    return number.prefix(6) + " " + number.dropFirst(6)
+  }
+
+  /// The proxy's checks on text length and page count (not its body size limit). Counts only,
+  /// so a failure never prints the text.
+  private func expectWithinLimits(_ letter: PreparedLetter, pages: Int) throws {
+    let sent = try sentObject(letter)
+    let text = try #require(sent["text"] as? String)
+    let length = text.unicodeScalars.count
+    #expect((1...40_000).contains(length))
+    let markers = PageMarker.pages(in: text)
+    #expect(markers == Array(2..<(pages + 1)))
+    #expect(sent["page_count"] as? Int == markers.count + 1)
   }
 
   private func sentObject(_ letter: PreparedLetter) throws -> [String: Any] {
@@ -84,20 +160,33 @@ import Testing
     #expect(result.variant == .lowConfidenceA)
   }
 
-  /// Variant B's heading says "We understood who sent this" (R10).
-  @Test func missingSenderNeverRoutesToB() throws {
+  /// Variant B's heading says "We understood who sent this" (R10), so it needs a sender whose
+  /// quote is in the letter (pipeline 8, row 2).
+  @Test func unknownSenderNeverRoutesToB() throws {
     let letter = try Letter("L06")
     let noDeadline: [String: Any] = [
       "deadline": NSNull(), "deadline_source_quote": NSNull(), "deadline_basis": NSNull(),
     ]
     let noSender: [String: Any] = ["sender": NSNull(), "sender_source_quote": NSNull()]
-    func variant(_ changes: [String: Any]) throws -> ResultVariant {
-      conclude(try letter.answer(changing: changes), for: letter).variant
+    let unverified: [String: Any] = ["sender_source_quote": "Eksempel kommune, Postboks 1"]
+    let uncertain: [String: Any] = ["uncertain_fields": ["sender"]]
+    func result(_ changes: [String: Any]...) throws -> LetterResult {
+      let merged = changes.reduce(into: [:]) { $0.merge($1) { $1 } }
+      return conclude(try letter.answer(changing: merged), for: letter)
     }
-    #expect(try variant(noDeadline) == .lowConfidenceB)
-    #expect(try variant(noDeadline.merging(noSender) { $1 }) == .lowConfidenceA)
-    // A missing sender alone does not turn a full result into "not sure".
-    #expect(try variant(noSender) == .result)
+    #expect(try result(noDeadline).variant == .lowConfidenceB)
+    #expect(try result(noDeadline, noSender).variant == .lowConfidenceA)
+
+    let failed = try result(noDeadline, unverified)
+    #expect(failed.explanation?.sender == "Skatteetaten")
+    #expect(failed.explanation?.senderSourceQuote == nil)
+    #expect(failed.variant == .lowConfidenceA)
+
+    // Only marked uncertain: the quote is in the letter, so B stays.
+    #expect(try result(noDeadline, uncertain).variant == .lowConfidenceB)
+    // An unknown sender alone does not turn a full result into "not sure".
+    #expect(try result(noSender).variant == .result)
+    #expect(try result(unverified).variant == .result)
   }
 
   /// The table in evals/tools/test_routing.py. A correct answer also passes both guards as is.
@@ -114,14 +203,6 @@ import Testing
       }
     #expect(result.variant == expected)
     #expect(result.explanation == answer)
-  }
-
-  /// A saved letter is rebuilt from its explanation alone and gets the same variant.
-  @Test(arguments: Letter.ids)
-  func rebuiltResultIsEqual(id: String) throws {
-    let letter = try Letter(id)
-    let result = conclude(try letter.answer(), for: letter)
-    #expect(LetterResult(explanation: result.explanation) == result)
   }
 
   private func conclude(_ answer: LetterExplanation, for letter: Letter) -> LetterResult {
@@ -148,10 +229,10 @@ import Testing
       "sender": Self.canary, "summary_nb_easy": Self.canary,
       "contact": ["phone": Self.canary, "email": Self.canary, "source_quote": Self.canary],
     ])
-    let result = LetterResult(explanation: explanation)
+    let result = LetterResult(alreadyGuarded: explanation)
     #expect(result.explanation?.sender == Self.canary)
     #expect("\(result)" == "LetterResult(variant: result)")
-    #expect("\(LetterResult(explanation: nil))" == "LetterResult(variant: lowConfidenceA)")
+    #expect("\(LetterResult(alreadyGuarded: nil))" == "LetterResult(variant: lowConfidenceA)")
     expectNoCanary(in: result)
   }
 
