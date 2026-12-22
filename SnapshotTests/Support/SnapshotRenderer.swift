@@ -54,6 +54,9 @@ private enum Screen {
     window.windowScene = nil
   }
   try window.fitContent(isComponent: id.hasPrefix("components."))
+  // The glass of a bar button varies in the first drawing. In the second it was the same 120 times
+  // of 120 (iOS 27.2).
+  _ = try window.draw()
   return try window.draw()
 }
 

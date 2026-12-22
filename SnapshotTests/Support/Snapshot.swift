@@ -18,6 +18,10 @@ import UIKit
 /// the same in two languages. tools/check_snapshots.py reads the calls: write `id` and `tier` out
 /// here, directly in a `@Test` function. Ids that start with `test.` are for the helper's own tests.
 ///
+/// The system draws the glass of a bar button in one of two ways, up to 125 pixels apart, and now
+/// and then picks the other one. So a picture that does not match is drawn again, twice at most.
+/// A real change matches in none of the three.
+///
 /// SwiftUI animations are shown at their end and Core Animation at its first frame. Nothing
 /// waits for work on the main queue, so give the view its final state, and never the clock.
 @MainActor func snapshot(
@@ -38,6 +42,10 @@ import UIKit
     if references.isRecording {
       if let change = try references.record(actual, at: path) { recorded.append(change) }
     } else {
+      var actual = actual
+      for _ in 0..<2 where references.differs(actual, from: path) {
+        actual = try picture(snapshotCase, of: id, content: content)
+      }
       references.compare(actual, with: path, sourceLocation)
     }
   }
@@ -139,6 +147,12 @@ struct SnapshotReferences {
       at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     try actual.png().write(to: file)
     return saved == nil ? "new" : "changed"
+  }
+
+  /// Whether the saved picture is another one. False when there is none.
+  func differs(_ actual: Picture, from path: String) -> Bool {
+    let saved = try? Data(contentsOf: folder.appending(path: path))
+    return saved.flatMap(Picture.init(png:)).map { actual.mismatch(with: $0) != nil } ?? false
   }
 
   func compare(_ actual: Picture, with path: String, _ sourceLocation: SourceLocation) {

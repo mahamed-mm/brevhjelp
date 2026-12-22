@@ -453,6 +453,31 @@ struct SnapshotHelperTests {
     #expect(failures.last?.contains("pixels differ") == true)
   }
 
+  /// The system does not always draw the glass of a bar button the same way.
+  @Test(arguments: [(2, true), (3, false)])
+  func twoBadDrawingsAreForgiven(badDrawings: Int, passes: Bool) throws {
+    var references = try temporaryReferences()
+    references.isRecording = true
+    _ = try failures {
+      try snapshot("test.state", .single(rtl: false, contrast: false), in: references) { _ in
+        Color(.bg)
+      }
+    }
+    references.isRecording = false
+    var drawings = 0
+    func content() -> Color {
+      drawings += 1
+      return Color(drawings <= badDrawings ? .primary : .bg)
+    }
+    func compare() throws {
+      try snapshot("test.state", .single(rtl: false, contrast: false), in: references) { _ in
+        content()
+      }
+    }
+    if passes { try compare() } else { #expect(try failures(compare).count == 1) }
+    #expect(drawings == 3)
+  }
+
   @Test func tiers() {
     #expect(Set(Tier.matrix.cases.map(\.fileName)).count == 12)
     #expect(
@@ -502,14 +527,14 @@ struct SnapshotHelperTests {
 }
 
 extension Picture {
-  fileprivate func hex(_ x: Int, _ y: Int) -> String {
+  func hex(_ x: Int, _ y: Int) -> String {
     let start = (y * width + x) * 4
     return pixels[start..<start + 3].map { String(format: "%02X", $0) }.joined()
   }
 
   /// The rows that have `color` at `x`. The screen's three pixels for each point are scaled
   /// down to one, which blends the first and last row of a shape with what is next to it.
-  fileprivate func rows(of color: String, x: Int = 201) -> [Int] {
+  func rows(of color: String, x: Int = 201) -> [Int] {
     let wanted = Int(color, radix: 16)!
     return (0..<height).filter { y in
       (0..<3).allSatisfy { channel in
