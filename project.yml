@@ -54,6 +54,8 @@ targets:
         ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
         # There is no app icon yet; the catalog holds colour sets only.
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        # Texts go through L10nKey; this also keeps a literal out of the string catalogue.
+        LOCALIZED_STRING_SWIFTUI_SUPPORT: NO
         PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -155,6 +157,9 @@ targets:
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         SWIFT_EMIT_LOC_STRINGS: NO
+        # SpikeLab shares the app's string catalogue and writes English literals. Without this,
+        # Xcode's extraction adds them to it.
+        LOCALIZED_STRING_SWIFTUI_SUPPORT: NO
         PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp.spikelab
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
