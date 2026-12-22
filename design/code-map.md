@@ -11,6 +11,7 @@ Which Swift file draws which component of the Figma file `LahLIw3nnbtC8IWQJEDCnA
 | Quiet Link | 17:142 | 6.3 | `App/DesignSystem/Components/QuietLink.swift` |
 | — (the heading text of each screen) | — | 6.4 | `App/DesignSystem/Components/SentenceHeading.swift` |
 | Sheet, its header | 43:189 | 3.1, 4.3 | `App/DesignSystem/Components/SheetHeader.swift` |
+| — (the page of a sheet) | — | 6.19 | `App/DesignSystem/Components/SheetPage.swift` |
 | Icon Row | 14:119 | 6.5 | `App/DesignSystem/Components/IconRow.swift` |
 | Option Row | 14:108 | 6.6 | `App/DesignSystem/Components/OptionRow.swift` |
 | Card, Style=Default | 14:154 | 6.7 | `App/DesignSystem/Components/Card.swift` |

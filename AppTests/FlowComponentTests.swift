@@ -235,8 +235,9 @@ struct FlowComponentTests {
     #expect(sheet.map { $0.traits.contains(.selected) } == [false, false, true, false, false])
     #expect(sheet.map { short($0.spokenLanguages) } == [["en"], ["en"], ["so"], ["nb"], ["en"]])
     #expect(
-      sheet.dropFirst(2).map(\.identifier)
-        == ["result.lang.so", "result.lang.nb", "result.lang.en"])
+      sheet.map(\.identifier) == [
+        "result.lang.header", "sheet.close", "result.lang.so", "result.lang.nb", "result.lang.en",
+      ])
     #expect(sheet.dropFirst(2).allSatisfy { $0.groups.first == label })
 
     try switcher.element("Norsk").activate()
@@ -308,30 +309,63 @@ struct FlowComponentTests {
     #expect(progress.elements.allSatisfy { !$0.traits.contains(.button) })
   }
 
-  @Test(arguments: [false, true])
-  func theBarMovesUnlessMotionIsReduced(isReduced: Bool) async throws {
+  /// While the pages are read nothing is explained or sent yet, and nothing says so (6.18).
+  @Test func readingHasASmallBarAndOneLine() async throws {
+    let line = "Warqadda ayaa la akhrinayaa…"
+    let reading = try await HostedView { ReadingProgress() }.onlyElement()
+    #expect(reading.label == line)
+    #expect(short(reading.spokenLanguages) == ["so"])
+    #expect(reading.identifier == "ocr.reading")
+    #expect(!reading.traits.contains(.button))
+    let drawing = try Drawing(width: 362) {
+      ReadingProgress().localized(by: LocalizationController(language: .so))
+    }
+    let segment = try #require(
+      drawing.box(.black, in: CGRect(x: 0, y: 0, width: 362, height: 8)))
+    #expect(segment.minY == 0 && abs(segment.height - 4) < 0.5)
+    #expect(abs(segment.midX - 181) < 1)
+  }
+
+  /// 6.18: evenly, once across in 2.4 s, and in 4 s with Reduce Motion. A bar that stands still
+  /// looks stuck.
+  @Test(arguments: [(false, 2.4), (true, 4)])
+  func theBarAlwaysMoves(isReduced: Bool, crossing: Double) async throws {
     let progress = try await HostedView {
       SendProgress(isBodySent: false, removedCount: 0)
         .environment(\._accessibilityReduceMotion, isReduced)
+        .environment(\.colorScheme, .light)
     }
-    let first = progress.picture
-    if isReduced {
-      for _ in 0..<10 {
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(progress.picture == first)
+    let y = try #require(progress.elements.first).frame.midY
+    let width = HostedView.size.width
+    let clock = ContinuousClock()
+    let start = clock.now
+    // While all of the segment is in sight, on one way across.
+    var way: [(time: Double, x: Double)] = []
+    try await HostedView.wait(for: "the bar to move for half a second") {
+      let before = clock.now
+      guard let dark = progress.dark(y: y), dark.lowerBound > 0, dark.upperBound < Int(width) - 1
+      else {
+        way = []
+        return false
       }
-    } else {
-      try await HostedView.wait(for: "the bar to move") { progress.picture != first }
+      let time = (before - start) / .seconds(2) + (clock.now - start) / .seconds(2)
+      let x = Double(dark.lowerBound + dark.upperBound) / 2
+      if let last = way.last, x < last.x { way = [] }
+      way.append((time, x))
+      return way.last!.time - way[0].time > 0.5 && way.last!.x > way[0].x
     }
+    let speed = (way.last!.x - way[0].x) / (way.last!.time - way[0].time)
+    let expected = Double(width) * 1.35 / crossing
+    #expect(abs(speed / expected - 1) < 0.25, "\(speed) pt a second, not \(expected)")
   }
 
-  /// A bar that is filled from its start looks like a share of the way (6.18). Standing still, the
-  /// segment is in the middle.
+  /// A bar that is filled from its start looks like a share of the way (6.18). In a picture, where
+  /// nothing is animated, the segment is in the middle.
   @Test func theBarAtRestIsNotAShareOfTheWay() throws {
     let progress = try Drawing(width: 362) {
       SendProgress(isBodySent: false, removedCount: 0)
-        .environment(\._accessibilityReduceMotion, true)
         .localized(by: LocalizationController(language: .so))
+        .transaction { $0.animation = nil }
     }
     let bar = CGRect(x: 0, y: 0, width: 362, height: 6)
     let segment = try #require(progress.box(.black, in: bar))
@@ -364,9 +398,10 @@ struct FlowComponentTests {
 
   // MARK: Errors
 
-  private func serverError(retry: @escaping () -> Void = {}, back: @escaping () -> Void = {})
-    -> some View
-  {
+  private func serverError(
+    retry: @escaping () -> Void = {}, back: @escaping () -> Void = {},
+    onSwipeAway: @escaping () -> Void = {}
+  ) -> ErrorCard<some View, some View> {
     ErrorCard(
       title: text(.processingErrorServerTitle), titleKey: .processingErrorServerTitle,
       symbol: .exclamationmarkTriangle, message: [text(.processingErrorServerBody)]
@@ -375,34 +410,63 @@ struct FlowComponentTests {
     } buttons: {
       PrimaryButton(text(.processingErrorRetry), symbol: .paperplane, action: retry)
       SecondaryButton(text(.processingErrorBack), symbol: .chevronBackward, action: back)
+    } onSwipeAway: {
+      onSwipeAway()
     }
   }
 
-  private var unreadable: some View {
+  private static let tips: [(Symbol, L10nKey)] = [
+    (.sunMax, .unreadTip1), (.handRaised, .unreadTip2), (.rectangleDashed, .unreadTip3),
+    (.person2, .unreadTip4),
+  ]
+
+  private func unreadable(
+    tips: Int = 4, onAppear: @escaping () -> Void = {}, close: @escaping () -> Void = {},
+    onSwipeAway: @escaping () -> Void = {}
+  ) -> ErrorCard<some View, some View> {
     ErrorCard(
       title: text(.unreadHeading), titleKey: .unreadHeading, symbol: .docTextMagnifyingglass,
       message: []
     ) {
-      IconRow(symbol: .sunMax, text: text(.unreadTip1))
-      IconRow(symbol: .person2, text: text(.unreadTip4))
+      VStack(spacing: 0) {
+        ForEach(0..<tips, id: \.self) {
+          IconRow(symbol: Self.tips[$0].0, text: text(Self.tips[$0].1))
+        }
+      }
+      .onAppear(perform: onAppear)
     } buttons: {
       PrimaryButton(text(.unreadRetry), symbol: .docViewfinder) {}
       SecondaryButton(text(.unreadCant), symbol: .buildingColumns) {}
-      QuietLink(text(.unreadClose)) {}
+      QuietLink(text(.unreadClose), action: close)
+    } onSwipeAway: {
+      onSwipeAway()
     }
   }
 
-  /// A card with 20 pt around its content below AX1. From AX1 the screen's sheet has the frame.
+  private func unreadableLabels(tips: Int = 4) -> [String] {
+    ([.unreadHeading] + Self.tips.prefix(tips).map(\.1) + [.unreadRetry, .unreadCant, .unreadClose])
+      .map { text($0) }
+  }
+
+  /// The system adds a grabber to a sheet.
+  private func withoutGrabber(_ elements: [HostedView.Element]) -> [HostedView.Element] {
+    elements.filter { $0.label != "Sheet Grabber" }
+  }
+
+  /// In a page: a card with 20 pt around its content below AX1. From AX1 there is only the sheet.
   @available(iOS 18, *)
   @Test func errorCardFormAtAX1() throws {
     for screen in Letter.screens {
       for size in DynamicTypeSize.allCases {
         let card = drawn(screen: screen, size: size) { serverError() }
-        let padding: CGFloat = size.isAccessibilitySize ? 0 : 20
-        #expect(card.boxes.map(\.minX).min() == padding, "\(screen) at \(size)")
+        guard !size.isAccessibilitySize else {
+          #expect(card.boxes.isEmpty, "\(screen) at \(size)")
+          continue
+        }
+        #expect(card.boxes.map(\.minX).min() == 20, "\(screen) at \(size)")
         // The sentence and the note under it stand where the card's text starts.
-        #expect(card.boxes.count { $0.minX == padding } >= 2, "\(screen) at \(size)")
-        #expect(card.boxes.allSatisfy { $0.maxX <= screen - 40 - padding }, "\(screen) at \(size)")
+        #expect(card.boxes.count { $0.minX == 20 } >= 2, "\(screen) at \(size)")
+        #expect(card.boxes.allSatisfy { $0.maxX <= screen - 60 }, "\(screen) at \(size)")
         #expect(card.overprints == [], "\(screen) at \(size)")
       }
     }
@@ -413,30 +477,257 @@ struct FlowComponentTests {
   func errorCardIsReadBeforeItsButtons(textSize: UIContentSizeCategory) async throws {
     var taps: [String] = []
     let card = try await HostedView(textSize: textSize) {
-      serverError(retry: { taps.append("retry") }, back: { taps.append("back") })
+      serverError(
+        retry: { taps.append("retry") }, back: { taps.append("back") },
+        onSwipeAway: { taps.append("swipe") })
     }
+    #expect((card.sheet != nil) == (textSize == .accessibilityMedium))
+    let elements = withoutGrabber(card.elements)
     #expect(
-      card.elements.map(\.label) == [
+      elements.map(\.label) == [
         "Adeegga lama gaari karin.", "Waxba lama kaydin.",
         "\"Isku day mar kale\" wuxuu mar kale dirayaa isla qoraalkii.", "Isku day mar kale",
         "Ku noqo warqadda",
       ])
-    #expect(
-      card.elements.map { $0.traits.contains(.header) } == [true, false, false, false, false])
-    #expect(card.elements.first?.identifier == "processing.error.server_title")
-    for element in card.elements where element.traits.contains(.button) { element.activate() }
+    #expect(elements.map { $0.traits.contains(.header) } == [true, false, false, false, false])
+    #expect(elements.first?.identifier == "processing.error.server_title")
+    for element in elements where element.traits.contains(.button) { element.activate() }
     #expect(taps == ["retry", "back"])
   }
 
   @Test func unreadableCardHasTipsAndThreeWaysOut() async throws {
-    let card = try await HostedView { unreadable }
-    #expect(
-      card.elements.map(\.label)
-        == [
-          L10nKey.unreadHeading, .unreadTip1, .unreadTip4, .unreadRetry, .unreadCant, .unreadClose,
-        ]
-        .map { text($0) })
+    let card = try await HostedView { unreadable() }
+    #expect(card.elements.map(\.label) == unreadableLabels())
     #expect(card.elements.map { $0.traits.contains(.button) }.suffix(3) == [true, true, true])
+  }
+
+  /// In a page that scrolls the card is as high as it needs, also where that is more than a screen.
+  @Test func errorCardInAPageIsNotMeasured() async throws {
+    let page = try await HostedView(
+      textSize: .extraExtraExtraLarge,
+      on: .init(size: CGSize(width: 375, height: 667), top: 20, bottom: 0)
+    ) {
+      ScrollView { unreadable().padding(.horizontal, 20) }
+    }
+    #expect(page.sheet == nil)
+    #expect(page.elements.map(\.label) == unreadableLabels())
+  }
+
+  private nonisolated static let smallAndUsualScreens: [HostedView.Screen] = [
+    .init(size: CGSize(width: 375, height: 667), top: 20, bottom: 0),
+    .init(size: CGSize(width: 375, height: 812), top: 50, bottom: 34),
+    .init(size: CGSize(width: 393, height: 852), top: 59, bottom: 34), .iPhone17,
+  ]
+
+  /// P76: over a screen the card floats while all of it and the margin around it fit between the
+  /// safe areas. Otherwise, and always from AX1, it is a sheet that scrolls to its last button. The
+  /// text size changes while it is shown.
+  @available(iOS 18, *)
+  @Test(arguments: smallAndUsualScreens, [3, 4])
+  func errorCardOverAScreenAlwaysFits(screen: HostedView.Screen, tips: Int) async throws {
+    let room = screen.room.insetBy(dx: 20, dy: 20)
+    var appearances = 0
+    var swipes = 0
+    let shown = Shown(false)
+    let host = try await HostedView(textSize: .extraSmall, on: screen) {
+      Unreadable(behind: Behind(), shown: shown) {
+        unreadable(tips: tips, onAppear: { appearances += 1 }, onSwipeAway: { swipes += 1 })
+      }
+    }
+    #expect(host.elements.map(\.label) == ["Behind"] && appearances == 0)
+    shown.isOn = true
+    var wasSheet: Bool?
+    for size in DynamicTypeSize.allCases + DynamicTypeSize.allCases.reversed() {
+      host.setTextSize(size)
+      let height =
+        size.isAccessibilitySize
+        ? .infinity
+        : drawn(screen: screen.size.width, size: size) { unreadable(tips: tips) }.size.height
+      let place = "\(screen.size) at \(size): \(height)"
+      let isSheet = height > room.height
+      // 20 pt of paper around the content.
+      let paper = room.insetBy(dx: 19.5, dy: 19.5)
+      try await HostedView.wait(for: "\(isSheet ? "the sheet" : "the card"), \(place)") {
+        let elements = withoutGrabber(host.elements)
+        return (host.sheet != nil) == isSheet
+          && elements.map(\.label) == unreadableLabels(tips: tips)
+          && (isSheet || elements.allSatisfy { paper.contains($0.frame) })
+      }
+      // What is only measured does not appear, or it would take VoiceOver's focus.
+      if wasSheet != isSheet {
+        try await HostedView.wait(for: "it to appear, \(place)") { appearances > 0 }
+        #expect(appearances == 1, "\(place)")
+      } else {
+        #expect(appearances == 0, "\(place)")
+      }
+      (wasSheet, appearances) = (isSheet, 0)
+
+      if isSheet {
+        try host.scrollSheet(toEnd: false)
+        #expect(try #require(host.elements.first).frame.minY >= screen.top, "\(place)")
+        try host.scrollSheet(toEnd: true)
+        let last = try #require(withoutGrabber(host.elements).last).frame
+        #expect(screen.room.contains(last), "\(place): \(last)")
+      }
+    }
+    #expect(swipes == 0)
+  }
+
+  /// A view of UIKit's, as the scanner is.
+  private struct Behind: UIViewRepresentable {
+    let button = UIButton(type: .system)
+    func makeUIView(context: Context) -> UIButton {
+      button.setTitle("Behind", for: .normal)
+      return button
+    }
+    func updateUIView(_ view: UIButton, context: Context) {}
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIButton, context: Context) -> CGSize? {
+      proposal.replacingUnspecifiedDimensions()
+    }
+  }
+
+  @MainActor @Observable fileprivate final class Shown {
+    var isOn: Bool
+    init(_ isOn: Bool) { self.isOn = isOn }
+  }
+
+  /// A screen with the card over it.
+  private struct Unreadable<Content: View, Buttons: View>: View {
+    let behind: Behind
+    let shown: Shown
+    let card: () -> ErrorCard<Content, Buttons>
+
+    var body: some View { behind.errorCard(isShown: shown.isOn, card: card) }
+  }
+
+  /// The same, until a way out is taken.
+  private func overAScreen(
+    _ behind: Behind = Behind(), isShown: Bool = true, close: @escaping () -> Void = {},
+    onSwipeAway: @escaping () -> Void = {}
+  ) -> some View {
+    let shown = Shown(isShown)
+    func leave() { shown.isOn = false }
+    return Unreadable(behind: behind, shown: shown) {
+      ErrorCard(
+        title: text(.unreadHeading), titleKey: .unreadHeading, symbol: .docTextMagnifyingglass,
+        message: []
+      ) {
+      } buttons: {
+        PrimaryButton(text(.unreadRetry), symbol: .docViewfinder) {}
+        QuietLink(text(.unreadClose)) {
+          close()
+          leave()
+        }
+      } onSwipeAway: {
+        onSwipeAway()
+        leave()
+      }
+    }
+  }
+
+  @Test(arguments: [UIContentSizeCategory.large, .accessibilityMedium])
+  func nothingBehindTheErrorCardCanBeUsed(textSize: UIContentSizeCategory) async throws {
+    let places = [(1, 1), (201, 100), (10, 437), (201, 437), (400, 870)] as [(CGFloat, CGFloat)]
+    func reachesBehind(_ host: HostedView, _ button: UIButton) -> [Bool] {
+      places.map { host.touched(x: $0, y: $1)?.isDescendant(of: button) == true }
+    }
+    // The check itself: without the card the button is there.
+    let free = Behind()
+    let alone = try await HostedView(textSize: textSize) { overAScreen(free, isShown: false) }
+    #expect(alone.elements.map(\.label) == ["Behind"])
+    #expect(reachesBehind(alone, free.button).contains(true))
+
+    let covered = Behind()
+    let host = try await HostedView(textSize: textSize) { overAScreen(covered) }
+    #expect(
+      withoutGrabber(host.elements).map(\.label)
+        == [L10nKey.unreadHeading, .unreadRetry, .unreadClose].map { text($0) })
+    #expect(!reachesBehind(host, covered.button).contains(true))
+    // It is all back when the card has gone.
+    try host.element(text(.unreadClose)).activate()
+    try await HostedView.wait(for: "the card to go") {
+      host.sheet == nil && host.elements.map(\.label) == ["Behind"]
+    }
+    #expect(reachesBehind(host, covered.button).contains(true))
+  }
+
+  /// The way back when the reader swipes the sheet away, and only then.
+  @Test func swipingTheErrorSheetAwayIsReportedOnce() async throws {
+    var ways: [String] = []
+    func host() async throws -> HostedView {
+      let host = try await HostedView(textSize: .accessibilityMedium) {
+        overAScreen(close: { ways.append("close") }, onSwipeAway: { ways.append("swipe") })
+      }
+      #expect(host.sheet != nil)
+      return host
+    }
+    func untilItIsGone(_ host: HostedView) async throws {
+      try await HostedView.wait(for: "the sheet to go") {
+        host.sheet == nil && host.elements.map(\.label) == ["Behind"]
+      }
+      // Time for a second report.
+      try await Task.sleep(for: .milliseconds(200))
+    }
+    let swiped = try await host()
+    // The two-finger scrub takes the same way out of a sheet as a swipe down.
+    #expect(try swiped.element(text(.unreadHeading)).escape())
+    try await untilItIsGone(swiped)
+    #expect(ways == ["swipe"])
+
+    ways = []
+    let closed = try await host()
+    try closed.element(text(.unreadRetry)).activate()
+    try closed.element(text(.unreadClose)).activate()
+    try await untilItIsGone(closed)
+    #expect(ways == ["close"])
+
+    // A smaller text size takes the sheet away too, and brings the card.
+    ways = []
+    let resized = try await host()
+    resized.setTextSize(.large)
+    try await HostedView.wait(for: "the card") { resized.sheet == nil }
+    try await Task.sleep(for: .milliseconds(200))
+    #expect(resized.elements.count == 3)
+    #expect(ways == [])
+  }
+
+  private struct PickerButton: View {
+    @State private var isPickerShown = false
+
+    var body: some View {
+      SecondaryButton("Ma qaadi karo", symbol: .buildingColumns) { isPickerShown = true }
+        .sheet(isPresented: $isPickerShown) { Text(verbatim: "Yaa soo diray?") }
+    }
+  }
+
+  /// "I can't take a better photo" opens a sheet of its own, from the card and from its sheet. Both
+  /// are still there when that one closes.
+  @Test(arguments: [UIContentSizeCategory.large, .accessibilityMedium])
+  func aButtonOnTheErrorCardCanOpenASheet(textSize: UIContentSizeCategory) async throws {
+    var swipes = 0
+    let host = try await HostedView(textSize: textSize) {
+      Unreadable(behind: Behind(), shown: Shown(true)) {
+        ErrorCard(
+          title: text(.unreadHeading), titleKey: .unreadHeading, symbol: .docTextMagnifyingglass,
+          message: []
+        ) {
+        } buttons: {
+          PickerButton()
+        } onSwipeAway: {
+          swipes += 1
+        }
+      }
+    }
+    try host.element("Ma qaadi karo").activate()
+    try await HostedView.wait(for: "the picker") {
+      host.elements.contains { $0.label == "Yaa soo diray?" }
+    }
+    #expect(try host.element("Yaa soo diray?").escape())
+    try await HostedView.wait(for: "the picker to close") {
+      withoutGrabber(host.elements).map(\.label) == [text(.unreadHeading), "Ma qaadi karo"]
+    }
+    #expect((host.sheet != nil) == (textSize == .accessibilityMedium))
+    #expect(swipes == 0)
   }
 
   // MARK: Pages
@@ -513,6 +804,30 @@ struct FlowComponentTests {
     #expect(strip.elements.map(\.frame.maxX) == [382, 302])
   }
 
+  @MainActor @Observable fileprivate final class Scan {
+    var pages: [CapturedPage] = []
+  }
+
+  private struct Strip: View {
+    let scan: Scan
+    var body: some View { ThumbnailStrip(pages: scan.pages) { _ in }.padding(.horizontal, 20) }
+  }
+
+  /// Pages are added and removed while the strip is shown, and it changes form on the way.
+  @Test func stripFollowsItsPages() async throws {
+    func state(_ host: HostedView) -> [String] { host.elements.map { "\($0.label) \($0.frame)" } }
+    let scan = Scan()
+    scan.pages = pages(1)
+    let strip = try await HostedView { Strip(scan: scan) }
+    for count in [3, 6, 2] {
+      let fresh = Scan()
+      fresh.pages = pages(count)
+      let expected = state(try await HostedView { Strip(scan: fresh) })
+      scan.pages = pages(count)
+      try await HostedView.wait(for: "\(count) pages") { state(strip) == expected }
+    }
+  }
+
   // MARK: Did this help?
 
   @Test func promptReportsTheAnswer() async throws {
@@ -577,18 +892,49 @@ struct FlowComponentTests {
 
   // MARK: All of them
 
+  /// A reader can change the text size while a component is shown. It is then what it would have
+  /// been from the start, with nothing left of its other form.
+  @Test(arguments: [DynamicTypeSize.xxxLarge, .accessibility1])
+  func formsFollowTheTextSize(size: DynamicTypeSize) async throws {
+    let components: [(String, AnyView)] = [
+      ("switcher", AnyView(LanguageSwitcher(selection: .constant(.so)))),
+      ("three pages", AnyView(ThumbnailStrip(pages: pages(3)) { _ in })),
+      ("prompt", AnyView(UnderstandingPrompt { _ in })),
+    ]
+    func state(_ host: HostedView) -> [String] { host.elements.map { "\($0.label) \($0.frame)" } }
+    for (name, component) in components {
+      func host(_ size: DynamicTypeSize) async throws -> HostedView {
+        try await HostedView(language: .nb, textSize: UIContentSizeCategory(size)) {
+          component.padding(.horizontal, 20)
+        }
+      }
+      let changing = try await host(.large)
+      let usual = state(changing)
+      let other = state(try await host(size))
+      #expect(usual != other, "\(name)")
+      changing.setTextSize(size)
+      try await HostedView.wait(for: "\(name) at \(size)") { state(changing) == other }
+      changing.setTextSize(.large)
+      try await HostedView.wait(for: "\(name) as before") { state(changing) == usual }
+    }
+  }
+
   /// "…" can hide that an AI wrote it, or what was sent. Where a component gets too little height
   /// it takes what it needs.
   @available(iOS 18, *)
   @Test(arguments: [DynamicTypeSize.large, .accessibility5], [nil, 80] as [CGFloat?])
   func nothingIsCut(textSize: DynamicTypeSize, height: CGFloat?) throws {
+    // From AX1 the card is in a sheet, which `ImageRenderer` does not draw.
+    func card(_ card: ErrorCard<some View, some View>) -> AnyView {
+      textSize.isAccessibilitySize ? AnyView(card.parts) : AnyView(card)
+    }
     let components: [(String, AnyView)] = [
       ("disclosure", AnyView(DisclosureLine {})),
       ("switcher", AnyView(LanguageSwitcher(selection: .constant(.so)))),
       ("sending", AnyView(SendProgress(isBodySent: false, removedCount: 1))),
       ("sent", AnyView(SendProgress(isBodySent: true, removedCount: 0))),
-      ("server error", AnyView(serverError())),
-      ("unreadable", AnyView(unreadable)),
+      ("reading", AnyView(ReadingProgress())),
+      ("server error", card(serverError())), ("unreadable", card(unreadable())),
       ("three pages", AnyView(ThumbnailStrip(pages: pages(3)) { _ in })),
       ("prompt", AnyView(UnderstandingPrompt { _ in })),
     ]

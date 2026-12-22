@@ -115,7 +115,10 @@ not of the app: compare the bar in the default-size picture.
 | `components.language_switcher` | — | S |
 | `components.language_sheet` | — | S |
 | `components.send_progress` | — | S |
+| `components.reading_progress` | — | S |
 | `components.error_card` | — | S |
+| `components.error_card_over_screen` | — | S |
+| `components.error_sheet` | — | S |
 | `components.thumbnail_strip` | — | S |
 | `components.understanding_prompt` | — | S |
 

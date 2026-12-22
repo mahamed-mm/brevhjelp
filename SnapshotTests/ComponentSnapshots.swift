@@ -64,8 +64,14 @@ struct ComponentSnapshots {
   @Test func sheetHeader() throws {
     try snapshot("components.sheet_header", .somali) { l10n in
       column(spacing: Space.blockGap) {
-        SheetHeader(l10n.text(.aisheetHeading), closeTitle: l10n.text(.sheetClose)) {}
-        SheetHeader(l10n.text(.hsheetHeading), closeTitle: l10n.text(.sheetClose)) {}
+        SheetHeader(
+          l10n.text(.aisheetHeading), titleKey: .aisheetHeading, closeTitle: l10n.text(.sheetClose),
+          closeKey: .sheetClose
+        ) {}
+        SheetHeader(
+          l10n.text(.hsheetHeading), titleKey: .hsheetHeading, closeTitle: l10n.text(.sheetClose),
+          closeKey: .sheetClose
+        ) {}
       }
     }
   }
@@ -312,38 +318,88 @@ struct ComponentSnapshots {
     }
   }
 
+  @Test func readingProgress() throws {
+    try snapshot("components.reading_progress", .somali) { _ in
+      column { ReadingProgress() }
+    }
+  }
+
+  /// What an Error Card's sheet shows. A picture cannot present a sheet.
+  private struct ErrorSheet<Content: View, Buttons: View>: View {
+    let card: ErrorCard<Content, Buttons>
+    var body: some View { SheetPage { card.parts }.background(Color(.surfaceElevated)) }
+  }
+
+  /// The card, or from AX1, where it is a sheet, that sheet.
+  private struct CardOrSheet<Card: View, Sheet: View>: View {
+    @ViewBuilder let card: Card
+    @ViewBuilder let sheet: Sheet
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var body: some View { if dynamicTypeSize.isAccessibilitySize { sheet } else { card } }
+  }
+
+  private func serverError(_ l10n: LocalizationController) -> ErrorCard<some View, some View> {
+    ErrorCard(
+      title: l10n.text(.processingErrorServerTitle), titleKey: .processingErrorServerTitle,
+      symbol: .exclamationmarkTriangle, message: [l10n.text(.processingErrorServerBody)]
+    ) {
+      Text(verbatim: l10n.text(.processingErrorRetryNote))
+        .typeStyle(.paragraph)
+        .foregroundStyle(Color(.textSecondary))
+    } buttons: {
+      PrimaryButton(l10n.text(.processingErrorRetry), symbol: .paperplane) {}
+      SecondaryButton(l10n.text(.processingErrorBack), symbol: .chevronBackward) {}
+    } onSwipeAway: {
+    }
+  }
+
+  private func unreadable(
+    _ l10n: LocalizationController, isFirstFailure: Bool
+  ) -> ErrorCard<some View, some View> {
+    ErrorCard(
+      title: l10n.text(.unreadHeading), titleKey: .unreadHeading,
+      symbol: .docTextMagnifyingglass, message: []
+    ) {
+      VStack(spacing: 0) {
+        IconRow(symbol: .sunMax, text: l10n.text(.unreadTip1))
+        IconRow(symbol: .handRaised, text: l10n.text(.unreadTip2))
+        IconRow(symbol: .rectangleDashed, text: l10n.text(.unreadTip3))
+        if !isFirstFailure { IconRow(symbol: .person2, text: l10n.text(.unreadTip4)) }
+      }
+    } buttons: {
+      PrimaryButton(l10n.text(.unreadRetry), symbol: .docViewfinder) {}
+      SecondaryButton(l10n.text(.unreadCant), symbol: .buildingColumns) {}
+      QuietLink(l10n.text(.unreadClose)) {}
+    } onSwipeAway: {
+    }
+  }
+
+  /// In a page.
   @Test func errorCard() throws {
     try snapshot("components.error_card", .somali) { l10n in
-      column(spacing: Space.blockGap) {
-        ErrorCard(
-          title: l10n.text(.processingErrorServerTitle), titleKey: .processingErrorServerTitle,
-          symbol: .exclamationmarkTriangle, message: [l10n.text(.processingErrorServerBody)]
-        ) {
-          Text(verbatim: l10n.text(.processingErrorRetryNote))
-            .typeStyle(.paragraph)
-            .foregroundStyle(Color(.textSecondary))
-        } buttons: {
-          PrimaryButton(l10n.text(.processingErrorRetry), symbol: .paperplane) {}
-          SecondaryButton(l10n.text(.processingErrorBack), symbol: .chevronBackward) {}
-        }
-        ForEach([true, false], id: \.self) { isFirstFailure in
-          ErrorCard(
-            title: l10n.text(.unreadHeading), titleKey: .unreadHeading,
-            symbol: .docTextMagnifyingglass, message: []
-          ) {
-            VStack(spacing: 0) {
-              IconRow(symbol: .sunMax, text: l10n.text(.unreadTip1))
-              IconRow(symbol: .handRaised, text: l10n.text(.unreadTip2))
-              IconRow(symbol: .rectangleDashed, text: l10n.text(.unreadTip3))
-              if !isFirstFailure { IconRow(symbol: .person2, text: l10n.text(.unreadTip4)) }
-            }
-          } buttons: {
-            PrimaryButton(l10n.text(.unreadRetry), symbol: .docViewfinder) {}
-            SecondaryButton(l10n.text(.unreadCant), symbol: .buildingColumns) {}
-            QuietLink(l10n.text(.unreadClose)) {}
-          }
-        }
+      CardOrSheet {
+        column { serverError(l10n) }
+      } sheet: {
+        ErrorSheet(card: serverError(l10n))
       }
+    }
+  }
+
+  @Test func errorCardOverAScreen() throws {
+    try snapshot("components.error_card_over_screen", .somali) { l10n in
+      CardOrSheet {
+        column { ThumbnailStrip(pages: [RunningExample.page(1)]) { _ in } }
+          .errorCard(isShown: true) { unreadable(l10n, isFirstFailure: false) }
+      } sheet: {
+        ErrorSheet(card: unreadable(l10n, isFirstFailure: false))
+      }
+    }
+  }
+
+  /// Also below AX1, where the card does not fit on the phone.
+  @Test func errorSheet() throws {
+    try snapshot("components.error_sheet", .somali) { l10n in
+      ErrorSheet(card: unreadable(l10n, isFirstFailure: true))
     }
   }
 
@@ -369,11 +425,10 @@ struct ComponentSnapshots {
 
   // MARK: Pixels
 
-  /// 6.19 and 4.4: paper with a shadow, that is a shadow only in light mode. From AX1 the sheet is
-  /// the paper.
-  @Test(arguments: [false, true], [false, true])
-  func errorCardIsPaperOnlyBelowAX1(isDark: Bool, isAX5: Bool) throws {
-    let snapshotCase = SnapshotCase(isDark: isDark, isAX5: isAX5)
+  /// 6.19 and 4.4: paper with a shadow, that is a shadow only in light mode.
+  @Test(arguments: [false, true])
+  func errorCardIsPaper(isDark: Bool) throws {
+    let snapshotCase = SnapshotCase(isDark: isDark)
     let card = try picture(snapshotCase) { l10n in
       column {
         ErrorCard(
@@ -382,15 +437,37 @@ struct ComponentSnapshots {
         ) {
         } buttons: {
           Color(.quoteRule).frame(height: Size.button)
+        } onSwipeAway: {
         }
       }
     }
     let lowest = try #require(card.rows(of: hex(.quoteRule, snapshotCase)).last)
-    let page = try hex(.bg, snapshotCase)
-    let paper = try hex(.surfaceElevated, snapshotCase)
     let edge = lowest + Int(Space.s5)
-    #expect(card.hex(201, edge - 5) == (isAX5 ? page : paper))
-    #expect((card.hex(201, edge + 3) != page) == (!isDark && !isAX5))
+    #expect(try card.hex(201, edge - 5) == hex(.surfaceElevated, snapshotCase))
+    #expect(try (card.hex(201, edge + 3) != hex(.bg, snapshotCase)) == !isDark)
+  }
+
+  /// 6.19: the scrim covers all of the screen, also under the system's bars, and the card stands in
+  /// the middle of what is between them.
+  @Test(arguments: [false, true])
+  func theScrimCoversTheWholeScreen(isDark: Bool) throws {
+    let snapshotCase = SnapshotCase(isDark: isDark)
+    let shown = try picture(snapshotCase) { l10n in
+      Color(.bg).ignoresSafeArea()
+        .errorCard(isShown: true) { unreadable(l10n, isFirstFailure: true) }
+    }
+    let scrim = try picture(snapshotCase) { _ in
+      Color(.bg).overlay { Color(.scrim) }.ignoresSafeArea()
+    }.hex(200, 400)
+    for (x, y) in [(2, 2), (399, 2), (201, 30), (8, 437), (2, 871), (399, 871)] {
+      #expect(shown.hex(x, y) == scrim, "\(x), \(y)")
+    }
+    // Exactly its colour: in dark mode `rows(of:)` takes the scrim for paper as well.
+    let color = try hex(.surfaceElevated, snapshotCase)
+    let paper = (0..<shown.height).filter { shown.hex(30, $0) == color }
+    let first = try #require(paper.first)
+    let last = try #require(paper.last)
+    #expect(abs((first + last) / 2 - (62 + 874 - 34) / 2) <= 1)
   }
 
   /// 6.18: with Increase Contrast the track is `border-strong`.

@@ -12,7 +12,7 @@ struct SendProgress: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.s4) {
-      ProgressBar()
+      ProgressBar(height: Size.progressBar)
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: localization.text(.processingA11yProgress)))
         .accessibilityAddTraits(.updatesFrequently)
@@ -30,34 +30,53 @@ struct SendProgress: View {
   }
 }
 
+/// Shown on the page prompt while the pages are read (6.18). Nothing is explained or sent yet, so
+/// VoiceOver gets only the sentence: the bar's label says that the letter is being explained.
+struct ReadingProgress: View {
+  @Environment(LocalizationController.self) private var localization
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Space.s2) {
+      ProgressBar(height: Size.inlineProgressBar)
+        .accessibilityHidden(true)
+      Text(verbatim: localization.text(.ocrReading))
+        .typeStyle(.paragraph)
+        .foregroundStyle(Color(.textPrimary))
+        .identified(by: .ocrReading)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .neverCut()
+  }
+}
+
 private struct ProgressBar: View {
+  let height: CGFloat
+
   @Environment(\.accessibilityReduceMotion) private var reducesMotion
   @Environment(\.colorSchemeContrast) private var contrast
 
   var body: some View {
     Color(contrast == .increased ? .borderStrong : .border)
       .overlay {
-        Group {
-          if reducesMotion {
-            ProgressSegment(travelled: 0)
-          } else {
-            MovingSegment()
-          }
-        }
-        .foregroundStyle(Color(.textPrimary))
+        // Slower with Reduce Motion, but never still: that looks stuck.
+        MovingSegment(crossing: reducesMotion ? Motion.slowCrossing : Motion.crossing)
+          .id(reducesMotion)
+          .foregroundStyle(Color(.textPrimary))
       }
-      .frame(height: Size.progressBar)
+      .frame(height: height)
       .clipShape(Capsule())
   }
 }
 
 private struct MovingSegment: View {
+  let crossing: TimeInterval
+
   @State private var travelled: Double = 0
 
   var body: some View {
     ProgressSegment(travelled: travelled)
       .onAppear {
-        withAnimation(.linear(duration: Motion.crossing).repeatForever(autoreverses: false)) {
+        withAnimation(.linear(duration: crossing).repeatForever(autoreverses: false)) {
           travelled = 1
         }
       }
@@ -65,9 +84,8 @@ private struct MovingSegment: View {
 }
 
 /// The part of the bar that moves. It goes from the middle out at the end, comes in at the start
-/// and returns to the middle: 0 and 1 look the same. Where nothing moves, with Reduce Motion or
-/// in a snapshot, it stands in the middle, because a bar filled from its start would say how far
-/// the work has come.
+/// and returns to the middle: 0 and 1 look the same. In a picture, where nothing moves, it stands
+/// in the middle, because a bar filled from its start would say how far the work has come.
 struct ProgressSegment: Shape {
   var travelled: Double
 
