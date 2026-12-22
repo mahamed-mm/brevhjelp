@@ -40,6 +40,9 @@ jobs:
         run: python3 tools/gen_tokens.py --check
       - name: No raw colours, sizes or sentences in the app
         run: python3 tools/check_app_rules.py --check
+      # --allow-missing until every screen of Phase 10 is built.
+      - name: Snapshot pictures match the coverage table and the Figma frames
+        run: python3 tools/check_snapshots.py --allow-missing
 
   proxy:
     runs-on: ubuntu-latest

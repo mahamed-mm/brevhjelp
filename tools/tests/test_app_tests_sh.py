@@ -11,7 +11,7 @@ SUMMARY = '{"passedTests": 3, "failedTests": 0, "expectedFailures": 0}'
 
 
 class AppTestsScriptTests(unittest.TestCase):
-    def run_script(self, argument, *, xcrun=f"echo '{SUMMARY}'", xcodebuild="exit 0"):
+    def run_script(self, argument, *, xcrun=f"echo '{SUMMARY}'", xcodebuild="exit 0", **variables):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -29,7 +29,7 @@ class AppTestsScriptTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(f"#!/bin/sh\n{body}\n")
             path.chmod(0o755)
-        env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}")
+        env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}", **variables)
         return subprocess.run(["sh", str(root / "tools/app-tests.sh"), argument],
                               env=env, capture_output=True, text=True, timeout=60)
 
@@ -53,6 +53,12 @@ class AppTestsScriptTests(unittest.TestCase):
         run = self.run_script("unit", xcrun=f"echo '{zero}'")
         self.assertEqual(run.returncode, 1)
         self.assertIn("AppTests: 0 tests, FAILED (zero tests ran)", run.stdout)
+
+    def test_xcodebuild_gets_the_recording_variable(self):
+        # xcodebuild hands TEST_RUNNER_<name> to the tests as <name>.
+        run = self.run_script("snapshots", xcodebuild='echo "got $TEST_RUNNER_RECORD_SNAPSHOTS"',
+                              TEST_RUNNER_RECORD_SNAPSHOTS="1")
+        self.assertIn("got 1", run.stdout)
 
     def test_proxy_start_failure_still_prints_the_summary(self):
         run = self.run_script("all")

@@ -3,6 +3,8 @@
 # Usage: tools/app-tests.sh unit|snapshots|ui|all
 # Exits 1 when a suite fails, runs zero tests, has no readable result or cannot start. Each run gets its own folder under
 # build/test-results/ with the .xcresult bundles and the mock-proxy logs.
+# To save new snapshot pictures: TEST_RUNNER_RECORD_SNAPSHOTS=1 tools/app-tests.sh snapshots
+# (that run always fails; look at the pictures, then run again without it).
 # `ui` needs ports 8787 and 8788 free and proxy/.venv; it starts and stops the mock proxy.
 set -eu
 

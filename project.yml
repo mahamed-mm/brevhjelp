@@ -94,7 +94,10 @@ targets:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig
     sources:
-      - SnapshotTests
+      # The helper reads and writes the pictures in the repository, not in the bundle.
+      - path: SnapshotTests
+        excludes:
+          - References
       - path: AppTests/Letters
         type: folder
       - TestSupport
@@ -116,7 +119,10 @@ targets:
           - Letters
       - path: AppUITests/Letters
         type: folder
-      - TestSupport
+      # UI tests run outside the app and cannot use its types.
+      - path: TestSupport
+        excludes:
+          - RunningExample.swift
     dependencies:
       - target: Brevhjelp
     settings:

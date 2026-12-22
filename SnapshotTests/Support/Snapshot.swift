@@ -1,0 +1,139 @@
+import Foundation
+import SwiftUI
+import Testing
+import UIKit
+
+@testable import Brevhjelp
+
+/// Compares every picture of the state `id` with the saved one, or saves it when recording.
+///
+/// `id` is a row of design/snapshot-coverage.md and `tier` is that row's tier. The pictures are
+/// `References/<id>/<so|nb|en>-<light|dark>-<default|ax5>.png`.
+///
+/// The pictures are committed and attached to test results. `content` may show the running
+/// example (`RunningExample`) and the app's own copy, nothing else. A generated ID number must
+/// never be in a picture.
+///
+/// SwiftUI animations are shown at their end and Core Animation at its first frame. Nothing
+/// waits for work on the main queue, so give the view its final state, and never the clock.
+@MainActor func snapshot(
+  _ id: String, _ tier: Tier, in references: SnapshotReferences = .repository,
+  sourceLocation: SourceLocation = #_sourceLocation,
+  @ViewBuilder content: (LocalizationController) -> some View
+) throws {
+  try references.checkSystem()
+  var recorded: [String] = []
+  for snapshotCase in tier.cases {
+    let path = "\(id)/\(snapshotCase.fileName)"
+    let actual = try picture(snapshotCase, content: content)
+    if references.isRecording {
+      if let change = try references.record(actual, at: path) { recorded.append(change) }
+    } else {
+      references.compare(actual, with: path, sourceLocation)
+    }
+  }
+  if references.isRecording {
+    let new = recorded.count { $0 == "new" }
+    Issue.record(
+      """
+      Recorded \(id): \(new) new, \(recorded.count - new) changed. Look at the pictures, then \
+      run again without RECORD_SNAPSHOTS.
+      """, sourceLocation: sourceLocation)
+  }
+}
+
+enum SnapshotError: Error, Equatable, CustomStringConvertible {
+  case wrongSystem(actual: String, recorded: String)
+  case cut(by: Int)
+  case noImage
+
+  var description: String {
+    switch self {
+    case .wrongSystem(let actual, let recorded):
+      """
+      The pictures were recorded on \(recorded) and this is \(actual), which draws text \
+      differently. Run tools/app-tests.sh snapshots. To move to a new system, change \
+      SnapshotTests/References/ENVIRONMENT and record every picture again.
+      """
+    case .cut(let points):
+      """
+      \(points) pt of the content stay out of sight however high the window is. Something in \
+      it scrolls inside a fixed height.
+      """
+    case .noImage:
+      "The view could not be drawn."
+    }
+  }
+}
+
+/// The saved pictures, and what this run does with them.
+struct SnapshotReferences {
+  static let recordCommand = "TEST_RUNNER_RECORD_SNAPSHOTS=1 tools/app-tests.sh snapshots"
+
+  @MainActor static let repository: SnapshotReferences = {
+    let environment = ProcessInfo.processInfo.environment
+    return SnapshotReferences(
+      folder: URL(filePath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().appending(path: "References"),
+      isRecording: environment["RECORD_SNAPSHOTS"] == "1",
+      system: """
+        \(environment["SIMULATOR_DEVICE_NAME"] ?? UIDevice.current.model) · \
+        iOS \(UIDevice.current.systemVersion)
+        """)
+  }()
+
+  var folder: URL
+  var isRecording: Bool
+  /// The device and system of this run.
+  var system: String
+
+  func checkSystem() throws {
+    let file = folder.appending(path: "ENVIRONMENT")
+    let recorded = try String(contentsOf: file, encoding: .utf8)
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    guard recorded == system else {
+      throw SnapshotError.wrongSystem(actual: system, recorded: recorded)
+    }
+  }
+
+  /// "new" or "changed" when a file was written. A picture that still matches is left as it is.
+  func record(_ actual: Picture, at path: String) throws -> String? {
+    let file = folder.appending(path: path)
+    let saved = try? Data(contentsOf: file)
+    if let expected = saved.flatMap(Picture.init(png:)), actual.mismatch(with: expected) == nil {
+      return nil
+    }
+    try FileManager.default.createDirectory(
+      at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try actual.png().write(to: file)
+    return saved == nil ? "new" : "changed"
+  }
+
+  func compare(_ actual: Picture, with path: String, _ sourceLocation: SourceLocation) {
+    func attach(_ picture: Picture, _ role: String) {
+      guard let png = try? picture.png() else { return }
+      let name = path.replacing("/", with: "-").replacing(".png", with: "-\(role).png")
+      Attachment.record(png, named: name, sourceLocation: sourceLocation)
+    }
+    guard let saved = try? Data(contentsOf: folder.appending(path: path)) else {
+      attach(actual, "actual")
+      Issue.record(
+        """
+        SnapshotTests/References/\(path) does not exist. If this state is new, record it: \
+        \(Self.recordCommand)
+        """, sourceLocation: sourceLocation)
+      return
+    }
+    guard let expected = Picture(png: saved) else {
+      Issue.record(
+        "SnapshotTests/References/\(path) is not a picture.", sourceLocation: sourceLocation)
+      return
+    }
+    guard let mismatch = actual.mismatch(with: expected) else { return }
+    attach(expected, "expected")
+    attach(actual, "actual")
+    attach(actual.difference(from: expected), "difference")
+    Issue.record(
+      "\(path) does not match the saved picture: \(mismatch).", sourceLocation: sourceLocation)
+  }
+}
