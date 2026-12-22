@@ -376,7 +376,7 @@ Content-Length: <n>
 | Field | Type | Rule |
 |---|---|---|
 | `schema_version` | string, const `"1.0"` | Proxy rejects other values with 400 so an old app never gets a schema it cannot render |
-| `text` | string, 1 to 40 000 characters | The redacted recognised text exactly as shown on Redaction Preview, page markers included. UTF-8, NFC-normalised by the client before display and before sending, so what the user saw and what is verified are the same bytes |
+| `text` | string, 1 to 40 000 characters | The redacted recognised text exactly as shown on Redaction Preview, page markers included. Lines are joined with a line feed, and an empty line stands where the positions of the lines on the page show a new paragraph; these empty lines are added after redaction, never before it (2.2 and 2.4 count line breaks). They never cost text: what is cut is decided without them, and they are left out, all of them, when the text with them would be over a limit. UTF-8, NFC-normalised by the client before display and before sending, so what the user saw and what is verified are the same bytes |
 | `page_count` | integer, 1 to 10 | Number of pages captured. Derivable from the markers; kept because the flows and DPIA (D6) already carry it and it lets the proxy sanity-check the markers |
 
 Nothing else. No device identifier, no attestation token, no photo, no

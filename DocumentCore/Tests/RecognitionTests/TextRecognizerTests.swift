@@ -1,4 +1,5 @@
 import Capture
+import DocumentText
 import Foundation
 import Testing
 import Vision
@@ -25,6 +26,31 @@ import Vision
     let document = try await TextRecognizer().recognize(pages)
     #expect(document.pageCount == 2)
     #expect(document.joinedText.components(separatedBy: "— Page 2 —").count == 2)
+  }
+
+  @Test func aDrawnLetterHasItsParagraphs() async throws {
+    let paragraphs = [
+      """
+      Vi har fått søknaden din om plass i barnehagen.
+      Du får svar når vi har sett på den.
+      """,
+      """
+      Du trenger ikke å sende oss noe mer nå.
+      Hvis vi mangler opplysninger, skriver vi til deg.
+      Svaret kommer i posten eller på nettsiden vår.
+      """,
+      """
+      Har du spørsmål om søknaden, kan du ringe oss.
+      Telefonen er åpen hver dag fra mandag til fredag.
+      """,
+    ]
+    let image = RenderedPages.page(text: paragraphs.joined(separator: "\n\n"))
+    let document = try await TextRecognizer().recognize([CapturedPage(number: 1, image: image)])
+    let lines = document.pages[0].lines
+    let starts = ParagraphGaps.lineIndices(in: document.pages[0])
+    #expect(lines.count == 7)
+    #expect(starts == [2, 5])
+    #expect(starts.map { lines[$0].string.prefix(6) } == ["Du tre", "Har du"])
   }
 
   @Test func languagesIncludeNynorskWhenSupported() throws {

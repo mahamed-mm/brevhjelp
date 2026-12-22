@@ -103,6 +103,76 @@ import Testing
     try expectWithinLimits(letter, pages: 9)
   }
 
+  /// An empty line never costs text: a letter that fits only without them keeps every page and
+  /// has none, and one that just fits with them has them all.
+  @Test(arguments: Limit.allCases)
+  func limitsHoldWithEmptyLines(limit: Limit) throws {
+    let full = try fourPages(limit, of: limit.maximum, countingEmptyLines: false)
+    let block = LetterPipeline.prepare(try Letter.everyLineApart(full))
+    #expect(!block.wasTruncated)
+    try expectWithinLimits(block, pages: 4)
+    #expect(!block.text.value.contains("\n\n"))
+    #expect(limit.size(of: block) == limit.maximum)
+
+    let roomy = try fourPages(limit, of: limit.maximum, countingEmptyLines: true)
+    let spaced = LetterPipeline.prepare(try Letter.everyLineApart(roomy))
+    #expect(!spaced.wasTruncated)
+    try expectWithinLimits(spaced, pages: 4)
+    #expect(spaced.text.value.ranges(of: "\n\n").count == Letter.emptyLines(roomy))
+    #expect(limit.size(of: spaced) == limit.maximum)
+  }
+
+  /// What is sent is decided on the text without empty lines. Compared as booleans.
+  @Test func emptyLinesChangeNothingElse() throws {
+    var rng = SystemRandomNumberGenerator()
+    var documents = try Letter.ids.map { try Letter($0).document }
+    let recall = try Letter.recallStrings()
+    #expect(recall.count == 30)
+    documents += try recall.map {
+      try Letter.document(pages: ["Vi viser til brevet.\n\($0)\nMed vennlig hilsen"])
+    }
+    for limit in Limit.allCases {
+      for (size, counted) in [(0, true), (1, true), (0, false), (1, false), (700, false)] {
+        documents.append(
+          try fourPages(limit, of: limit.maximum + size, countingEmptyLines: counted))
+      }
+    }
+    // One page that is cut to exactly the limit, which leaves no room for an empty line.
+    let long = Array(repeating: String(repeating: "x", count: 49), count: 1_000)
+    documents.append(try Letter.document(pages: [long.joined(separator: "\n")]))
+    // Over both limits once the tokens are in, with numbers all the way, also where the cuts fall.
+    let numbers = (0..<1_700).map { _ in "Få nr\n\(spacedNumber(using: &rng)) \"og\"" }
+    documents.append(try Letter.document(pages: [numbers.joined(separator: "\n")]))
+
+    var same = 0
+    var withEmptyLines = 0
+    for document in documents {
+      let today = LetterPipeline.prepare(document)
+      let apart = LetterPipeline.prepare(try Letter.everyLineApart(document))
+      let count = apart.text.value.ranges(of: "\n\n").count
+      // Every line end but the two of each page marker.
+      let pages = PageMarker.pages(in: today.text.value).count + 1
+      let all = today.text.value.count(where: { $0 == "\n" }) - 2 * (pages - 1)
+      let allFit =
+        Limit.characters.size(of: today) + all <= Limit.characters.maximum
+        && Limit.bytes.size(of: today) + 2 * all <= Limit.bytes.maximum
+      if count > 0 { withEmptyLines += 1 }
+      if !today.text.value.contains("\n\n"),
+        apart.text.value.replacing("\n\n", with: "\n") == today.text.value,
+        apart.wasTruncated == today.wasTruncated, apart.removedCount == today.removedCount,
+        try sentObject(apart)["page_count"] as? Int == sentObject(today)["page_count"] as? Int,
+        try sentObject(apart)["text"] as? String == apart.text.value,
+        count == (allFit ? all : 0)
+      {
+        same += 1
+      }
+    }
+    #expect(same == documents.count)
+    // The letters, the recall strings, the two that just fit, and those with room again after a
+    // cut: four that lost a page and the one with the numbers.
+    #expect(withEmptyLines == 20 + 30 + 2 + 4 + 1)
+  }
+
   @Test(arguments: Letter.ids)
   func ordinaryLettersAreSentUncut(id: String) throws {
     let document = try Letter(id).document
@@ -147,6 +217,40 @@ import Testing
   private func spacedNumber(using rng: inout some RandomNumberGenerator) -> String {
     let number = GeneratedIDNumbers.fodselsnummer(using: &rng)
     return number.prefix(6) + " " + number.dropFirst(6)
+  }
+
+  /// The proxy's two size limits.
+  enum Limit: CaseIterable {
+    case characters, bytes
+
+    var maximum: Int { self == .characters ? 40_000 : 49_152 }
+
+    func size(of letter: PreparedLetter) -> Int {
+      self == .characters ? letter.text.value.unicodeScalars.count : letter.request.body.count
+    }
+  }
+
+  /// Four pages of ordinary lines that come to exactly `size`, with or without an empty line
+  /// after every line. The other limit is further away.
+  private func fourPages(
+    _ limit: Limit, of size: Int, countingEmptyLines: Bool
+  ) throws -> RecognizedDocument {
+    let line = limit == .characters ? String(repeating: "x", count: 49) : Self.denseLine
+    func document(lines: Int, filler: Int = 0) throws -> RecognizedDocument {
+      let page = Array(repeating: line, count: lines).joined(separator: "\n")
+      let last = page + String(repeating: "x", count: filler)
+      return try Letter.document(pages: [page, page, page, last])
+    }
+    func room(_ document: RecognizedDocument) -> Int {
+      let empty = countingEmptyLines ? Letter.emptyLines(document) : 0
+      switch limit {
+      case .characters: return size - document.joinedText.unicodeScalars.count - empty
+      case .bytes: return size - uncutBodySize(document) - 2 * empty
+      }
+    }
+    var lines = 100
+    while room(try document(lines: lines + 1)) >= 0 { lines += 1 }
+    return try document(lines: lines, filler: room(document(lines: lines)))
   }
 
   /// The size of the request the whole document would give, with nothing cut or redacted.
@@ -198,6 +302,24 @@ import Testing
     #expect(explanation.deadlineSourceQuote == nil)
     #expect(explanation.confidenceReasons.contains(.quoteNotFound))
     #expect(result.variant == .lowConfidenceB)
+  }
+
+  @Test func aQuoteAcrossAParagraphGapIsVerified() throws {
+    let page = "Vedtak om dagpenger\nDu kan klage på vedtaket.\nFristen er 6 uker."
+    let document = try Letter.everyLineApart(Letter.document(pages: [page]))
+    let text = LetterPipeline.prepare(document).text
+    #expect(text.value.contains("vedtaket.\n\nFristen"))
+    #expect(QuoteCheck.verifies("Du kan klage på vedtaket. Fristen er 6 uker.", in: text))
+    #expect(QuoteCheck.verifies("Du kan klage på vedtaket.\nFristen er 6 uker.", in: text))
+    #expect(!QuoteCheck.verifies("Du kan klage på vedtaket.Fristen er 6 uker.", in: text))
+    // Every quote of every letter, however its lines are set apart.
+    for id in Letter.ids {
+      let letter = try Letter(id)
+      let answer = try letter.answer()
+      let prepared = LetterPipeline.prepare(try Letter.everyLineApart(letter.document))
+      #expect(prepared.text.value.contains("\n\n"))
+      #expect(LetterPipeline.conclude(.valid(answer), for: prepared).explanation == answer)
+    }
   }
 
   @Test func schemaInvalidIsVariantA() throws {

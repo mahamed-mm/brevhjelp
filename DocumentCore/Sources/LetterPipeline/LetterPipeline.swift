@@ -49,25 +49,38 @@ public enum LetterPipeline {
   /// is sent; the cut never leaves part of a number behind (see `PageLimits`). Only the finished
   /// request shows its real size: the token is longer than an ID number, and characters can take
   /// several bytes. When it is too large, the document is cut anew by the measured excess.
+  ///
+  /// An empty line never costs text: the cut is decided without the empty lines between
+  /// paragraphs, and they are added only when the letter is within the limits with all of them.
   public static func prepare(_ document: RecognizedDocument) -> PreparedLetter {
-    let engine = RedactionEngine(rules: [NorwegianIDRule()])
     var budget = PageLimits.maxCharacters
     while true {
-      let (limited, wasTruncated) = PageLimits.apply(document, budget: budget)
-      let (text, report) = engine.redact(limited)
-      let request = ExplainRequest.make(
-        text: text, meta: DocumentMeta(pageCount: limited.pageCount), schemaVersion: "1.0")
-      let excess = max(
-        text.value.unicodeScalars.count - PageLimits.maxCharacters,
-        trailingScalars(of: text.value, holding: request.body.count - PageLimits.maxBodyBytes))
-      if excess <= 0 {
-        return PreparedLetter(
-          text: text, removedCount: report.count, request: request, wasTruncated: wasTruncated)
+      let limited = PageLimits.apply(document, budget: budget)
+      let block = letter(of: limited, separatingParagraphs: false)
+      if block.excess <= 0 {
+        let spaced = letter(of: limited, separatingParagraphs: true)
+        return spaced.excess <= 0 ? spaced.letter : block.letter
       }
       // The loop ends: the limited text fits `budget` and `excess` is at least 1, so the next
       // budget is smaller. At 0 there is no text left, and that is within both limits.
-      budget = limited.joinedText.unicodeScalars.count - excess
+      budget = limited.document.joinedText.unicodeScalars.count - block.excess
     }
+  }
+
+  /// The letter for all of `limited`, and how many scalars at its end are over the limits.
+  private static func letter(
+    of limited: (document: RecognizedDocument, truncated: Bool), separatingParagraphs: Bool
+  ) -> (letter: PreparedLetter, excess: Int) {
+    let (text, report) = RedactionEngine(rules: [NorwegianIDRule()])
+      .redact(limited.document, separatingParagraphs: separatingParagraphs)
+    let request = ExplainRequest.make(
+      text: text, meta: DocumentMeta(pageCount: limited.document.pageCount), schemaVersion: "1.0")
+    let excess = max(
+      text.value.unicodeScalars.count - PageLimits.maxCharacters,
+      trailingScalars(of: text.value, holding: request.body.count - PageLimits.maxBodyBytes))
+    let letter = PreparedLetter(
+      text: text, removedCount: report.count, request: request, wasTruncated: limited.truncated)
+    return (letter, excess)
   }
 
   /// The number of scalars at the end of `text` that take up `bytes` bytes in the JSON body;
