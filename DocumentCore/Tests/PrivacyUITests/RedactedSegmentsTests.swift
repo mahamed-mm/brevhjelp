@@ -33,4 +33,17 @@ func makeRedacted(_ string: String) throws -> RedactedText {
     let text = try makeRedacted("\(token) mid \(token)")
     #expect(RedactedSegments.segments(of: text) == [.chip, .text(" mid "), .chip])
   }
+
+  /// Letter text that was saved or sent is a plain string with the same token.
+  @Test func displayTextSplitsLikeRedactedText() throws {
+    for string in ["a \(token) b", "\(token)\(token) x", "plain text", "\(token)", ""] {
+      let text = try makeRedacted(string)
+      #expect(
+        RedactedSegments.segments(ofDisplayText: string) == RedactedSegments.segments(of: text),
+        "\(string)")
+    }
+    #expect(
+      RedactedSegments.segments(ofDisplayText: "nr. \(token).")
+        == [.text("nr. "), .chip, .text(".")])
+  }
 }

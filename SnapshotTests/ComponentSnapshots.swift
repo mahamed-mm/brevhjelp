@@ -1,3 +1,4 @@
+import DocumentText
 import SwiftUI
 import Testing
 
@@ -162,7 +163,172 @@ struct ComponentSnapshots {
     }
   }
 
+  // MARK: What the letter says
+
+  private static let explanation = RunningExample.explanation
+  private static let deadlineQuote = explanation.deadlineSourceQuote!
+  private static let dateLine = explanation.letterDateSourceQuote!
+
+  @Test func sourceQuote() throws {
+    try snapshot("components.source_quote", .somali) { l10n in
+      let label = l10n.text(.quoteFromLetter)
+      column {
+        Card(header: nil, symbol: nil) {
+          SourceQuote(Self.deadlineQuote, label: label, form: .standalone)
+          SourceQuote(Self.dateLine, label: label, form: .compact)
+          SourceQuote(Self.explanation.senderSourceQuote!, label: label, form: .compact)
+        }
+      }
+    }
+  }
+
+  @Test func deadlineBanner() throws {
+    try snapshot("components.deadline_banner", .somali) { l10n in
+      let date = l10n.date(iso: Self.explanation.deadline!)!
+      column(spacing: Space.cardGap) {
+        DeadlineBanner(
+          .found(date: date, quote: Self.deadlineQuote, anchorQuote: Self.dateLine))
+        DeadlineBanner(.found(date: date, quote: Self.deadlineQuote, anchorQuote: nil))
+        DeadlineBanner(.notFound)
+        DeadlineBanner(.uncertain(sender: Self.explanation.sender!))
+      }
+    }
+  }
+
+  @Test func confidenceBadge() throws {
+    try snapshot("components.confidence_badge", .somali) { _ in
+      column {
+        Card(header: nil, symbol: nil) {
+          ConfidenceBadge(.checkThis)
+          ConfidenceBadge(.notSure)
+        }
+      }
+    }
+  }
+
+  /// A chip after a label, two chips in one sentence, and a second page.
+  @Test func letterText() throws {
+    let first = RunningExample.letter.components(separatedBy: "\n\n").prefix(4)
+    let second = RunningExample.letterWithTwoIDs.components(separatedBy: "\n\n")[4...5]
+    let text = """
+      \(first.joined(separator: "\n\n"))
+      \(PageMarker.literal(page: 2))
+      \(second.joined(separator: "\n\n"))
+      """
+    try snapshot("components.letter_text", .somali) { l10n in
+      column {
+        LetterText(
+          text: text, chipLabel: l10n.text(.redactChip),
+          pageLabel: { l10n.text(.pageMarker, String($0)) })
+      }
+    }
+  }
+
+  @Test func letterTextPill() throws {
+    try snapshot("components.letter_text_pill", .somali) { _ in
+      column { LetterTextPill {} }
+    }
+  }
+
+  @Test func readBackRow() throws {
+    try snapshot("components.read_back_row", .somali) { l10n in
+      let date = l10n.date(iso: Self.explanation.letterDate!)
+      column {
+        Card(header: nil, symbol: nil) {
+          ReadBackRow(
+            label: l10n.text(.reviewLabelSender), value: Self.explanation.sender,
+            isUncertain: false, isLetterText: false)
+          ReadBackRow(
+            label: l10n.text(.reviewLabelDate), value: date, isUncertain: true,
+            isLetterText: false)
+          ReadBackRow(
+            label: l10n.text(.reviewLabelDate), value: nil, isUncertain: false,
+            isLetterText: false)
+          ReadBackRow(
+            label: l10n.text(.reviewLabelDateSentence), value: Self.deadlineQuote,
+            isUncertain: false, isLetterText: true)
+        }
+      }
+    }
+  }
+
+  @Test func contactBlock() throws {
+    let contact = Self.explanation.contact
+    func found(isUncertain: Bool) -> ContactBlock.State {
+      .found(
+        sender: Self.explanation.sender, phone: contact.phone!,
+        tel: PhoneLink.url(for: contact.phone!)!, quote: contact.sourceQuote!,
+        isUncertain: isUncertain)
+    }
+    try snapshot("components.contact_block", .somali) { _ in
+      column(spacing: Space.cardGap) {
+        ContactBlock(found(isUncertain: false), isPrimary: false)
+        ContactBlock(found(isUncertain: true), isPrimary: true)
+        ContactBlock(.notFound(sender: Self.explanation.sender), isPrimary: false)
+      }
+    }
+  }
+
+  @Test func linkRow() throws {
+    try snapshot("components.link_row", .somali) { _ in
+      column(spacing: Space.blockGap) {
+        LinkRow(domain: .navNo, isPrimary: false)
+        LinkRow(domain: .skatteetatenNo, isPrimary: false)
+        LinkRow(domain: .navNo, isPrimary: true)
+      }
+    }
+  }
+
   // MARK: Pixels
+
+  /// 6.9 and 6.8: the rule stands on the side where the app's lines start.
+  @Test(arguments: [false, true])
+  func rulesStandOnTheLeadingEdge(isRightToLeft: Bool) throws {
+    let snapshotCase = SnapshotCase(isRightToLeft: isRightToLeft)
+    let shown = try picture(snapshotCase) { l10n in
+      column(spacing: 0) {
+        SourceQuote(
+          Self.dateLine, label: l10n.text(.quoteFromLetter), form: .standalone)
+        DeadlineBanner(.uncertain(sender: Self.explanation.sender!))
+      }
+    }
+    let edges = [Int(Space.screenMargin) + 1, 402 - Int(Space.screenMargin) - 2]
+    let quoteMiddle = 62 + Int(Space.topInset) + 34
+    for (y, rule, fill) in [
+      (quoteMiddle, ColorToken.quoteRule, ColorToken.quoteBg),
+      (quoteMiddle + 100, .uncertainAccent, .uncertainBg),
+    ] {
+      let expected = isRightToLeft ? [fill, rule] : [rule, fill]
+      for (x, token) in zip(edges, expected) {
+        #expect(try shown.rows(of: hex(token, snapshotCase), x: x).contains(y), "\(token)")
+      }
+    }
+  }
+
+  /// 6.10: with Increase Contrast a badge gets an edge.
+  @Test(arguments: [false, true])
+  func increaseContrastGivesBadgesAnEdge(isDark: Bool) throws {
+    for (kind, fill, edge) in [
+      (ConfidenceBadge.Kind.checkThis, ColorToken.uncertainBg, ColorToken.uncertainAccent),
+      (.notSure, .chipBg, .chipBorder),
+    ] {
+      for isHighContrast in [false, true] {
+        let snapshotCase = SnapshotCase(isDark: isDark, isHighContrast: isHighContrast)
+        let badge = try picture(snapshotCase) { _ in column { ConfidenceBadge(kind) } }
+        // The edge can lie between two rows of pixels, so its colour is not whole in either.
+        let top = badge.hex(Int(Space.screenMargin) + 40, 62 + Int(Space.topInset))
+        let toEdge = try distance(top, hex(edge, snapshotCase))
+        let toFill = try distance(top, hex(fill, snapshotCase))
+        #expect((toEdge < toFill) == isHighContrast, "\(kind), \(isHighContrast): \(top)")
+      }
+    }
+  }
+
+  /// How far two colours are from each other, over all three channels.
+  private func distance(_ one: String, _ other: String) -> Int {
+    let (one, other) = (Int(one, radix: 16)!, Int(other, radix: 16)!)
+    return [16, 8, 0].map { abs((one >> $0) & 0xFF - (other >> $0) & 0xFF) }.reduce(0, +)
+  }
 
   /// How `token` is drawn with these settings.
   private func hex(_ token: ColorToken, _ snapshotCase: SnapshotCase) throws -> String {

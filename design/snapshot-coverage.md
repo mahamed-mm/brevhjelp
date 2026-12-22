@@ -103,6 +103,14 @@ not of the app: compare the bar in the default-size picture.
 | `components.settings_row` | — | S |
 | `components.empty_state` | — | S |
 | `components.screen_scaffold` | — | S |
+| `components.source_quote` | — | S |
+| `components.deadline_banner` | — | S |
+| `components.confidence_badge` | — | S |
+| `components.letter_text` | — | S |
+| `components.letter_text_pill` | — | S |
+| `components.read_back_row` | — | S |
+| `components.contact_block` | — | S |
+| `components.link_row` | — | S |
 
 ## Frames without a picture
 

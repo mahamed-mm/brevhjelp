@@ -31,6 +31,12 @@ import SwiftUI
   }
 
   func text(_ key: L10nKey, arguments: [any CVarArg]) -> String {
+    text(key, arguments: arguments, in: language)
+  }
+
+  /// The same in another language than the app's, for words inside an explanation, which has a
+  /// language of its own.
+  func text(_ key: L10nKey, arguments: [any CVarArg] = [], in language: AppLanguage) -> String {
     let expected = key.arguments
     let fits =
       arguments.count == expected.count
@@ -89,8 +95,8 @@ import SwiftUI
 
 extension View {
   /// Gives the views below the app language's locale and writing direction, and the controller
-  /// itself for the two components that have words of their own (`ScreenScaffold`'s Back and
-  /// `OptionRow`'s current language).
+  /// itself for the components that have words of their own, as `ScreenScaffold` (Back),
+  /// `DeadlineBanner` and `ContactBlock`.
   func localized(by controller: LocalizationController) -> some View {
     environment(\.locale, controller.language.locale)
       .environment(\.layoutDirection, controller.language.layoutDirection)

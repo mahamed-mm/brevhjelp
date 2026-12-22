@@ -8,7 +8,9 @@ public final class PrivacyCoverController {
   public static let shared = PrivacyCoverController()
 
   private var window: UIWindow?
-  private var scene: UIWindowScene?
+  /// Weak: this object outlives a closed window, and must not keep the letter on it.
+  private weak var scene: UIWindowScene?
+  private var style: PrivacyCoverStyle?
   private var tokens: [any NSObjectProtocol] = []
   private let center: NotificationCenter
   private let ignoreSnapshot: @MainActor () -> Void
@@ -26,8 +28,9 @@ public final class PrivacyCoverController {
     self.ignoreSnapshot = ignoreSnapshot
   }
 
-  public func install(in scene: UIWindowScene) {
-    observe(object: scene, scene: scene)
+  /// Without a style the cover is a neutral fill.
+  public func install(in scene: UIWindowScene, style: PrivacyCoverStyle? = nil) {
+    observe(object: scene, scene: scene, style: style)
   }
 
   /// Internal seam: observes notifications posted by `object`. Tests pass a
@@ -38,10 +41,11 @@ public final class PrivacyCoverController {
   /// snapshot (L14). With `queue: .main` that only held because the main queue
   /// happens to run inline when posted on the main thread (review T15a). UIKit
   /// posts scene notifications on the main thread; `assumeIsolated` traps if not.
-  func observe(object: AnyObject, scene: UIWindowScene?) {
+  func observe(object: AnyObject, scene: UIWindowScene?, style: PrivacyCoverStyle? = nil) {
     for token in tokens { center.removeObserver(token) }
     hide()
     self.scene = scene
+    self.style = style
     tokens = [
       center.addObserver(
         forName: UIScene.willDeactivateNotification, object: object, queue: nil
@@ -63,13 +67,16 @@ public final class PrivacyCoverController {
     if let scene {
       newWindow = UIWindow(windowScene: scene)
     } else {
-      newWindow = UIWindow(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+      // Only in tests: a scene that is gone sends no notification.
+      newWindow = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
     }
     newWindow.windowLevel = .alert + 1
     let controller = UIViewController()
-    controller.view.backgroundColor = .systemBackground
+    controller.view = PrivacyCoverView(style: style)
     newWindow.rootViewController = controller
     newWindow.isHidden = false
+    // Now, not in the next turn of the main queue: the snapshot may come first.
+    newWindow.layoutIfNeeded()
     window = newWindow
   }
 

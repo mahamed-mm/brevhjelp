@@ -17,3 +17,11 @@ Which Swift file draws which component of the Figma file `LahLIw3nnbtC8IWQJEDCnA
 | Settings Row | 14:220 | 6.23 | `App/DesignSystem/Components/SettingsRow.swift` |
 | Empty State | 14:221 | 6.22 | `App/DesignSystem/Components/EmptyState.swift` |
 | Nav Bar, Style=Title | 16:131 | 3.1, 4 | `App/DesignSystem/Components/ScreenScaffold.swift` |
+| Source Quote | 13:109 | 6.9 | `App/DesignSystem/Components/SourceQuote.swift` |
+| Deadline Banner | 13:150 | 6.8 | `App/DesignSystem/Components/DeadlineBanner.swift` |
+| Confidence Badge | 13:79 | 6.10 | `App/DesignSystem/Components/ConfidenceBadge.swift` |
+| Original Text Panel, with its chips and page markers | 31:179 | 6.13, 6.14, 6.15 | `App/DesignSystem/Components/LetterText.swift` |
+| Original Text Pill | 14:120 | 6.14 | `App/DesignSystem/Components/LetterTextPill.swift` |
+| Readback Row | 14:139 | 6.7, 6.10 | `App/DesignSystem/Components/ReadBackRow.swift` |
+| Contact Block | 14:187 | 6.16 | `App/DesignSystem/Components/ContactBlock.swift` |
+| Official Link Row | 14:188 | 6.17 | `App/DesignSystem/Components/LinkRow.swift` |

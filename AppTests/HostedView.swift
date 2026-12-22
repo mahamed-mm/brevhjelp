@@ -82,6 +82,21 @@ import UIKit
     return window.rootViewController.flatMap(find)
   }
 
+  /// What the views on the screen react to, besides being buttons: menus, selection and so on.
+  var interactions: [any UIInteraction] {
+    func interactions(in view: UIView) -> [any UIInteraction] {
+      view.interactions + view.subviews.flatMap(interactions)
+    }
+    return interactions(in: window)
+  }
+
+  /// Everything on the screen, as an image that can be compared.
+  var picture: Data {
+    UIGraphicsImageRenderer(bounds: window.bounds).pngData { _ in
+      window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+    }
+  }
+
   /// The colour on the screen there, as red, green, blue and alpha.
   func pixel(x: CGFloat, y: CGFloat) -> [UInt8] {
     var pixel: [UInt8] = [0, 0, 0, 0]
@@ -101,6 +116,7 @@ import UIKit
 
     @MainActor var label: String { node.accessibilityLabel ?? "" }
     @MainActor var value: String { node.accessibilityValue ?? "" }
+    @MainActor var hint: String { node.accessibilityHint ?? "" }
     @MainActor var traits: UIAccessibilityTraits { node.accessibilityTraits }
     @MainActor var frame: CGRect { node.accessibilityFrame }
 
