@@ -6,7 +6,9 @@ import Network
 /// ephemeral session, so the tests go through the real network stack to a local socket.
 final class LocalStub: @unchecked Sendable {
   enum Mode {
-    case respond(status: Int, body: Data)
+    case respond(status: Int, body: Data, headers: [String: String] = [:])
+    /// Reads the request and answers only when `release()` is called.
+    case hold(status: Int, body: Data)
     /// Reads the request, never answers (for cancelling mid-flight).
     case hang
   }
@@ -18,6 +20,7 @@ final class LocalStub: @unchecked Sendable {
   private var _bodies: [Data] = []
   private var connections: [NWConnection] = []
   private var stopped = false
+  private var held: [(NWConnection, Data)] = []
 
   private(set) var endpoint = URL(string: "http://127.0.0.1:1/")!
 
@@ -33,18 +36,33 @@ final class LocalStub: @unchecked Sendable {
         switch state {
         case .ready:
           once.run { continuation.resume(returning: listener.port?.rawValue ?? 0) }
-        case .failed(let error):
+        case .failed(let error), .waiting(let error):
           once.run { continuation.resume(throwing: error) }
+        case .cancelled:
+          once.run { continuation.resume(throwing: Failure.notListening) }
         default:
           break
         }
       }
       listener.start(queue: queue)
+      // A listener that reports no final state must fail the test, not hang it.
+      queue.asyncAfter(deadline: .now() + 10) {
+        once.run { continuation.resume(throwing: Failure.notListening) }
+      }
     }
     endpoint = URL(string: "http://127.0.0.1:\(port)/v1/explain")!
   }
 
   deinit { stop() }
+
+  /// Sends the answers that `.hold` has been keeping back.
+  func release() {
+    let waiting = lock.withLock {
+      defer { held = [] }
+      return held
+    }
+    for (connection, response) in waiting { send(response, on: connection) }
+  }
 
   /// Request bodies received so far, in order.
   var bodies: [Data] { lock.withLock { _bodies } }
@@ -99,13 +117,28 @@ final class LocalStub: @unchecked Sendable {
       _bodies.append(body)
       return _mode
     }
-    guard case .respond(let status, let payload) = mode else { return }
+    switch mode {
+    case .respond(let status, let payload, let headers):
+      send(Self.response(status, payload, headers), on: connection)
+    case .hold(let status, let payload):
+      lock.withLock { held.append((connection, Self.response(status, payload, [:]))) }
+    case .hang:
+      break
+    }
+  }
+
+  private func send(_ response: Data, on connection: NWConnection) {
+    connection.send(
+      content: response,
+      completion: .contentProcessed { [weak self] _ in self?.close(connection) })
+  }
+
+  private static func response(_ status: Int, _ body: Data, _ headers: [String: String]) -> Data {
     var head = "HTTP/1.1 \(status) Stub\r\n"
     head += "Content-Type: application/json; charset=utf-8\r\n"
-    head += "Content-Length: \(payload.count)\r\nConnection: close\r\n\r\n"
-    connection.send(
-      content: Data(head.utf8) + payload,
-      completion: .contentProcessed { [weak self] _ in self?.close(connection) })
+    for (name, value) in headers { head += "\(name): \(value)\r\n" }
+    head += "Content-Length: \(body.count)\r\nConnection: close\r\n\r\n"
+    return Data(head.utf8) + body
   }
 
   /// The body once the headers and `Content-Length` bytes have arrived, else nil.
@@ -119,6 +152,10 @@ final class LocalStub: @unchecked Sendable {
     let body = buffer[split.upperBound...]
     return body.count >= length ? Data(body.prefix(length)) : nil
   }
+}
+
+private enum Failure: Error {
+  case notListening
 }
 
 private final class Once: @unchecked Sendable {

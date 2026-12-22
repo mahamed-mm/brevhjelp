@@ -18,35 +18,59 @@ public enum ExplainResponse<P: ValidatedPayload>: Sendable {
   case schemaInvalid
 }
 
-/// The endpoint is neither HTTPS nor plain HTTP to this device.
+/// The endpoint is neither HTTPS nor plain HTTP to this device, has no host, or carries a user
+/// or password.
 public enum EndpointFailure: Error, Sendable, Equatable {
   case insecure
 }
 
-/// One per send. Refuses every redirect so a 307/308 can never re-send the POST body to another
-/// host, and reports "body sent" once. Both live here because a per-task delegate replaces the
-/// session's, so a separate progress delegate would silently drop the redirect rule.
+/// One per send. Refuses every redirect (a 307/308 would re-send the POST body to another host)
+/// and every authentication challenge (URLSession answers one by sending the body again), and
+/// reports "body sent" once. All live here because a per-task delegate replaces the session's,
+/// so a separate progress delegate would silently drop the refusals.
 final class ExplainTaskDelegate: NSObject, URLSessionTaskDelegate, Sendable {
-  private let pending: OSAllocatedUnfairLock<(@Sendable () -> Void)?>
-
-  init(onBodySent: (@Sendable () -> Void)?) {
-    pending = OSAllocatedUnfairLock(initialState: onBodySent)
+  private struct State {
+    var onBodySent: (@Sendable () -> Void)?
+    var refusedChallenge = false
   }
 
-  /// Runs the callback if nothing has run or discarded it yet.
+  private let state: OSAllocatedUnfairLock<State>
+
+  init(onBodySent: (@Sendable () -> Void)?) {
+    state = OSAllocatedUnfairLock(initialState: State(onBodySent: onBodySent))
+  }
+
+  var refusedChallenge: Bool { state.withLock { $0.refusedChallenge } }
+
+  /// Runs the callback if nothing has taken or discarded it yet.
   func reportBodySent() {
+    // Run outside the lock: the caller's code under an unfair lock could deadlock.
     take()?()
   }
 
-  /// After this the callback can no longer run.
+  /// Drops a callback that has not been taken. One already taken may still be running.
   func discardBodySent() {
     _ = take()
   }
 
   private func take() -> (@Sendable () -> Void)? {
-    pending.withLock { callback in
-      defer { callback = nil }
-      return callback
+    state.withLock { state in
+      defer { state.onBodySent = nil }
+      return state.onBodySent
+    }
+  }
+
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge,
+    completionHandler:
+      @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+  ) {
+    if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust {
+      completionHandler(.performDefaultHandling, nil)
+    } else {
+      // Not `.rejectProtectionSpace`, which still sends the body a second time.
+      state.withLock { $0.refusedChallenge = true }
+      completionHandler(.cancelAuthenticationChallenge, nil)
     }
   }
 
@@ -76,7 +100,8 @@ public final class ExplainClient: Sendable {
   private let session: URLSession
   private let log = Log(category: "explain")
 
-  /// `endpoint` must be HTTPS; plain HTTP is accepted only for a loopback host.
+  /// `endpoint` must be HTTPS with a host and no user or password; plain HTTP is accepted only
+  /// for a loopback host.
   public convenience init(endpoint: URL) throws(EndpointFailure) {
     try self.init(endpoint: endpoint, protocolClasses: nil)
   }
@@ -99,9 +124,12 @@ public final class ExplainClient: Sendable {
   }
 
   private static func isAllowed(_ endpoint: URL) -> Bool {
-    switch endpoint.scheme?.lowercased() {
+    guard endpoint.user == nil, endpoint.password == nil,
+      let host = endpoint.host?.lowercased(), !host.isEmpty
+    else { return false }
+    return switch endpoint.scheme?.lowercased() {
     case "https": true
-    case "http": loopbackHosts.contains(endpoint.host?.lowercased() ?? "")
+    case "http": loopbackHosts.contains(host)
     default: false
     }
   }
@@ -112,9 +140,9 @@ public final class ExplainClient: Sendable {
 
   var sessionConfiguration: URLSessionConfiguration { session.configuration }
 
-  /// `onBodySent` runs at most once, off the caller's actor: when the whole body has been
-  /// handed over, or at the latest when the response arrives, before this returns. It does not
-  /// run if the transport fails or the task is cancelled before either.
+  /// `onBodySent` is called at most once: when the whole body has been handed over, or at the
+  /// latest when the response arrives. It is not called if the transport fails or the task is
+  /// cancelled before either. It may run on any thread and may arrive just after `send` has ended.
   public func send<P: ValidatedPayload>(
     _ request: ExplainRequest, expecting: P.Type, onBodySent: (@Sendable () -> Void)? = nil
   ) async throws(ExplainFailure) -> ExplainResponse<P> {
@@ -135,7 +163,9 @@ public final class ExplainClient: Sendable {
       (data, response) = try await session.data(for: urlRequest, delegate: delegate)
     } catch {
       delegate.discardBodySent()
-      if Task.isCancelled || (error as? URLError)?.code == .cancelled {
+      // A refused challenge also surfaces as `URLError.cancelled`, but is a service failure.
+      let sessionCancelled = (error as? URLError)?.code == .cancelled && !delegate.refusedChallenge
+      if Task.isCancelled || sessionCancelled {
         log.event("explain cancelled")
         throw .cancelled
       }

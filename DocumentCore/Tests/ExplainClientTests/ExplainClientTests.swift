@@ -250,7 +250,8 @@ struct ExplainClientTests {
   @Test(arguments: [
     "http://example.test/", "http://127.0.0.1.example.test/", "http://localhost.example.test/",
     "http://127.0.0.1@example.test/", "http://127.0.0.2:8787/", "ftp://127.0.0.1/",
-    "file:///tmp/explain", "example.test/v1/explain",
+    "file:///tmp/explain", "example.test/v1/explain", "https://user:pw@host/",
+    "https://user@host/", "https:foo",
   ])
   func httpsRequiredExceptLoopbackRefuses(endpoint: String) throws {
     let url = try #require(URL(string: endpoint))
@@ -262,8 +263,21 @@ struct ExplainClientTests {
     StubProtocol.state.handler = { _ in .success((status, validJSON)) }
     let sent = CallCount()
     // The stub reports no upload progress, so this is the "response has arrived" route.
-    _ = try? await makeClient().send(
-      try makeRequest(), expecting: TestPayload.self, onBodySent: { sent.increment() })
+    let client = try makeClient()
+    let request = try makeRequest()
+    if status == 200 {
+      let response = try await client.send(
+        request, expecting: TestPayload.self, onBodySent: { sent.increment() })
+      guard case .valid = response else {
+        Issue.record("expected valid")
+        return
+      }
+    } else {
+      await #expect(throws: ExplainFailure.service) {
+        _ = try await client.send(
+          request, expecting: TestPayload.self, onBodySent: { sent.increment() })
+      }
+    }
     #expect(sent.value == 1)
   }
 
@@ -305,29 +319,6 @@ struct ExplainClientTests {
     #expect(sent.value == 1)
   }
 
-  /// The delegate route, over a real socket: the server withholds its response, so only
-  /// the upload progress callback can have fired `onBodySent`.
-  @Test func bodySentFiresBeforeAnyResponse() async throws {
-    let server = try await HeldServer(status: 200, body: validJSON)
-    defer { server.stop() }
-    let client = try ExplainClient(endpoint: server.endpoint)
-    let request = try makeRequest()
-    let sent = CallCount()
-    let task = Task {
-      _ = try await client.send(
-        request, expecting: TestPayload.self, onBodySent: { sent.increment() })
-    }
-    defer { task.cancel() }
-    try await waitUntil("onBodySent did not fire while the response was held") {
-      sent.value > 0
-    }
-    try await waitUntil("server never received the body") { server.receivedBody != nil }
-    #expect(server.receivedBody == request.body)
-    server.release()
-    try await task.value
-    #expect(sent.value == 1)
-  }
-
   @Test func bodySentWaitsForTheWholeBodyAndFiresOnce() {
     let sent = CallCount()
     let delegate = ExplainTaskDelegate { sent.increment() }
@@ -342,8 +333,11 @@ struct ExplainClientTests {
     }
     report(9)
     #expect(sent.value == 0)
-    DispatchQueue.concurrentPerform(iterations: 200) { _ in delegate.reportBodySent() }
-    report(10)
+    DispatchQueue.concurrentPerform(iterations: 200) { _ in
+      delegate.urlSession(
+        session, task: task, didSendBodyData: 1, totalBytesSent: 10,
+        totalBytesExpectedToSend: 10)
+    }
     #expect(sent.value == 1)
   }
 
