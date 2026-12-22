@@ -13,9 +13,9 @@ picture without a row, a row without its pictures, or a frame that nothing names
 
 The pictures show the running example of `design/mockups/strings.md` and nothing else.
 
-In a picture higher than 2,730 pt (most AX5 pictures) the glass of the system's navigation bar
-is missing and its back button is white. That is a limit of the drawing method, not of the app:
-compare the bar in the default-size picture.
+In a picture higher than 2,730 pt, such as a long screen at AX5, the glass of the system's
+navigation bar is missing and its back button is white. That is a limit of the drawing method,
+not of the app: compare the bar in the default-size picture.
 
 ## States
 
