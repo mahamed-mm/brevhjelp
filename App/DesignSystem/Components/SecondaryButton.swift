@@ -4,7 +4,8 @@ import SwiftUI
 struct SecondaryButton: View {
   enum Role {
     case normal
-    /// Deletes something. Give it the symbol `.trash`: red alone does not say it.
+    /// Deletes something. It always shows the trash, because red alone does not say it (5.2);
+    /// giving it another symbol is a mistake, and that symbol is not shown.
     case destructive
   }
 
@@ -15,7 +16,7 @@ struct SecondaryButton: View {
 
   init(_ title: String, symbol: Symbol, role: Role = .normal, action: @escaping () -> Void) {
     self.title = title
-    self.symbol = symbol
+    self.symbol = role == .destructive ? .trash : symbol
     self.role = role
     self.action = action
   }

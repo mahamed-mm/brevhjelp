@@ -1,8 +1,18 @@
 import SwiftUI
 
-/// One row of a group in Settings (design-system 6.23). The screen makes the group: rows directly
-/// under each other, clipped to `Radius.control`, with a 1 pt `border` edge around them. Each
-/// row draws the line above itself.
+/// The rows of Settings that belong together, in one frame (design-system 6.23).
+struct SettingsGroup<Rows: View>: View {
+  @ViewBuilder let rows: Rows
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: Radius.control)
+    VStack(spacing: 0) { rows }
+      .clipShape(shape)
+      .overlay { shape.strokeBorder(Color(.border), lineWidth: Size.edge) }
+  }
+}
+
+/// One row of a `SettingsGroup`. Each row draws the line above itself.
 struct SettingsRow: View {
   enum Style {
     case normal

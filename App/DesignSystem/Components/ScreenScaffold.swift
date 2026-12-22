@@ -7,7 +7,11 @@ import SwiftUI
 /// `back` is what the Back button and VoiceOver's two-finger scrub do. The swipe from the edge
 /// goes back without calling it, so a screen must not do its cleaning up there. Where `back` is
 /// nil there is no way back: no button, no swipe. Such a screen can give the scrub a meaning of
-/// its own with `.accessibilityAction(.escape)` on the scaffold.
+/// its own with `.accessibilityAction(.escape)` on the scaffold; SwiftUI drops that from a screen
+/// without buttons.
+///
+/// The first page of a sheet has nothing to go back to. Dragging the sheet down closes it without
+/// calling `back`, and where `back` is nil the scrub closes it too.
 struct ScreenScaffold<Content: View, Buttons: View>: View {
   private let title: String?
   private let back: (() -> Void)?
@@ -29,9 +33,11 @@ struct ScreenScaffold<Content: View, Buttons: View>: View {
   @Environment(LocalizationController.self) private var localization
 
   var body: some View {
-    page
+    scroll
+      // One element around everything, for an action the screen puts on the scaffold.
+      .accessibilityElement(children: .contain)
       .background(Color(.bg))
-      .background(BackSwipe(isAllowed: back != nil).accessibilityHidden(true))
+      .background(BackGestures(back: back).accessibilityHidden(true))
       .navigationTitle(Text(verbatim: title ?? ""))
       .toolbarTitleDisplayMode(.inline)
       // The title stands beside the back button, not in the middle.
@@ -44,27 +50,16 @@ struct ScreenScaffold<Content: View, Buttons: View>: View {
           ToolbarItem(placement: .topBarLeading) {
             Button(action: back) { SymbolImage(symbol: .chevronBackward, style: .headline) }
               .accessibilityLabel(Text(verbatim: localization.text(.navBack)))
-              .accessibilityAction(.escape, back)
           }
         }
       }
   }
 
-  @ViewBuilder private var page: some View {
-    // One element around everything, or the scrub does not reach the action from inside it.
-    let page = scroll.accessibilityElement(children: .contain)
-    if let back {
-      page.accessibilityAction(.escape, back)
-    } else {
-      page
-    }
-  }
-
   private var scroll: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: Space.blockGap) {
-        content
-        if hasButtons && !pinsButtons { buttonStack }
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Space.blockGap) { content }
+        if !pinsButtons { ButtonStack(top: Space.blockGap, bottom: 0) { buttons } }
       }
       .frame(maxWidth: Size.paragraphMax, alignment: .leading)
       .padding(.horizontal, Space.screenMargin)
@@ -72,23 +67,55 @@ struct ScreenScaffold<Content: View, Buttons: View>: View {
       .frame(maxWidth: .infinity)
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      if hasButtons && pinsButtons {
-        buttonStack
+      if pinsButtons {
+        ButtonStack(top: Space.s3, bottom: Space.s4) { buttons }
           .frame(maxWidth: Size.paragraphMax)
           .padding(.horizontal, Space.screenMargin)
-          .padding(.top, Space.s3)
-          .padding(.bottom, Space.s4)
           .frame(maxWidth: .infinity)
-          .background(Color(.bg))
+          .background {
+            // Down to the edge of the screen, but not when there is no button above it.
+            GeometryReader { strip in
+              if strip.size.height > 0 { Color(.bg).ignoresSafeArea() }
+            }
+          }
       }
     }
   }
 
-  private var buttonStack: some View {
-    VStack(spacing: Space.buttonGap) { buttons }
+  private var pinsButtons: Bool { !dynamicTypeSize.isAccessibilitySize }
+}
+
+/// The buttons under each other with room above and below them, or nothing at all when there are
+/// none, as with an `if` that shows nothing.
+private struct ButtonStack: Layout {
+  let top: CGFloat
+  let bottom: CGFloat
+
+  private let stack = AnyLayout(VStackLayout(spacing: Space.buttonGap))
+
+  func makeCache(subviews: Subviews) -> AnyLayout.Cache {
+    stack.makeCache(subviews: subviews)
   }
 
-  private var hasButtons: Bool { Buttons.self != EmptyView.self }
+  func sizeThatFits(
+    proposal: ProposedViewSize, subviews: Subviews, cache: inout AnyLayout.Cache
+  ) -> CGSize {
+    guard !subviews.isEmpty else { return .zero }
+    var size = stack.sizeThatFits(
+      proposal: ProposedViewSize(width: proposal.width, height: nil), subviews: subviews,
+      cache: &cache)
+    size.height += top + bottom
+    return size
+  }
 
-  private var pinsButtons: Bool { !dynamicTypeSize.isAccessibilitySize }
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
+    cache: inout AnyLayout.Cache
+  ) {
+    let inner = CGRect(
+      x: bounds.minX, y: bounds.minY + top, width: bounds.width,
+      height: bounds.height - top - bottom)
+    stack.placeSubviews(
+      in: inner, proposal: ProposedViewSize(inner.size), subviews: subviews, cache: &cache)
+  }
 }

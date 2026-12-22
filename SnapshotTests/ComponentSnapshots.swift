@@ -55,6 +55,7 @@ struct ComponentSnapshots {
       column {
         SentenceHeading(l10n.text(.primerSentence))
         SentenceHeading(l10n.text(.reviewHeading))
+        SentenceHeading(l10n.text(.langHeading), symbol: .characterBubble)
       }
     }
   }
@@ -112,7 +113,7 @@ struct ComponentSnapshots {
     try snapshot("components.settings_row", .somali) { l10n in
       let title = l10n.text(.settingsHistory)
       column(spacing: Space.blockGap) {
-        settingsGroup {
+        SettingsGroup {
           SettingsRow(
             l10n.text(.settingsLanguage), value: l10n.text(.langOptionSo), line: nil,
             symbol: .characterBubble, style: .normal
@@ -126,7 +127,7 @@ struct ComponentSnapshots {
             l10n.text(.settingsAbout), value: nil, line: nil, symbol: .infoCircle, style: .normal
           ) {}
         }
-        settingsGroup {
+        SettingsGroup {
           SettingsRow(
             title, value: l10n.text(.settingsHistoryOn),
             line: l10n.text(.settingsHistoryOnLine), symbol: .clockArrowCirclepath,
@@ -137,14 +138,6 @@ struct ComponentSnapshots {
         }
       }
     }
-  }
-
-  /// As a screen puts rows together.
-  private func settingsGroup(@ViewBuilder _ rows: () -> some View) -> some View {
-    let shape = RoundedRectangle(cornerRadius: Radius.control)
-    return VStack(spacing: 0, content: rows)
-      .clipShape(shape)
-      .overlay { shape.strokeBorder(Color(.border), lineWidth: Size.edge) }
   }
 
   @Test func emptyState() throws {
@@ -176,7 +169,8 @@ struct ComponentSnapshots {
     try picture(snapshotCase) { _ in Color(token).ignoresSafeArea() }.hex(200, 400)
   }
 
-  /// 2.6.7: with Increase Contrast a tint gets an edge, and a Quiet Link its outline (6.3).
+  /// 2.6.7: with Increase Contrast a tint gets an edge, and a Quiet Link its outline (6.3), also
+  /// when Button Shapes is on.
   @Test(arguments: [false, true])
   func increaseContrastDrawsEdges(isDark: Bool) throws {
     let normal = SnapshotCase(isDark: isDark)
@@ -191,13 +185,45 @@ struct ComponentSnapshots {
     #expect(try edgeOfTint(contrast))
 
     /// The top edge of a link, away from its round corners. Without an outline it is `bg`.
-    func edgeOfLink(_ snapshotCase: SnapshotCase) throws -> String {
+    func edgeOfLink(_ snapshotCase: SnapshotCase, buttonShapes: Bool = false) throws -> String {
       try picture(snapshotCase) { l10n in
         column { QuietLink(l10n.text(.unreadCant)) {} }
+          // What `accessibilityShowBorders` reads. That one cannot be set.
+          .environment(\._accessibilityShowButtonShapes, buttonShapes)
       }.hex(100, 62 + Int(Space.topInset))
     }
     #expect(try edgeOfLink(normal) == hex(.bg, normal))
     #expect(try edgeOfLink(contrast) != hex(.bg, contrast))
+    #expect(try edgeOfLink(normal, buttonShapes: true) != hex(.bg, normal))
+  }
+
+  /// 5.2: a destructive button carries the trash, whatever symbol it is given.
+  @Test func destructiveButtonAlwaysShowsTrash() throws {
+    func button(_ symbol: Symbol, _ role: SecondaryButton.Role) throws -> Picture {
+      try picture(SnapshotCase()) { l10n in
+        column { SecondaryButton(l10n.text(.resultDelete), symbol: symbol, role: role) {} }
+      }
+    }
+    #expect(
+      try button(.xmark, .destructive).mismatch(with: button(.trash, .destructive)) == nil)
+    #expect(try button(.xmark, .normal).mismatch(with: button(.trash, .normal)) != nil)
+  }
+
+  /// An `if` that shows nothing is the same as no buttons: no empty strip.
+  @Test(arguments: [false, true])
+  func noButtonsLeaveNoStrip(isAX5: Bool) throws {
+    func screen(@ViewBuilder _ buttons: @escaping () -> some View) throws -> Picture {
+      try picture(SnapshotCase(isAX5: isAX5)) { _ in
+        ScreenScaffold(title: nil, back: nil) {
+          Color(.primary).frame(height: 1000)
+        } buttons: {
+          buttons()
+        }
+      }
+    }
+    let isShown = false
+    let conditional = try screen { if isShown { PrimaryButton("", symbol: .checkmark) {} } }
+    #expect(try conditional.mismatch(with: screen { EmptyView() }) == nil)
   }
 
   /// SwiftUI must not fade a disabled button: the text on it stays readable (6.1).

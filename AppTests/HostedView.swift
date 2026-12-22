@@ -23,15 +23,31 @@ import UIKit
     window.rootViewController = UIHostingController(
       rootView: content().localized(by: LocalizationController(language: language)))
     window.isHidden = false
-    window.layoutIfNeeded()
-    // SwiftUI builds its elements, and UIKit tells a page that it is shown, in later turns of
-    // the main queue.
-    try await Task.sleep(for: .milliseconds(100))
-    window.layoutIfNeeded()
+    // SwiftUI builds its elements in later turns of the main queue.
+    var last: [String] = []
+    try await Self.wait(for: "elements that stay the same") {
+      let current = elements.map { "\($0.label) \($0.frame)" }
+      defer { last = current }
+      return !current.isEmpty && current == last
+    }
+  }
+
+  /// Lets the main queue run until `condition` holds, for ten seconds at most.
+  static func wait(
+    for what: String, sourceLocation: SourceLocation = #_sourceLocation,
+    until condition: () -> Bool
+  ) async throws {
+    let end = ContinuousClock.now + .seconds(10)
+    while !condition() {
+      try #require(
+        ContinuousClock.now < end, "waited ten seconds for \(what)", sourceLocation: sourceLocation)
+      try await Task.sleep(for: .milliseconds(10))
+    }
   }
 
   /// Everything VoiceOver can stop at, in its order.
   var elements: [Element] {
+    window.layoutIfNeeded()
     func elements(in node: NSObject) -> [Element] {
       if node.isAccessibilityElement { return [Element(node: node)] }
       let listed = node.accessibilityElements as? [NSObject] ?? []
@@ -56,12 +72,28 @@ import UIKit
       sourceLocation: sourceLocation)
   }
 
-  /// The navigation controller of a `NavigationStack` in the view.
+  /// The navigation controller of a `NavigationStack` in the view, or in a sheet over it.
   var navigation: UINavigationController? {
     func find(_ controller: UIViewController) -> UINavigationController? {
-      controller as? UINavigationController ?? controller.children.lazy.compactMap(find).first
+      controller as? UINavigationController
+        ?? (controller.children + [controller.presentedViewController].compactMap(\.self))
+        .lazy.compactMap(find).first
     }
     return window.rootViewController.flatMap(find)
+  }
+
+  /// The colour on the screen there, as red, green, blue and alpha.
+  func pixel(x: CGFloat, y: CGFloat) -> [UInt8] {
+    var pixel: [UInt8] = [0, 0, 0, 0]
+    let image = UIGraphicsImageRenderer(bounds: CGRect(x: x, y: y, width: 1, height: 1)).image {
+      _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+    }
+    CGContext(
+      data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+      .draw(image.cgImage!, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    return pixel
   }
 
   struct Element {

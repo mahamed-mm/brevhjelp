@@ -13,9 +13,9 @@ struct ComponentTests {
   // MARK: Size
 
   /// What a component wants on a screen with margins.
-  private func size(_ component: some View) -> CGSize {
+  private func size(_ component: some View, at textSize: DynamicTypeSize = .large) -> CGSize {
     UIHostingController(
-      rootView: component.dynamicTypeSize(.large)
+      rootView: component.dynamicTypeSize(textSize)
         .localized(by: LocalizationController(language: .so))
     ).sizeThatFits(in: CGSize(width: 362, height: CGFloat.greatestFiniteMagnitude))
   }
@@ -80,6 +80,17 @@ struct ComponentTests {
   @Test func symbolsLeaveTheLineFromAX3() {
     let sizes = DynamicTypeSize.allCases
     #expect(sizes.filter(\.stacksSymbols) == [.accessibility3, .accessibility4, .accessibility5])
+  }
+
+  /// The symbol above a heading is the first thing to go (6.4).
+  @Test func headingSymbolHidesFromAX3() {
+    func height(_ symbol: Symbol?, _ textSize: DynamicTypeSize) -> CGFloat {
+      size(SentenceHeading(Self.text(.langHeading), symbol: symbol), at: textSize).height
+    }
+    for textSize in DynamicTypeSize.allCases {
+      let isTaller = height(.characterBubble, textSize) > height(nil, textSize) + 12
+      #expect(isTaller == (textSize < .accessibility3), "\(textSize)")
+    }
   }
 
   // MARK: Buttons
@@ -227,6 +238,29 @@ struct ComponentTests {
     #expect(!empty.traits.contains(.header))
   }
 
+  /// The symbol above a heading only decorates it: VoiceOver does not meet it.
+  @Test func headingSymbolIsNotRead() async throws {
+    let heading = try await HostedView {
+      SentenceHeading(Self.text(.langHeading), symbol: .characterBubble)
+    }.onlyElement()
+    #expect(heading.label == Self.text(.langHeading))
+    #expect(heading.traits.contains(.header))
+    #expect(!heading.traits.contains(.image))
+  }
+
+  /// Language Select says its heading in three languages, each in its own voice (6.4).
+  @Test func headingIsSpokenInTheLanguageOfItsLocale() async throws {
+    let headings = try await HostedView {
+      VStack {
+        ForEach([AppLanguage.so, .nb, .en], id: \.self) { language in
+          SentenceHeading(Self.text(.langHeading, language)).environment(\.locale, language.locale)
+        }
+      }
+    }.elements
+    #expect(headings.map { $0.spokenLanguages.map { $0.prefix(2) } } == [["so"], ["nb"], ["en"]])
+    #expect(headings.allSatisfy { $0.traits.contains(.header) })
+  }
+
   /// The title is also heard first when the Close control stands above it.
   @Test func sheetTitleIsReadBeforeClose() async throws {
     var closed = 0
@@ -281,7 +315,7 @@ struct ComponentTests {
     back: (() -> Void)?, title: String? = nil, language: AppLanguage = .so,
     textSize: UIContentSizeCategory = .large, lines: Int = 1
   ) async throws -> HostedView {
-    try await HostedView(language: language, textSize: textSize) {
+    let screen = try await HostedView(language: language, textSize: textSize) {
       SecondPage {
         ScreenScaffold(title: title, back: back) {
           ForEach(0..<lines, id: \.self) { _ in
@@ -291,6 +325,16 @@ struct ComponentTests {
           PrimaryButton(Self.text(.langContinue), symbol: .checkmarkCircle) {}
         }
       }
+    }
+    try await waitUntilShown(screen)
+    return screen
+  }
+
+  /// UIKit tells a page that it is shown some time after it can be seen.
+  private func waitUntilShown(_ screen: HostedView) async throws {
+    let swipe = try #require(screen.navigation?.interactivePopGestureRecognizer)
+    try await HostedView.wait(for: "the page to be shown") {
+      swipe.delegate is BackGestures.Controller
     }
   }
 
@@ -321,16 +365,74 @@ struct ComponentTests {
     #expect(title.frame.minX < 100)
   }
 
-  /// The two-finger scrub goes back from the content, the pinned buttons and the back button.
+  /// The two-finger scrub goes back from everything on the screen, once.
   @Test func escapeGoesBack() async throws {
     var backs = 0
-    let screen = try await pushed(back: { backs += 1 })
-    for label in [Self.text(.privacyRow1), Self.text(.langContinue), "Dib u noqo"] {
+    let title = Self.text(.settingsTitle)
+    let screen = try await pushed(back: { backs += 1 }, title: title)
+    let everything = [Self.text(.privacyRow1), Self.text(.langContinue), "Dib u noqo", title]
+    #expect(Set(screen.elements.map(\.label)) == Set(everything))
+    for element in screen.elements {
       backs = 0
-      #expect(try screen.element(label).escape(), "\(label)")
-      #expect(backs == 1, "\(label)")
+      #expect(element.escape(), "\(element.label)")
+      #expect(backs == 1, "\(element.label)")
     }
-    #expect(try await !pushed(back: nil).element(Self.text(.privacyRow1)).escape())
+    // SwiftUI drops an action on a page that is only a scroll view, so this needs its own check.
+    let withoutButtons = try await HostedView {
+      SecondPage {
+        ScreenScaffold(title: title, back: { backs += 1 }) {
+          Text(verbatim: Self.text(.privacyRow1)).typeStyle(.body)
+        } buttons: {
+        }
+      }
+    }
+    try await waitUntilShown(withoutButtons)
+    backs = 0
+    #expect(try withoutButtons.element(Self.text(.privacyRow1)).escape())
+    #expect(backs == 1)
+    let noWayBack = try await pushed(back: nil, title: title)
+    #expect(noWayBack.elements.count == 3)
+    #expect(noWayBack.elements.allSatisfy { !$0.escape() })
+  }
+
+  /// A sheet whose first page is a scaffold.
+  private struct Sheet: View {
+    let back: (() -> Void)?
+    let onDismiss: () -> Void
+    @State private var isShown = true
+
+    var body: some View {
+      Color(.bg).sheet(isPresented: $isShown, onDismiss: onDismiss) {
+        NavigationStack {
+          ScreenScaffold(title: ComponentTests.text(.settingsTitle), back: back) {
+            Text(verbatim: ComponentTests.text(.privacyRow1)).typeStyle(.body)
+          } buttons: {
+          }
+        }
+        .localized(by: LocalizationController(language: .so))
+      }
+    }
+  }
+
+  /// The first page of a sheet has nothing under it. With `back` the scrub calls it; without, the
+  /// sheet takes the scrub and closes.
+  @Test func escapeInASheet() async throws {
+    var backs = 0
+    var closed = 0
+    let withBack = try await HostedView { Sheet(back: { backs += 1 }) { closed += 1 } }
+    try await waitUntilShown(withBack)
+    #expect(withBack.elements.count == 3)
+    for element in withBack.elements {
+      backs = 0
+      #expect(element.escape(), "\(element.label)")
+      #expect(backs == 1, "\(element.label)")
+    }
+    #expect(closed == 0)
+
+    let withoutBack = try await HostedView { Sheet(back: nil) { closed += 1 } }
+    try await waitUntilShown(withoutBack)
+    #expect(try withoutBack.element(Self.text(.privacyRow1)).escape())
+    try await HostedView.wait(for: "the sheet to close") { closed == 1 }
   }
 
   /// Processing has no Back, and there the gesture means Stop (6.18).
@@ -366,6 +468,28 @@ struct ComponentTests {
         < #require(labels.firstIndex(of: Self.text(.langContinue))))
   }
 
+  /// Long content goes on behind the home indicator; only buttons have paper under them there.
+  @Test func nothingCoversTheContentWithoutButtons() async throws {
+    func isCovered(_ screen: HostedView) -> Bool {
+      screen.pixel(x: 200, y: 860) != screen.pixel(x: 200, y: 600)
+    }
+    func screen(@ViewBuilder _ buttons: () -> some View) async throws -> HostedView {
+      try await HostedView {
+        ScreenScaffold(title: nil, back: nil) {
+          Text(verbatim: Self.text(.privacyRow1)).typeStyle(.body)
+          Color(.primary).frame(height: 3000)
+        } buttons: {
+          buttons()
+        }
+      }
+    }
+    let isShown = false
+    #expect(try await !isCovered(screen {}))
+    #expect(
+      try await !isCovered(screen { if isShown { QuietLink(Self.text(.sheetClose)) {} } }))
+    #expect(try await isCovered(screen { QuietLink(Self.text(.sheetClose)) {} }))
+  }
+
   /// Where the swipe back may start. The swipe itself is tested in the running app.
   @Test func swipeBack() async throws {
     func maySwipe(_ screen: HostedView) throws -> [Bool] {
@@ -390,18 +514,22 @@ struct ComponentTests {
         }
       }
     }
+    try await waitUntilShown(root)
     // Nothing to go back to. The second swipe is the system's own here.
     #expect(try maySwipe(root).first == false)
   }
+
   /// The page underneath must not be left with the answers of a page that is gone.
-  @Test func theSystemGetsItsSwipesBack() async throws {
-    let screen = try await pushed(back: nil)
+  @Test func theSystemGetsItsGesturesBack() async throws {
+    let screen = try await pushed(back: {})
     let navigation = try #require(screen.navigation)
     let swipe = try #require(navigation.interactivePopGestureRecognizer)
-    #expect(swipe.delegate is BackSwipe.Controller)
+    #expect(navigation.view.accessibilityPerformEscape())
     navigation.popViewController(animated: false)
-    try await Task.sleep(for: .milliseconds(100))
-    #expect(navigation.viewControllers.count == 1)
-    #expect(swipe.delegate != nil && !(swipe.delegate is BackSwipe.Controller))
+    try await HostedView.wait(for: "the page to go") {
+      navigation.viewControllers.count == 1 && !(swipe.delegate is BackGestures.Controller)
+    }
+    #expect(swipe.delegate != nil)
+    #expect(!navigation.view.accessibilityPerformEscape())
   }
 }
