@@ -12,6 +12,8 @@ enum Space {
   static let s8: CGFloat = 32
   static let s10: CGFloat = 40
   static let s12: CGFloat = 48
+  /// Extra line spacing on lines that hold a Redaction Chip (6.13).
+  static let chipLine: CGFloat = 2
 
   static let screenMargin = s5
   static let topInset = s4
@@ -31,6 +33,14 @@ enum Radius {
 
 /// Fixed sizes and minimum heights (design-system 4.3 unless noted).
 enum Size {
+  /// Card edges and separators (4.4).
+  static let edge: CGFloat = 1
+  /// The outline of a Secondary Button (6.2) and of the not-found Deadline Banner (6.8).
+  static let outline: CGFloat = 1.5
+  /// The selected ring (6.6) and the focus ring (6.1), and the focus ring's distance from
+  /// the control's edge.
+  static let ring: CGFloat = 2
+  static let ringGap: CGFloat = 2
   static let button: CGFloat = 56
   static let row: CGFloat = 56
   static let segment: CGFloat = 48
@@ -50,4 +60,17 @@ enum Size {
   static let thumbnail = CGSize(width: 72, height: 96)
   /// The widest a paragraph gets (3.2).
   static let paragraphMax: CGFloat = 560
+}
+
+/// The soft shadow of sheets and the Error Card, in `textPrimary`; light appearance only
+/// (design-system 4.4).
+enum Elevation {
+  static let blur: CGFloat = 8
+  static let offset: CGFloat = 2
+  static let opacity: Double = 0.12
+}
+
+/// The one duration of our own: the two fades (design-system 7).
+enum Motion {
+  static let fade: TimeInterval = 0.15
 }

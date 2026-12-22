@@ -31,73 +31,130 @@ USER_DEFAULTS_FILES = {
     "App/Model/AppSettings.swift", "App/Model/UsageCounters.swift", "App/Model/Dependencies.swift"}
 HISTORY = "App/History/"
 
-# Calls that show their string arguments, or are read out by VoiceOver.
+# The design system's own files, which name the values everything else refers to.
+TOKEN_FILES = {TOKENS} | {f"App/DesignSystem/{name}.swift"
+                          for name in ("Metrics", "TypeStyle", "Symbol")}
+
+
+def names(words):
+    return tuple(words.split())
+
+
+def either(words):
+    return "|".join(words)
+
+
+# Calls and modifiers that show their string arguments, or are read out by VoiceOver.
+SHOWING_CALLS = names(
+    "Text Button Label Link Toggle TextField SecureField Picker DatePicker Stepper Slider "
+    "Section NavigationLink Menu DisclosureGroup LabeledContent ProgressView Gauge "
+    "ContentUnavailableView GroupBox ControlGroup Tab Image LocalizedStringKey "
+    "LocalizedStringResource NSLocalizedString AttributedString")
+SHOWING_MODIFIERS = names(
+    "navigationTitle navigationSubtitle alert confirmationDialog help badge searchable "
+    "accessibility accessibilityLabel accessibilityHint accessibilityValue "
+    "accessibilityIdentifier accessibilityInputLabels accessibilityCustomContent "
+    "accessibilityAction accessibilityRotor")
+SHOWING_PROPERTIES = names(
+    "accessibilityLabel accessibilityHint accessibilityValue accessibilityIdentifier text "
+    "title placeholder")
 SHOWING_CALL_RE = re.compile(
-    r"(?:(?<![\w])(?:Text|Button|Label|Link|Toggle|TextField|SecureField|Picker|DatePicker"
-    r"|Stepper|Slider|Section|NavigationLink|Menu|DisclosureGroup|LabeledContent|ProgressView"
-    r"|Gauge|ContentUnavailableView|GroupBox|ControlGroup|Tab|Image|LocalizedStringKey"
-    r"|LocalizedStringResource|NSLocalizedString|AttributedString|String(?=\s*\(\s*localized\b))"
-    r"|\.(?:navigationTitle|navigationSubtitle|alert|confirmationDialog|help|badge|searchable"
-    r"|accessibility|accessibilityLabel|accessibilityHint|accessibilityValue"
-    r"|accessibilityIdentifier|accessibilityInputLabels|accessibilityCustomContent"
-    r"|accessibilityAction|accessibilityRotor))\s*\(")
-SHOWING_ASSIGNMENT_RE = re.compile(
-    r"\.(?:accessibilityLabel|accessibilityHint|accessibilityValue|accessibilityIdentifier"
-    r"|text|title|placeholder)\s*=\s*(?=\")")
-# A literal wrapped in one of these is still a direct argument.
-WRAPPERS = {"", "String", "Text", "LocalizedStringKey", "LocalizedStringResource",
-            "AttributedString"}
+    rf"(?:(?<![\w])(?:{either(SHOWING_CALLS)}|String(?=\s*\(\s*localized\b))"
+    rf"|\.(?:{either(SHOWING_MODIFIERS)}))\s*\(")
+SHOWING_ASSIGNMENT_RE = re.compile(rf"\.(?:{either(SHOWING_PROPERTIES)})\s*=\s*(?=\")")
+# A literal wrapped in one of these, or in plain parentheses, is still a direct argument.
+# (Text and the other wrapping types are showing calls themselves.)
+WRAPPERS = ("", "String")
 
-COLOUR_NAMES = (r"red|orange|yellow|green|mint|teal|cyan|blue|indigo|purple|pink|brown|white"
-                r"|gray|black|accentColor")
-# `.red` on its own is a colour. `.primary` is also an ordinary case name, so it counts
-# only inside a call that takes a colour.
-IMPLICIT_COLOUR_RE = re.compile(rf"(?<![\w)\]?!])\.(?:{COLOUR_NAMES})\b")
-STYLE_NAME_RE = re.compile(
-    r"(?<![\w)\]?!])(?<!== )(?<!!= )\.(?:primary|secondary|tertiary|quaternary)\b")
-COLOUR_CALL_RE = re.compile(
-    r"\.(?:foregroundStyle|foregroundColor|tint|fill|stroke|strokeBorder|background|border"
-    r"|shadow|accentColor|listRowBackground|listRowSeparatorTint|toolbarBackground"
-    r"|containerBackground|presentationBackground)\s*\(")
+# Colour. Only our own is allowed, so what is matched is any other source of one.
+NAMED_COLOURS = names(
+    "red orange yellow green mint teal cyan blue indigo purple pink brown white gray black "
+    "accentColor")
+# `.red` on its own is a colour wherever it stands.
+IMPLICIT_COLOUR_RE = re.compile(rf"(?<![\w)\]?!])\.(?:{either(NAMED_COLOURS)})\b")
+# In these, an argument with no label (or `color:`) that starts with `.name` is a style.
+STYLE_CALLS = names(
+    "foregroundStyle foregroundColor tint fill stroke strokeBorder background border shadow "
+    "overlay accentColor listRowBackground listRowSeparatorTint toolbarBackground "
+    "containerBackground presentationBackground")
+STYLE_CALL_RE = re.compile(rf"\.(?:{either(STYLE_CALLS)})\s*\(")
+# `.clear` paints nothing; the others are toolbarBackground's visibility.
+NOT_STYLES = ("clear", "visible", "hidden", "automatic")
+COLOUR_TYPES = ("Color", "UIColor", "AnyShapeStyle")
+TYPED_CONSTANT_RE = re.compile(
+    rf":\s*(?:{either(COLOUR_TYPES)})\s*[?!]?\s*=\s*(?=\.(?!clear\b)\w)")
+TYPED_BODY_RE = re.compile(rf"(?::|->)\s*(?:{either(COLOUR_TYPES)})\s*\??\s*\{{")
+# What stands before an implicit member that is the value of something.
+VALUE_BEFORE_RE = re.compile(r"(?:\{|:|\?|(?<![=!<>])=|\breturn)\s*$")
+# A member compared or matched against is not a colour being chosen.
+COMPARED_RE = re.compile(r"(?:==|!=|\bcase(?:\s+\.\w+\s*,)*)\s*$")
 
-SIZE_CALL_RE = re.compile(r"(?:\.padding|\.frame|\.cornerRadius|(?<![\w])EdgeInsets)\s*\(")
-SIZE_LABEL_RE = re.compile(r"\b(?:spacing|cornerRadius|cornerSize|minLength)\s*[:=](?!=)")
+# Size. In these, every number but 0 is a violation.
+SIZE_CALLS = names(
+    "padding frame cornerRadius safeAreaPadding contentMargins listRowInsets lineSpacing "
+    "offset shadow")
+SIZE_LABELS = names("spacing cornerRadius cornerSize minLength lineWidth")
+SIZE_CALL_RE = re.compile(rf"(?:\.(?:{either(SIZE_CALLS)})|(?<![\w])EdgeInsets)\s*\(")
+SIZE_LABEL_RE = re.compile(rf"\b(?:{either(SIZE_LABELS)})\s*[:=](?!=)")
+# In the view folders every number but 0 and 1 is a violation, unless it is handed to one
+# of these, which take no size: element counts, ordering, durations and an OS version.
+NOT_SIZE_CALLS = names(
+    "prefix suffix dropFirst dropLast zIndex layoutPriority accessibilitySortPriority "
+    "seconds milliseconds available")
+NOT_SIZE_CALL_RE = re.compile(rf"(?<![\w])(?:{either(NOT_SIZE_CALLS)})\s*\(")
 NUMBER_RE = re.compile(r"(?<![\w.$])(?:0x[0-9A-Fa-f_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)")
+
+FONT_MODIFIERS = ("font", "fontWeight", "bold", "dynamicTypeSize")
+FONT_KEYS = ("font", "dynamicTypeSize")
+LINE_KEYS = ("lineLimit", "minimumScaleFactor")
+ENVIRONMENT = r"\.(?:environment|transformEnvironment)\s*\(\s*\\\s*(?:EnvironmentValues\s*)?\."
+LOG_CALLS = ("print", "debugPrint", "NSLog", "os_log")
+LOG_TYPES = ("Logger", "OSLog")
+SAFETY_TYPES = ("RedactionEngine", "QuoteGuard", "AllowlistGuard", "ResultRouting")
+PHONE_LOCALE = ("current", "autoupdatingCurrent", "preferredLanguages")
+SIDE_TYPES = ("TextAlignment", "NSTextAlignment", "UIRectEdge")
+
+COLOUR_DETAIL = "a colour only through Color(.token)"
+FONT_DETAIL = "text only through TypeStyle"
+LINE_DETAIL = "no line limit and no text scaling"
+SIZE_DETAIL = "sizes only through Space, Radius and Size"
 
 # (rule, detail, pattern)
 BANNED = [
-    ("raw-colour", "a colour only through Color(.token)",
-     rf"\bColor\s*\.\s*(?:{COLOUR_NAMES}|primary|secondary)\b"),
-    ("raw-colour", "a colour only through Color(.token)",
-     rf"\bUIColor\s*\.\s*(?:system\w+|{COLOUR_NAMES}|label|secondaryLabel|tintColor|clear)\b"),
-    ("raw-colour", "a colour only through Color(.token)",
-     r"\bUIColor(?:\s*\.\s*init)?\s*\(\s*(?:red|white|hue|named|displayP3Red|cgColor|ciColor)\s*:"),
+    ("raw-colour", COLOUR_DETAIL, r"\bColor\s*\.\s*(?!(?:clear|init|self)\b)\w+"),
+    ("raw-colour", COLOUR_DETAIL, r"\bUIColor\s*\.\s*(?!(?:init|self)\b)\w+"),
+    # The one way to a UIColor is from one of our own colours.
+    ("raw-colour", COLOUR_DETAIL, r"\bUIColor(?:\s*\.\s*init)?\s*\((?!\s*Color\s*\()"),
     ("raw-colour", "no colour literals", r"#colorLiteral\b"),
-    ("raw-font", "text only through TypeStyle",
-     r"\.font\s*\(|\bFont\s*\.\s*(?:system|custom)\b|\bUIFont\b"),
-    ("line-limit", "no line limit and no text scaling",
-     r"\b(?:lineLimit|minimumScaleFactor)\s*\("),
-    ("web-view", "links open in SFSafariViewController only", r"\bWKWebView\b"),
+    ("raw-font", FONT_DETAIL,
+     rf"\.(?:{either(FONT_MODIFIERS)})\s*\(|\bFont\s*\.\s*(?!self\b)\w+|\bUIFont\b"),
+    ("raw-font", FONT_DETAIL, rf"{ENVIRONMENT}(?:{either(FONT_KEYS)})\b"),
+    ("line-limit", LINE_DETAIL, rf"\b(?:{either(LINE_KEYS)})\s*\(|\bnumberOfLines\b"),
+    ("line-limit", LINE_DETAIL, rf"{ENVIRONMENT}(?:{either(LINE_KEYS)})\b"),
+    ("web-view", "links open in SFSafariViewController only",
+     r"\bWKWebView\b|\bimport\s+(?:\w+\s+)?WebKit\b"),
     ("letter-storage", "letter data lives in ScanSession only",
      r"\b(?:AppStorage|SceneStorage)\b"),
     ("user-defaults", "UserDefaults only in AppSettings, UsageCounters and Dependencies",
      r"\bUserDefaults\b"),
+    # Also as a value (`forEach(print)`); `print:` is an argument label.
     ("logging", "log only through DiagnosticLog",
-     r"\b(?:print|debugPrint|NSLog|os_log)\s*\(|\bLogger(?:\s*\.\s*init)?\s*\("),
+     rf"(?<![\w])(?:{either(LOG_CALLS)})\b(?!\s*:)|\b(?:{either(LOG_TYPES)})\b"),
     ("dump", "reflection would write letter text out",
      r"\bdump\s*\(|\bMirror\s*\(\s*reflecting\s*:"),
     ("safety-internals", "LetterPipeline owns the safety steps",
-     r"\bRedactionEngine(?:\s*\.\s*init)?\s*\(|\bExplainRequest\s*\.\s*make\b"
-     r"|\b(?:QuoteGuard|AllowlistGuard|ResultRouting)\s*\."),
+     rf"\b(?:{either(SAFETY_TYPES)})\b|\bExplainRequest\s*\.\s*make\b"),
     ("letter-result", "a LetterResult is built only under App/History/",
      r"\bLetterResult(?:\s*\.\s*init)?\s*\(|\balreadyGuarded\s*:"),
     ("left-right", "leading and trailing, never left or right",
      r"(?<![\w)\]?!])\.(?:left|right)\b"
-     r"|\b(?:TextAlignment|NSTextAlignment|UIRectEdge)\s*\.\s*(?:left|right)\b"),
+     rf"|\b(?:{either(SIDE_TYPES)})\s*\.\s*(?:left|right)\b"),
     ("phone-locale", "the language is the app's, not the phone's",
-     r"\bLocale\s*\.\s*(?:current|autoupdatingCurrent)\b"),
+     rf"\bLocale\s*\.\s*(?:{either(PHONE_LOCALE)})\b"),
     ("network", "requests go through ExplainClient", r"\bURLSession\b"),
 ]
+# `orientation: .right` is how an image lies, not a side of the screen.
+ORIENTATION_RE = re.compile(r"orientation\s*:\s*$")
 
 
 class Violation(NamedTuple):
@@ -245,62 +302,115 @@ def literal_string_hits(rel, code, literals):
             yield lit.start
 
 
+def before(code, index):
+    """The code just ahead of `index`, enough to tell what the thing there is."""
+    return code[max(0, index - 200):index]
+
+
 def token_colour_hits(code, tokens):
     """Color(...) takes `.token` cases or a value; never a label, a string or another member."""
     for call in re.finditer(r"(?<![\w])Color(?:\s*\.\s*init)?\s*\(", code):
-        inside = []
-        for i, _ in arguments(code, call.end() - 1):
-            inside.append(code[i])
-        args = "".join(inside)
-        members = re.findall(r"(?<![\w)\]?!])\.(\w+)", args)
-        if re.match(r"\s*\w+\s*:", args) or any(m not in tokens for m in members):
+        inside = "".join(code[i] for i, _ in arguments(code, call.end() - 1))
+        members = [m[1] for m in re.finditer(r"(?<![\w)\]?!])\.(\w+)", inside)
+                   if not COMPARED_RE.search(inside[:m.start()])]
+        if re.match(r"\s*\w+\s*:", inside) or any(m not in tokens for m in members):
             yield call.start()
+
+
+def implicit_members(code, opening):
+    """Indices of `.name` directly inside the bracket at `opening`, or inside blocks and
+    grouping parentheses within it, but not inside another call."""
+    for i, stack in arguments(code, opening):
+        if code[i] == "." and re.compile(r"\.[A-Za-z]").match(code, i) and all(
+                b == "{" or (b == "(" and not called) for b, called in stack):
+            yield i
+
+
+def style_argument_hits(code):
+    for call in STYLE_CALL_RE.finditer(code):
+        start = call.end()
+        commas = [i for i, stack in arguments(code, start - 1) if code[i] == "," and not stack]
+        for i, stack in arguments(code, start - 1):
+            member = re.compile(r"\.([A-Za-z]\w*)").match(code, i)
+            if not member or member[1] in NOT_STYLES:
+                continue
+            if not all(b == "(" and not called for b, called in stack):
+                continue
+            argument = code[max([start - 1] + [c for c in commas if c < i]) + 1:i]
+            label = re.match(r"\s*(\w+)\s*:", argument)
+            if label:
+                if label[1] != "color":
+                    continue
+                argument = argument[label.end():]
+            if not argument.strip() or re.search(r"(?:\?|:)\s*$", argument):
+                yield i
 
 
 def colour_hits(code, tokens):
     yield from token_colour_hits(code, tokens)
     yield from (m.start() for m in IMPLICIT_COLOUR_RE.finditer(code))
-    for call in COLOUR_CALL_RE.finditer(code):
-        for i, stack in arguments(code, call.end() - 1):
-            if direct(stack) and STYLE_NAME_RE.match(code, i):
+    yield from style_argument_hits(code)
+    yield from (m.end() for m in TYPED_CONSTANT_RE.finditer(code))
+    for body in TYPED_BODY_RE.finditer(code):
+        for i in implicit_members(code, body.end() - 1):
+            if VALUE_BEFORE_RE.search(before(code, i)) and not code.startswith(".clear", i):
                 yield i
 
 
-def size_hits(code):
-    def numbers(start, stop):
-        for m in NUMBER_RE.finditer(code, start, stop):
-            text = m[0].replace("_", "")
-            value = int(text, 16) if text.startswith("0x") else float(text)
-            if value != 0:
-                yield m.start()
+def numbers(code, start=0, stop=None, allowed=(0,)):
+    for m in NUMBER_RE.finditer(code, start, len(code) if stop is None else stop):
+        text = m[0].replace("_", "")
+        value = int(text, 16) if text.startswith("0x") else float(text)
+        if value not in allowed:
+            yield m.start()
 
+
+def size_hits(code):
     for call in SIZE_CALL_RE.finditer(code):
         stop = call.end()
         for i, _ in arguments(code, call.end() - 1):
             stop = i + 1
-        yield from numbers(call.end(), stop)
+        yield from numbers(code, call.end(), stop)
     for label in SIZE_LABEL_RE.finditer(code):
-        yield from numbers(label.end(), value_end(code, label.end()))
+        yield from numbers(code, label.end(), value_end(code, label.end()))
+
+
+def loose_number_hits(code):
+    """Any number but 0 and 1, wherever it stands: a size must not hide in a constant."""
+    not_sizes = set()
+    for call in NOT_SIZE_CALL_RE.finditer(code):
+        not_sizes.update(i for i, stack in arguments(code, call.end() - 1) if direct(stack))
+    return [i for i in numbers(code, allowed=(0, 1)) if i not in not_sizes]
 
 
 def check_source(rel, source, tokens):
     code, literals = scan(source)
     hits = [(i, "literal-string", "show text through L10nKey")
             for i in literal_string_hits(rel, code, literals)]
-    hits += [(i, "raw-colour", "a colour only through Color(.token)")
-             for i in colour_hits(code, tokens)]
-    hits += [(i, "raw-size", "sizes only through Space, Radius and Size")
-             for i in size_hits(code)]
+    if rel not in TOKEN_FILES:
+        hits += [(i, "raw-colour", COLOUR_DETAIL) for i in colour_hits(code, tokens)]
+    hits += [(i, "raw-size", SIZE_DETAIL) for i in size_hits(code)]
     for rule, detail, pattern in BANNED:
         hits += [(m.start(), rule, detail) for m in re.finditer(pattern, code)]
+
+    def line_of(index):
+        return source.count("\n", 0, index) + 1
+
+    if rel.startswith(VIEW_PATHS):
+        # A line already rejected is not reported a second time for the number on it.
+        rejected = {line_of(i) for i, _, _ in hits}
+        hits += [(i, "raw-size", SIZE_DETAIL) for i in loose_number_hits(code)
+                 if line_of(i) not in rejected]
     found = {}
     for index, rule, detail in sorted(hits):
         allowed = (
             (rel.startswith(DEBUG) and rule in LITERAL_RULES)
+            or (rule == "raw-colour" and rel in TOKEN_FILES)
             or (rule == "raw-font" and rel == TYPE_STYLE)
             or (rule == "user-defaults" and rel in USER_DEFAULTS_FILES)
-            or (rule == "letter-result" and rel.startswith(HISTORY)))
-        line = source.count("\n", 0, index) + 1
+            or (rule == "letter-result" and rel.startswith(HISTORY))
+            or (rule == "left-right" and ORIENTATION_RE.search(before(code, index))))
+        line = line_of(index)
         if not allowed:
             found.setdefault((line, rule), Violation(rel, line, rule, detail))
     return list(found.values())

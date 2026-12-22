@@ -11,12 +11,9 @@ import check_app_rules as rules  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
-TOKENS = """enum ColorToken: String, CaseIterable {
-  case bg
-  case surface
-  case textPrimary = "text-primary"
-}
-"""
+TOKENS = "enum ColorToken {\n" + "".join(f"  case {name}\n" for name in (
+    "bg surface textPrimary textSecondary border primary "
+    "primaryPressed onPrimary focusRing chipBg chipText chipBorder").split()) + "}\n"
 
 # (line, rule): each is exactly one violation in App/Screens/X.swift.
 VIOLATIONS = [
@@ -116,6 +113,208 @@ CLEAN = [
     'let preview = sprint(x)',
     'let n: LetterResult? = nil',
 ]
+
+# Review round 1: each line is one violation in a screen.
+REVIEW_LINES = [
+    *((f"view.background({value})", "raw-colour") for value in (
+        "Color(UIColor.secondarySystemBackground)", "Color(UIColor.separator)",
+        "UIColor.darkGray", "UIColor.tertiaryLabel", "UIColor.link")),
+    *((f"view.foregroundStyle({value})", "raw-colour")
+      for value in (".tint", ".link", ".placeholder", ".separator")),
+    ("view.background(.background)", "raw-colour"),
+    ("view.background(.regularMaterial)", "raw-colour"),
+    ("view.overlay(.secondary)", "raw-colour"),
+    ("let c: Color = .secondary", "raw-colour"),
+    ("private let circle: CGFloat = 44", "raw-size"),
+    ("view.frame(width: 44)", "raw-size"),
+    ("@ScaledMetric private var icon: CGFloat = 44", "raw-size"),
+    ("let gap = 13.0", "raw-size"),
+    ("view.safeAreaPadding(16)", "raw-size"),
+    ("view.contentMargins(20)", "raw-size"),
+    ("view.listRowInsets(.init(top: 3, leading: 0, bottom: 0, trailing: 0))", "raw-size"),
+    ("view.lineSpacing(3)", "raw-size"),
+    ("view.offset(x: 3)", "raw-size"),
+    ("view.shadow(radius: 8)", "raw-size"),
+    ("view.stroke(Color(.border), lineWidth: 7)", "raw-size"),
+    ("view.dynamicTypeSize(.large)", "raw-font"),
+    ("view.dynamicTypeSize(...DynamicTypeSize.xxxLarge)", "raw-font"),
+    ("view.environment(\\.lineLimit, 1)", "line-limit"),
+    ("view.environment(\\.minimumScaleFactor, 0.5)", "line-limit"),
+    ("view.environment(\\.font, .caption)", "raw-font"),
+    ("let f = Font.caption", "raw-font"),
+    ("view.fontWeight(.bold)", "raw-font"),
+    ("label.numberOfLines = 1", "line-limit"),
+    ("items.forEach(print)", "logging"),
+]
+
+# Ordinary SwiftUI that a screen or a component is expected to contain.
+REALISTIC = {
+    "card": """
+struct Card<Content: View>: View {
+  @ViewBuilder let content: Content
+  var body: some View {
+    VStack(alignment: .leading, spacing: Space.s3) { content }
+      .padding(Space.cardPadding)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(Color(.surface), in: .rect(cornerRadius: Radius.card))
+      .overlay {
+        RoundedRectangle(cornerRadius: Radius.card)
+          .strokeBorder(Color(.border), lineWidth: Size.edge)
+      }
+      .shadow(
+        color: Color(.textPrimary).opacity(Elevation.opacity), radius: Elevation.blur,
+        y: Elevation.offset)
+  }
+}
+""",
+    "pressed button": """
+struct Style: ButtonStyle {
+  @Environment(\\.isEnabled) private var isEnabled
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .typeStyle(.headline)
+      .foregroundStyle(Color(.onPrimary))
+      .frame(maxWidth: .infinity, minHeight: Size.button)
+      .background(
+        Color(configuration.isPressed ? .primaryPressed : .primary),
+        in: .rect(cornerRadius: Radius.control))
+      .opacity(isEnabled ? 1 : 0)
+  }
+  private var fill: Color {
+    switch state {
+    case .pressed: Color(.primaryPressed)
+    default: Color.clear
+    }
+  }
+  private var other: Color {
+    Color(state == .pressed ? .primaryPressed : .primary)
+  }
+}
+""",
+    "ring": """
+RoundedRectangle(cornerRadius: Radius.control)
+  .inset(by: -Size.ringGap)
+  .stroke(Color(.focusRing), lineWidth: isFocused ? Size.ring : 0)
+  .background(alignment: .top) { Color.clear }
+  .toolbarBackground(.visible, for: .navigationBar)
+  .overlay(alignment: .topTrailing) {
+    Circle().fill(Color(.primary))
+  }
+""",
+    "chip": """
+HStack(spacing: Space.s1) {
+  Image(systemName: Symbol.lockFill.name)
+  Text(label)
+}
+.typeStyle(.headline)
+.lineSpacing(Space.chipLine)
+.padding(.vertical, Space.s1)
+.padding(.horizontal, Space.s2)
+.foregroundStyle(Color(.chipText))
+.background(Color(.chipBg), in: .rect(cornerRadius: Radius.chip))
+.animation(.easeInOut(duration: Motion.fade), value: isShown)
+""",
+    "accessibility size switch": """
+struct Row: View {
+  @Environment(\\.dynamicTypeSize) private var dynamicTypeSize
+  var body: some View {
+    let layout =
+      dynamicTypeSize >= .accessibility3
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s2))
+      : AnyLayout(HStackLayout(spacing: Space.iconText))
+    layout {
+      if dynamicTypeSize.isAccessibilitySize { Text(title) }
+      ForEach(items.prefix(3), id: \\.self) { item in Text(item).zIndex(2) }
+      if #available(iOS 18, *) { Text(title) }
+    }
+    .task { try? await Task.sleep(for: .seconds(4)) }
+    .layoutPriority(1)
+    .accessibilitySortPriority(2)
+  }
+  let image = UIImage(cgImage: page, scale: 1, orientation: .right)
+}
+""",
+}
+
+# One entry per name the checker knows, written out here so that dropping a name fails.
+NAMES = {
+    "literal-string": [
+        *(f'{name}("x")' for name in (
+            "Text Button Label Link Toggle TextField SecureField Picker DatePicker Stepper "
+            "Slider Section NavigationLink Menu DisclosureGroup LabeledContent ProgressView "
+            "Gauge ContentUnavailableView GroupBox ControlGroup Tab Image LocalizedStringKey "
+            "LocalizedStringResource NSLocalizedString AttributedString").split()),
+        'String(localized: "x")',
+        *(f'view.{name}("x")' for name in (
+            "navigationTitle navigationSubtitle alert confirmationDialog help badge "
+            "searchable accessibility accessibilityLabel accessibilityHint accessibilityValue "
+            "accessibilityIdentifier accessibilityInputLabels accessibilityCustomContent "
+            "accessibilityAction accessibilityRotor").split()),
+        *(f'label.{name} = "x"' for name in (
+            "accessibilityLabel accessibilityHint accessibilityValue accessibilityIdentifier "
+            "text title placeholder").split()),
+        *(f'Text({name}("x"))' for name in (
+            "String LocalizedStringKey LocalizedStringResource AttributedString").split()),
+        'Text(("x"))',
+    ],
+    "raw-colour": [
+        *(f"let c = on ? .{name} : other" for name in (
+            "red orange yellow green mint teal cyan blue indigo purple pink brown white gray "
+            "black accentColor").split()),
+        *(f"view.{name}(.link)" for name in (
+            "foregroundStyle foregroundColor tint fill stroke strokeBorder background border "
+            "shadow overlay accentColor listRowBackground listRowSeparatorTint "
+            "toolbarBackground containerBackground presentationBackground").split()),
+        *(f"let c: {name} = .link" for name in (
+            "Color Color? UIColor AnyShapeStyle").split()),
+        "var c: Color { .secondary }",
+        "var c: Color {\n  switch s { case .a: .secondary }\n}",
+        "func c() -> Color { return .primary }",
+        "view.shadow(color: .link, radius: Elevation.blur)",
+        "view.foregroundStyle(on ? Color(.primary) : .secondary)",
+        "view.background(Color.primary)",
+        "let c = UIColor.label",
+        "let c = UIColor(dynamicProvider: provider)",
+    ],
+    "raw-size": [
+        *(f"view.{name}(1)" for name in (
+            "padding frame cornerRadius safeAreaPadding contentMargins listRowInsets "
+            "lineSpacing offset shadow").split()),
+        "EdgeInsets(top: 1, leading: 0, bottom: 0, trailing: 0)",
+        *(f"Thing({name}: 1)" for name in (
+            "spacing cornerRadius cornerSize minLength lineWidth").split()),
+        "let opacity = 0.12",
+        "let two = 2",
+    ],
+    "raw-font": [
+        "view.font(style)", "view.fontWeight(w)", "view.bold()", "view.dynamicTypeSize(s)",
+        "let f = Font.body", "let f = UIFont.self",
+        "view.environment(\\.font, f)", "view.environment(\\.dynamicTypeSize, s)",
+        "view.transformEnvironment(\\.font) { _ in }",
+    ],
+    "line-limit": [
+        "view.lineLimit(n)", "view.minimumScaleFactor(n)", "label.numberOfLines = n",
+        "view.environment(\\.lineLimit, n)", "view.environment(\\.minimumScaleFactor, n)",
+    ],
+    "logging": [
+        *(f"items.forEach({name})" for name in "print debugPrint NSLog os_log".split()),
+        "let l: Logger", "Logger.shared.info(m)", "import OSLog", "let l = OSLog.default",
+    ],
+    "safety-internals": [
+        f"let t: {name}.Type" for name in (
+            "RedactionEngine QuoteGuard AllowlistGuard ResultRouting").split()
+    ],
+    "web-view": ["import WebKit", "let v: WKWebView"],
+    "phone-locale": [
+        "let l = Locale.current", "let l = Locale.autoupdatingCurrent",
+        "let l = Locale.preferredLanguages",
+    ],
+    "left-right": [
+        "view.padding(.left)", "view.padding(.right)",
+        *(f"let a = {name}.left" for name in (
+            "TextAlignment NSTextAlignment UIRectEdge").split()),
+    ],
+}
 
 
 class Base(unittest.TestCase):
@@ -239,6 +438,49 @@ class SourceRuleTests(Base):
         self.assertEqual(
             self.found('enum L10nKey: String { case print = "Text(x)" }\nprint(x)\n',
                        "App/Localization/L10nKey.swift"), [])
+
+
+class ReviewRuleTests(Base):
+    def test_each_quoted_line_is_one_violation_in_a_screen(self):
+        for line, rule in REVIEW_LINES:
+            with self.subTest(line=line):
+                self.assertEqual(self.found(line + "\n"), [("App/Screens/X.swift", 1, rule)])
+
+    def test_every_name_is_caught(self):
+        for rule, lines in NAMES.items():
+            # Outside the view folders, so that only the named call can catch a literal.
+            path = "App/Model/X.swift" if rule == "literal-string" else "App/Screens/X.swift"
+            for line in lines:
+                with self.subTest(line=line):
+                    self.assertEqual({r for _, _, r in self.found(line + "\n", path)}, {rule})
+
+    def test_styles_that_choose_no_colour_are_allowed(self):
+        for name in ("clear", "visible", "hidden", "automatic"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    self.found(f"view.toolbarBackground(.{name}, for: .navigationBar)\n"), [])
+
+    def test_realistic_swiftui_is_clean(self):
+        for name, text in REALISTIC.items():
+            for path in ("App/Screens/X.swift", "App/DesignSystem/Components/X.swift"):
+                with self.subTest(name=name, path=path):
+                    self.assertEqual(self.found(text, path), [])
+
+    def test_calls_that_take_no_size_may_hold_numbers(self):
+        for name in ("prefix suffix dropFirst dropLast zIndex layoutPriority "
+                     "accessibilitySortPriority seconds milliseconds").split():
+            with self.subTest(name=name):
+                self.assertEqual(self.found(f"items.{name}(3)\n"), [])
+        self.assertEqual(self.found("if #available(iOS 18, *) {}\n"), [])
+        self.assertEqual(self.found("let a = 0\nlet b = 1\nlet c = 1.0\n"), [])
+
+    def test_loose_numbers_are_allowed_outside_the_view_folders(self):
+        self.assertEqual(self.found("let limit = 40_000\n", "App/Model/X.swift"), [])
+
+    def test_token_files_may_name_colours(self):
+        for name in ("Metrics", "TypeStyle", "Symbol"):
+            self.assertEqual(
+                self.found("let c: Color = .primary\n", f"App/DesignSystem/{name}.swift"), [])
 
 
 class PlistRuleTests(Base):
