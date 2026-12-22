@@ -3,21 +3,30 @@ import Testing
 
 @testable import PrivacyUI
 
-/// A view as it is drawn on white, for tests that ask where things end up on the screen.
+/// A view as it is drawn on white, for tests that ask where things end up on the screen. All of
+/// it is in points.
+///
+/// A phone has two or three pixels to a point, and widths in halves or thirds. At a scale of 1
+/// every width is whole, and a fault in the rounding does not show (P66).
 @MainActor struct Drawing {
   let size: CGSize
+  private let scale: CGFloat
+  private let columns: Int
+  private let lines: Int
   private let pixels: [UInt8]
 
-  init(width: CGFloat, @ViewBuilder _ content: () -> some View) throws {
+  init(width: CGFloat, scale: CGFloat = 3, @ViewBuilder _ content: () -> some View) throws {
     let renderer = ImageRenderer(
       content: content()
         .frame(width: width, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true)
         .background(.white)
         .environment(\.colorScheme, .light))
-    renderer.scale = 1
+    renderer.scale = scale
     let image = try #require(renderer.cgImage)
-    size = CGSize(width: image.width, height: image.height)
+    self.scale = scale
+    (columns, lines) = (image.width, image.height)
+    size = CGSize(width: CGFloat(columns) / scale, height: CGFloat(lines) / scale)
     var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
     pixels.withUnsafeMutableBytes { bytes in
       CGContext(
@@ -38,42 +47,124 @@ import Testing
 
   /// The smallest box around everything of that colour, or nil when there is none.
   func box(_ ink: Ink, in area: CGRect = .infinite) -> CGRect? {
-    var box = CGRect.null
-    for y in 0..<Int(size.height) {
-      for x in 0..<Int(size.width) where area.contains(CGPoint(x: x, y: y)) {
-        let pixel = (y * Int(size.width) + x) * 4
-        let (red, green, blue) = (pixels[pixel], pixels[pixel + 1], pixels[pixel + 2])
-        let isInk =
-          switch ink {
-          case .black: red < 100 && green < 100 && blue < 100
-          case .red: red > 200 && green < 80 && blue < 80
-          }
-        if isInk { box = box.union(CGRect(x: x, y: y, width: 1, height: 1)) }
-      }
-    }
-    return box.isNull ? nil : box
+    let all = CGRect(origin: .zero, size: size)
+    let part = area.intersection(all)
+    guard !part.isEmpty else { return nil }
+    return points(
+      pixelBox(
+        ink, columns: Int((part.minX * scale).rounded())..<Int((part.maxX * scale).rounded()),
+        lines: Int((part.minY * scale).rounded())..<Int((part.maxY * scale).rounded())))
   }
 
   /// The boxes of that colour from top to bottom, where an empty row of pixels parts two boxes.
   func rows(_ ink: Ink) -> [CGRect] {
     var rows: [CGRect] = []
-    for y in 0..<Int(size.height) {
-      guard let row = box(ink, in: CGRect(x: 0, y: CGFloat(y), width: size.width, height: 1))
-      else { continue }
+    for line in 0..<lines {
+      guard let row = pixelBox(ink, columns: 0..<columns, lines: line..<line + 1) else { continue }
       if let last = rows.last, last.maxY == row.minY {
         rows[rows.count - 1] = last.union(row)
       } else {
         rows.append(row)
       }
     }
-    return rows
+    return rows.compactMap(points)
+  }
+
+  private func pixelBox(_ ink: Ink, columns: Range<Int>, lines: Range<Int>) -> CGRect? {
+    var (left, right, top, bottom) = (Int.max, Int.min, Int.max, Int.min)
+    pixels.withUnsafeBufferPointer { pixels in
+      for y in lines {
+        for x in columns {
+          let pixel = (y * self.columns + x) * 4
+          let (red, green, blue) = (pixels[pixel], pixels[pixel + 1], pixels[pixel + 2])
+          let isInk =
+            switch ink {
+            case .black: red < 100 && green < 100 && blue < 100
+            case .red: red > 200 && green < 80 && blue < 80
+            }
+          if isInk {
+            (left, right) = (min(left, x), max(right, x + 1))
+            (top, bottom) = (min(top, y), max(bottom, y + 1))
+          }
+        }
+      }
+    }
+    guard left < right else { return nil }
+    return CGRect(x: left, y: top, width: right - left, height: bottom - top)
+  }
+
+  private func points(_ box: CGRect?) -> CGRect? {
+    box.map {
+      CGRect(
+        x: $0.minX / scale, y: $0.minY / scale, width: $0.width / scale, height: $0.height / scale)
+    }
   }
 }
 
+/// Where the lines of text in a view end up, in points. Nothing is drawn, and so this is fast
+/// enough for every screen and text size.
 @available(iOS 18, *)
-private final class DrawnLayouts {
-  private(set) var layouts: [(text: Text.Layout, origin: CGPoint)] = []
-  func store(_ layouts: [(Text.Layout, CGPoint)]) { self.layouts = layouts }
+@MainActor struct TextLines {
+  private final class Store {
+    var layouts: [(text: Text.Layout, origin: CGPoint)] = []
+    var size = CGSize.zero
+  }
+
+  let size: CGSize
+  /// Also of texts that are only there to be measured.
+  fileprivate let layouts: [(text: Text.Layout, origin: CGPoint)]
+
+  init(width: CGFloat, scale: CGFloat = 3, @ViewBuilder _ content: () -> some View) {
+    let store = Store()
+    let renderer = ImageRenderer(
+      content: content().overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+        GeometryReader { proxy in
+          let _ = {
+            store.layouts = layouts.map { ($0.layout, proxy[$0.origin]) }
+            store.size = proxy.size
+          }()
+          Color.clear
+        }
+      }
+      .frame(width: width, alignment: .topLeading)
+      .fixedSize(horizontal: false, vertical: true))
+    renderer.scale = scale
+    renderer.render(rasterizationScale: scale) { _, _ in }
+    (size, layouts) = (store.size, store.layouts)
+  }
+
+  /// The box around each line that is seen. A text that is only measured stands where the seen one
+  /// starts, and is shorter. The space of a paragraph is a single character, and so words of one
+  /// character are left out too.
+  var boxes: [CGRect] {
+    func length(_ layout: Text.Layout) -> Int {
+      layout.reduce(0) { $0 + $1.reduce(0) { $0 + $1.characterIndices.count } }
+    }
+    let texts = layouts.map { (layout: $0.text, origin: $0.origin, length: length($0.text)) }
+    return texts.enumerated().flatMap { index, text -> [CGRect] in
+      let isSeen =
+        text.length > 1
+        && !texts.enumerated().contains { other, longer in
+          longer.origin == text.origin
+            && (longer.length, -other) > (text.length, -index)
+        }
+      guard isSeen else { return [] }
+      return text.layout.map {
+        $0.typographicBounds.rect.offsetBy(dx: text.origin.x, dy: text.origin.y)
+      }
+    }
+  }
+
+  /// How far the last line ends below the view. It is negative when there is room under it.
+  var overhang: CGFloat { (boxes.map(\.maxY).max() ?? 0) - size.height }
+
+  /// The lines that are printed over another.
+  var overprints: [String] {
+    let boxes = boxes.map { $0.insetBy(dx: 1, dy: 1) }
+    return boxes.indices.flatMap { index in
+      boxes[..<index].filter { $0.intersects(boxes[index]) }.map { "\(boxes[index]) on \($0)" }
+    }
+  }
 }
 
 /// The lines in which the view draws `text`, as a person sees them, or none when it draws another
@@ -82,15 +173,7 @@ private final class DrawnLayouts {
 @MainActor func drawnLines(
   of text: String, width: CGFloat, @ViewBuilder _ content: () -> some View
 ) throws -> [String] {
-  let drawn = DrawnLayouts()
-  _ = try Drawing(width: width) {
-    content().overlayPreferenceValue(Text.LayoutKey.self) { layouts in
-      GeometryReader { proxy in
-        let _ = drawn.store(layouts.map { ($0.layout, proxy[$0.origin]) })
-        Color.clear
-      }
-    }
-  }
+  let drawn = TextLines(width: width, content)
   // A layout does not tell its text, only the place of each character in it. So the text is found
   // by the lengths of its pieces: one, or one for each piece of the flow.
   func length(_ layout: Text.Layout) -> Int {
@@ -146,6 +229,8 @@ struct Letter: Sendable, CustomTestStringConvertible {
 
   var testDescription: String { text }
 
+  static let screens: [CGFloat] = [375, 390, 402, 430, 440]
+
   /// Every way of being too wide, each with other text that is not.
   static let samples = [
     Letter(text: "Ring oss på +47 12 34 56 78 innen tre uker.", pieces: ["+47 12 34 56 78"]),
@@ -161,6 +246,7 @@ struct Letter: Sendable, CustomTestStringConvertible {
   ]
 
   /// What is wrong with these lines, for text that has `width` on each of them.
+  @available(iOS 18, *)
   @MainActor func faults(
     in lines: [String], width: CGFloat, @ViewBuilder _ style: (Text) -> some View
   ) throws -> [String] {
@@ -172,8 +258,7 @@ struct Letter: Sendable, CustomTestStringConvertible {
       faults.append("not the whole text")
     }
     for piece in words + pieces where !lines.contains(where: { $0.contains(piece) }) {
-      let renderer = ImageRenderer(content: style(Text(verbatim: piece)).fixedSize())
-      let own = CGFloat(try #require(renderer.cgImage).width)
+      let own = TextLines(width: width) { style(Text(verbatim: piece)).fixedSize() }.size.width
       // Within a point it can go both ways.
       if own + 1 < width { faults.append("\(piece) is broken and takes only \(own)") }
     }

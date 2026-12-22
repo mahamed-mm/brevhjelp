@@ -10,9 +10,9 @@ import UIKit
 /// The components that show what a letter says, and the ways to reach its sender.
 @MainActor
 struct LetterComponentTests {
-  private static let quote = RunningExample.explanation.deadlineSourceQuote!
+  nonisolated private static let quote = RunningExample.explanation.deadlineSourceQuote!
   private static let dateLine = RunningExample.explanation.letterDateSourceQuote!
-  private static let phoneSentence = RunningExample.explanation.contact.sourceQuote!
+  nonisolated private static let phoneSentence = RunningExample.explanation.contact.sourceQuote!
 
   /// "nb" for "nb-Latn-NO", in the order they are heard.
   private func languages(_ element: HostedView.Element) -> [String] {
@@ -146,6 +146,110 @@ struct LetterComponentTests {
     }
   }
 
+  /// "og 15.00." printed over the next paragraph can be read as neither. What stands below a line
+  /// of the letter, and below the last one, is where it was measured to be (P66).
+  @available(iOS 18, *)
+  @Test(arguments: [
+    ("the case number and the chip", RunningExample.letter, 402, DynamicTypeSize.xxLarge),
+    ("the opening hours", openingHours + "\n\nHilsen NAV", 375, .large),
+  ])
+  func noLineOfALetterIsOverprinted(
+    name: String, text: String, screen: CGFloat, size: DynamicTypeSize
+  ) {
+    for scale in [3, 2] as [CGFloat] {
+      #expect(misplaced(in: text, screen: screen, size: size, scale: scale) == nil)
+    }
+  }
+
+  @available(iOS 18, *)
+  @Test func theLastLineOfAQuoteIsInItsBlock() {
+    for scale in [3, 2] as [CGFloat] {
+      #expect(
+        misplaced(inQuote: Self.caseNumberQuote, screen: 390, size: .accessibility3, scale: scale)
+          == nil)
+    }
+  }
+
+  /// Every text size on five screens. Four of the seven letters with a chip, among them the three
+  /// with most numbers.
+  @available(iOS 18, *)
+  @Test(arguments: ["running example", "L01", "L04", "L15", "L16"])
+  func everyLineOfALetterHasItsPlace(letter: String) throws {
+    let text =
+      letter.hasPrefix("L")
+      ? try LetterFixtures.load(letter).text : RunningExample.letter + "\n\n" + Self.openingHours
+    var faults: [String] = []
+    for screen in Letter.screens {
+      for size in DynamicTypeSize.allCases {
+        if let fault = misplaced(in: text, screen: screen, size: size) {
+          faults.append("\(screen) at \(size): \(fault)")
+        }
+      }
+    }
+    #expect(faults == [])
+  }
+
+  @available(iOS 18, *)
+  @Test(arguments: [
+    quote, phoneSentence, caseNumberQuote,
+    "Beløpet 12.500,00 må betales innen 23.01.2027 med KID 123 456 789 012 345 678.",
+    "Du må klage innen 23.01.2027 til klage@skatteetaten.no.",
+    "Har du spørsmål, kan du ringe +47 12 34 56 78 før 23.01.2027 eller se www.skatteetaten.no.",
+  ])
+  func everyLineOfAQuoteHasItsPlace(quote: String) {
+    var faults: [String] = []
+    for screen in Letter.screens {
+      for size in DynamicTypeSize.allCases {
+        if let fault = misplaced(inQuote: quote, screen: screen, size: size) {
+          faults.append("\(screen) at \(size): \(fault)")
+        }
+      }
+    }
+    #expect(faults == [])
+  }
+
+  nonisolated private static let openingHours =
+    "Saken gjelder \(RedactedText.token). Du kan ringe oss på 12 34 56 78 mellom kl. 09.00 og 15.00."
+  nonisolated private static let caseNumberQuote =
+    "Du får 1 180 kroner per dag fra 01.12.2026 til 23.01.2027, se saksnummer SAK-2026-TEST-01."
+
+  @available(iOS 18, *)
+  private func misplaced(
+    in text: String, screen: CGFloat, size: DynamicTypeSize, scale: CGFloat = 3
+  ) -> String? {
+    let so = LocalizationController(language: .so)
+    return misplaced(padding: Space.cardPadding, width: screen - 40, size: size, scale: scale) {
+      LetterText(
+        text: text, chipLabel: so.text(.redactChip),
+        pageLabel: { so.text(.pageMarker, "\($0)") })
+    }
+  }
+
+  @available(iOS 18, *)
+  private func misplaced(
+    inQuote quote: String, screen: CGFloat, size: DynamicTypeSize, scale: CGFloat = 3
+  ) -> String? {
+    // In a card on the screen.
+    misplaced(padding: Space.s3, width: screen - 40 - 32, size: size, scale: scale) {
+      SourceQuote(quote, label: "Warqadda waxaa ku qoran:", form: .standalone)
+    }
+  }
+
+  /// What is wrong with the place of the lines, or nil. `padding` is the room under the last one.
+  @available(iOS 18, *)
+  private func misplaced(
+    padding: CGFloat, width: CGFloat, size: DynamicTypeSize, scale: CGFloat,
+    @ViewBuilder _ content: () -> some View
+  ) -> String? {
+    let lines = TextLines(width: width, scale: scale) {
+      content().dynamicTypeSize(size).localized(by: LocalizationController(language: .so))
+    }
+    guard !lines.boxes.isEmpty else { return "no text" }
+    if let first = lines.overprints.first { return first }
+    let below = lines.overhang + padding
+    return (-1...1).contains(below) ? nil : "the last line ends \(below) pt from its place"
+  }
+
   /// A frame with nothing in it would look like a sentence that we lost.
   @Test(arguments: ["", " \n", "\u{200B}\u{A0}", "«»."])
   func aBlankQuoteIsNotDrawn(quote: String) async throws {
@@ -170,6 +274,8 @@ struct LetterComponentTests {
     let renderer = ImageRenderer(
       content: content().frame(width: width)
         .localized(by: LocalizationController(language: .so)))
+    let scale = 3
+    renderer.scale = CGFloat(scale)
     let image = try #require(renderer.cgImage)
     let bounds = CGRect(x: 0, y: 0, width: image.width, height: image.height)
     var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
@@ -181,7 +287,7 @@ struct LetterComponentTests {
     }
     var rows: [CGRect] = []
     for y in 0..<image.height {
-      let dark = (4..<image.width - 4).filter { x in
+      let dark = (4 * scale..<image.width - 4 * scale).filter { x in
         let pixel = (y * image.width + x) * 4
         return pixels[pixel + 3] > 200 && (0..<3).allSatisfy { pixels[pixel + $0] < 130 }
       }
@@ -193,7 +299,8 @@ struct LetterComponentTests {
         rows.append(row)
       }
     }
-    return rows.filter { $0.height > 10 }
+    let toPoints = CGAffineTransform(scaleX: 1 / CGFloat(scale), y: 1 / CGFloat(scale))
+    return rows.map { $0.applying(toPoints) }.filter { $0.height > 10 }
   }
 
   /// "…" can hide a date, a number or what a sentence is. Where a component gets too little
@@ -212,6 +319,7 @@ struct LetterComponentTests {
           }
           .dynamicTypeSize(textSize)
           .localized(by: LocalizationController(language: .so)))
+      renderer.scale = 3
       _ = try #require(renderer.cgImage)
       return shown.layouts.map(\.isTruncated)
     }

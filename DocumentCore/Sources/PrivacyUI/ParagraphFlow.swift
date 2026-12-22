@@ -154,116 +154,35 @@ struct ParagraphFlow: Layout {
   func placeSubviews(
     in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void
   ) {
-    let placed = arrange(subviews, width: bounds.width).items
+    let places = arrange(subviews, width: bounds.width).places
     subviews[0].place(at: bounds.origin, proposal: .unspecified)
-    for (subview, item) in zip(subviews.dropFirst(), placed) {
+    for (subview, place) in zip(subviews.dropFirst(), places) {
       subview.place(
-        at: CGPoint(x: bounds.minX + item.origin.x, y: bounds.minY + item.origin.y),
-        proposal: item.proposal)
+        at: CGPoint(x: bounds.minX + place.origin.x, y: bounds.minY + place.origin.y),
+        // What fits gets no limit: a width that was rounded down would cut the word.
+        proposal: ProposedViewSize(width: place.offered, height: nil))
     }
   }
 
-  private struct Item {
-    var x: CGFloat
-    let size: CGSize
-    let baseline: CGFloat
-    let proposal: ProposedViewSize
-    let bond: FlowGap.Bond
-  }
-
-  private struct Line {
-    var items: [Item] = []
-    var hasChip = false
-    /// Holds a piece that is wider than the paragraph.
-    var isFull = false
-
-    var width: CGFloat { items.map { $0.x + $0.size.width }.max() ?? 0 }
-    var ascent: CGFloat { items.map(\.baseline).max() ?? 0 }
-    var descent: CGFloat { items.map { $0.size.height - $0.baseline }.max() ?? 0 }
-
-    /// Turns around the order of the items in each number and address.
-    mutating func reverseBonded() {
-      var start = 0
-      for end in items.indices where end + 1 == items.count || items[end + 1].bond == .none {
-        let edges = items[start].x + items[end].x + items[end].size.width
-        for index in start...end {
-          items[index].x = edges - items[index].x - items[index].size.width
-        }
-        start = end + 1
-      }
+  /// The first view is a space, and the others are the items.
+  private func arrange(_ subviews: Subviews, width: CGFloat) -> ParagraphArrangement {
+    func size(_ index: Int, offered: CGFloat?) -> ParagraphArrangement.Size {
+      let size = subviews[index].dimensions(in: ProposedViewSize(width: offered, height: nil))
+      return ParagraphArrangement.Size(
+        width: size.width, height: size.height, baseline: size[VerticalAlignment.lastTextBaseline])
     }
-  }
-
-  private func arrange(
-    _ subviews: Subviews, width: CGFloat
-  ) -> (size: CGSize, items: [(origin: CGPoint, proposal: ProposedViewSize)]) {
-    let space = subviews[0].sizeThatFits(.unspecified)
-    let gaps = subviews.map { $0[FlowGapKey.self] }
-    let sizes = subviews.map { $0.dimensions(in: .unspecified) }
-    var lines: [(line: Line, emptyLinesAbove: Int)] = [(Line(), 0)]
-
-    func place(_ piece: Range<Int>) {
-      let own = piece.reduce(0) { sum, index in
-        let spaces = index == piece.lowerBound ? 0 : gaps[index].spaces
-        return sum + CGFloat(spaces) * space.width + sizes[index].width
-      }
-      if own > width, let weakest = piece.dropFirst().map({ gaps[$0].bond.rawValue }).min() {
-        for part in split(piece, where: { gaps[$0].bond.rawValue == weakest }) { place(part) }
-        return
-      }
-      let gap = gaps[piece.lowerBound]
-      let last = lines[lines.count - 1].line
-      let end = last.width + CGFloat(gap.spaces) * space.width + own
-      if !last.items.isEmpty && (gap.lines > 0 || last.isFull || end > width) {
-        lines.append((Line(), max(gap.lines - 1, 0)))
-      }
-      for index in piece { append(index, isTooWide: own > width) }
-    }
-
-    func append(_ index: Int, isTooWide: Bool) {
-      var line = lines[lines.count - 1].line
-      // What fits gets no limit: a width that was rounded down would cut the word.
-      let proposal =
-        isTooWide ? ProposedViewSize(width: width, height: nil) : ProposedViewSize.unspecified
-      let size = isTooWide ? subviews[index].dimensions(in: proposal) : sizes[index]
-      let x =
-        line.items.isEmpty ? 0 : line.width + CGFloat(gaps[index].spaces) * space.width
-      line.items.append(
-        Item(
-          x: x, size: CGSize(width: size.width, height: size.height),
-          baseline: size[VerticalAlignment.lastTextBaseline], proposal: proposal,
-          bond: gaps[index].bond))
-      line.hasChip = line.hasChip || subviews[index][FlowIsChipKey.self]
-      line.isFull = isTooWide
-      lines[lines.count - 1].line = line
-    }
-
-    for piece in split(1..<subviews.count, where: { gaps[$0].bond == .none }) { place(piece) }
-    if subviews.layoutDirection == .rightToLeft {
-      // The system mirrors the whole layout, and a number runs from left to right in it too.
-      for index in lines.indices { lines[index].line.reverseBonded() }
-    }
-
-    var placed: [(origin: CGPoint, proposal: ProposedViewSize)] = []
-    var y: CGFloat = 0
-    var above: Line?
-    for (line, emptyLinesAbove) in lines {
-      if let above {
-        y += lineSpacing + CGFloat(emptyLinesAbove) * (space.height + lineSpacing)
-        if line.hasChip || above.hasChip { y += chipLineSpacing }
-      }
-      for item in line.items {
-        placed.append((CGPoint(x: item.x, y: y + line.ascent - item.baseline), item.proposal))
-      }
-      y += line.ascent + line.descent
-      above = line
-    }
-    return (CGSize(width: lines.map(\.line.width).max() ?? 0, height: y), placed)
-  }
-
-  /// `range` in pieces that each start where `startsPiece` says so.
-  private func split(_ range: Range<Int>, where startsPiece: (Int) -> Bool) -> [Range<Int>] {
-    let starts = range.filter { $0 == range.lowerBound || startsPiece($0) }
-    return zip(starts, starts.dropFirst() + [range.upperBound]).map { $0..<$1 }
+    let space = size(0, offered: nil)
+    return ParagraphArrangement(
+      (1..<subviews.count).map { index in
+        ParagraphArrangement.Item(
+          gap: subviews[index][FlowGapKey.self], isChip: subviews[index][FlowIsChipKey.self],
+          size: size(index, offered: nil))
+      },
+      width: width,
+      style: ParagraphArrangement.Style(
+        space: CGSize(width: space.width, height: space.height), lineSpacing: lineSpacing,
+        chipLineSpacing: chipLineSpacing,
+        isRightToLeft: subviews.layoutDirection == .rightToLeft)
+    ) { item, width in size(item + 1, offered: width) }
   }
 }
