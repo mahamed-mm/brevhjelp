@@ -115,14 +115,16 @@ final class LocalStub: @unchecked Sendable {
   private func answer(_ connection: NWConnection, body: Data) {
     let mode = lock.withLock {
       _bodies.append(body)
+      // Under the same lock, so whoever sees the body in `bodies` can already release it.
+      if case .hold(let status, let payload) = _mode {
+        held.append((connection, Self.response(status, payload, [:])))
+      }
       return _mode
     }
     switch mode {
     case .respond(let status, let payload, let headers):
       send(Self.response(status, payload, headers), on: connection)
-    case .hold(let status, let payload):
-      lock.withLock { held.append((connection, Self.response(status, payload, [:]))) }
-    case .hang:
+    case .hold, .hang:
       break
     }
   }

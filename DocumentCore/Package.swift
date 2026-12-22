@@ -13,6 +13,12 @@ let edges: [(String, [String])] = [
   ("PrivacyUI", ["Redaction"]),
   ("LetterSchema", ["Schema", "Redaction"]),
   ("LetterReview", ["DocumentText"]),
+  ("LetterPipeline", ["DocumentText", "Redaction", "Schema", "ExplainClient", "LetterSchema"]),
+]
+
+let testResources: [String: [Resource]] = [
+  "LetterSchema": [.copy("Letters"), .copy("Vectors"), .copy("Contract")],
+  "LetterPipeline": [.copy("Letters")],
 ]
 
 let package = Package(
@@ -24,14 +30,16 @@ let package = Package(
       .target(name: name, dependencies: deps.map { .target(name: $0) }),
       .testTarget(
         name: "\(name)Tests",
-        dependencies: [.target(name: name)],
+        // LetterPipeline's inputs and outputs are types of the targets it depends on.
+        dependencies: (name == "LetterPipeline" ? [name] + deps : [name])
+          .map { .target(name: $0) },
         exclude: name == "Redaction" ? ["MustNotCompile"] : [],
-        resources: name == "LetterSchema" ? [.copy("Letters"), .copy("Vectors")] : []
+        resources: testResources[name] ?? []
       ),
     ]
   } + [
     // End-to-end integration tests (architecture 9.4, 9.7): public API only, so they also
-    // run in Release. The only test target allowed to depend on every target.
+    // run in Release. The only test target that depends on every target.
     .testTarget(
       name: "PipelineTests",
       dependencies: edges.map { .target(name: $0.0) },

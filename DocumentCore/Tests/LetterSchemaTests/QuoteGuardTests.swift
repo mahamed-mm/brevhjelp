@@ -23,7 +23,8 @@ private func base(
   whatToDo: [String] = ["Du må sende meldekort hver 14. dag."],
   contact: Contact = Contact(
     phone: "+47 55 55 33 33", email: nil, sourceQuote: "ring oss på 55 55 33 33 eller"),
-  confidence: Confidence = .high
+  confidence: Confidence = .high,
+  reasons: [ConfidenceReason] = []
 ) -> LetterExplanation {
   LetterExplanation(
     schemaVersion: "1.0", sender: sender, senderKey: .nav, senderSourceQuote: senderQuote,
@@ -35,7 +36,7 @@ private func base(
       WhatToDo(textSo: "so", textNbEasy: "nb", textEn: "en", sourceQuote: $0, uncertain: false)
     },
     contact: contact, officialLink: OfficialLink(domain: .navNo, url: nil),
-    confidence: confidence, confidenceReasons: [], uncertainFields: [],
+    confidence: confidence, confidenceReasons: reasons, uncertainFields: [],
     needsHumanHelp: false, originalLanguageDetected: .nb)
 }
 
@@ -123,6 +124,18 @@ private func guarded(_ e: LetterExplanation) throws -> LetterExplanation {
     #expect(r.confidence == .medium)
   }
 
+  /// Pipeline 7.2 names `+47` only, and the proxy keeps `0047` (Phase 9 ruling R8).
+  @Test func only47IsStripped() throws {
+    let text = try redacted("Har du spørsmål, kan du ringe oss på 12 34 56 78.")
+    func phone(after given: String) -> String? {
+      let contact = Contact(
+        phone: given, email: nil, sourceQuote: "kan du ringe oss på 12 34 56 78")
+      return QuoteGuard.apply(to: base(contact: contact), text: text).contact.phone
+    }
+    #expect(phone(after: "+47 12 34 56 78") == "+47 12 34 56 78")
+    #expect(phone(after: "0047 12 34 56 78") == nil)
+  }
+
   @Test func contactEmailCaseInsensitive() throws {
     let e = base(
       contact: Contact(
@@ -197,6 +210,39 @@ private func guarded(_ e: LetterExplanation) throws -> LetterExplanation {
     let r = try guarded(e)
     #expect(r.confidenceReasons == [.quoteNotFound])
     #expect(r.uncertainFields == [.sender, .letterType])
+  }
+
+  /// Schema 4.1 allows 8 reasons. The reasons a check has set stay; the last of the others
+  /// makes room (Phase 9 ruling R7).
+  @Test func reasonsStayAtEight() throws {
+    let r = try guarded(
+      base(
+        deadline: "2026-12-21",
+        reasons: [
+          .ocrNoisy, .noSender, .noLetterDate, .conflictingDates, .digitsBlanked,
+          .advicePatternDetected, .schemaInvalid, .linkDropped,
+        ]))
+    #expect(
+      r.confidenceReasons == [
+        .ocrNoisy, .noSender, .noLetterDate, .digitsBlanked, .advicePatternDetected,
+        .schemaInvalid, .linkDropped, .quoteNotFound,
+      ])
+  }
+
+  /// A failed contact sets two reasons, and both must survive a full list.
+  @Test func failedContactKeepsBothReasonsAtEight() throws {
+    let r = try guarded(
+      base(
+        contact: Contact(phone: "99 99 99 99", email: nil, sourceQuote: "ring oss på 55 55 33 33"),
+        reasons: [
+          .ocrNoisy, .textTooShort, .noSender, .senderUnclear, .letterTypeUnclear,
+          .noLetterDate, .noDeadlineFound, .conflictingDates,
+        ]))
+    #expect(
+      r.confidenceReasons == [
+        .ocrNoisy, .textTooShort, .noSender, .senderUnclear, .letterTypeUnclear,
+        .noLetterDate, .noContact, .quoteNotFound,
+      ])
   }
 
   @Test func allFixturesStable() throws {

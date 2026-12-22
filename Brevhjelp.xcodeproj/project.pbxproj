@@ -17,6 +17,7 @@
 		2948DBE44189F1AA01862EF7 /* Letters in Resources */ = {isa = PBXBuildFile; fileRef = 090615781DE467E24E6CECCC /* Letters */; };
 		2A859F96A1B41C68C3447DBF /* LoggerSpike.swift in Sources */ = {isa = PBXBuildFile; fileRef = 311358BF9C90F9CF1E5E4C0A /* LoggerSpike.swift */; };
 		3805E54154CBA7CBABB9E4E8 /* DiagnosticLog in Frameworks */ = {isa = PBXBuildFile; productRef = EAB081FAC13031CF01A85AE8 /* DiagnosticLog */; };
+		3C9F9C93AA061E901EC4EE42 /* LetterPipeline in Frameworks */ = {isa = PBXBuildFile; productRef = BFC7DFC8E313682171D25106 /* LetterPipeline */; };
 		3ECD74A10DB53BC8CE2AA644 /* ContainerSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B12B0EAF0EAC80DA9C5CF5 /* ContainerSnapshot.swift */; };
 		3ED6DDD09BA05DEE2D03F8C2 /* EndpointTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95F82B83C8EFC6F72B17E0E /* EndpointTests.swift */; };
 		49047078443DA71FC2B1ECA4 /* Capture in Frameworks */ = {isa = PBXBuildFile; productRef = F5348C66EC1C9D85B88437A8 /* Capture */; };
@@ -137,6 +138,7 @@
 				6580F568EBCD6721725B967F /* PrivacyUI in Frameworks */,
 				27F5BFEF7BD61DF8A5101771 /* LetterSchema in Frameworks */,
 				23AF885212888104EAB48117 /* LetterReview in Frameworks */,
+				3C9F9C93AA061E901EC4EE42 /* LetterPipeline in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -305,6 +307,7 @@
 				0A5C89DFAB0E15ED6AEC75F2 /* PrivacyUI */,
 				420EF2A917691C9A03149604 /* LetterSchema */,
 				7217DD422A86934AD99E6B51 /* LetterReview */,
+				BFC7DFC8E313682171D25106 /* LetterPipeline */,
 			);
 			productName = Brevhjelp;
 			productReference = 96B2D1708A3E1ABE9B8465FE /* Brevhjelp.app */;
@@ -983,6 +986,10 @@
 		97B854D72D9B8A41E6BFBCC9 /* ExplainClient */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ExplainClient;
+		};
+		BFC7DFC8E313682171D25106 /* LetterPipeline */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LetterPipeline;
 		};
 		C6CD6D9E16A3BBD458E8C5BE /* Redaction */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -135,6 +135,27 @@ class CheckArchitectureTests(unittest.TestCase):
         self.assertEqual(
             v, ["edge: RedactionTests: test target may depend only on Redaction, found ExplainClient"])
 
+    def test_letter_pipeline_tests_may_use_its_input_and_output_types(self):
+        m = manifest()
+        for t in m["targets"]:
+            if t["name"] == "LetterPipelineTests":
+                t["dependencies"] += [
+                    {"target": [n, None]} for n in ca.EXPECTED_EDGES["LetterPipeline"]]
+        self.assertEqual(ca.check(self.t.root, lambda _r: m), [])
+
+    def test_letter_pipeline_edges_and_closure(self):
+        self.assertEqual(
+            ca.EXPECTED_EDGES["LetterPipeline"],
+            ["DocumentText", "Redaction", "Schema", "ExplainClient", "LetterSchema"])
+        v = self.t.run([("LetterPipeline", "Recognition")])
+        self.assertIn("edge: LetterPipeline: unexpected dependency on Recognition", v)
+        self.assertIn("closure: LetterPipeline reaches Recognition", v)
+
+    def test_letter_pipeline_must_not_import_ui_vision_or_network(self):
+        for i, mod in enumerate(("UIKit", "Vision", "VisionKit", "Network")):
+            self.t.write(f"DocumentCore/Sources/LetterPipeline/M{i}.swift", f"import {mod}\n")
+        self.assertEqual(self.rules(self.t.run()), ["import"] * 4)
+
     def test_unlisted_integration_target_rejected(self):
         m = manifest()
         m["targets"].append({

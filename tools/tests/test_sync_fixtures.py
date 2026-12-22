@@ -13,7 +13,12 @@ L01_TEXT = (
     "## Expected output\n\n```json\n{\n  \"schema_version\": \"1.0\"\n}\n```\n\n"
     "## Notes for scorer\n\n```json\n{}\n```\n")
 L01_JSON = '{\n  "schema_version": "1.0"\n}\n'
-APP_LETTERS = ("AppTests/Letters", "AppUITests/Letters")
+# (folder, label in messages) of every copy besides LetterSchemaTests/Letters
+LETTER_COPIES = (
+    ("AppTests/Letters", "AppTests/Letters"),
+    ("AppUITests/Letters", "AppUITests/Letters"),
+    ("DocumentCore/Tests/LetterPipelineTests/Letters", "LetterPipelineTests/Letters"))
+ALLOWLIST_SRC = "proxy/brevhjelp_proxy/contract/allowlist.json"
 
 
 def run(root, *flags):
@@ -31,6 +36,10 @@ class SyncFixturesTests(unittest.TestCase):
         (self.root / "evals" / "letters" / L01).write_text(L01_TEXT, encoding="utf-8")
         for name in VECTORS:
             (self.root / "evals" / name).write_text('[{"id": "x"}]\n', encoding="utf-8")
+        self.allowlist = self.root / ALLOWLIST_SRC
+        self.allowlist.parent.mkdir(parents=True)
+        self.allowlist.write_text('{"nav.no": {}}\n', encoding="utf-8")
+        self.cdest = self.root / "DocumentCore/Tests/LetterSchemaTests/Contract"
         self.vdest = self.root / "DocumentCore/Tests/LetterSchemaTests/Vectors"
         self.pdest = self.root / "DocumentCore/Tests/PipelineTests/Fixtures"
 
@@ -70,6 +79,7 @@ class SyncFixturesTests(unittest.TestCase):
         run(self.root, "--check")
         self.assertFalse(self.vdest.exists())
         self.assertFalse(self.pdest.exists())
+        self.assertFalse(self.cdest.exists())
 
     def test_copies_l01_and_its_response_into_pipeline_tests(self):
         result = run(self.root)
@@ -107,30 +117,58 @@ class SyncFixturesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"no expected-output JSON block: {L01}", result.stdout)
 
-    def test_copies_letters_into_both_app_test_folders(self):
+    def test_copies_letters_into_every_letter_folder(self):
         run(self.root)
-        for folder in APP_LETTERS:
+        for folder, _ in LETTER_COPIES:
             self.assertEqual(
                 (self.root / folder / L01).read_bytes(),
                 (self.root / "evals" / "letters" / L01).read_bytes(), folder)
         self.assertEqual(run(self.root, "--check").returncode, 0)
 
-    def test_check_fails_when_an_app_letter_copy_is_missing_changed_or_stale(self):
-        for folder in APP_LETTERS:
+    def test_check_fails_when_a_letter_copy_is_missing_changed_or_stale(self):
+        for folder, label in LETTER_COPIES:
             with self.subTest(folder=folder):
                 copy = self.root / folder / L01
                 run(self.root)
                 shutil.rmtree(self.root / folder)
-                self.assertIn(f"missing: {folder}/{L01}", run(self.root, "--check").stdout)
+                self.assertIn(f"missing: {label}/{L01}", run(self.root, "--check").stdout)
                 run(self.root)
                 copy.write_text("changed", encoding="utf-8")
                 stale = self.root / folder / "L99-old.md"
                 stale.write_text("x", encoding="utf-8")
                 result = run(self.root, "--check")
                 self.assertEqual(result.returncode, 1)
-                self.assertIn(f"differs: {folder}/{L01}", result.stdout)
-                self.assertIn(f"stale: {folder}/L99-old.md", result.stdout)
+                self.assertIn(f"differs: {label}/{L01}", result.stdout)
+                self.assertIn(f"stale: {label}/L99-old.md", result.stdout)
                 stale.unlink()
+
+    def test_copies_the_proxy_allowlist_into_the_contract_folder(self):
+        result = run(self.root)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            (self.cdest / "allowlist.json").read_bytes(), self.allowlist.read_bytes())
+
+    def test_check_fails_when_the_allowlist_copy_is_missing_changed_or_stale(self):
+        self.assertIn("missing: Contract/allowlist.json", run(self.root, "--check").stdout)
+        run(self.root)
+        self.allowlist.write_text("{}\n", encoding="utf-8")
+        (self.cdest / "old.json").write_text("{}", encoding="utf-8")
+        result = run(self.root, "--check")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("differs: Contract/allowlist.json", result.stdout)
+        self.assertIn("stale: Contract/old.json", result.stdout)
+
+    def test_fails_when_the_allowlist_source_is_missing(self):
+        self.allowlist.unlink()
+        for flags in ([], ["--check"]):
+            result = run(self.root, *flags)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("source missing: allowlist.json", result.stdout)
+
+    def test_summary_line_counts_every_kind_of_copy(self):
+        counts = "1 letters, 2 vector files, 1 contract file(s), 2 pipeline fixtures"
+        self.assertIn(f"synced {counts}", run(self.root).stdout)
+        self.assertIn(f"fixtures in sync ({counts})", run(self.root, "--check").stdout)
 
 
 if __name__ == "__main__":

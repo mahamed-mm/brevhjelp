@@ -27,12 +27,12 @@ extension Pipeline {
 
       // OCR read the canary, it travelled the whole chain, and the number was redacted.
       for run in [explained, failed] {
-        let body = String(decoding: run.request.body, as: UTF8.self)
+        let body = String(decoding: run.letter.request.body, as: UTF8.self)
         let carriesCanary = body.contains(Self.canary)
         let leaksNumber = body.contains(number)
         #expect(carriesCanary)
         #expect(!leaksNumber)
-        #expect(run.report.count == 1)
+        #expect(run.letter.removedCount == 1)
       }
       #expect((try? explained.result.get()) != nil)
       guard case .failure(.service) = failed.result else {

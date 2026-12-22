@@ -41,6 +41,8 @@ targets:
         product: LetterSchema
       - package: DocumentCore
         product: LetterReview
+      - package: DocumentCore
+        product: LetterPipeline
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"

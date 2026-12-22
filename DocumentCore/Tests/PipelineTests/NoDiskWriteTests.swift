@@ -75,7 +75,7 @@ extension Pipeline {
       case .serviceError: #expect(failure(of: run) == .service)
       }
       // OCR read the canary, so a persisted request body would carry it.
-      let carriesCanary = String(decoding: run.request.body, as: UTF8.self).contains(canary)
+      let carriesCanary = String(decoding: run.letter.request.body, as: UTF8.self).contains(canary)
       #expect(carriesCanary)
       #expect(after.urlCacheDiskUsage == before.urlCacheDiskUsage)
       // What the diff does not count must not hide letter content. Every changed file that is

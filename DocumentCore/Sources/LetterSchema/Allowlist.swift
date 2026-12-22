@@ -1,7 +1,6 @@
 import Foundation
 
-// docs/ai-pipeline.md section 6. Canonical URLs and permitted senders only;
-// phone numbers are not shipped in Phase 8 (Q18, sender picker in Phase 10).
+// docs/ai-pipeline.md section 6. The same table as the proxy's allowlist.json.
 
 public enum Allowlist {
   public static func canonicalURL(for key: DomainKey) -> URL {
@@ -33,6 +32,21 @@ public enum Allowlist {
     case .regjeringenNo: []
     }
   }
+
+  /// The link the sender picker offers for `sender`; nil when the picker has none.
+  public static func domain(for sender: SenderKey) -> DomainKey? {
+    switch sender {
+    case .nav: .navNo
+    case .skatteetaten: .skatteetatenNo
+    case .udi: .udiNo
+    case .helfo: .helfoNo
+    case .kommune, .lanekassen, .husbanken, .politiet, .bank, .inkasso, .annet: nil
+    }
+  }
+
+  /// The phone number the sender picker offers for `sender`. None ships until the founder has
+  /// approved phone numbers and each one is checked on the official site (Q18).
+  public static func mainPhone(for sender: SenderKey) -> String? { nil }
 }
 
 public enum AllowlistGuard {
@@ -49,18 +63,8 @@ public enum AllowlistGuard {
       return explanation
     }
     var reasons = explanation.confidenceReasons
-    if !reasons.contains(.linkDropped) { reasons.append(.linkDropped) }
-    let e = explanation
-    return LetterExplanation(
-      schemaVersion: e.schemaVersion, sender: e.sender, senderKey: e.senderKey,
-      senderSourceQuote: e.senderSourceQuote, letterType: e.letterType,
-      letterTypeSourceQuote: e.letterTypeSourceQuote, letterDate: e.letterDate,
-      letterDateSourceQuote: e.letterDateSourceQuote, summarySo: e.summarySo,
-      summaryNbEasy: e.summaryNbEasy, summaryEn: e.summaryEn, deadline: e.deadline,
-      deadlineSourceQuote: e.deadlineSourceQuote, deadlineBasis: e.deadlineBasis,
-      whatToDo: e.whatToDo, contact: e.contact,
-      officialLink: OfficialLink(domain: nil, url: nil), confidence: e.confidence,
-      confidenceReasons: reasons, uncertainFields: e.uncertainFields,
-      needsHumanHelp: e.needsHumanHelp, originalLanguageDetected: e.originalLanguageDetected)
+    reasons.add(.linkDropped)
+    return explanation.replacing(
+      officialLink: .set(OfficialLink(domain: nil, url: nil)), confidenceReasons: .set(reasons))
   }
 }

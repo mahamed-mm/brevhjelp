@@ -101,6 +101,7 @@ flowchart TB
         subgraph LET["Letter-specific targets (Brevhjelp only)"]
             LetterSchema["LetterSchema<br/>LetterExplanation (Codable), quote guard,<br/>allowlist guard, confidence routing"]
             LetterReview["LetterReview<br/>on-device read-back matchers:<br/>sender, letter date, date sentence"]
+            LetterPipeline["LetterPipeline<br/>the one safety order: page limit, redaction,<br/>request; then quote guard, link guard, routing"]
         end
     end
 
@@ -115,6 +116,7 @@ flowchart TB
     A2 --> Recognition
     A2 --> DocumentText
     A2 --> LetterReview
+    A2 --> LetterPipeline
     A2 --> Redaction
     A2 --> ExplainClient
     A2 --> LetterSchema
@@ -130,6 +132,11 @@ flowchart TB
     SecureStore --> DiagnosticLog
     LetterSchema --> Schema
     LetterSchema --> Redaction
+    LetterPipeline --> DocumentText
+    LetterPipeline --> Redaction
+    LetterPipeline --> Schema
+    LetterPipeline --> ExplainClient
+    LetterPipeline --> LetterSchema
     PrivacyUI --> Redaction
 
     E1 --> Capture
@@ -146,11 +153,14 @@ flowchart TB
 
 Arrows are compile-time dependencies ("imports"). The absence of an arrow
 is the point: the transitive closure of `ExplainClient`, `Redaction`,
-`LetterSchema` and `SecureStore` contains neither `Capture` nor
-`Recognition`, so none of them can link Vision or VisionKit. The text model
-and page marker live in the Vision-free `DocumentText` target (review M2);
-`Recognition` only fills it. The package manifest encodes these edges
-after Gate 6; until then this diagram is the contract.
+`LetterSchema`, `SecureStore` and `LetterPipeline` contains neither
+`Capture` nor `Recognition`, so none of them can link Vision or VisionKit.
+The app imports `Redaction` and `LetterSchema` for their types and the
+allowlist; the safety steps run in `LetterPipeline`, never one by one from
+the app (Phase 8 review M7). The text model and page marker live in the
+Vision-free `DocumentText` target (review M2); `Recognition` only fills it.
+The package manifest encodes these edges after Gate 6; until then this
+diagram is the contract.
 
 ### 2.2 Target responsibilities
 
@@ -167,8 +177,9 @@ after Gate 6; until then this diagram is the contract.
 | `PrivacyUI` | `PrivacyCover` modifier (scene-phase driven overlay); `RedactionChipText` renderer that turns the sentinel in `RedactedText` into an inline chip in the UI language with its own accessibility element; `SensitiveText` wrapper that disables selection, context menus and copy. | SwiftUI, `Redaction` (for the sentinel) | Networking | Yes |
 | `LetterSchema` | `LetterExplanation` `Codable` type mirroring the JSON schema in `docs/ai-pipeline.md`; `QuoteGuard` (verbatim check with the normalisation set in section 3.7); `AllowlistGuard` with the shipped allowlist data (domains, and sender contact numbers if Q18 is accepted); `ResultRouting` (high/medium → Result, low or needs_human_help → Low Confidence A, failed deadline on a date-bearing type → Low Confidence B); letter-type label keys. | `Schema`, `Redaction` (for `RedactedText` in the quote guard) | UIKit, networking, Vision, VisionKit | No |
 | `LetterReview` | On-device pattern matchers that fill Text Review: sender string from letterhead lines against a small sender name list, letter date, one date-bearing sentence. Returns candidates with a confidence tag for the amber "Check this" state. Never computes or labels a deadline. | `DocumentText` | Vision, VisionKit, UIKit, networking | No |
+| `LetterPipeline` | The one safety order. `prepare`: `PageLimits`, then `RedactionEngine` with `NorwegianIDRule`, then the `ExplainRequest`, returned as a `PreparedLetter` (redacted text, removed count, request, truncated flag). `conclude`: `QuoteGuard`, then `AllowlistGuard`, then `ResultRouting`, returned as a `LetterResult` whose variant is always derived from its explanation. Adds one rule to routing: no sender never leads to Low Confidence B, whose heading says the sender is understood. The app sends the request itself through `ExplainClient`. Both types describe themselves without letter text. | `DocumentText`, `Redaction`, `Schema`, `ExplainClient`, `LetterSchema` | UIKit, networking, Vision, VisionKit | No |
 | App: screens | The 13 screens and sheets in `design/screens.md`, navigation stack, confirm dialogs. | all of the above | | |
-| App: `ScanSession` | One object per scan that owns `[CapturedPage]`, `RecognizedDocument`, `RedactedText`, the built `ExplainRequest`, and the `LetterExplanation`; set to nil on Done, "No, scan again", "Start over", Cancel from the Scanner, or process termination. The only place letter data is held. | | | |
+| App: `ScanSession` | One object per scan that owns `[CapturedPage]`, `RecognizedDocument`, the `PreparedLetter` (`RedactedText` and the built `ExplainRequest`), and the `LetterResult` (with the `LetterExplanation`); set to nil on Done, "No, scan again", "Start over", Cancel from the Scanner, or process termination. The only place letter data is held. | | | |
 | App: `LocalizationController` | In-app language choice, bundle and locale injection, layout direction (section 6). | | | |
 | App: Settings, `UsageCounters` | `UserDefaults`-backed settings and integer totals (section 4.3). | | | |
 | App: hand-offs | `tel:` via `UIApplication.open` (system confirmation shows the number), `SFSafariViewController` for allowlisted links, `openSettingsURLString` for Camera Denied. | | | |

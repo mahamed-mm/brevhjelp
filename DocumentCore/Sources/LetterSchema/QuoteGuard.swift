@@ -9,16 +9,12 @@ public enum QuoteGuard {
     var reasons = e.confidenceReasons
     var uncertain = e.uncertainFields
     var confidence = e.confidence
-    var quoteNotFound = false
 
-    func add<T: Equatable>(_ value: T, to list: inout [T]) {
-      if !list.contains(value) { list.append(value) }
+    func markUncertain(_ field: UncertainField) {
+      if !uncertain.contains(field) { uncertain.append(field) }
     }
     func fail(cap: Bool) {
-      if !quoteNotFound {
-        quoteNotFound = true
-        add(.quoteNotFound, to: &reasons)
-      }
+      reasons.add(.quoteNotFound)
       if cap && confidence == .high { confidence = .medium }
     }
 
@@ -33,7 +29,7 @@ public enum QuoteGuard {
       if !ok {
         letterDate = nil
         letterDateQuote = nil
-        add(.letterDate, to: &uncertain)
+        markUncertain(.letterDate)
       }
     }
 
@@ -41,7 +37,7 @@ public enum QuoteGuard {
     var senderQuote = e.senderSourceQuote
     if let quote = senderQuote, !QuoteCheck.verifies(quote, in: text) {
       senderQuote = nil
-      add(.sender, to: &uncertain)
+      markUncertain(.sender)
       fail(cap: true)
     }
 
@@ -49,7 +45,7 @@ public enum QuoteGuard {
     var typeQuote = e.letterTypeSourceQuote
     if let quote = typeQuote, !QuoteCheck.verifies(quote, in: text) {
       typeQuote = nil
-      add(.letterType, to: &uncertain)
+      markUncertain(.letterType)
       fail(cap: true)
     }
 
@@ -107,7 +103,7 @@ public enum QuoteGuard {
     if contact.phone != nil || contact.email != nil || contact.sourceQuote != nil {
       if !contactVerifies(contact, in: text) {
         contact = Contact(phone: nil, email: nil, sourceQuote: nil)
-        add(.noContact, to: &reasons)
+        reasons.add(.noContact)
         fail(cap: true)
       }
     }
@@ -116,29 +112,19 @@ public enum QuoteGuard {
     let kept = e.whatToDo.filter { QuoteCheck.verifies($0.sourceQuote, in: text) }
     if kept.count != e.whatToDo.count { fail(cap: false) }
 
-    return LetterExplanation(
-      schemaVersion: e.schemaVersion,
-      sender: e.sender,
-      senderKey: e.senderKey,
-      senderSourceQuote: senderQuote,
-      letterType: e.letterType,
-      letterTypeSourceQuote: typeQuote,
-      letterDate: letterDate,
-      letterDateSourceQuote: letterDateQuote,
-      summarySo: e.summarySo,
-      summaryNbEasy: e.summaryNbEasy,
-      summaryEn: e.summaryEn,
-      deadline: deadline,
-      deadlineSourceQuote: deadlineQuote,
-      deadlineBasis: basis,
-      whatToDo: kept,
-      contact: contact,
-      officialLink: e.officialLink,
-      confidence: confidence,
-      confidenceReasons: reasons,
-      uncertainFields: uncertain,
-      needsHumanHelp: e.needsHumanHelp,
-      originalLanguageDetected: e.originalLanguageDetected)
+    return e.replacing(
+      senderSourceQuote: .set(senderQuote),
+      letterTypeSourceQuote: .set(typeQuote),
+      letterDate: .set(letterDate),
+      letterDateSourceQuote: .set(letterDateQuote),
+      deadline: .set(deadline),
+      deadlineSourceQuote: .set(deadlineQuote),
+      deadlineBasis: .set(basis),
+      whatToDo: .set(kept),
+      contact: .set(contact),
+      confidence: .set(confidence),
+      confidenceReasons: .set(reasons),
+      uncertainFields: .set(uncertain))
   }
 
   private static func contactVerifies(_ contact: Contact, in text: RedactedText) -> Bool {
@@ -157,14 +143,11 @@ public enum QuoteGuard {
     return true
   }
 
-  /// Digits of a phone number without spaces, parentheses, hyphens or a
-  /// leading `+47` / `0047` country code.
+  /// Digits of a phone number without spaces, parentheses, hyphens or a leading `+47`.
+  /// A leading `0047` is kept, as on the proxy: 7.2 names `+47` only.
   private static func phoneDigits(_ phone: String) -> String {
     var s = phone.filter { !$0.isWhitespace && $0 != "(" && $0 != ")" && $0 != "-" }
-    for prefix in ["+47", "0047"] where s.hasPrefix(prefix) {
-      s.removeFirst(prefix.count)
-      break
-    }
+    if s.hasPrefix("+47") { s.removeFirst(3) }
     return String(s.filter { $0.isASCII && $0.isNumber })
   }
 }
