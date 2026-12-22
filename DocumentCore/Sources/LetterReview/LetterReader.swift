@@ -65,7 +65,7 @@ public enum LetterReader {
 
   /// Canonical sender and the names that map to it. The first match in the
   /// table wins.
-  private static let senders: [(name: String, canonical: String)] = [
+  private static let senders: [(pattern: NSRegularExpression, canonical: String)] = [
     ("NAV", "NAV"),
     ("Arbeids- og velferdsetaten", "NAV"),
     ("Skatteetaten", "Skatteetaten"),
@@ -75,32 +75,37 @@ public enum LetterReader {
     ("Lånekassen", "Lånekassen"),
     ("Husbanken", "Husbanken"),
     ("Politiet", "Politiet"),
-  ]
+  ].map { (regex(wholeWord(NSRegularExpression.escapedPattern(for: $0.0))), $0.1) }
 
+  /// Every string returned is in NFC, whatever form the recogniser used.
   public static func readBack(_ document: RecognizedDocument) -> ReadBack {
-    let firstPage = document.pages[0].lines.map(\.string)
+    // NFC once, here: the patterns compare scalars, so "a" + U+030A would not match "å".
+    let pages = document.pages.map { page in
+      page.lines.map(\.string.precomposedStringWithCanonicalMapping)
+    }
+    let firstPage = pages[0]
     return ReadBack(
       sender: sender(in: Array(firstPage.prefix(letterheadLines))),
       letterDate: letterDate(in: Array(firstPage.prefix(dateLines))),
-      dateSentence: dateSentence(in: document))
+      dateSentence: dateSentence(in: pages.flatMap { $0 }.joined(separator: "\n")))
   }
 
   // MARK: Sender
 
   private static func sender(in lines: [String]) -> Found<String>? {
     for entry in senders {
-      let pattern = wholeWord(NSRegularExpression.escapedPattern(for: entry.name))
-      if lines.contains(where: { matches(pattern, in: $0) }) {
+      if lines.contains(where: { matches(entry.pattern, in: $0) }) {
         return Found(value: entry.canonical, isSure: true)
       }
     }
-    let kommune = wholeWord("kommune")
     if let line = lines.first(where: { matches(kommune, in: $0) }) {
       return Found(
         value: line.trimmingCharacters(in: .whitespacesAndNewlines), isSure: false)
     }
     return nil
   }
+
+  private static let kommune = regex(wholeWord("kommune"))
 
   private static func wholeWord(_ escaped: String) -> String {
     "(?<![\\p{L}\\p{N}])" + escaped + "(?![\\p{L}\\p{N}])"
@@ -114,12 +119,14 @@ public enum LetterReader {
   ]
   private static let monthAlternatives = monthNames.joined(separator: "|")
   /// dd.mm.yyyy or dd.mm.yy.
-  private static let numericDate = #"(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)"#
+  private static let numericDate = regex(
+    #"(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)"#)
   /// d. <month> yyyy.
-  private static let namedDate =
-    #"(?<!\d)(\d{1,2})\.\s*("# + monthAlternatives + #")(?![\p{L}])\s*(\d{4})(?!\d)"#
-  private static let ordinalBeforeMonth = #"(?<!\d)\d{1,2}$"#
-  private static let datoLabel = #"^\s*dato\s*:"#
+  private static let namedDate = regex(
+    #"(?<!\d)(\d{1,2})\.\s*("# + monthAlternatives + #")(?![\p{L}])\s*(\d{4})(?!\d)"#)
+  private static let ordinalBeforeMonth = regex(#"(?<!\d)\d{1,2}$"#)
+  private static let monthStart = regex("^\\s*(" + monthAlternatives + ")(?![\\p{L}])")
+  private static let datoLabel = regex(#"^\s*dato\s*:"#)
 
   private static func letterDate(in lines: [String]) -> Found<DateComponents>? {
     for line in lines where matches(datoLabel, in: line) {
@@ -168,19 +175,17 @@ public enum LetterReader {
     "fjorten|tretti|seks|fire|åtte|ett|fem|sju|syv|tre|en|to|ni|ti"
   private static let periodUnits =
     "dager|dag|uker|uke|veker|veke|måneder|måned|månader|månad"
-  private static let period =
-    "(?<![\\p{L}\\d])(\\d+|" + periodNumberWords + ")\\s*(" + periodUnits + ")"
+  private static let period = regex(
+    "(?<![\\p{L}\\d])(\\d+|" + periodNumberWords + ")\\s*(" + periodUnits + ")")
 
   private static let frist = "frist"
-  private static let innen = wholeWord("innen")
+  private static let innen = regex(wholeWord("innen"))
 
-  private static func dateSentence(in document: RecognizedDocument) -> Found<String>? {
-    let text = document.pages.map(\.text).joined(separator: "\n")
+  /// The first sentence with a date that exists, or with a period. An impossible date on its
+  /// own is passed over, as for the letter date.
+  private static func dateSentence(in text: String) -> Found<String>? {
     for sentence in sentences(in: text) {
-      guard
-        matches(numericDate, in: sentence) || matches(namedDate, in: sentence)
-          || matches(period, in: sentence)
-      else { continue }
+      guard firstValidDate(in: sentence) != nil || matches(period, in: sentence) else { continue }
       let sure =
         sentence.range(of: frist, options: .caseInsensitive) != nil
         || matches(innen, in: sentence)
@@ -222,20 +227,23 @@ public enum LetterReader {
     let body = String(current.dropLast())
     guard matches(ordinalBeforeMonth, in: body) else { return false }
     let rest = String(characters[(index + 1)...].prefix(20))
-    return matches("^\\s*(" + monthAlternatives + ")(?![\\p{L}])", in: rest)
+    return matches(monthStart, in: rest)
   }
 
   // MARK: Regex helpers
 
-  private static func matches(_ pattern: String, in text: String) -> Bool {
-    text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+  private static func regex(_ pattern: String) -> NSRegularExpression {
+    // The patterns are literals fixed at build time.
+    try! NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+  }
+
+  private static func matches(_ regex: NSRegularExpression, in text: String) -> Bool {
+    regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
   }
 
   private static func captureMatches(
-    _ pattern: String, in text: String
+    _ regex: NSRegularExpression, in text: String
   ) -> [(location: Int, groups: [String])] {
-    // The patterns are literals fixed at build time.
-    let regex = try! NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
     let range = NSRange(text.startIndex..., in: text)
     return regex.matches(in: text, range: range).map { match in
       (

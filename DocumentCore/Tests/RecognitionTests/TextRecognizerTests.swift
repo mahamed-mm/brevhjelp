@@ -41,6 +41,78 @@ import Vision
     #expect(flag.called)
     #expect(!flag.onMain)
   }
+
+  @Test func cancelStopsBeforeNextPage() async throws {
+    let pages = (1...3).map { CapturedPage(number: $0, image: RenderedPages.page()) }
+    let caller = Caller()
+    let recognizer = TextRecognizer(workHook: { caller.hookThenCancel() })
+    // The gate keeps the hook from running before the task it cancels is stored.
+    let (gate, open) = AsyncStream.makeStream(of: Void.self)
+    let task = Task {
+      for await _ in gate {}
+      return try await recognizer.recognize(pages)
+    }
+    caller.cancel = { task.cancel() }
+    open.finish()
+    await #expect(throws: RecognitionFailure.cancelled) { try await task.value }
+    #expect(caller.hookCount == 1)
+  }
+
+  @Test func cancelDuringOnlyPageThrows() async throws {
+    let pages = [CapturedPage(number: 1, image: RenderedPages.page())]
+    let caller = Caller()
+    let recognizer = TextRecognizer(workHook: { caller.hookThenCancel() })
+    let (gate, open) = AsyncStream.makeStream(of: Void.self)
+    let task = Task {
+      for await _ in gate {}
+      return try await recognizer.recognize(pages)
+    }
+    caller.cancel = { task.cancel() }
+    open.finish()
+    await #expect(throws: RecognitionFailure.cancelled) { try await task.value }
+  }
+
+  @Test func cancelBeforeFirstPageStartsNoWork() async throws {
+    let pages = [CapturedPage(number: 1, image: RenderedPages.page())]
+    let caller = Caller()
+    let recognizer = TextRecognizer(workHook: { caller.hookThenCancel() })
+    let task = Task {
+      withUnsafeCurrentTask { $0?.cancel() }
+      return try await recognizer.recognize(pages)
+    }
+    await #expect(throws: RecognitionFailure.cancelled) { try await task.value }
+    #expect(caller.hookCount == 0)
+  }
+
+  @Test func keepsPageNumbers() async throws {
+    let image = RenderedPages.page()
+    let document = try await TextRecognizer().recognize(
+      [CapturedPage(number: 1, image: image), CapturedPage(number: 2, image: image)])
+    #expect(document.pages.map(\.number) == [1, 2])
+    // Pages are never renumbered: anything but 1, 2, 3 … in order is refused.
+    for numbers in [[2], [1, 3], [2, 1]] {
+      let pages = numbers.map { CapturedPage(number: $0, image: image) }
+      await #expect(throws: RecognitionFailure.visionFailed) {
+        try await TextRecognizer().recognize(pages)
+      }
+    }
+  }
+}
+
+/// Counts hook calls and cancels the task that called `recognize`.
+private final class Caller: @unchecked Sendable {
+  private let lock = NSLock()
+  private var _hookCount = 0
+  private var _cancel: (@Sendable () -> Void)?
+  var cancel: (@Sendable () -> Void)? {
+    get { lock.withLock { _cancel } }
+    set { lock.withLock { _cancel = newValue } }
+  }
+  var hookCount: Int { lock.withLock { _hookCount } }
+  func hookThenCancel() {
+    lock.withLock { _hookCount += 1 }
+    cancel?()
+  }
 }
 
 private final class Flag: @unchecked Sendable {

@@ -22,6 +22,10 @@ private func ymd(_ y: Int, _ m: Int, _ d: Int) -> DateComponents {
   DateComponents(year: y, month: m, day: d)
 }
 
+private func scalars(_ text: String?) -> [Unicode.Scalar] {
+  Array((text ?? "").unicodeScalars)
+}
+
 @Suite struct LetterReaderTests {
   @Test func senderFromLetterhead() {
     let result = readBack(["NAV Arbeid og ytelser", "Postboks 1001, 0001 Oslo"])
@@ -209,5 +213,43 @@ private func ymd(_ y: Int, _ m: Int, _ d: Int) -> DateComponents {
     dump(found, to: &dumped)
     #expect(!dumped.contains("Hemmelig"))
     #expect(Mirror(reflecting: found).children.isEmpty)
+  }
+
+  @Test func impossibleDateIsNotRead() {
+    for text in ["Dato: 31.02.2027", "Dato: 31. februar 2027"] {
+      let result = readBack([text])
+      #expect(result.letterDate == nil)
+      #expect(result.dateSentence == nil)
+    }
+    #expect(readBack(["Svar innen 10.13.2027."]).dateSentence == nil)
+  }
+
+  @Test func impossibleDateDoesNotHideALaterOne() {
+    let result = readBack(["Dato: 31.02.2027.", "Svar innen 01.03.2027."])
+    #expect(result.letterDate?.value == ymd(2027, 3, 1))
+    #expect(result.letterDate?.isSure == false)
+    #expect(result.dateSentence?.value == "Svar innen 01.03.2027.")
+  }
+
+  @Test func impossibleDateBesideAPeriodStillGivesTheSentence() {
+    let result = readBack(["Svar innen 2 uker, senest 31.02.2027."])
+    #expect(result.dateSentence?.value == "Svar innen 2 uker, senest 31.02.2027.")
+  }
+
+  @Test func decomposedTextStillMatches() {
+    // "å" as "a" + U+030A.
+    let sender = readBack(["La\u{030A}nekassen"]).sender
+    #expect(sender?.value == "Lånekassen")
+    #expect(sender?.isSure == true)
+    let result = readBack([
+      "Ra\u{030A}de kommune", "Dato: 10.12.2026", "Du fa\u{030A}r svar innen 6 ma\u{030A}neder.",
+    ])
+    // `==` on String ignores the form, so the shown strings are compared by scalars.
+    #expect(scalars(result.sender?.value) == scalars("R\u{00E5}de kommune"))
+    #expect(
+      scalars(result.dateSentence?.value)
+        == scalars(
+          "R\u{00E5}de kommune Dato: 10.12.2026 Du f\u{00E5}r svar innen 6 "
+            + "m\u{00E5}neder."))
   }
 }
