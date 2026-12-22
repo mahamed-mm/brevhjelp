@@ -21,9 +21,9 @@ extension Pipeline {
       }
     }
 
-    /// Attempts per scenario. A write by the pipeline happens on every run; a system
-    /// daemon's write into the shared device data folder is sporadic. So the file diff must
-    /// be empty in at least one attempt, and a path that shows up every time fails the test.
+    /// Attempts per scenario. A write by the pipeline happens on every run; a stray write
+    /// into a watched folder by another process is sporadic. So the file diff must be empty
+    /// in at least one attempt, and a path that shows up every time fails the test.
     static let attempts = 3
 
     @Test(arguments: Scenario.allCases)
@@ -39,8 +39,8 @@ extension Pipeline {
     }
 
     /// One run with fresh pages, number and stub. Checks that may not be retried (the
-    /// scenario's outcome, this process's URLCache, letter content in exempt files) are
-    /// expected here; returns the file diff outside the exempt paths.
+    /// scenario's outcome, this process's URLCache, letter content in changed files the diff
+    /// does not count) are expected here; returns the diff of the watched paths.
     private func attempt(_ scenario: Scenario) async throws -> [String] {
       var rng = SystemRandomNumberGenerator()
       let number = GeneratedIDNumbers.fodselsnummer(using: &rng)
@@ -75,17 +75,18 @@ extension Pipeline {
       let carriesCanary = String(decoding: run.request.body, as: UTF8.self).contains(canary)
       #expect(carriesCanary)
       #expect(after.urlCacheDiskUsage == before.urlCacheDiskUsage)
-      // An exemption must not hide letter content. Every exempt file that changed is searched
-      // for this run's rendered number: fresh per run, so it can match neither a string
-      // literal of this binary (logd copies those into var/db/uuidtext) nor old log entries
-      // (ruling R40). Files of the background-URLSession daemon are also searched for what a
-      // persisted request body would hold, the canary and the redaction token (ruling R42).
-      // Counted, so a failure prints nothing.
-      let holdingContent = after.exemptChanges(since: before)
+      // What the diff does not count must not hide letter content. Every changed file that is
+      // exempt, or outside the watched set on the simulator (another process's folder: logd,
+      // Siri, widgets, nsurlsessiond), is searched for this run's rendered number, which only
+      // pre-redaction text holds, and for the canary and the redaction token, which a request
+      // body or result would hold (rulings R42 and privacy review F1). The logd stores are
+      // searched for the number only: logd copies this binary's string literals, the canary
+      // and the token among them, into var/db/uuidtext (ruling R40). Counted, so a failure
+      // prints nothing.
+      let holdingContent = after.searchedChanges(since: before)
         .filter { path in
           let needles =
-            path.hasPrefix(DiskSnapshot.backgroundSessionFolder + "/")
-            ? [number, canary, RedactedText.token] : [number]
+            DiskSnapshot.isLogStore(path) ? [number] : [number, canary, RedactedText.token]
           return DiskSnapshot.file(path, containsAnyOf: needles)
         }
         .count
@@ -116,6 +117,71 @@ extension Pipeline {
       #expect(!notExempt.contains(where: DiskSnapshot.isExempt))
     }
 
+    /// The simulator's watched set is the folders an app container would hold, for this
+    /// runner only; on a phone the home folder is the container and all of it is watched.
+    /// Pure path logic, no pipeline run.
+    @Test func watchedSetIsContainerShaped() {
+      let id = "com.apple.dt.xctest.tool"
+      let watched = [
+        "tmp/x.json",
+        "Documents/a",
+        "Library/Application Support/default.store",
+        "Library/Caches/com.apple.dt.xctest.tool/Cache.db",
+        "Library/Preferences/com.apple.dt.xctest.tool.plist",
+        "Library/Cookies/Cookies.binarycookies",
+        "Library/HTTPStorages/com.apple.dt.xctest.tool/httpstorages.sqlite",
+        "Library/Saved Application State/x.savedState/data.data",
+        "Library/WebKit/com.apple.dt.xctest.tool/x",
+      ]
+      let notWatched = [
+        "Library/Preferences/com.apple.apsd.plist",
+        "Library/Caches/locationd/clients.plist",
+        "Library/Caches/com.apple.dt.xctest.toolX/Cache.db",
+        "Library/HTTPStorages/com.apple.other/httpstorages.sqlite",
+        "Library/Biome/streams/restricted/Siri.SELFProcessedEvent/lock",
+        "Library/com.apple.nsurlsessiond/x.plist",
+        "Containers/Data/PluginKitPlugin/A/SystemData/com.apple.chrono/t",
+        "var/db/diagnostics/logdata.statistics.0.txt",
+        "tmpfile",
+        "Library/Preferences/com.apple.dt.xctest.tool.plist.lock",
+      ]
+      #expect(watched.allSatisfy { DiskSnapshot.isWatched($0, bundleID: id, wholeHome: false) })
+      #expect(!notWatched.contains { DiskSnapshot.isWatched($0, bundleID: id, wholeHome: false) })
+      #expect(notWatched.allSatisfy { DiskSnapshot.isWatched($0, bundleID: id, wholeHome: true) })
+      #expect(
+        DiskSnapshot.isWatched(
+          "Library/Preferences/no.example.app.plist", bundleID: id, wholeHome: false))
+      #expect(DiskSnapshot.isLogStore("var/db/uuidtext/AB/CDEF"))
+      #expect(!DiskSnapshot.isLogStore("var/db/other/x"))
+    }
+
+    /// Privacy review F3 and F4: in this process, the folders Foundation hands out for
+    /// scratch, documents, app data and caches lie in the watched set, so the diff watches
+    /// where writes would really land, and the runner has a bundle identifier to name them.
+    @Test func foundationFoldersAreWatched() throws {
+      try #require(Bundle.main.bundleIdentifier != nil, "runner has no bundle identifier")
+      let home = URL(fileURLWithPath: NSHomeDirectory()).standardizedFileURL
+        .resolvingSymlinksInPath()
+      let fm = FileManager.default
+      let folders: [URL] = [
+        URL(fileURLWithPath: NSTemporaryDirectory()),
+        try fm.url(
+          for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: false),
+        try fm.url(
+          for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false
+        ),
+        try fm.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+          .appendingPathComponent(DiskSnapshot.runnerID),
+      ]
+      for folder in folders {
+        let path = folder.standardizedFileURL.resolvingSymlinksInPath().path
+        try #require(
+          path.hasPrefix(home.path + "/"), "outside the home folder: \(folder.lastPathComponent)")
+        let relative = String(path.dropFirst(home.path.count + 1))
+        #expect(DiskSnapshot.isWatched(relative + "/probe"), "not watched: \(relative)")
+      }
+    }
+
     private func failure(of run: ChainRun) -> ExplainFailure? {
       if case .failure(let f) = run.result { f } else { nil }
     }
@@ -132,38 +198,80 @@ extension Pipeline {
 
 /// Every regular file under `NSHomeDirectory()` (on the simulator, the whole device data
 /// folder) with its size and modification date, plus `URLCache.shared`'s disk usage.
+///
+/// Architecture 9.4 snapshots the app container. On a phone the test runner is an app and
+/// its home folder is its container, so every path is watched. On the simulator a package
+/// test process has no container: its home folder is the device data folder that every
+/// system daemon shares. There the diff counts only the folders an app container would hold,
+/// as this process sees them (`isWatched`), and every other changed file is searched for
+/// the letter's content instead (founder decision 2026-12-21, after CI showed daemons on a
+/// fresh simulator never stop writing outside them).
 struct DiskSnapshot {
   struct Stamp: Equatable {
     let size: Int
     let modified: Date
   }
 
-  /// Paths (relative to the home folder) that may change during a run, each with its
-  /// reason. Matched as exact paths or folder prefixes. None is written by DocumentCore code,
-  /// and every exempt file that changed is still searched for the letter's content.
-  /// Where a background URLSession would persist a request body (leak L6).
+  /// Where a background URLSession would persist a request body (leak L6). Outside the
+  /// watched set on the simulator; its changed files are searched for the canary and token.
   static let backgroundSessionFolder = "Library/com.apple.nsurlsessiond"
 
-  static let exempt: [(path: String, reason: String)] = [
-    (
-      "var/db/diagnostics",
-      "logd's unified log store and its own diagnostics log. On the simulator the home folder"
-        + " is the whole device data folder, and logd (another process) writes here whenever"
-        + " any process starts or logs. What this process logs is checked by 9.7 (ruling R40)."
-    ),
-    (
-      "var/db/uuidtext",
-      "logd's format-string tables, added the first time a binary image logs. Static strings"
-        + " from the binaries, never message arguments (ruling R40)."
-    ),
-    (
-      backgroundSessionFolder,
-      "nsurlsessiond's task database (background transfers). The daemon writes it on its own"
-        + " every 20 to 60 s with no test running; ExplainClient's ephemeral in-process session"
-        + " never uses background transfer. Its changed files are searched for the canary,"
-        + " the token and the number (ruling R42)."
-    ),
-  ]
+  /// True when the home folder is an app container (a phone), so all of it is watched.
+  static var homeIsContainer: Bool {
+    #if targetEnvironment(simulator)
+      false
+    #else
+      true
+    #endif
+  }
+
+  /// This runner's bundle identifier: the folder name its caches, HTTP storage and
+  /// preferences use inside the device data folder.
+  /// A missing identifier fails `foundationFoldersAreWatched` (privacy review F4).
+  static let runnerID = Bundle.main.bundleIdentifier ?? "unknown-runner"
+
+  /// Folders of the home folder that belong to this process, each with its reason. A path
+  /// is watched when it equals one or lies under it.
+  static func watchedRoots(bundleID: String) -> [(path: String, reason: String)] {
+    [
+      ("tmp", "NSTemporaryDirectory()"),
+      ("Documents", "documentDirectory (leak L17)"),
+      ("Library/Application Support", "applicationSupportDirectory: SwiftData, file stores"),
+      ("Library/Caches/\(bundleID)", "cachesDirectory for this runner, URLCache's disk store (L5)"),
+      ("Library/Preferences/\(bundleID).plist", "UserDefaults.standard (L13)"),
+      ("Library/Cookies", "HTTPCookieStorage (L7)"),
+      ("Library/HTTPStorages/\(bundleID)", "per-app HTTP storage (L7)"),
+      ("Library/Saved Application State", "state restoration archives (L15)"),
+      ("Library/WebKit/\(bundleID)", "web data stores, never used (S7)"),
+    ]
+  }
+
+  /// Preference files of a named `UserDefaults` suite (`ContainerPurge` takes a domain;
+  /// privacy review F2): any `Library/Preferences/<name>.plist` outside Apple's `com.apple.`
+  /// namespace, where the system daemons keep theirs. The runner's own plist is a root above.
+  static func isNonSystemPreferences(_ path: String) -> Bool {
+    let prefix = "Library/Preferences/"
+    guard path.hasPrefix(prefix), path.hasSuffix(".plist") else { return false }
+    let name = path.dropFirst(prefix.count)
+    return !name.contains("/") && !name.hasPrefix("com.apple.")
+  }
+
+  static func isWatched(_ path: String, bundleID: String, wholeHome: Bool) -> Bool {
+    if wholeHome { return true }
+    return isNonSystemPreferences(path)
+      || watchedRoots(bundleID: bundleID).contains {
+        path == $0.path || path.hasPrefix($0.path + "/")
+      }
+  }
+
+  /// logd's stores, which hold copies of this binary's string literals (ruling R40).
+  static func isLogStore(_ path: String) -> Bool {
+    ["var/db/diagnostics", "var/db/uuidtext"].contains { path.hasPrefix($0 + "/") }
+  }
+
+  static func isWatched(_ path: String) -> Bool {
+    isWatched(path, bundleID: runnerID, wholeHome: homeIsContainer)
+  }
 
   /// Metal shader-cache index files of the test runner (ruling R37): `functions.list` and
   /// `libraries.list`, updated by the GPU stack the first time Vision runs in the process.
@@ -206,11 +314,9 @@ struct DiskSnapshot {
     return DiskSnapshot(files: files, urlCacheDiskUsage: urlCacheDiskUsage)
   }
 
-  /// A snapshot taken once nothing under the home folder has changed (outside the exempt
-  /// paths) for `quiet`. On the simulator the home folder is the device data folder shared
-  /// with every system daemon, and after a boot they write all over it for a while. Used
-  /// before the run (the pipeline has not started, so waiting hides nothing it does) and
-  /// after it (so late writes by the run are caught, not missed).
+  /// A snapshot taken once no watched, non-exempt path has changed for `quiet`. Used before
+  /// the run (the pipeline has not started, so waiting hides nothing it does) and after it
+  /// (so late writes by the run are caught, not missed).
   static func settled(
     quiet: Duration = .seconds(3), timeout: Duration = .seconds(600)
   ) async throws -> DiskSnapshot {
@@ -222,21 +328,24 @@ struct DiskSnapshot {
       let next = take()
       let foreign = next.changes(since: last).count
       if foreign == 0 { return next }
-      try #require(clock.now < deadline, "device data folder never settled (\(foreign) changes)")
+      try #require(clock.now < deadline, "watched folders never settled (\(foreign) changes)")
       last = next
     }
   }
 
-  /// Added, changed and removed paths since `before`, sorted, minus the exempt paths.
+  /// Watched, non-exempt paths added, changed or removed since `before`, sorted.
   func changes(since before: DiskSnapshot) -> [String] {
-    let paths = Set(files.keys).union(before.files.keys)
-    return paths.filter { files[$0] != before.files[$0] && !Self.isExempt($0) }.sorted()
+    changed(since: before).filter { Self.isWatched($0) && !Self.isExempt($0) }
   }
 
-  /// Exempt paths that changed since `before`.
-  func exemptChanges(since before: DiskSnapshot) -> [String] {
+  /// Changed paths the diff does not count (exempt, or not watched), searched for content.
+  func searchedChanges(since before: DiskSnapshot) -> [String] {
+    changed(since: before).filter { !Self.isWatched($0) || Self.isExempt($0) }
+  }
+
+  private func changed(since before: DiskSnapshot) -> [String] {
     let paths = Set(files.keys).union(before.files.keys)
-    return paths.filter { files[$0] != before.files[$0] && Self.isExempt($0) }.sorted()
+    return paths.filter { files[$0] != before.files[$0] }.sorted()
   }
 
   /// True when the file at `path` (relative to the home folder) contains any of `needles`
@@ -251,8 +360,6 @@ struct DiskSnapshot {
     }
   }
 
-  static func isExempt(_ path: String) -> Bool {
-    exempt.contains { path == $0.path || path.hasPrefix($0.path + "/") }
-      || isMetalCacheIndex(path)
-  }
+  /// Watched paths that may change during a run: only the Metal shader-cache index files.
+  static func isExempt(_ path: String) -> Bool { isMetalCacheIndex(path) }
 }
