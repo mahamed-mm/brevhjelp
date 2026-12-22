@@ -18,9 +18,12 @@ import UIKit
 /// the same in two languages. tools/check_snapshots.py reads the calls: write `id` and `tier` out
 /// here, directly in a `@Test` function. Ids that start with `test.` are for the helper's own tests.
 ///
-/// The system draws the glass of a bar button in one of two ways, up to 125 pixels apart, and now
-/// and then picks the other one. So a picture that does not match is drawn again, twice at most.
-/// A real change matches in none of the three.
+/// The system draws the glass of a bar button in one of two ways, and now and then picks the other
+/// one. So a picture that is no further off than that (`Picture.glassDifference`) is drawn again,
+/// twice at most, and each time leaves a warning in the result bundle. Anything larger fails at
+/// once. A view that is always drawn the same gains nothing from this: a small change to it fails
+/// three times. A view that varies this little by itself can pass, so look into a state that keeps
+/// giving warnings.
 ///
 /// SwiftUI animations are shown at their end and Core Animation at its first frame. Nothing
 /// waits for work on the main queue, so give the view its final state, and never the clock.
@@ -40,10 +43,23 @@ import UIKit
   for (snapshotCase, actual) in pictures {
     let path = "\(id)/\(snapshotCase.fileName)"
     if references.isRecording {
-      if let change = try references.record(actual, at: path) { recorded.append(change) }
+      let again = try picture(snapshotCase, of: id, content: content)
+      if let mismatch = again.mismatch(with: actual) {
+        Issue.record(
+          """
+          \(path) was not saved: the view was drawn again and looked different (\(mismatch)). \
+          Record it again. If this comes back, the view varies by itself.
+          """, sourceLocation: sourceLocation)
+      } else if let change = try references.record(actual, at: path) {
+        recorded.append(change)
+      }
     } else {
       var actual = actual
-      for _ in 0..<2 where references.differs(actual, from: path) {
+      for _ in 0..<2 {
+        guard let pixels = references.glassDifference(of: actual, from: path) else { break }
+        Issue.record(
+          "\(path) is drawn again: \(pixels) pixels are as far off as the glass of a bar button.",
+          severity: .warning, sourceLocation: sourceLocation)
         actual = try picture(snapshotCase, of: id, content: content)
       }
       references.compare(actual, with: path, sourceLocation)
@@ -149,10 +165,10 @@ struct SnapshotReferences {
     return saved == nil ? "new" : "changed"
   }
 
-  /// Whether the saved picture is another one. False when there is none.
-  func differs(_ actual: Picture, from path: String) -> Bool {
+  /// See `Picture.glassDifference`. Nil when there is no saved picture.
+  func glassDifference(of actual: Picture, from path: String) -> Int? {
     let saved = try? Data(contentsOf: folder.appending(path: path))
-    return saved.flatMap(Picture.init(png:)).map { actual.mismatch(with: $0) != nil } ?? false
+    return saved.flatMap(Picture.init(png:)).flatMap(actual.glassDifference)
   }
 
   func compare(_ actual: Picture, with path: String, _ sourceLocation: SourceLocation) {

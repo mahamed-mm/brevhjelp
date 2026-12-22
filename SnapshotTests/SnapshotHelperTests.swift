@@ -453,29 +453,118 @@ struct SnapshotHelperTests {
     #expect(failures.last?.contains("pixels differ") == true)
   }
 
-  /// The system does not always draw the glass of a bar button the same way.
-  @Test(arguments: [(2, true), (3, false)])
-  func twoBadDrawingsAreForgiven(badDrawings: Int, passes: Bool) throws {
+  // MARK: Drawing again
+
+  /// A page with a square on it, as far off as the glass of a bar button can be, or further.
+  private struct Page: View {
+    var side: CGFloat = 0
+    var opacity = 0.03
+
+    var body: some View {
+      Color(.bg).overlay { Color.black.opacity(opacity).frame(width: side, height: side) }
+    }
+  }
+
+  /// What the helper records, and how often it draws, when drawing number n shows `pages[n - 1]`
+  /// and every later one the last page. The saved picture is the plain page.
+  private func compare(_ pages: [Page]) throws -> (
+    failures: [String], warnings: [String], drawings: Int
+  ) {
+    let references = try temporaryReferences()
+    _ = try references.record(
+      picture(SnapshotCase()) { _ in Page() }, at: "test.state/so-light-default.png")
+    var drawings = 0
+    func next() -> Page {
+      drawings += 1
+      return pages[min(drawings, pages.count) - 1]
+    }
+    let recorded = try issues {
+      try snapshot("test.state", .single(rtl: false, contrast: false), in: references) { _ in
+        next()
+      }
+    }
+    return (
+      recorded.filter { $0.severity == .error }.map(\.message),
+      recorded.filter { $0.severity == .warning }.map(\.message), drawings
+    )
+  }
+
+  /// The glass of a bar button is not always drawn the same way.
+  @Test func aGlassSizedDifferenceIsDrawnAgainAndLeavesATrace() throws {
+    let once = try compare([Page(side: 10), Page()])
+    #expect(once.failures == [])
+    #expect(once.drawings == 2)
+    #expect(once.warnings.count == 1)
+    let trace = try #require(once.warnings.first)
+    #expect(trace.contains("test.state/so-light-default.png"))
+    #expect(trace.contains("100 pixels"))
+
+    let twice = try compare([Page(side: 14), Page(side: 10), Page()])
+    #expect(twice.failures == [])
+    #expect(twice.drawings == 3)
+    #expect(twice.warnings.count == 2)
+  }
+
+  @Test func aGlassSizedDifferenceThatStaysFails() throws {
+    let result = try compare([Page(side: 10)])
+    #expect(result.failures.count == 1)
+    #expect(result.failures.first?.contains("100 pixels differ") == true)
+    #expect(result.drawings == 3)
+    #expect(result.warnings.count == 2)
+  }
+
+  /// More pixels than the glass has, or further off. The second drawing would have been right.
+  @Test(arguments: [(15, 0.03), (10, 0.1), (400, 1)])
+  func aLargerDifferenceIsNotDrawnAgain(side: CGFloat, opacity: Double) throws {
+    let result = try compare([Page(side: side, opacity: opacity), Page()])
+    #expect(result.failures.count == 1)
+    #expect(result.drawings == 1)
+    #expect(result.warnings == [])
+  }
+
+  @Test func anotherSizeIsNotDrawnAgain() throws {
+    let references = try temporaryReferences()
+    _ = try references.record(
+      picture(SnapshotCase()) { _ in Page() }, at: "test.state/so-light-default.png")
+    var drawings = 0
+    func next() -> some View {
+      drawings += 1
+      return ScrollView { Color(.bg).frame(height: drawings == 1 ? 1000 : 10) }
+    }
+    let recorded = try issues {
+      try snapshot("test.state", .single(rtl: false, contrast: false), in: references) { _ in
+        next()
+      }
+    }
+    #expect(recorded.map(\.severity) == [.error])
+    #expect(drawings == 1)
+  }
+
+  /// A picture is only saved when the view is drawn the same twice in a row.
+  @Test func recordingAViewThatVariesFails() throws {
     var references = try temporaryReferences()
     references.isRecording = true
-    _ = try failures {
-      try snapshot("test.state", .single(rtl: false, contrast: false), in: references) { _ in
-        Color(.bg)
-      }
-    }
-    references.isRecording = false
     var drawings = 0
-    func content() -> Color {
+    func next() -> Page {
       drawings += 1
-      return Color(drawings <= badDrawings ? .primary : .bg)
+      return Page(side: drawings == 2 ? 10 : 0)
     }
-    func compare() throws {
-      try snapshot("test.state", .single(rtl: false, contrast: false), in: references) { _ in
-        content()
+    func record() throws -> [String] {
+      try failures {
+        try snapshot("test.state", .single(rtl: false, contrast: false), in: references) { _ in
+          next()
+        }
       }
     }
-    if passes { try compare() } else { #expect(try failures(compare).count == 1) }
-    #expect(drawings == 3)
+    let varied = try record()
+    #expect(varied.contains { $0.contains("test.state/so-light-default.png was not saved") })
+    #expect(varied.contains { $0.contains("100 pixels") })
+    var files = try FileManager.default.subpathsOfDirectory(atPath: references.folder.path)
+    #expect(files == ["ENVIRONMENT"])
+
+    #expect(try record().map { $0.contains("1 new, 0 changed") } == [true])
+    files = try FileManager.default.subpathsOfDirectory(atPath: references.folder.path)
+    #expect(files.contains("test.state/so-light-default.png"))
   }
 
   @Test func tiers() {
@@ -494,14 +583,23 @@ struct SnapshotHelperTests {
 
   /// The messages of the failures that `body` is meant to record.
   private func failures(_ body: () throws -> Void) throws -> [String] {
-    let messages = OSAllocatedUnfairLock<[String]>(initialState: [])
+    try issues(body).filter { $0.severity == .error }.map(\.message)
+  }
+
+  /// The failures and warnings that `body` is meant to record.
+  private func issues(_ body: () throws -> Void) throws -> [(
+    severity: Issue.Severity, message: String
+  )] {
+    let recorded = OSAllocatedUnfairLock<[(severity: Issue.Severity, message: String)]>(
+      initialState: [])
     try withKnownIssue {
       try body()
     } matching: { issue in
-      messages.withLock { $0.append(issue.comments.map(\.rawValue).joined()) }
+      let message = issue.comments.map(\.rawValue).joined()
+      recorded.withLock { $0.append((issue.severity, message)) }
       return true
     }
-    return messages.withLock { $0 }
+    return recorded.withLock { $0 }
   }
 
   private func temporaryReferences() throws -> SnapshotReferences {

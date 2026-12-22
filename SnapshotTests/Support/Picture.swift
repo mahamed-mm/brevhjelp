@@ -58,6 +58,23 @@ extension Picture {
   /// would be 351.
   static let maxDifferingPixels = 4
 
+  /// The two ways the system draws the glass of a bar button were up to 125 pixels and 9 per
+  /// channel apart, on the same device and system.
+  static let maxGlassPixels = 200
+  static let glassChannelTolerance = 12
+
+  /// How many pixels differ, when that can be the glass of a bar button: the picture does not
+  /// match `expected`, but has its size, and the difference is small and faint. Otherwise nil.
+  func glassDifference(from expected: Picture) -> Int? {
+    guard mismatch(with: expected) != nil, width == expected.width, height == expected.height
+    else { return nil }
+    let count = differingPixels(from: expected).count
+    guard count <= Self.maxGlassPixels,
+      differingPixels(from: expected, by: Self.glassChannelTolerance).isEmpty
+    else { return nil }
+    return count
+  }
+
   /// What is wrong with this picture, or nil when it matches `expected`.
   func mismatch(with expected: Picture) -> String? {
     guard width == expected.width, height == expected.height else {
@@ -85,8 +102,10 @@ extension Picture {
     return Picture(width: width, height: height, pixels: marked)
   }
 
-  /// The pixels that differ in the part both pictures have.
-  private func differingPixels(from other: Picture) -> [(x: Int, y: Int)] {
+  /// The pixels that differ by more than `tolerance` in the part both pictures have.
+  private func differingPixels(
+    from other: Picture, by tolerance: Int = channelTolerance
+  ) -> [(x: Int, y: Int)] {
     var found: [(x: Int, y: Int)] = []
     pixels.withUnsafeBytes { mine in
       other.pixels.withUnsafeBytes { theirs in
@@ -100,7 +119,7 @@ extension Picture {
               abs(
                 Int(row.load(fromByteOffset: byte, as: UInt8.self))
                   - Int(otherRow.load(fromByteOffset: byte, as: UInt8.self)))
-                > Self.channelTolerance
+                > tolerance
             }
             if differs { found.append((x, y)) }
           }
