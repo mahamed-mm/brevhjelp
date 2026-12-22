@@ -308,23 +308,10 @@ struct LetterComponentTests {
   @available(iOS 18, *)
   @Test(arguments: [DynamicTypeSize.large, .accessibility5], [nil, 80] as [CGFloat?])
   func nothingIsCut(textSize: DynamicTypeSize, height: CGFloat?) throws {
-    func cutTexts(@ViewBuilder _ content: () -> some View) throws -> [Bool] {
-      let shown = ShownLayouts()
-      let renderer = ImageRenderer(
-        content: content()
-          .frame(width: 362, height: height)
-          .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
-            let _ = shown.store(layouts.map(\.layout))
-            Color.clear
-          }
-          .dynamicTypeSize(textSize)
-          .localized(by: LocalizationController(language: .so)))
-      renderer.scale = 3
-      _ = try #require(renderer.cgImage)
-      return shown.layouts.map(\.isTruncated)
-    }
     // The check itself: this one is cut.
-    #expect(try cutTexts { Text(verbatim: Self.quote).lineLimit(1) } == [true])
+    #expect(
+      try cutTexts(height: height, textSize: textSize) { Text(verbatim: Self.quote).lineLimit(1) }
+        == [true])
 
     let quotes = Card(header: nil, symbol: nil) {
       SourceQuote(Self.quote, label: "Warqadda waxaa ku qoran:", form: .standalone)
@@ -352,7 +339,7 @@ struct LetterComponentTests {
       ] + banners.enumerated().map { ("banner \($0)", AnyView($1)) }
       + rows.enumerated().map { ("row \($0)", AnyView($1)) }
     for (name, component) in components {
-      let cut = try cutTexts { component }
+      let cut = try cutTexts(height: height, textSize: textSize) { component }
       #expect(!cut.isEmpty && !cut.contains(true), "\(name): \(cut)")
     }
   }
@@ -715,10 +702,4 @@ struct LetterComponentTests {
     }
     #expect(copyable.interactions.contains { $0 is UIContextMenuInteraction })
   }
-}
-
-@available(iOS 18, *)
-private final class ShownLayouts {
-  private(set) var layouts: [Text.Layout] = []
-  func store(_ layouts: [Text.Layout]) { self.layouts = layouts }
 }

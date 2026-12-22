@@ -111,6 +111,13 @@ not of the app: compare the bar in the default-size picture.
 | `components.read_back_row` | — | S |
 | `components.contact_block` | — | S |
 | `components.link_row` | — | S |
+| `components.disclosure_line` | — | S |
+| `components.language_switcher` | — | S |
+| `components.language_sheet` | — | S |
+| `components.send_progress` | — | S |
+| `components.error_card` | — | S |
+| `components.thumbnail_strip` | — | S |
+| `components.understanding_prompt` | — | S |
 
 ## Frames without a picture
 

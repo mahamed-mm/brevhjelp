@@ -53,6 +53,8 @@ enum Size {
   /// 6.18; the inline form is on the Multi-page prompt.
   static let progressBar: CGFloat = 6
   static let inlineProgressBar: CGFloat = 4
+  /// How much of the bar its moving segment covers (6.18; the figure is the mockup's).
+  static let progressSegment: CGFloat = 0.35
   /// The leading rule of a Source Quote Block (6.9).
   static let quoteRule: CGFloat = 3
   /// The leading rule of the uncertain Deadline Banner (6.8).
@@ -74,7 +76,10 @@ enum Elevation {
   static let opacity: Double = 0.12
 }
 
-/// The one duration of our own: the two fades (design-system 7).
+/// The two durations of our own (design-system 7).
 enum Motion {
+  /// The two fades.
   static let fade: TimeInterval = 0.15
+  /// The segment of the progress bar, once across it (6.18; the figure is the mockup's).
+  static let crossing: TimeInterval = 2.4
 }
