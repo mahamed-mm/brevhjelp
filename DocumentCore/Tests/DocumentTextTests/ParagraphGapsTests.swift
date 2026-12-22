@@ -100,6 +100,55 @@ func aSlightlyTiltedPageKeepsItsParagraphs(degrees: Double) {
   #expect(starts(boxes) == [3, 7])
 }
 
+/// Paragraphs of so many lines, one below the other: the gaps, and where each paragraph starts.
+private func text(_ paragraphs: [Int], spacing: CGFloat) -> (gaps: [CGFloat], starts: [Int]) {
+  var gaps: [CGFloat] = []
+  var starts: [Int] = []
+  for lines in paragraphs {
+    if !starts.isEmpty { gaps.append(1 + 2 * spacing) }
+    starts.append(gaps.count)
+    gaps += Array(repeating: spacing, count: lines - 1)
+  }
+  return (gaps, starts)
+}
+
+/// An address of four lines in single spacing above a text in 1.5 or double spacing. The usual
+/// gap must be that of the text, also when the letter is short.
+@Test(arguments: [[3, 2], [4, 3], [3, 4, 2], [5, 4, 6, 3]])
+func aTightAddressLeavesTheTextWhole(paragraphs: [Int]) {
+  for spacing: CGFloat in [0.7, 1.4] {
+    let body = text(paragraphs, spacing: spacing)
+    let page = column([0.1, 0.1, 0.1, 1 + 2 * spacing] + body.gaps)
+    #expect(starts(page) == body.starts.map { $0 + 4 })
+  }
+}
+
+@Test func aLargeHeadingLeavesTheTextWhole() {
+  let body = text([4, 3, 5], spacing: 0.2)
+  let heading = CGRect(x: 0.1, y: 0.95, width: 0.6, height: 2.5 * height)
+  let below = column(body.gaps, top: 0.95 - 1.4 * height)
+  #expect(starts([heading] + below) == [1, 5, 8])
+}
+
+/// Two paragraphs, ten rows of two cells and one more paragraph.
+@Test func aTableLeavesTheTextWhole() {
+  func page(rowGap: CGFloat) -> [CGRect] {
+    let above = column([0.2, 0.2, 1.4, 0.2])
+    let rows = column(Array(repeating: rowGap, count: 9), top: above[4].minY - 1.4 * height)
+    let cells = rows.flatMap { [$0, $0.offsetBy(dx: 0.5, dy: 0.1 * height)] }
+    return above + cells + column([0.2, 0.2], top: rows[9].minY - 1.4 * height)
+  }
+  #expect(starts(page(rowGap: 0.2)) == [3, 5, 25])
+  // Rows far apart outnumber the lines of the text. No paragraph is found, and none falls apart.
+  #expect(starts(page(rowGap: 1)) == [])
+}
+
+/// The known limit of the median, met in fixture L20: the page stays one block.
+@Test func mostlyOneLineParagraphsStayOneBlock() {
+  #expect(starts(column(text([1, 1, 1, 2, 3, 2, 2, 2, 2, 2], spacing: 0.2).gaps)) == [])
+  #expect(starts(column(text([1, 1, 2, 1, 1], spacing: 0.2).gaps)) == [])
+}
+
 /// An empty line that the recogniser returned is one already.
 @Test func aLineWithoutTextIsNotSetApart() {
   let boxes = column([1.4, 0.2, 0.2, 1.4, 1.4, 0.2, 0.2, 1.4])

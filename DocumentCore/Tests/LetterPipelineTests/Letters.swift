@@ -62,6 +62,24 @@ struct Letter {
       })
   }
 
+  /// How many empty lines `everyLineApart` gives, when no line end is inside a number.
+  static func emptyLines(_ document: RecognizedDocument) -> Int {
+    document.pages.reduce(0) { $0 + $1.lines.count - 1 }
+  }
+
+  /// The strings of evals/README.md 6.2, with its marks for a line break, a non-breaking space
+  /// and a tab filled in. Every number in them is an invalid test number.
+  static func recallStrings() throws -> [String] {
+    let file = URL(filePath: #filePath).deletingLastPathComponent()
+      .appending(path: "../../../evals/README.md")
+    return try String(contentsOf: file, encoding: .utf8)
+      .matches(of: /(?m)^\| R[0-9]{2} \| `([^`]+)` \|/)
+      .map {
+        String($0.output.1).replacing("⏎", with: "\n").replacing("⍽", with: "\u{00A0}")
+          .replacing("⇥", with: "\t")
+      }
+  }
+
   /// The letter's expected answer as the proxy sends it, with the link's URL filled in, after
   /// `changes` to its top-level keys (`NSNull` for null).
   func answer(changing changes: [String: Any] = [:]) throws -> LetterExplanation {

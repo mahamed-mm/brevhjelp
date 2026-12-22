@@ -19,8 +19,8 @@ extension RedactionReport: CustomStringConvertible, CustomDebugStringConvertible
 
 /// Runs redaction rules over a recognised document and mints the only
 /// `RedactedText` values. An empty rule list is the explicit "no redaction"
-/// path (architecture 2.3). The rules see `RecognizedDocument.joinedText`; an
-/// empty line between paragraphs is added to their result.
+/// path (architecture 2.3). The rules always see `RecognizedDocument.joinedText`;
+/// an empty line between paragraphs is added to their result.
 public struct RedactionEngine: Sendable {
   private let rules: [any RedactionRule]
 
@@ -28,7 +28,8 @@ public struct RedactionEngine: Sendable {
     self.rules = rules
   }
 
-  public func redact(_ document: RecognizedDocument) -> (
+  /// What is removed is the same with and without `separatingParagraphs`.
+  public func redact(_ document: RecognizedDocument, separatingParagraphs: Bool = true) -> (
     text: RedactedText, report: RedactionReport
   ) {
     let text = document.joinedText
@@ -37,9 +38,8 @@ public struct RedactionEngine: Sendable {
     // Paragraphs are set apart only here. A rule that met an empty line could miss a number: its
     // label must be on the line before, and it may hold only so many separators. A gap inside a
     // number goes with the number.
-    let gaps = ParagraphGaps.lineEnds(in: document).filter { end in
-      !removed.contains { $0.contains(end) }
-    }
+    let lineEnds = separatingParagraphs ? ParagraphGaps.lineEnds(in: document) : []
+    let gaps = lineEnds.filter { end in !removed.contains { $0.contains(end) } }
     let edits =
       (removed.map { (range: $0, replacement: RedactedText.token) }
       + gaps.map { (range: $0..<$0, replacement: "\n") })

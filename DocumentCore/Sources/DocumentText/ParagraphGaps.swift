@@ -9,6 +9,10 @@ public enum ParagraphGaps {
   ///
   /// None when the page has fewer than three lines or a box has no height, and none beside a line
   /// without text, which is an empty line already.
+  ///
+  /// Where most paragraphs are a single line, the median is itself a paragraph gap and none is
+  /// found: the page stays one block. The lower quartile would find them, but it would take the
+  /// text of a short letter apart line by line when the address above it is set more tightly.
   public static func lineIndices(in page: RecognizedPage) -> [Int] {
     let boxes = page.lines.map(\.boundingBox)
     guard boxes.count >= 3, boxes.allSatisfy({ $0.height > 0 }) else { return [] }
