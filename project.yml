@@ -18,6 +18,29 @@ targets:
       Release: Config/Signing.xcconfig
     sources:
       - App
+    dependencies:
+      - package: DocumentCore
+        product: Capture
+      - package: DocumentCore
+        product: DocumentText
+      - package: DocumentCore
+        product: Recognition
+      - package: DocumentCore
+        product: Redaction
+      - package: DocumentCore
+        product: Schema
+      - package: DocumentCore
+        product: DiagnosticLog
+      - package: DocumentCore
+        product: ExplainClient
+      - package: DocumentCore
+        product: SecureStore
+      - package: DocumentCore
+        product: PrivacyUI
+      - package: DocumentCore
+        product: LetterSchema
+      - package: DocumentCore
+        product: LetterReview
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
@@ -28,6 +51,71 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+      # The endpoint and, in Debug only, the local-networking exception. Xcode merges these
+      # with the generated Info.plist keys.
+      configs:
+        Debug:
+          INFOPLIST_FILE: Config/App-Debug.plist
+        Release:
+          INFOPLIST_FILE: Config/App-Release.plist
+          EXCLUDED_SOURCE_FILE_NAMES: "$(SRCROOT)/App/Debug/*"
+  # The app test bundles. Run them with tools/app-tests.sh. The Letters folders are
+  # written by tools/sync_fixtures.py.
+  AppTests:
+    type: bundle.unit-test
+    platform: iOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources:
+      - path: AppTests
+        excludes:
+          - Letters
+      - path: AppTests/Letters
+        type: folder
+      - TestSupport
+    dependencies:
+      - target: Brevhjelp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp.apptests
+        GENERATE_INFOPLIST_FILE: YES
+  SnapshotTests:
+    type: bundle.unit-test
+    platform: iOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources:
+      - SnapshotTests
+      - path: AppTests/Letters
+        type: folder
+      - TestSupport
+    dependencies:
+      - target: Brevhjelp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp.snapshottests
+        GENERATE_INFOPLIST_FILE: YES
+  AppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources:
+      - path: AppUITests
+        excludes:
+          - Letters
+      - path: AppUITests/Letters
+        type: folder
+      - TestSupport
+    dependencies:
+      - target: Brevhjelp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp.appuitests
+        GENERATE_INFOPLIST_FILE: YES
   SpikeLab:
     type: application
     platform: iOS
@@ -63,3 +151,34 @@ targets:
       properties:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+schemes:
+  Brevhjelp:
+    build:
+      targets:
+        Brevhjelp: all
+    test:
+      targets:
+        - AppTests
+  AppTests:
+    build:
+      targets:
+        Brevhjelp: all
+    test:
+      targets:
+        - AppTests
+  SnapshotTests:
+    build:
+      targets:
+        Brevhjelp: all
+    test:
+      targets:
+        - SnapshotTests
+  AppUITests:
+    build:
+      targets:
+        Brevhjelp: all
+    test:
+      # UI tests type ID numbers generated at run time: no screenshot may be kept.
+      captureScreenshotsAutomatically: false
+      targets:
+        - AppUITests

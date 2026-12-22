@@ -88,12 +88,8 @@ jobs:
       - name: Lint (swift format, default configuration)
         run: |
           paths=""
-          for p in App DocumentCore SpikeLab; do
+          for p in App DocumentCore SpikeLab AppTests SnapshotTests AppUITests TestSupport; do
             [ -d "$p" ] && paths="$paths $p"
           done
           [ -n "$paths" ] || { echo "no paths to lint"; exit 1; }
           swift format lint --strict --recursive $paths
-
-  # Also builds the app: a separate macOS job for a 30-second build kept waiting 15 minutes
-  # for a runner and being cancelled unrun (runs 50999209145, 51004448941), so it shares
-  # this job's runner instead.

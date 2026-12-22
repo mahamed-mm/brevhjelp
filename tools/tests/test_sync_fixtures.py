@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ L01_TEXT = (
     "## Expected output\n\n```json\n{\n  \"schema_version\": \"1.0\"\n}\n```\n\n"
     "## Notes for scorer\n\n```json\n{}\n```\n")
 L01_JSON = '{\n  "schema_version": "1.0"\n}\n'
+APP_LETTERS = ("AppTests/Letters", "AppUITests/Letters")
 
 
 def run(root, *flags):
@@ -104,6 +106,31 @@ class SyncFixturesTests(unittest.TestCase):
         result = run(self.root)
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"no expected-output JSON block: {L01}", result.stdout)
+
+    def test_copies_letters_into_both_app_test_folders(self):
+        run(self.root)
+        for folder in APP_LETTERS:
+            self.assertEqual(
+                (self.root / folder / L01).read_bytes(),
+                (self.root / "evals" / "letters" / L01).read_bytes(), folder)
+        self.assertEqual(run(self.root, "--check").returncode, 0)
+
+    def test_check_fails_when_an_app_letter_copy_is_missing_changed_or_stale(self):
+        for folder in APP_LETTERS:
+            with self.subTest(folder=folder):
+                copy = self.root / folder / L01
+                run(self.root)
+                shutil.rmtree(self.root / folder)
+                self.assertIn(f"missing: {folder}/{L01}", run(self.root, "--check").stdout)
+                run(self.root)
+                copy.write_text("changed", encoding="utf-8")
+                stale = self.root / folder / "L99-old.md"
+                stale.write_text("x", encoding="utf-8")
+                result = run(self.root, "--check")
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"differs: {folder}/{L01}", result.stdout)
+                self.assertIn(f"stale: {folder}/L99-old.md", result.stdout)
+                stale.unlink()
 
 
 if __name__ == "__main__":

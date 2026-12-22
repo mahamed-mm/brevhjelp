@@ -1,0 +1,111 @@
+#!/bin/sh
+# Runs the app's test suites on the iPhone 17 simulator, on this Mac (CI is Linux only).
+# Usage: tools/app-tests.sh unit|snapshots|ui|all
+# Exits 1 when a suite fails or runs zero tests. Each run gets its own folder under
+# build/test-results/ with the .xcresult bundles and the mock-proxy logs.
+# `ui` needs ports 8787 and 8788 free and proxy/.venv; it starts and stops the mock proxy.
+set -eu
+
+case "${1:-}" in
+  unit) suites="AppTests" ;;
+  snapshots) suites="SnapshotTests" ;;
+  ui) suites="AppUITests" ;;
+  all) suites="AppTests SnapshotTests AppUITests" ;;
+  *) echo "usage: tools/app-tests.sh unit|snapshots|ui|all" >&2; exit 2 ;;
+esac
+
+cd "$(dirname "$0")/.."
+destination="platform=iOS Simulator,name=iPhone 17"
+python="proxy/.venv/bin/python"
+results="$PWD/build/test-results/$(date +%Y%m%d-%H%M%S)-$$"
+
+proxy_pids=""
+stop_proxies() {
+  for pid in $proxy_pids; do
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
+}
+trap stop_proxies EXIT
+trap 'exit 130' INT TERM HUP
+
+listeners() {
+  lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null || true
+}
+
+# Checked before anything runs: the tests must never talk to someone else's server.
+case " $suites " in
+  *" AppUITests "*)
+    [ -x "$python" ] || { echo "error: $python not found (the proxy's virtual environment)" >&2; exit 1; }
+    for port in 8787 8788; do
+      pids="$(listeners "$port" | paste -sd, -)"
+      [ -z "$pids" ] || {
+        echo "error: port $port is already in use (process $pids). Stop it, then run again." >&2
+        exit 1
+      }
+    done
+    ;;
+esac
+
+# start_proxy PORT [flags]: returns once our own process answers /health.
+start_proxy() {
+  port=$1
+  shift
+  log="$results/proxy-$port.log"
+  PYTHONPATH=proxy "$python" -m brevhjelp_proxy.local \
+    --provider fixture --port "$port" --no-rate-limit "$@" >"$log" 2>&1 &
+  pid=$!
+  proxy_pids="$proxy_pids $pid"
+  tries=0
+  while [ "$tries" -lt 50 ] && kill -0 "$pid" 2>/dev/null; do
+    if [ "$(listeners "$port")" = "$pid" ] &&
+      curl -fsS --noproxy '*' --max-time 2 "http://127.0.0.1:$port/health" >/dev/null 2>&1; then
+      return 0
+    fi
+    tries=$((tries + 1))
+    sleep 0.2
+  done
+  echo "error: the mock proxy did not start on port $port:" >&2
+  cat "$log" >&2
+  exit 1
+}
+
+# Tests that ran (skipped ones do not count); 0 when there is no readable result.
+tests_run() {
+  xcrun xcresulttool get test-results summary --path "$1" 2>/dev/null |
+    python3 -c 'import json, sys
+d = json.load(sys.stdin)
+print(d["passedTests"] + d["failedTests"] + d["expectedFailures"])' 2>/dev/null || echo 0
+}
+
+mkdir -p "$results"
+summary=""
+failed=0
+for suite in $suites; do
+  if [ "$suite" = AppUITests ]; then
+    start_proxy 8787
+    start_proxy 8788 --delay-s 6
+  fi
+  echo "== $suite"
+  result="$results/$suite.xcresult"
+  status=0
+  xcodebuild test -quiet -project Brevhjelp.xcodeproj -scheme "$suite" \
+    -destination "$destination" -parallel-testing-enabled NO \
+    -resultBundlePath "$result" || status=$?
+  count="$(tests_run "$result")"
+  verdict=passed
+  if [ "$status" -ne 0 ]; then
+    verdict="FAILED (xcodebuild exit $status)"
+    failed=1
+  elif [ "$count" -eq 0 ]; then
+    verdict="FAILED (zero tests ran)"
+    failed=1
+  fi
+  summary="$summary
+$suite: $count tests, $verdict
+  $result"
+done
+
+echo
+echo "Suites run:$summary"
+exit "$failed"

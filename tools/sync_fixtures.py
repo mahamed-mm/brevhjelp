@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copy evals/letters/L*.md and the two quote vector files unchanged into the
-LetterSchema test resources, and L01 plus its expected-output JSON block into the
-PipelineTests resources.
+LetterSchema test resources, the letters also into the AppTests and AppUITests
+resources, and L01 plus its expected-output JSON block into the PipelineTests resources.
 
 SwiftPM cannot bundle resources from outside the package, so evals/ stays the
 single source and this script keeps the copies in step.
@@ -16,6 +16,9 @@ from pathlib import Path
 
 DEST = Path("DocumentCore/Tests/LetterSchemaTests/Letters")
 SRC = Path("evals/letters")
+# (folder, label in messages)
+LETTER_DESTS = ((DEST, ""), (Path("AppTests/Letters"), "AppTests/Letters/"),
+                (Path("AppUITests/Letters"), "AppUITests/Letters/"))
 VECTORS_DEST = Path("DocumentCore/Tests/LetterSchemaTests/Vectors")
 VECTOR_FILES = ("quote-normalisation-vectors.json", "quote-match-vectors.json")
 PIPELINE_DEST = Path("DocumentCore/Tests/PipelineTests/Fixtures")
@@ -56,10 +59,12 @@ def main() -> int:
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
     args = ap.parse_args()
     root = Path(args.root)
-    src, dest = root / SRC, root / DEST
+    src = root / SRC
     vdest = root / VECTORS_DEST
     sources = {p.name: p for p in sorted(src.glob("L*.md"))}
-    copies = {p.name: p for p in sorted(dest.glob("L*.md"))} if dest.is_dir() else {}
+    letter_copies = [  # (folder, label, name -> copy)
+        (root / d, label, {p.name: p for p in sorted((root / d).glob("L*.md"))})
+        for d, label in LETTER_DESTS]
     vsources = {n: root / "evals" / n for n in VECTOR_FILES}
     vcopies = {p.name: p for p in sorted(vdest.glob("*.json"))} if vdest.is_dir() else {}
     pdest = root / PIPELINE_DEST
@@ -77,14 +82,15 @@ def main() -> int:
     for name in pcopies:
         if name not in pipeline:
             problems.append(f"stale: PipelineTests/{name}")
-    for name, p in sources.items():
-        if name not in copies:
-            problems.append(f"missing: {name}")
-        elif copies[name].read_bytes() != p.read_bytes():
-            problems.append(f"differs: {name}")
-    for name in copies:
-        if name not in sources:
-            problems.append(f"stale: {name}")
+    for _, label, copies in letter_copies:
+        for name, p in sources.items():
+            if name not in copies:
+                problems.append(f"missing: {label}{name}")
+            elif copies[name].read_bytes() != p.read_bytes():
+                problems.append(f"differs: {label}{name}")
+        for name in copies:
+            if name not in sources:
+                problems.append(f"stale: {label}{name}")
     for name, p in vsources.items():
         if not p.is_file():
             problems.append(f"source missing: {name}")
@@ -107,14 +113,15 @@ def main() -> int:
     if pipeline_error:
         print(pipeline_error)
         return 1
-    dest.mkdir(parents=True, exist_ok=True)
     vdest.mkdir(parents=True, exist_ok=True)
     pdest.mkdir(parents=True, exist_ok=True)
-    for name, p in sources.items():
-        (dest / name).write_bytes(p.read_bytes())
-    for name in copies:
-        if name not in sources:
-            print(f"stale copy not removed (delete by hand): {name}")
+    for dest, label, copies in letter_copies:
+        dest.mkdir(parents=True, exist_ok=True)
+        for name, p in sources.items():
+            (dest / name).write_bytes(p.read_bytes())
+        for name in copies:
+            if name not in sources:
+                print(f"stale copy not removed (delete by hand): {label}{name}")
     for name, p in vsources.items():
         if not p.is_file():
             print(f"source missing: {name}")
