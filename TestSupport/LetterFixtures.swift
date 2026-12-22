@@ -4,7 +4,8 @@ import Foundation
 /// Compiled into every app test bundle.
 enum LetterFixtures {
   struct Letter {
-    /// The text as recognised.
+    /// The text as recognised, without the blank lines around it: exactly what the mock
+    /// proxy's fixture provider matches (it strips both sides).
     let text: String
     /// The expected-output JSON.
     let json: Data
@@ -31,7 +32,8 @@ enum LetterFixtures {
       let close = file.range(of: "\n```", range: open.upperBound..<file.endIndex)
     else { throw LoadError.malformed(id) }
     return Letter(
-      text: String(file[start.upperBound..<end.lowerBound]),
+      text: file[start.upperBound..<end.lowerBound]
+        .trimmingCharacters(in: .whitespacesAndNewlines),
       json: Data(file[open.upperBound..<close.lowerBound].utf8))
   }
 

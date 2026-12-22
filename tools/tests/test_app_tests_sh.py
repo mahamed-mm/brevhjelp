@@ -1,0 +1,68 @@
+"""tools/app-tests.sh with stand-ins for xcodebuild, xcrun, lsof and the proxy's Python."""
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "app-tests.sh"
+SUMMARY = '{"passedTests": 3, "failedTests": 0, "expectedFailures": 0}'
+
+
+class AppTestsScriptTests(unittest.TestCase):
+    def run_script(self, argument, *, xcrun=f"echo '{SUMMARY}'", xcodebuild="exit 0"):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        (root / "tools").mkdir()
+        shutil.copy(SCRIPT, root / "tools/app-tests.sh")
+        stubs = {
+            "bin/xcodebuild": xcodebuild,
+            "bin/xcrun": xcrun,
+            "bin/lsof": "exit 0",
+            # The proxy's Python: it exits at once, so the mock proxy never starts.
+            "proxy/.venv/bin/python": "echo boom >&2; exit 1",
+        }
+        for name, body in stubs.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"#!/bin/sh\n{body}\n")
+            path.chmod(0o755)
+        env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}")
+        return subprocess.run(["sh", str(root / "tools/app-tests.sh"), argument],
+                              env=env, capture_output=True, text=True, timeout=60)
+
+    def test_counts_a_readable_result(self):
+        run = self.run_script("unit")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("AppTests: 3 tests, passed", run.stdout)
+
+    def test_unreadable_result_is_not_called_zero_tests(self):
+        run = self.run_script("unit", xcrun="exit 1")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("AppTests: FAILED (result unreadable)", run.stdout)
+        self.assertNotIn("zero tests", run.stdout)
+
+    def test_unreadable_result_keeps_the_xcodebuild_exit(self):
+        run = self.run_script("unit", xcrun="exit 1", xcodebuild="exit 65")
+        self.assertIn("AppTests: FAILED (xcodebuild exit 65; result unreadable)", run.stdout)
+
+    def test_zero_tests_fail(self):
+        zero = '{"passedTests": 0, "failedTests": 0, "expectedFailures": 0}'
+        run = self.run_script("unit", xcrun=f"echo '{zero}'")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("AppTests: 0 tests, FAILED (zero tests ran)", run.stdout)
+
+    def test_proxy_start_failure_still_prints_the_summary(self):
+        run = self.run_script("all")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("mock proxy did not start on port 8787", run.stderr)
+        self.assertIn("Suites run:", run.stdout)
+        self.assertIn("AppTests: 3 tests, passed", run.stdout)
+        self.assertIn("SnapshotTests: 3 tests, passed", run.stdout)
+        self.assertIn("AppUITests: FAILED (not run: the mock proxy did not start)", run.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

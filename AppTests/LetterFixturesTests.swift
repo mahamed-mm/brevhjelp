@@ -11,4 +11,14 @@ struct LetterFixturesTests {
       #expect(object?["schema_version"] as? String == "1.0", "\(id)")
     }
   }
+
+  @Test func textHasNoBlankLinesAroundIt() throws {
+    for id in LetterFixtures.ids {
+      let text = try LetterFixtures.load(id).text
+      #expect(text == text.trimmingCharacters(in: .whitespacesAndNewlines), "\(id)")
+    }
+    let lines = try LetterFixtures.load("L01").text.split(separator: "\n")
+    #expect(lines.first == "NAV Arbeid og ytelser")
+    #expect(lines.last == "NAV Arbeid og ytelser")
+  }
 }

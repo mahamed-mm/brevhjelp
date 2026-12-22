@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs the app's test suites on the iPhone 17 simulator, on this Mac (CI is Linux only).
 # Usage: tools/app-tests.sh unit|snapshots|ui|all
-# Exits 1 when a suite fails or runs zero tests. Each run gets its own folder under
+# Exits 1 when a suite fails, runs zero tests, has no readable result or cannot start. Each run gets its own folder under
 # build/test-results/ with the .xcresult bundles and the mock-proxy logs.
 # `ui` needs ports 8787 and 8788 free and proxy/.venv; it starts and stops the mock proxy.
 set -eu
@@ -67,24 +67,28 @@ start_proxy() {
   done
   echo "error: the mock proxy did not start on port $port:" >&2
   cat "$log" >&2
-  exit 1
+  return 1
 }
 
-# Tests that ran (skipped ones do not count); 0 when there is no readable result.
+# Tests that ran (skipped ones do not count), or `unreadable` when the result cannot be read.
 tests_run() {
   xcrun xcresulttool get test-results summary --path "$1" 2>/dev/null |
     python3 -c 'import json, sys
 d = json.load(sys.stdin)
-print(d["passedTests"] + d["failedTests"] + d["expectedFailures"])' 2>/dev/null || echo 0
+print(d["passedTests"] + d["failedTests"] + d["expectedFailures"])' 2>/dev/null || echo unreadable
 }
 
 mkdir -p "$results"
 summary=""
 failed=0
 for suite in $suites; do
-  if [ "$suite" = AppUITests ]; then
-    start_proxy 8787
-    start_proxy 8788 --delay-s 6
+  # A proxy that does not start fails its suite; the summary of the others is still printed.
+  if [ "$suite" = AppUITests ] &&
+    ! { start_proxy 8787 && start_proxy 8788 --delay-s 6; }; then
+    failed=1
+    summary="$summary
+$suite: FAILED (not run: the mock proxy did not start)"
+    continue
   fi
   echo "== $suite"
   result="$results/$suite.xcresult"
@@ -94,15 +98,21 @@ for suite in $suites; do
     -resultBundlePath "$result" || status=$?
   count="$(tests_run "$result")"
   verdict=passed
-  if [ "$status" -ne 0 ]; then
-    verdict="FAILED (xcodebuild exit $status)"
+  if [ "$count" = unreadable ]; then
+    verdict="FAILED (result unreadable)"
+    [ "$status" -eq 0 ] || verdict="FAILED (xcodebuild exit $status; result unreadable)"
+    failed=1
+  elif [ "$status" -ne 0 ]; then
+    verdict="$count tests, FAILED (xcodebuild exit $status)"
     failed=1
   elif [ "$count" -eq 0 ]; then
-    verdict="FAILED (zero tests ran)"
+    verdict="$count tests, FAILED (zero tests ran)"
     failed=1
+  else
+    verdict="$count tests, passed"
   fi
   summary="$summary
-$suite: $count tests, $verdict
+$suite: $verdict
   $result"
 done
 
