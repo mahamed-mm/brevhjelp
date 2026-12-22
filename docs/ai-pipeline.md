@@ -141,10 +141,15 @@ characters in total per candidate, and never two separators that are not
 whitespace in a row (so `01.02.03.12345` is a candidate, `01..02` is not).
 A page marker `— Page n —` is never crossed.
 
-Candidate boundaries: the character before the first digit-like character
-and after the last must not be digit-like. This stops a 12-digit run from
-yielding two overlapping 11-digit candidates; a 12-digit run is handled only
-by the label rule (2.4).
+Candidate boundaries: the character directly before the first digit-like
+character and directly after the last must not be a true digit (`0`–`9`). So
+a candidate begins where a group of digit-like characters begins or directly
+after a look-alike letter, and ends where a group ends or directly before a
+look-alike letter. A table border is often read as such a letter: in
+`7|010203 12345` the last 11 digits are a candidate. Every candidate is
+tested (2.3), also when it is part of a longer run or overlaps another one.
+12 or more true digits in a row are never split: only the label rule (2.4),
+which looks at whole runs, can remove a number with a true digit glued to it.
 
 Common printed forms this must catch (all with invalid test numbers; see
 `evals/README.md` section 6 for the full 30-string recall set):

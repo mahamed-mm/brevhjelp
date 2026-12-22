@@ -60,7 +60,7 @@ struct EngineInvariantTests {
     #expect(modeVRuns == recallSet.count * 5)
     #expect(modeVHeld == modeVRuns)
 
-    // Shapes that only the window search finds (rulings R16, R18, R21), so a
+    // Shapes that only the window search finds (rulings R16, R18, R21, P81), so a
     // regression of the rule to maximal runs fails the oracle here.
     var shapesHeld = 0
     var shapeRuns = 0
@@ -70,6 +70,7 @@ struct EngineInvariantTests {
       let shapes = [
         "Dato 01.02.2026 \(spaced)", "1 2 3 4 5 6 \(spaced)", "Skjema OOO1O \(spaced)",
         "Ref \(n)| side", "Ref \(n)l side", "I\(spaced)",
+        "Rad 7|\(spaced)", "Rad \(n)|3", "2024S\(n)",
       ]
       for shape in shapes {
         shapeRuns += 1

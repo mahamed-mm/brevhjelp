@@ -21,13 +21,11 @@ enum Redact {
     engine.redact(try RecognizedDocument(pages: [page(1, [text])]))
   }
 
-  /// True when the output has no 11-digit-like window that passes mod-11.
-  /// Uses the scanner's window search (whole groups, per-window limits, edge
-  /// trimming: rulings R16, R18, R21) and the checksum directly, never
-  /// `NorwegianIDRule`, so a regression in the rule's decision is caught here.
+  /// True when the output has no valid number, except one with a true digit glued to it.
+  /// Uses `SlowSearch` and the checksum, never `NorwegianIDRule` or `CandidateScanner`, so a
+  /// number that one of them misses is seen here.
   static func noValidRun(in text: String) -> Bool {
-    !CandidateScanner.windows(in: text, length: 11)
-      .contains { NorwegianIDChecksum.isValid($0.digits) }
+    SlowSearch.validNumbers(in: text).isEmpty
   }
 
   /// True when the report is consistent and every span is exactly the token.
@@ -35,6 +33,96 @@ enum Redact {
     result.report.count == result.report.spans.count
       && result.report.spans.allSatisfy { result.text.value[$0] == RedactedText.token }
   }
+}
+
+/// Pipeline 2.2 written from its text, without `CandidateScanner`: every place is tried.
+/// Holds generated numbers: assert on booleans and counts only.
+enum SlowSearch {
+  /// The look-alike characters of pipeline 2.2 and the digits they are read as.
+  static let lookAlikes: [(seen: Character, digit: Int)] = [
+    ("O", 0), ("o", 0), ("Q", 0), ("D", 0), ("I", 1), ("l", 1), ("|", 1), ("!", 1), ("í", 1),
+    ("ì", 1), ("S", 5), ("s", 5), ("B", 8), ("Z", 2), ("z", 2), ("G", 6),
+  ]
+
+  struct Window {
+    /// Character offsets.
+    let range: Range<Int>
+    let digits: [Int]
+    /// A true digit stands directly before or after it.
+    let isGlued: Bool
+    /// Only look-alikes stand between it and the ends of its first and last group (R18, R21).
+    let isWholeGroups: Bool
+  }
+
+  /// The valid numbers that must be removed: all but the glued ones.
+  static func validNumbers(in text: String) -> [Window] {
+    windows(in: text).filter { !$0.isGlued && NorwegianIDChecksum.isValid($0.digits) }
+  }
+
+  /// All runs of 11 digit-like characters within the limits of 2.2, glued ones included.
+  static func windows(in text: String) -> [Window] {
+    let chars = Array(text)
+    return chars.indices.compactMap { window(from: $0, in: chars) }
+  }
+
+  private static let digitOf = Dictionary(
+    uniqueKeysWithValues: lookAlikes.map { ($0.seen, $0.digit) })
+  private static let whitespace: Set<Character> = [
+    " ", "\u{00A0}", "\u{202F}", "\t", "\n", "\r", "\r\n",
+  ]
+  private static let marks: Set<Character> = [".", "-", "\u{2013}", "/", ":"]
+
+  private static func window(from start: Int, in chars: [Character]) -> Window? {
+    guard value(start, chars) != nil else { return nil }
+    var digits: [Int] = []
+    var positions: [Int] = []
+    var separators: [Character] = []
+    for i in start..<chars.count {
+      if let value = value(i, chars) {
+        digits.append(value)
+        positions.append(i)
+        if digits.count == 11 { break }
+      } else if isSeparator(chars[i]) {
+        if marks.contains(chars[i]), marks.contains(chars[i - 1]) { return nil }
+        separators.append(chars[i])
+      } else {
+        return nil
+      }
+    }
+    guard digits.count == 11, separators.count <= 6,
+      positions.filter({ isTrueDigit(chars[$0]) }).count >= 8, let last = positions.last
+    else { return nil }
+    let before = chars.indices.prefix(start).reversed().prefix { value($0, chars) != nil }
+    let after = chars.indices.dropFirst(last + 1).prefix { value($0, chars) != nil }
+    let neighbours = [before.first, after.first].compactMap { $0 }
+    return Window(
+      range: start..<last + 1, digits: digits,
+      isGlued: neighbours.contains { isTrueDigit(chars[$0]) },
+      isWholeGroups: (Array(before) + after).allSatisfy { !isTrueDigit(chars[$0]) })
+  }
+
+  private static func value(_ i: Int, _ chars: [Character]) -> Int? {
+    if isTrueDigit(chars[i]) { return chars[i].wholeNumberValue }
+    guard let digit = digitOf[chars[i]] else { return nil }
+    // A look-alike is a digit only in a word that holds a true digit (R15).
+    let word =
+      chars[..<i].reversed().prefix { !isSeparator($0) } + chars[i...].prefix { !isSeparator($0) }
+    guard word.contains(where: isTrueDigit) else { return nil }
+    if chars[i] == "D" {
+      let isBetweenDigits = [i - 1, i + 1].allSatisfy {
+        chars.indices.contains($0) && chars[$0] != "D"
+          && (isTrueDigit(chars[$0]) || digitOf[chars[$0]] != nil)
+      }
+      guard isBetweenDigits else { return nil }
+    }
+    return digit
+  }
+
+  private static func isSeparator(_ c: Character) -> Bool {
+    whitespace.contains(c) || marks.contains(c)
+  }
+
+  private static func isTrueDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
 }
 
 /// Mode V (evals/README.md 6.1): generated valid numbers substituted into a

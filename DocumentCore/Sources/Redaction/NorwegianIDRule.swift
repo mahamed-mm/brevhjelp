@@ -8,9 +8,9 @@ public protocol RedactionRule: Sendable {
 /// (docs/ai-pipeline.md 2.1–2.4).
 ///
 /// - Checksum path: every 11-digit window from `CandidateScanner.windows` that
-///   passes mod-11. Windows are whole groups of a separator-joined stretch,
-///   with the 2.2 limits applied per window (rulings R16, R18), so an ID next
-///   to a date, a year, spaced digits or a table rule is still found.
+///   passes mod-11. The 2.2 limits apply per window (rulings R16, R18, P81),
+///   so an ID next to a date, a year, spaced digits or a table rule is still
+///   found, unless another true digit is glued to it.
 /// - Label rule: every 10–12 digit-like run with an ID label in its window,
 ///   whatever its checksum.
 ///

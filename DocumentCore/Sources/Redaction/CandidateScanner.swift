@@ -125,136 +125,61 @@ enum CandidateScanner {
   }
 }
 
-// MARK: Window mode (ruling R18)
+// MARK: Window mode (rulings R16, R18, R21, P81)
 
 extension CandidateScanner {
-  /// One maximal sequence of consecutive digit-like characters.
-  private struct Group {
-    let start: Int
-    let end: Int
-    let values: [Int]
-    let trueDigits: [Bool]
-    /// Leading and trailing confusable letters (`|`, `!`, `l`, `I`, `O`, …: any
-    /// digit-like character that is not `0`–`9`), which a window may leave out:
-    /// a glued table border is often read as one (rulings R16, R21).
-    let leadingTrimmable: Int
-    let trailingTrimmable: Int
-  }
-
-  /// The separators between two groups of a stretch.
-  private struct Gap {
-    let count: Int
-    /// False when the gap holds two non-whitespace separators in a row.
-    let isPassable: Bool
-  }
-
-  /// Every window of `length` digit-like characters made of contiguous whole
-  /// groups of a stretch: groups joined only by separators. A window may drop
-  /// any number of the leading confusable letters of its first group and of
-  /// the trailing ones of its last group. The
-  /// 2.2 limits hold per window: at most 6 separators, never two
-  /// non-whitespace separators in a row, at least `length − 3` true digits.
-  /// A page marker contains no separator-only gap, so it always ends a stretch.
-  /// Windows may overlap; nothing is validated here.
+  /// Every run of `length` digit-like characters joined only by separators, with no true digit
+  /// directly before or after it. So a window begins at the start of a group of digit-like
+  /// characters or behind a look-alike letter in it, and ends at the end of a group or before a
+  /// look-alike letter: a table border is often read as one (`|`, `!`, `l`, `I`, …). A number
+  /// with a true digit glued to it is never split off.
+  ///
+  /// The 2.2 limits hold per window: at most 6 separators, never two non-whitespace separators
+  /// in a row, at least `length − 3` true digits. A page marker holds other characters, so no
+  /// window crosses it. Windows may overlap; nothing is validated here.
   static func windows(in text: String, length: Int) -> [Candidate] {
     let chars = Array(text)
     let indices = Array(text.indices) + [text.endIndex]
-    var result: [Candidate] = []
-    for stretch in stretches(chars) {
-      let groups = stretch.groups
-      for first in groups.indices {
-        var separators = 0
-        for last in first..<groups.count {
-          if last > first {
-            let gap = stretch.gaps[last - 1]
-            separators += gap.count
-            guard gap.isPassable, separators <= maxSeparators else { break }
-          }
-          let inner = groups[first...last].reduce(0) { $0 + $1.values.count }
-          if inner - groups[last].values.count - groups[first].leadingTrimmable > length { break }
-          for lead in 0...groups[first].leadingTrimmable {
-            for trail in 0...groups[last].trailingTrimmable {
-              guard inner - lead - trail == length else { continue }
-              if let window = candidate(
-                groups[first...last], dropping: lead, trail, chars: chars, indices: indices,
-                length: length)
-              {
-                result.append(window)
-              }
-            }
-          }
-        }
-      }
-    }
-    return result
-  }
-
-  private static func candidate(
-    _ groups: ArraySlice<Group>, dropping lead: Int, _ trail: Int, chars: [Character],
-    indices: [String.Index], length: Int
-  ) -> Candidate? {
-    guard let first = groups.first, let last = groups.last,
-      first.start + lead < last.end - trail
-    else { return nil }
-    var values: [Int] = []
-    var trueCount = 0
-    for (n, group) in zip(groups.indices, groups) {
-      let from = n == groups.startIndex ? lead : 0
-      let to = group.values.count - (n == groups.endIndex - 1 ? trail : 0)
-      guard from < to else { return nil }
-      values += group.values[from..<to]
-      trueCount += group.trueDigits[from..<to].filter { $0 }.count
-    }
-    guard values.count == length, trueCount >= length - 3 else { return nil }
-    return Candidate(
-      range: indices[first.start + lead]..<indices[last.end - trail], digits: values,
-      trueDigitCount: trueCount)
-  }
-
-  private static func stretches(_ chars: [Character]) -> [(groups: [Group], gaps: [Gap])] {
     let inDigitToken = digitTokens(chars)
-    var result: [(groups: [Group], gaps: [Gap])] = []
-    var groups: [Group] = []
-    var gaps: [Gap] = []
-    var i = 0
-    while i < chars.count {
-      guard digitValue(chars, inDigitToken, i) != nil else {
-        i += 1
-        continue
-      }
-      var end = i
-      var values: [Int] = []
-      var trueDigits: [Bool] = []
-      while end < chars.count, let value = digitValue(chars, inDigitToken, end) {
-        values.append(value)
-        trueDigits.append(isTrueDigit(chars[end]))
-        end += 1
-      }
-      let leading = trueDigits.prefix { !$0 }.count
-      let trailing = trueDigits.reversed().prefix { !$0 }.count
-      groups.append(
-        Group(
-          start: i, end: end, values: values, trueDigits: trueDigits,
-          leadingTrimmable: min(leading, values.count),
-          trailingTrimmable: min(trailing, values.count)))
-      // The gap to the next group: separators only, else the stretch ends here.
-      var k = end
-      var passable = true
-      var previousNonWhitespace = false
-      while k < chars.count, let kind = separatorKind(chars[k]) {
-        if kind == .other && previousNonWhitespace { passable = false }
-        previousNonWhitespace = kind == .other
-        k += 1
-      }
-      if k > end, k < chars.count, digitValue(chars, inDigitToken, k) != nil {
-        gaps.append(Gap(count: k - end, isPassable: passable))
-      } else {
-        result.append((groups, gaps))
-        groups = []
-        gaps = []
-      }
-      i = k
+    return chars.indices.compactMap { start in
+      guard start == 0 || !isTrueDigit(chars[start - 1]),
+        let window = window(from: start, length: length, chars, inDigitToken),
+        window.end == chars.count || !isTrueDigit(chars[window.end])
+      else { return nil }
+      return Candidate(
+        range: indices[start]..<indices[window.end], digits: window.digits,
+        trueDigitCount: window.trueDigits)
     }
-    return result
+  }
+
+  /// The window that begins at `start`, wherever it ends. Looks at no more than `length`
+  /// digit-like characters and 7 separators, so the time for a text grows with its length only.
+  private static func window(
+    from start: Int, length: Int, _ chars: [Character], _ inDigitToken: [Bool]
+  ) -> (end: Int, digits: [Int], trueDigits: Int)? {
+    guard digitValue(chars, inDigitToken, start) != nil else { return nil }
+    var digits: [Int] = []
+    var trueDigits = 0
+    var separators = 0
+    var previousNonWhitespace = false
+    var i = start
+    while digits.count < length {
+      guard i < chars.count else { return nil }
+      if let value = digitValue(chars, inDigitToken, i) {
+        digits.append(value)
+        if isTrueDigit(chars[i]) { trueDigits += 1 }
+        previousNonWhitespace = false
+      } else if let kind = separatorKind(chars[i]) {
+        separators += 1
+        guard separators <= maxSeparators, !(kind == .other && previousNonWhitespace) else {
+          return nil
+        }
+        previousNonWhitespace = kind == .other
+      } else {
+        return nil
+      }
+      i += 1
+    }
+    return trueDigits >= length - 3 ? (i, digits, trueDigits) : nil
   }
 }

@@ -43,4 +43,38 @@ struct PageCutRedactionTests {
     }
     #expect(leaked.isEmpty, "digit prefix survived at offsets \(leaked)")
   }
+
+  /// How a number whose last digit is 5 can stand beside look-alikes and other digits. In some,
+  /// the words that end it hold no true digit once the cut has taken their last character.
+  private static let surroundings: [(name: String, write: @Sendable (String) -> String)] = [
+    ("7|N", { "7|\($0)" }),
+    ("7|N spaced", { "7|\($0.prefix(6)) \($0.suffix(5))" }),
+    ("N|7", { "\($0)|7" }),
+    ("N spaced, S2024", { "\($0.prefix(6)) \($0.suffix(5))S2024" }),
+    ("last digit in SD7", { "\($0.prefix(6)) \($0.dropFirst(6).prefix(4)) SD7" }),
+    ("last digit in -S|7", { "\($0.prefix(6)) \($0.dropFirst(6).prefix(4)) -S|7" }),
+    ("last digit in -SD7", { "\($0.prefix(6)) \($0.dropFirst(6).prefix(4)) -SD7" }),
+  ]
+
+  @Test(arguments: surroundings.indices)
+  func pageCutBesideALookAlikeLeavesNoDigits(_ index: Int) throws {
+    let (name, write) = Self.surroundings[index]
+    var rng = SystemRandomNumberGenerator()
+    let number = ModeV.digitString(
+      try #require(GeneratedIDNumbers.make(.fodselsnummer, matching: [10: 5], using: &rng)))
+    let written = write(number)
+    #expect(!SlowSearch.validNumbers(in: written).isEmpty, "\(name)")
+    #expect(!NorwegianIDRule().ranges(in: written).isEmpty, "\(name)")
+
+    var leaked: [Int] = []
+    for offset in 0...written.count {
+      let filler = String(repeating: "x", count: PageLimits.maxCharacters - offset - 1)
+      let doc = try RecognizedDocument(pages: [
+        Redact.page(1, [filler + " " + written + " slutt"])
+      ])
+      let text = Redact.engine.redact(PageLimits.apply(doc).document).text.value
+      if text.contains(where: \.isNumber) { leaked.append(offset) }
+    }
+    #expect(leaked.isEmpty, "\(name): digits left at offsets \(leaked)")
+  }
 }
