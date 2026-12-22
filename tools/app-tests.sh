@@ -5,6 +5,8 @@
 # build/test-results/ with the .xcresult bundles and the mock-proxy logs.
 # To save new snapshot pictures: TEST_RUNNER_RECORD_SNAPSHOTS=1 tools/app-tests.sh snapshots
 # (that run always fails; look at the pictures, then run again without it).
+# `redraws` in the last lines: how often a picture differed as little as the glass of a bar button
+# does, and was drawn again. They do not fail the run. The result bundle names them as warnings.
 # `ui` needs ports 8787 and 8788 free and proxy/.venv; it starts and stops the mock proxy.
 set -eu
 
@@ -72,12 +74,16 @@ start_proxy() {
   return 1
 }
 
-# Tests that ran (skipped ones do not count), or `unreadable` when the result cannot be read.
-tests_run() {
+# Two numbers: the tests that ran (skipped ones do not count), and the pictures that were drawn
+# again, each a warning from SnapshotTests/Support/Snapshot.swift. Or `unreadable` when the result
+# cannot be read.
+read_result() {
   xcrun xcresulttool get test-results summary --path "$1" 2>/dev/null |
     python3 -c 'import json, sys
 d = json.load(sys.stdin)
-print(d["passedTests"] + d["failedTests"] + d["expectedFailures"])' 2>/dev/null || echo unreadable
+print(d["passedTests"] + d["failedTests"] + d["expectedFailures"],
+      sum("is drawn again: " in w["message"] for w in d.get("runtimeWarnings", [])))' 2>/dev/null ||
+    echo unreadable
 }
 
 mkdir -p "$results"
@@ -98,7 +104,8 @@ $suite: FAILED (not run: the mock proxy did not start)"
   xcodebuild test -quiet -project Brevhjelp.xcodeproj -scheme "$suite" \
     -destination "$destination" -parallel-testing-enabled NO \
     -resultBundlePath "$result" || status=$?
-  count="$(tests_run "$result")"
+  numbers="$(read_result "$result")"
+  count="${numbers% *}"
   verdict=passed
   if [ "$count" = unreadable ]; then
     verdict="FAILED (result unreadable)"
@@ -112,6 +119,9 @@ $suite: FAILED (not run: the mock proxy did not start)"
     failed=1
   else
     verdict="$count tests, passed"
+  fi
+  if [ "$suite" = SnapshotTests ] && [ "$count" != unreadable ]; then
+    verdict="$verdict; ${numbers#* } redraws"
   fi
   summary="$summary
 $suite: $verdict

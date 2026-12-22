@@ -2,29 +2,33 @@ import SwiftUI
 
 /// The frame of every screen: the top bar, the content that scrolls, and the buttons
 /// (design-system 3.1, 4). The buttons stay in sight below the content; at accessibility sizes
-/// they stand at the end of the scroll, where they hide nothing.
+/// they stand at the end of the scroll, where they hide nothing. The top bar and the ways back need
+/// a `NavigationStack` around it.
 ///
 /// `back` is what the Back button and VoiceOver's two-finger scrub do. The swipe from the edge
 /// goes back without calling it, so a screen must not do its cleaning up there. Where `back` is
-/// nil there is no way back: no button, no swipe. Such a screen can give the scrub a meaning of
-/// its own with `.accessibilityAction(.escape)` on the scaffold; SwiftUI drops that from a screen
-/// without buttons.
+/// nil there is no way back: no button, no swipe.
+///
+/// `escape` gives the scrub a meaning of its own, as Stop on Processing (6.18). It wins over `back`,
+/// and brings no button and no swipe.
 ///
 /// The first page of a sheet has nothing to go back to. Dragging the sheet down closes it without
-/// calling `back`, and where `back` is nil the scrub closes it too.
+/// calling either, and where both are nil the scrub closes it too.
 struct ScreenScaffold<Content: View, Buttons: View>: View {
   private let title: String?
   private let back: (() -> Void)?
+  private let escape: (() -> Void)?
   private let content: Content
   private let buttons: Buttons
 
   /// With neither a `title` nor `back` there is no top bar.
   init(
-    title: String?, back: (() -> Void)?, @ViewBuilder content: () -> Content,
-    @ViewBuilder buttons: () -> Buttons
+    title: String?, back: (() -> Void)?, escape: (() -> Void)? = nil,
+    @ViewBuilder content: () -> Content, @ViewBuilder buttons: () -> Buttons
   ) {
     self.title = title
     self.back = back
+    self.escape = escape
     self.content = content()
     self.buttons = buttons()
   }
@@ -34,10 +38,10 @@ struct ScreenScaffold<Content: View, Buttons: View>: View {
 
   var body: some View {
     scroll
-      // One element around everything, for an action the screen puts on the scaffold.
-      .accessibilityElement(children: .contain)
       .background(Color(.bg))
-      .background(BackGestures(back: back).accessibilityHidden(true))
+      .background(
+        BackGestures(allowsSwipe: back != nil, escape: escape ?? back).accessibilityHidden(true)
+      )
       .navigationTitle(Text(verbatim: title ?? ""))
       .toolbarTitleDisplayMode(.inline)
       // The title stands beside the back button, not in the middle.

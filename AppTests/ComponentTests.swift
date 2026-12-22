@@ -435,20 +435,56 @@ struct ComponentTests {
     try await HostedView.wait(for: "the sheet to close") { closed == 1 }
   }
 
-  /// Processing has no Back, and there the gesture means Stop (6.18).
-  @Test func aScreenWithoutBackCanGiveEscapeItsOwnMeaning() async throws {
-    var stops = 0
-    let screen = try await HostedView {
-      ScreenScaffold(title: nil, back: nil) {
-        Text(verbatim: Self.text(.processingSending))
-      } buttons: {
-        SecondaryButton(Self.text(.processingStop), symbol: .stopCircle) {}
+  /// A page like Processing: Stop stands in the content, and the scrub means Stop (6.18).
+  private func processing(
+    back: (() -> Void)? = nil, escape: @escaping () -> Void, hasButtons: Bool = false,
+    textSize: UIContentSizeCategory = .large
+  ) async throws -> HostedView {
+    let screen = try await HostedView(textSize: textSize) {
+      SecondPage {
+        ScreenScaffold(title: Self.text(.settingsTitle), back: back, escape: escape) {
+          Text(verbatim: Self.text(.processingSending)).typeStyle(.body)
+          SecondaryButton(Self.text(.processingStop), symbol: .stopCircle) {}
+        } buttons: {
+          if hasButtons { PrimaryButton(Self.text(.langContinue), symbol: .checkmarkCircle) {} }
+        }
       }
-      .accessibilityAction(.escape) { stops += 1 }
     }
-    #expect(try screen.element(Self.text(.processingSending)).escape())
-    #expect(try screen.element(Self.text(.processingStop)).escape())
-    #expect(stops == 2)
+    try await waitUntilShown(screen)
+    return screen
+  }
+
+  @Test(
+    arguments: [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge], [false, true])
+  func aScreenWithoutBackHasItsOwnEscape(
+    textSize: UIContentSizeCategory, hasButtons: Bool
+  ) async throws {
+    var stops = 0
+    let screen = try await processing(
+      escape: { stops += 1 }, hasButtons: hasButtons, textSize: textSize)
+    let labels = [
+      Self.text(.settingsTitle), Self.text(.processingSending), Self.text(.processingStop),
+    ]
+    // No back button comes with it.
+    #expect(
+      Set(screen.elements.map(\.label))
+        == Set(labels + (hasButtons ? [Self.text(.langContinue)] : [])))
+    for element in screen.elements {
+      stops = 0
+      #expect(element.escape(), "\(element.label)")
+      #expect(stops == 1, "\(element.label)")
+    }
+  }
+
+  @Test func escapeWinsOverBack() async throws {
+    var backs = 0
+    var stops = 0
+    let screen = try await processing(back: { backs += 1 }, escape: { stops += 1 })
+    for element in screen.elements { #expect(element.escape(), "\(element.label)") }
+    #expect(stops == screen.elements.count)
+    #expect(backs == 0)
+    try screen.element("Dib u noqo").activate()
+    #expect(backs == 1)
   }
 
   /// Pinned at normal sizes; at the end of the scroll at accessibility sizes (4.3).
@@ -506,6 +542,8 @@ struct ComponentTests {
     }
     #expect(try await maySwipe(pushed(back: {})) == [true, true])
     #expect(try await maySwipe(pushed(back: nil)) == [false, false])
+    #expect(try await maySwipe(processing(escape: {})) == [false, false])
+    #expect(try await maySwipe(processing(back: {}, escape: {})) == [true, true])
     let root = try await HostedView {
       NavigationStack {
         ScreenScaffold(title: nil, back: {}) {
@@ -521,9 +559,11 @@ struct ComponentTests {
 
   /// The page underneath must not be left with the answers of a page that is gone.
   @Test func theSystemGetsItsGesturesBack() async throws {
-    let screen = try await pushed(back: {})
+    let screen = try await processing(escape: {})
     let navigation = try #require(screen.navigation)
     let swipe = try #require(navigation.interactivePopGestureRecognizer)
+    // Kept, so that an answer it left behind would still be given.
+    let gestures = try #require(swipe.delegate as? BackGestures.Controller)
     #expect(navigation.view.accessibilityPerformEscape())
     navigation.popViewController(animated: false)
     try await HostedView.wait(for: "the page to go") {
@@ -531,5 +571,6 @@ struct ComponentTests {
     }
     #expect(swipe.delegate != nil)
     #expect(!navigation.view.accessibilityPerformEscape())
+    withExtendedLifetime(gestures) {}
   }
 }

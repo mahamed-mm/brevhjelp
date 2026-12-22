@@ -54,6 +54,31 @@ class AppTestsScriptTests(unittest.TestCase):
         self.assertEqual(run.returncode, 1)
         self.assertIn("AppTests: 0 tests, FAILED (zero tests ran)", run.stdout)
 
+    def test_prints_how_often_a_snapshot_was_drawn_again(self):
+        redraw = '{"message": "Issue recorded: a/b.png is drawn again: 90 pixels"}'
+        for warnings, printed in [
+            (f'[{redraw}, {redraw}, {{"message": "Issue recorded: something else"}}]', "2 redraws"),
+            ("[]", "0 redraws"),
+        ]:
+            summary = SUMMARY[:-1] + f', "runtimeWarnings": {warnings}}}'
+            run = self.run_script("snapshots", xcrun=f"echo '{summary}'")
+            self.assertIn(f"SnapshotTests: 3 tests, passed; {printed}\n", run.stdout)
+            self.assertEqual(run.returncode, 0)
+            run = self.run_script("snapshots", xcrun=f"echo '{summary}'", xcodebuild="exit 65")
+            self.assertIn(f"SnapshotTests: 3 tests, FAILED (xcodebuild exit 65); {printed}\n",
+                          run.stdout)
+            self.assertEqual(run.returncode, 1)
+
+    def test_only_the_snapshot_suite_has_redraws(self):
+        self.assertNotIn("redraw", self.run_script("unit").stdout)
+        self.assertNotIn("redraw", self.run_script("snapshots", xcrun="exit 1").stdout)
+
+    def test_the_snapshot_helper_writes_the_words_that_are_counted(self):
+        helper = SCRIPT.parent.parent / "SnapshotTests/Support/Snapshot.swift"
+        words = "is drawn again: "
+        self.assertIn(words, helper.read_text())
+        self.assertIn(words, SCRIPT.read_text())
+
     def test_xcodebuild_gets_the_recording_variable(self):
         # xcodebuild hands TEST_RUNNER_<name> to the tests as <name>.
         run = self.run_script("snapshots", xcodebuild='echo "got $TEST_RUNNER_RECORD_SNAPSHOTS"',

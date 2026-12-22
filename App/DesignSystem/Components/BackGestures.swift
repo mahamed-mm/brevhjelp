@@ -5,27 +5,30 @@ import UIKit
 /// scrub. Hiding the system's back button can switch them off, and does not stop the swipes where
 /// there must be no way back.
 struct BackGestures: UIViewControllerRepresentable {
-  /// What the scrub does. Nil where there is no way back.
-  let back: (() -> Void)?
+  let allowsSwipe: Bool
+  /// What the scrub does. Where it is nil, what is around the stack is asked, such as a sheet.
+  let escape: (() -> Void)?
 
   func makeUIViewController(context: Context) -> Controller {
     Controller()
   }
 
   func updateUIViewController(_ controller: Controller, context: Context) {
-    controller.back = back
+    controller.allowsSwipe = allowsSwipe
+    controller.escape = escape
   }
 
   /// Answers for the navigation controller while its screen is the one shown, and gives everything
   /// back to the system when the screen goes.
   final class Controller: UIViewController, UIGestureRecognizerDelegate {
-    var back: (() -> Void)? {
+    var allowsSwipe = false {
       didSet {
-        guard (back == nil) != (oldValue == nil), isShown else { return }
+        guard allowsSwipe != oldValue, isShown else { return }
         giveBack()
         take()
       }
     }
+    var escape: (() -> Void)?
 
     private var isShown = false
     /// Each swipe with the delegate the system gave it.
@@ -46,7 +49,7 @@ struct BackGestures: UIViewControllerRepresentable {
     private func take() {
       guard taken.isEmpty, let navigationController else { return }
       var gestures = [navigationController.interactivePopGestureRecognizer]
-      if #available(iOS 26.0, *), back == nil {
+      if #available(iOS 26.0, *), !allowsSwipe {
         // The swipe that starts anywhere on the screen. The system knows best when it is one
         // and when it is a scroll, so it is only taken to stop it.
         gestures.append(navigationController.interactiveContentPopGestureRecognizer)
@@ -55,15 +58,13 @@ struct BackGestures: UIViewControllerRepresentable {
         taken.append((gesture, gesture.delegate))
         gesture.delegate = self
       }
-      if back != nil {
-        // This view is around the top bar and the page. A SwiftUI action does not reach the title
-        // in the bar, and SwiftUI drops it from a page that is only a scroll view. The property
-        // can only be set: iOS 27.2 has no getter for it and stops the app.
-        navigationController.view.accessibilityPerformEscapeBlock = { [weak self] in
-          guard let back = self?.back else { return false }
-          back()
-          return true
-        }
+      // This view is around the top bar and the page. A SwiftUI action does not reach the title in
+      // the bar, and SwiftUI drops it from a page that is only a scroll view. The property can only
+      // be set: iOS 27.2 has no getter for it and stops the app.
+      navigationController.view.accessibilityPerformEscapeBlock = { [weak self] in
+        guard let escape = self?.escape else { return false }
+        escape()
+        return true
       }
     }
 
@@ -75,7 +76,7 @@ struct BackGestures: UIViewControllerRepresentable {
 
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
       guard let navigationController else { return false }
-      return back != nil && navigationController.viewControllers.count > 1
+      return allowsSwipe && navigationController.viewControllers.count > 1
         && navigationController.transitionCoordinator == nil
     }
   }
