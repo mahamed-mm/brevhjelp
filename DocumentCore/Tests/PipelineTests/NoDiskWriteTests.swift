@@ -34,8 +34,11 @@ extension Pipeline {
         diffs.append(diff)
         if diff.isEmpty { break }
       }
-      let persistent = diffs.dropFirst().reduce(Set(diffs[0])) { $0.intersection($1) }
-      #expect(diffs.last == [], "changed in every attempt: \(persistent.sorted())")
+      // Compared by shape, so a file with a fresh random name in each attempt still counts
+      // as the same path and cannot slip through the intersection.
+      let shapes = diffs.map { Set($0.map(DiskSnapshot.shape)) }
+      let persistent = shapes.dropFirst().reduce(shapes[0]) { $0.intersection($1) }
+      #expect(persistent.isEmpty, "changed in every attempt: \(persistent.sorted())")
     }
 
     /// One run with fresh pages, number and stub. Checks that may not be retried (the
@@ -115,6 +118,27 @@ extension Pipeline {
       ]
       #expect(exempt.allSatisfy(DiskSnapshot.isExempt))
       #expect(!notExempt.contains(where: DiskSnapshot.isExempt))
+    }
+
+    /// The daemon exemption names two folders exactly; the app's own Application Support
+    /// stores stay watched and counted.
+    @Test func systemDaemonExemptionIsExact() {
+      #expect(DiskSnapshot.isExempt("Library/Application Support/UsageTrackingAgent/UsageTracking.sqlite-wal"))
+      #expect(DiskSnapshot.isExempt("Library/Application Support/com.apple.ap.promotedcontentd/APCS-TEMP/x.json"))
+      #expect(!DiskSnapshot.isExempt("Library/Application Support/History/x"))
+      #expect(!DiskSnapshot.isExempt("Library/Application Support/default.store"))
+      #expect(!DiskSnapshot.isExempt("Library/Application Support/UsageTrackingAgentX/x"))
+      #expect(!DiskSnapshot.isExempt("tmp/UsageTrackingAgent/x"))
+    }
+
+    /// Random temp names collapse to one shape; ordinary names are left alone.
+    @Test func shapeCollapsesRandomTempNames() {
+      #expect(DiskSnapshot.shape("tmp/tmpsqlitetruncatedbYsdZ1T") == "tmp/tmpsqlitetruncated")
+      #expect(DiskSnapshot.shape("tmp/tmpsqlitetruncatedQ8x2Lpa-journal") == "tmp/tmpsqlitetruncated-journal")
+      #expect(DiskSnapshot.shape("Library/Application Support/default.store") == "Library/Application Support/default.store")
+      #expect(DiskSnapshot.shape("tmp/x.json") == "tmp/x.json")
+      #expect(DiskSnapshot.shape("Library/Application Support/UsageTracking.sqlite-wal") == "Library/Application Support/UsageTracking.sqlite-wal")
+      #expect(DiskSnapshot.shape("Library/Application Support/History/letters") == "Library/Application Support/History/letters")
     }
 
     /// The simulator's watched set is the folders an app container would hold, for this
@@ -361,5 +385,37 @@ struct DiskSnapshot {
   }
 
   /// Watched paths that may change during a run: only the Metal shader-cache index files.
-  static func isExempt(_ path: String) -> Bool { isMetalCacheIndex(path) }
+  /// System daemons that write into the simulator's shared Application Support while the
+  /// tests run (CI run 50929843748). Exact folders only; their files are still searched for
+  /// letter content through `searchedChanges`.
+  static let systemDaemonFolders = [
+    "Library/Application Support/UsageTrackingAgent/",
+    "Library/Application Support/com.apple.ap.promotedcontentd/",
+  ]
+
+  static func isSystemDaemonWrite(_ path: String) -> Bool {
+    systemDaemonFolders.contains { path.hasPrefix($0) }
+  }
+
+  static func isExempt(_ path: String) -> Bool {
+    isMetalCacheIndex(path) || isSystemDaemonWrite(path)
+  }
+
+  /// A path with random temp-file endings removed, so a file named afresh in each attempt
+  /// compares equal: in every segment, the 7 letters and digits before an optional SQLite
+  /// suffix are dropped when they hold a digit, or an uppercase letter after the first (so
+  /// words such as "Support" stay): the random part of a
+  /// SQLite temp name as seen in CI run 50929843748 ("tmpsqlitetruncatedbYsdZ1T" -> "tmpsqlitetruncated").
+  static func shape(_ path: String) -> String {
+    path.split(separator: "/", omittingEmptySubsequences: false).map { segment -> String in
+      let s = String(segment)
+      guard
+        let r = s.range(
+          of: "[A-Za-z0-9]{7}(?=(-journal|-wal|-shm)?$)", options: .regularExpression),
+        r.lowerBound != s.startIndex,
+        s[r].contains(where: \.isNumber) || s[r].dropFirst().contains(where: \.isUppercase)
+      else { return s }
+      return String(s[..<r.lowerBound] + s[r.upperBound...])
+    }.joined(separator: "/")
+  }
 }
