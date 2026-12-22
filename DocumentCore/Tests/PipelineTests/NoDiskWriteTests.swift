@@ -123,8 +123,12 @@ extension Pipeline {
     /// The daemon exemption names two folders exactly; the app's own Application Support
     /// stores stay watched and counted.
     @Test func systemDaemonExemptionIsExact() {
-      #expect(DiskSnapshot.isExempt("Library/Application Support/UsageTrackingAgent/UsageTracking.sqlite-wal"))
-      #expect(DiskSnapshot.isExempt("Library/Application Support/com.apple.ap.promotedcontentd/APCS-TEMP/x.json"))
+      #expect(
+        DiskSnapshot.isExempt(
+          "Library/Application Support/UsageTrackingAgent/UsageTracking.sqlite-wal"))
+      #expect(
+        DiskSnapshot.isExempt(
+          "Library/Application Support/com.apple.ap.promotedcontentd/APCS-TEMP/x.json"))
       #expect(!DiskSnapshot.isExempt("Library/Application Support/History/x"))
       #expect(!DiskSnapshot.isExempt("Library/Application Support/default.store"))
       #expect(!DiskSnapshot.isExempt("Library/Application Support/UsageTrackingAgentX/x"))
@@ -134,11 +138,19 @@ extension Pipeline {
     /// Random temp names collapse to one shape; ordinary names are left alone.
     @Test func shapeCollapsesRandomTempNames() {
       #expect(DiskSnapshot.shape("tmp/tmpsqlitetruncatedbYsdZ1T") == "tmp/tmpsqlitetruncated")
-      #expect(DiskSnapshot.shape("tmp/tmpsqlitetruncatedQ8x2Lpa-journal") == "tmp/tmpsqlitetruncated-journal")
-      #expect(DiskSnapshot.shape("Library/Application Support/default.store") == "Library/Application Support/default.store")
+      #expect(
+        DiskSnapshot.shape("tmp/tmpsqlitetruncatedQ8x2Lpa-journal")
+          == "tmp/tmpsqlitetruncated-journal")
+      #expect(
+        DiskSnapshot.shape("Library/Application Support/default.store")
+          == "Library/Application Support/default.store")
       #expect(DiskSnapshot.shape("tmp/x.json") == "tmp/x.json")
-      #expect(DiskSnapshot.shape("Library/Application Support/UsageTracking.sqlite-wal") == "Library/Application Support/UsageTracking.sqlite-wal")
-      #expect(DiskSnapshot.shape("Library/Application Support/History/letters") == "Library/Application Support/History/letters")
+      #expect(
+        DiskSnapshot.shape("Library/Application Support/UsageTracking.sqlite-wal")
+          == "Library/Application Support/UsageTracking.sqlite-wal")
+      #expect(
+        DiskSnapshot.shape("Library/Application Support/History/letters")
+          == "Library/Application Support/History/letters")
     }
 
     /// The simulator's watched set is the folders an app container would hold, for this
