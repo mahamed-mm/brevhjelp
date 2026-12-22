@@ -102,7 +102,11 @@ jobs:
   # Also builds the app: a separate macOS job for a 30-second build kept waiting 15 minutes
   # for a runner and being cancelled unrun (runs 50999209145, 51004448941), so it shares
   # this job's runner instead.
+  # Pull requests (and "Run workflow") only, not pushes to main: every change is tested here
+  # before it merges, and skipping the repeat run after each merge halves macOS use. macOS
+  # runners have been scarce (run 51024761447: cancelled after 15 minutes unrun).
   package:
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     timeout-minutes: 50
     steps:
