@@ -73,7 +73,7 @@ enum Chain {
     let (redacted, report) = RedactionEngine(rules: [NorwegianIDRule()]).redact(document)
     let request = ExplainRequest.make(
       text: redacted, meta: DocumentMeta(pageCount: document.pageCount), schemaVersion: "1.0")
-    let client = ExplainClient(endpoint: endpoint, userAgent: "Brevhjelp/1")
+    let client = try ExplainClient(endpoint: endpoint)
     let result: Result<ResultVariant, ExplainFailure>
     do {
       let outcome: ExplainOutcome =

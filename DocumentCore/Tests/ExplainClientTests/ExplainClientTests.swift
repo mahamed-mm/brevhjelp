@@ -4,6 +4,7 @@ import Foundation
 import Redaction
 import Schema
 import Testing
+import os
 
 @testable import ExplainClient
 
@@ -111,11 +112,25 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
   override func stopLoading() {}
 }
 
-private func makeClient() -> ExplainClient {
-  ExplainClient(
+private func makeClient() throws -> ExplainClient {
+  try ExplainClient(
     endpoint: URL(string: "https://proxy.example.test/v1/explain")!,
-    userAgent: "Brevhjelp/1",
     protocolClasses: [StubProtocol.self])
+}
+
+/// Counts `onBodySent` calls, which arrive on the session's delegate queue.
+final class CallCount: Sendable {
+  private let count = OSAllocatedUnfairLock(initialState: 0)
+  var value: Int { count.withLock { $0 } }
+  func increment() { count.withLock { $0 += 1 } }
+}
+
+private func waitUntil(_ what: Comment, _ condition: () -> Bool) async throws {
+  let deadline = ContinuousClock.now + .seconds(30)
+  while !condition() {
+    try #require(ContinuousClock.now < deadline, what)
+    try await Task.sleep(for: .milliseconds(10))
+  }
 }
 
 private func redacted(_ text: String) throws -> RedactedText {
@@ -207,22 +222,135 @@ struct ExplainClientTests {
     #expect(StubProtocol.state.captured.count == 1)
   }
 
-  @Test func sessionConfiguration() {
-    let configuration = makeClient().sessionConfiguration
+  @Test func sessionConfiguration() throws {
+    let configuration = try makeClient().sessionConfiguration
     #expect(configuration.urlCache == nil)
     #expect(configuration.httpCookieStorage == nil)
     #expect(configuration.httpShouldSetCookies == false)
     #expect(configuration.urlCredentialStorage == nil)
     #expect(configuration.waitsForConnectivity == false)
-    #expect(configuration.timeoutIntervalForRequest == 15)
-    #expect(configuration.timeoutIntervalForResource == 60)
     #expect(configuration.identifier == nil)  // not a background session
+  }
+
+  @Test func timeouts() throws {
+    let configuration = try makeClient().sessionConfiguration
+    #expect(configuration.timeoutIntervalForRequest == 58)
+    #expect(configuration.timeoutIntervalForResource == 60)
+  }
+
+  @Test(arguments: [
+    "https://example.test/", "HTTPS://example.test/", "http://127.0.0.1:8787/",
+    "http://localhost:8787/", "http://[::1]:8787/",
+  ])
+  func httpsRequiredExceptLoopbackAccepts(endpoint: String) throws {
+    let url = try #require(URL(string: endpoint))
+    #expect(throws: Never.self) { _ = try ExplainClient(endpoint: url) }
+  }
+
+  @Test(arguments: [
+    "http://example.test/", "http://127.0.0.1.example.test/", "http://localhost.example.test/",
+    "http://127.0.0.1@example.test/", "http://127.0.0.2:8787/", "ftp://127.0.0.1/",
+    "file:///tmp/explain", "example.test/v1/explain",
+  ])
+  func httpsRequiredExceptLoopbackRefuses(endpoint: String) throws {
+    let url = try #require(URL(string: endpoint))
+    #expect(throws: EndpointFailure.insecure) { _ = try ExplainClient(endpoint: url) }
+  }
+
+  @Test(arguments: [200, 500])
+  func bodySentFiresOnce(status: Int) async throws {
+    StubProtocol.state.handler = { _ in .success((status, validJSON)) }
+    let sent = CallCount()
+    // The stub reports no upload progress, so this is the "response has arrived" route.
+    _ = try? await makeClient().send(
+      try makeRequest(), expecting: TestPayload.self, onBodySent: { sent.increment() })
+    #expect(sent.value == 1)
+  }
+
+  @Test func bodySentDoesNotFireOnTransportFailure() async throws {
+    StubProtocol.state.handler = { _ in .failure(URLError(.notConnectedToInternet)) }
+    let sent = CallCount()
+    await #expect(throws: ExplainFailure.service) {
+      _ = try await makeClient().send(
+        try makeRequest(), expecting: TestPayload.self, onBodySent: { sent.increment() })
+    }
+    #expect(sent.value == 0)
+  }
+
+  @Test func bodySentDoesNotFireWhenCancelledFirst() async throws {
+    StubProtocol.state.hangs = true
+    let request = try makeRequest()
+    let client = try makeClient()
+    let sent = CallCount()
+    let task = Task {
+      _ = try await client.send(
+        request, expecting: TestPayload.self, onBodySent: { sent.increment() })
+    }
+    try await waitUntil("stub never received the request") {
+      !StubProtocol.state.captured.isEmpty
+    }
+    task.cancel()
+    await #expect(throws: ExplainFailure.cancelled) { try await task.value }
+    #expect(sent.value == 0)
+  }
+
+  @Test func redirectStillRefusedWithBodySent() async throws {
+    StubProtocol.state.redirectStatus = 307
+    let sent = CallCount()
+    await #expect(throws: ExplainFailure.service) {
+      _ = try await makeClient().send(
+        try makeRequest(), expecting: TestPayload.self, onBodySent: { sent.increment() })
+    }
+    #expect(StubProtocol.state.captured.count == 1)
+    #expect(sent.value == 1)
+  }
+
+  /// The delegate route, over a real socket: the server withholds its response, so only
+  /// the upload progress callback can have fired `onBodySent`.
+  @Test func bodySentFiresBeforeAnyResponse() async throws {
+    let server = try await HeldServer(status: 200, body: validJSON)
+    defer { server.stop() }
+    let client = try ExplainClient(endpoint: server.endpoint)
+    let request = try makeRequest()
+    let sent = CallCount()
+    let task = Task {
+      _ = try await client.send(
+        request, expecting: TestPayload.self, onBodySent: { sent.increment() })
+    }
+    defer { task.cancel() }
+    try await waitUntil("onBodySent did not fire while the response was held") {
+      sent.value > 0
+    }
+    try await waitUntil("server never received the body") { server.receivedBody != nil }
+    #expect(server.receivedBody == request.body)
+    server.release()
+    try await task.value
+    #expect(sent.value == 1)
+  }
+
+  @Test func bodySentWaitsForTheWholeBodyAndFiresOnce() {
+    let sent = CallCount()
+    let delegate = ExplainTaskDelegate { sent.increment() }
+    let session = URLSession(configuration: .ephemeral)
+    defer { session.invalidateAndCancel() }
+    // Never resumed: the delegate method only needs a task to be handed.
+    let task = session.dataTask(with: URL(string: "http://127.0.0.1:1/")!)
+    func report(_ total: Int64) {
+      delegate.urlSession(
+        session, task: task, didSendBodyData: 1, totalBytesSent: total,
+        totalBytesExpectedToSend: 10)
+    }
+    report(9)
+    #expect(sent.value == 0)
+    DispatchQueue.concurrentPerform(iterations: 200) { _ in delegate.reportBodySent() }
+    report(10)
+    #expect(sent.value == 1)
   }
 
   @Test func retrySendsIdenticalBytes() async throws {
     StubProtocol.state.handler = { _ in .success((200, validJSON)) }
     let request = try makeRequest()
-    let client = makeClient()
+    let client = try makeClient()
     _ = try await client.send(request, expecting: TestPayload.self)
     _ = try await client.send(request, expecting: TestPayload.self)
     let captured = StubProtocol.state.captured
@@ -248,7 +376,7 @@ struct ExplainClientTests {
   @Test func cancelIsCancelled() async throws {
     StubProtocol.state.hangs = true
     let request = try makeRequest()
-    let client = makeClient()
+    let client = try makeClient()
     let task = Task { () async -> ExplainFailure? in
       do {
         _ = try await client.send(request, expecting: TestPayload.self)
