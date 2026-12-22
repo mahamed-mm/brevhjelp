@@ -46,28 +46,42 @@ public enum LetterPipeline {
   /// text, which the proxy refuses.
   ///
   /// The page limit comes first, so `page_count` and the redaction count describe the text that
-  /// is sent; the cut never leaves part of a number behind (see `PageLimits`). The token is
-  /// longer than an ID number, so redaction can push the text over the limit again. Then the
-  /// document is cut anew, with room reserved for that growth.
+  /// is sent; the cut never leaves part of a number behind (see `PageLimits`). Only the finished
+  /// request shows its real size: the token is longer than an ID number, and characters can take
+  /// several bytes. When it is too large, the document is cut anew by the measured excess.
   public static func prepare(_ document: RecognizedDocument) -> PreparedLetter {
     let engine = RedactionEngine(rules: [NorwegianIDRule()])
     var budget = PageLimits.maxCharacters
     while true {
       let (limited, wasTruncated) = PageLimits.apply(document, budget: budget)
       let (text, report) = engine.redact(limited)
-      let length = text.value.unicodeScalars.count
-      if length <= PageLimits.maxCharacters {
-        let request = ExplainRequest.make(
-          text: text, meta: DocumentMeta(pageCount: limited.pageCount), schemaVersion: "1.0")
+      let request = ExplainRequest.make(
+        text: text, meta: DocumentMeta(pageCount: limited.pageCount), schemaVersion: "1.0")
+      let excess = max(
+        text.value.unicodeScalars.count - PageLimits.maxCharacters,
+        trailingScalars(of: text.value, holding: request.body.count - PageLimits.maxBodyBytes))
+      if excess <= 0 {
         return PreparedLetter(
           text: text, removedCount: report.count, request: request, wasTruncated: wasTruncated)
       }
-      // The loop ends: the limited text fits `budget` and `length` is over the maximum, so
-      // `growth` is more than `maxCharacters - budget` and the next budget is smaller. At 0
-      // there is no text left.
-      let growth = length - limited.joinedText.unicodeScalars.count
-      budget = PageLimits.maxCharacters - growth
+      // The loop ends: the limited text fits `budget` and `excess` is at least 1, so the next
+      // budget is smaller. At 0 there is no text left, and that is within both limits.
+      budget = limited.joinedText.unicodeScalars.count - excess
     }
+  }
+
+  /// The number of scalars at the end of `text` that take up `bytes` bytes in the JSON body;
+  /// 0 when `bytes` is not positive.
+  private static func trailingScalars(of text: String, holding bytes: Int) -> Int {
+    var remaining = bytes
+    var count = 0
+    for scalar in text.unicodeScalars.reversed() {
+      if remaining <= 0 { break }
+      let isEscaped = scalar == "\"" || scalar == "\\" || scalar.value < 0x20
+      remaining -= UTF8.width(scalar) + (isEscaped ? 1 : 0)
+      count += 1
+    }
+    return count
   }
 
   /// `letter` must be the one whose request was answered: quotes are checked against its text.

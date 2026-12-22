@@ -1,4 +1,5 @@
 import DocumentText
+import ExplainClient
 import Foundation
 import LetterPipeline
 import LetterSchema
@@ -36,8 +37,8 @@ import Testing
     #expect(!leaksNumber)
   }
 
-  // A removed number grows the text (the token is longer than an ID number), and the proxy
-  // refuses more than 40 000 code points for good: the same bytes are sent on "Try again".
+  // The proxy refuses more than 40 000 code points or 49 152 bytes for good: "Try again" sends
+  // the same bytes. A removed number grows the text: the token is longer than an ID number.
 
   @Test func fullLetterStaysWithinTheLimitAfterRedaction() throws {
     var rng = SystemRandomNumberGenerator()
@@ -64,13 +65,50 @@ import Testing
     try expectWithinLimits(letter, pages: 1)
   }
 
-  /// 30 000 characters to Swift, 55 000 code points to the proxy.
+  /// 30 000 characters to Swift, 55 000 code points to the proxy, and over 1.4 bytes for each.
   @Test func combiningCharactersCountAsTheProxyCountsThem() throws {
     let page = String(repeating: "x\u{0301}x\u{0301}x\u{0301}x\u{0301}x\u{0301} ", count: 5_000)
     #expect(page.count == 30_000)
     let letter = LetterPipeline.prepare(try Letter.document(pages: [page]))
     #expect(letter.wasTruncated)
     try expectWithinLimits(letter, pages: 1)
+  }
+
+  // 39 000 characters with many Norwegian letters, quotes and line breaks. The text is under
+  // 49 152 bytes as UTF-8; the escapes in the JSON body take it over.
+  private static let denseLine = "\"Få\" \"øl\" på øya nå, så får også Åse blåbær og eple"
+
+  @Test func denseLetterIsCutToTheBodyLimitAndNoFurther() throws {
+    let page = Array(repeating: Self.denseLine, count: 750).joined(separator: "\n")
+    #expect(page.unicodeScalars.count == 38_999)
+    #expect(page.utf8.count < 49_152)
+    let document = try Letter.document(pages: [page])
+    #expect(uncutBodySize(document) > 49_152)
+
+    let letter = LetterPipeline.prepare(document)
+    #expect(letter.wasTruncated)
+    try expectWithinLimits(letter, pages: 1)
+    // No character is dropped that would have fitted: the widest here takes two bytes.
+    #expect(letter.request.body.count > 49_152 - 2)
+  }
+
+  @Test func denseLetterLosesOnlyItsLastPage() throws {
+    let page = Array(repeating: Self.denseLine, count: 75).joined(separator: "\n")
+    let document = try Letter.document(pages: Array(repeating: page, count: 10))
+    #expect(document.joinedText.unicodeScalars.count < 40_000)
+    #expect(uncutBodySize(document) > 49_152)
+
+    let letter = LetterPipeline.prepare(document)
+    #expect(letter.wasTruncated)
+    try expectWithinLimits(letter, pages: 9)
+  }
+
+  @Test(arguments: Letter.ids)
+  func ordinaryLettersAreSentUncut(id: String) throws {
+    let document = try Letter(id).document
+    let letter = LetterPipeline.prepare(document)
+    #expect(!letter.wasTruncated)
+    try expectWithinLimits(letter, pages: document.pageCount)
   }
 
   /// Five numbers at the top push the second cut back into a row of numbers. Wherever it falls
@@ -111,9 +149,18 @@ import Testing
     return number.prefix(6) + " " + number.dropFirst(6)
   }
 
-  /// The proxy's checks on text length and page count (not its body size limit). Counts only,
-  /// so a failure never prints the text.
+  /// The size of the request the whole document would give, with nothing cut or redacted.
+  private func uncutBodySize(_ document: RecognizedDocument) -> Int {
+    let text = RedactionEngine(rules: []).redact(document).text
+    let meta = DocumentMeta(pageCount: document.pageCount)
+    return ExplainRequest.make(text: text, meta: meta, schemaVersion: "1.0").body.count
+  }
+
+  /// The proxy's checks on body size, text length and page count. Counts only, so a failure
+  /// never prints the text.
   private func expectWithinLimits(_ letter: PreparedLetter, pages: Int) throws {
+    let bodySize = letter.request.body.count
+    #expect(bodySize <= 49_152)
     let sent = try sentObject(letter)
     let text = try #require(sent["text"] as? String)
     let length = text.unicodeScalars.count

@@ -4,8 +4,13 @@ import Foundation
 /// scalars, as the proxy counts them.
 public enum PageLimits {
   public static let softCap = 6
+
+  // The proxy refuses anything larger, so these must equal `MAX_PAGES`, `MAX_TEXT_CHARS` and
+  // `MAX_BODY_BYTES` in proxy/brevhjelp_proxy/request.py (tools/tests/test_request_limits.py).
   public static let hardCap = 10
   public static let maxCharacters = 40_000
+  /// Of the whole encoded request body, which only the code that builds the request can check.
+  public static let maxBodyBytes = 49_152
 
   public static func exceedsSoftCap(_ document: RecognizedDocument) -> Bool {
     document.pageCount > softCap
@@ -14,8 +19,8 @@ public enum PageLimits {
   /// Drops whole pages from the end until both limits hold. A single page
   /// that is still too long is cut at `budget`, and then stepped back past
   /// anything that may be part of a number (see `droppingCutNumber`).
-  /// A `budget` below `maxCharacters` leaves room for text that redaction adds;
-  /// at 0 or less the result has no text.
+  /// A `budget` below `maxCharacters` leaves room for text that redaction adds
+  /// and for characters of several bytes; at 0 or less the result has no text.
   public static func apply(
     _ document: RecognizedDocument, budget: Int = maxCharacters
   ) -> (document: RecognizedDocument, truncated: Bool) {
