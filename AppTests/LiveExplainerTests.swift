@@ -38,12 +38,13 @@ struct LiveExplainerTests {
     }
     let server = try await LoopbackServer(answer: JSONEncoder().encode(answer))
     let letter = try letter()
-    let bodySent = OSAllocatedUnfairLock(initialState: 0)
+    let bodySent = await Signal()
     let result = try await LiveExplainer(endpoint: server.url).explain(letter) {
-      bodySent.withLock { $0 += 1 }
+      Task { @MainActor in bodySent.fire() }
     }
     #expect(server.received == [letter.request.body])
-    #expect(bodySent.withLock { $0 } == 1)
+    // It may come just after the answer.
+    try await bodySent.wait()
     // The letter does not have that sentence, so there is no deadline.
     #expect(result.explanation?.deadline == nil)
     #expect(result.explanation?.sender == "NAV")

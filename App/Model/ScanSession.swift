@@ -9,6 +9,8 @@ import Recognition
 
 /// Reads the text of the pages, on the phone.
 protocol LetterRecognizing: Sendable {
+  /// Returns one recognised page for each photo, in the same order, without lines for one that
+  /// has no text. Any other number of pages counts as a failed read.
   func recognize(_ pages: [CapturedPage]) async throws(RecognitionFailure) -> RecognizedDocument
 }
 
@@ -30,9 +32,14 @@ protocol LetterExplaining: Sendable {
   }
 
   private(set) var step = Step.scanning
-  /// Numbered 1…n, in the order of the letter.
+  /// Numbered 1…n, in the order of the letter. A page leaves only when a new photo takes its
+  /// place, or when the user removes it.
   private(set) var pages: [CapturedPage] = []
-  /// How many times this letter has led to `.unreadable`.
+  /// The numbers of the pages that must be taken again, lowest first. The letter does not get
+  /// back to `.pages` before each of them is replaced. Empty in `.unreadable` when nobody knows
+  /// which page it was.
+  private(set) var unreadablePages: [Int] = []
+  /// The failed reads and scanner failures of this letter.
   private(set) var failedReads = 0
   /// The text before redaction. Only from `.review` until there is a result.
   private(set) var document: RecognizedDocument?
@@ -42,16 +49,19 @@ protocol LetterExplaining: Sendable {
   /// The system has reported that the whole body of the latest send was handed over. False does
   /// not mean that nothing has left the phone.
   private(set) var isBodySent = false
+  /// True from the first `send()` until `startOver()`, also when it was stopped before anything
+  /// had left the phone.
+  private(set) var mayHaveBeenSent = false
   private(set) var result: LetterResult?
 
   private let recognizer: any LetterRecognizing
   private let explainer: any LetterExplaining
   private let quality: @Sendable (CGImage) -> QualityVerdict
 
-  /// The index in `pages` that the next scan replaces.
+  /// The number of the page that the user takes again. It is a good one until it is replaced.
   @ObservationIgnored private var retaken: Int?
-  /// The indices in `pages` where the next scan goes, in order. Empty means after the last page.
-  @ObservationIgnored private var gaps: [Int] = []
+  /// The numbers of the pages that the next scan replaces, in order.
+  private var toReplace: [Int] { retaken.map { [$0] } ?? unreadablePages }
 
   @ObservationIgnored private var reading: Task<Reading, Never>?
   @ObservationIgnored private var sending: Task<Result<LetterResult, ExplainFailure>, Never>?
@@ -72,13 +82,14 @@ protocol LetterExplaining: Sendable {
   func startOver() {
     endWork()
     pages = []
+    unreadablePages = []
     retaken = nil
-    gaps = []
     failedReads = 0
     document = nil
     readBack = nil
     letter = nil
     isBodySent = false
+    mayHaveBeenSent = false
     result = nil
     step = .scanning
   }
@@ -93,26 +104,24 @@ protocol LetterExplaining: Sendable {
 
   // MARK: Pages
 
-  /// Also from `.pages`, for "Add page". No pages means that the user took none: the pages stay
-  /// as they were.
+  /// Also from `.pages`, for "Add page". The new photos replace the pages that wait for one, and
+  /// the rest of them follow the last of these, or the last page. No photos means that the user
+  /// took none. Leads to `.unreadable` again while an unreadable page is not replaced.
   func scanned(_ new: [CapturedPage]) {
     guard step == .scanning || step == .pages, !(new.isEmpty && pages.isEmpty) else { return }
-    var pages = pages
-    if let retaken, !new.isEmpty {
-      pages.remove(at: retaken)
-      gaps = [retaken]
+    if unreadablePages.count == pages.count && !new.isEmpty {
+      // Nothing of the letter was readable, so it need not have as many pages as before.
+      pages = Self.numbered(new)
+      unreadablePages = []
+    } else {
+      var pages = pages
+      for (number, photo) in zip(toReplace, new) { pages[number - 1] = photo }
+      pages.insert(contentsOf: new.dropFirst(toReplace.count), at: toReplace.last ?? pages.count)
+      self.pages = Self.numbered(pages)
+      unreadablePages = Array(unreadablePages.dropFirst(new.count))
     }
-    // One new page for each gap, and the rest of them in the last. From the last gap to the
-    // first, so that the indices still to be used stay valid.
-    var rest = new[...]
-    for (count, gap) in (gaps.isEmpty ? [pages.count] : gaps).enumerated().reversed() {
-      pages.insert(contentsOf: rest.dropFirst(count), at: gap)
-      rest = rest.prefix(count)
-    }
-    self.pages = Self.numbered(pages)
     retaken = nil
-    gaps = []
-    step = .pages
+    step = unreadablePages.isEmpty ? .pages : .unreadable
   }
 
   func scannerFailed() {
@@ -124,7 +133,7 @@ protocol LetterExplaining: Sendable {
   /// The page stays until the next scan replaces it.
   func retake(page: Int) {
     guard step == .pages, pages.indices.contains(page - 1) else { return }
-    retaken = page - 1
+    retaken = page
     step = .scanning
   }
 
@@ -144,7 +153,7 @@ protocol LetterExplaining: Sendable {
 
   private enum Reading: Sendable {
     case readable(RecognizedDocument, ReadBack)
-    /// With the indices of the pages to take again.
+    /// With the numbers of the pages to take again, or none when nobody knows which.
     case unreadable([Int])
     case cancelled
   }
@@ -166,8 +175,8 @@ protocol LetterExplaining: Sendable {
       self.document = document
       self.readBack = readBack
       step = .review
-    case .unreadable(let bad):
-      dropUnreadable(bad)
+    case .unreadable(let numbers):
+      readFailed(numbers)
     case .cancelled:
       step = .pages
     }
@@ -183,37 +192,40 @@ protocol LetterExplaining: Sendable {
       document = try await recognizer.recognize(pages)
     } catch {
       switch error {
-      // It does not say which page, and the same page would fail again.
-      case .visionFailed: return .unreadable(Array(pages.indices))
+      // It does not say which page.
+      case .visionFailed: return .unreadable([])
       case .cancelled: return .cancelled
       }
     }
+    guard document.pageCount == pages.count else { return .unreadable([]) }
     // A blurry page may hide the deadline; a blank back page hides nothing (R7).
-    let poor = zip(pages, document.pages).enumerated()
-      .filter { Readability.isTooLittleText($0.element.1.text) }
-    let blurry = poor.filter { quality($0.element.0.image) == .blurry }
-    if !blurry.isEmpty { return .unreadable(blurry.map(\.offset)) }
-    // Without the page markers, which are not the letter's. When all of it is too little, then
-    // so is at least one page.
-    let text = document.pages.map(\.text).joined(separator: "\n")
-    if Readability.isTooLittleText(text) { return .unreadable(poor.map(\.offset)) }
+    let poor = zip(pages, document.pages).filter { Readability.isTooLittleText($0.1.text) }
+    let blurry = poor.filter { quality($0.0.image) == .blurry }
+    if !blurry.isEmpty { return .unreadable(blurry.map(\.1.number)) }
+    // When all of it is too little, then so is at least one page.
+    if hasTooLittleText(document.joinedText) { return .unreadable(poor.map(\.1.number)) }
     return .readable(document, LetterReader.readBack(document))
   }
 
-  /// `bad`: the indices of the pages to take again, lowest first. The next scan takes their
-  /// places.
-  private func dropUnreadable(_ bad: [Int]) {
-    gaps = bad.enumerated().map { $0.element - $0.offset }
-    pages = Self.numbered(pages.enumerated().filter { !bad.contains($0.offset) }.map(\.element))
+  /// For the text of a whole letter. The markers between its pages are not its own words.
+  private nonisolated static func hasTooLittleText(_ text: String) -> Bool {
+    let lines = text.split(separator: "\n").filter { PageMarker.pages(in: String($0)).isEmpty }
+    return Readability.isTooLittleText(lines.joined(separator: "\n"))
+  }
+
+  private func readFailed(_ numbers: [Int]) {
+    unreadablePages = numbers
     document = nil
     readBack = nil
     failedReads += 1
     step = .unreadable
   }
 
+  /// To the camera when a page waits for a new photo or there is none at all. Otherwise to the
+  /// pages, where the user can read again, or take again or remove a page.
   func retryUnreadable() {
     guard step == .unreadable else { return }
-    step = .scanning
+    step = pages.isEmpty || !toReplace.isEmpty ? .scanning : .pages
   }
 
   // MARK: Review
@@ -222,10 +234,7 @@ protocol LetterExplaining: Sendable {
     guard step == .review, let document else { return }
     let letter = LetterPipeline.prepare(document)
     // The page limit may have left out the pages that had text.
-    guard !Readability.isTooLittleText(letter.text.value) else {
-      dropUnreadable(Array(pages.indices))
-      return
-    }
+    guard !Self.hasTooLittleText(letter.text.value) else { return readFailed([]) }
     self.letter = letter
     step = .redaction
   }
@@ -245,6 +254,7 @@ protocol LetterExplaining: Sendable {
     guard step == .redaction || step == .failed, let letter else { return }
     step = .sending
     isBodySent = false
+    mayHaveBeenSent = true
     let generation = generation
     let onBodySent: @Sendable () -> Void = { [weak self] in
       Task { @MainActor [weak self] in self?.bodySent(generation) }
