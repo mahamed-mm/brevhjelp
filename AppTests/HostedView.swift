@@ -128,14 +128,25 @@ import UIKit
 
     /// The language each part of the label is spoken in, as "nb-Latn-NO".
     @MainActor var spokenLanguages: [String] {
-      guard let label = node.accessibilityAttributedLabel else { return [] }
-      var languages: [String] = []
-      label.enumerateAttribute(
-        .accessibilitySpeechLanguage, in: NSRange(location: 0, length: label.length)
-      ) { value, _, _ in
-        if let language = value as? String { languages.append(language) }
+      node.accessibilityAttributedLabel?.spokenLanguages ?? []
+    }
+
+    /// The same for the value.
+    @MainActor var valueLanguages: [String] {
+      node.accessibilityAttributedValue?.spokenLanguages ?? []
+    }
+
+    /// The names of the groups it is in, from the inside. VoiceOver says one when it enters it.
+    @MainActor var groups: [String] {
+      var names: [String] = []
+      var next = node.value(forKey: "accessibilityContainer") as? NSObject
+      while let group = next {
+        if let name = group.accessibilityLabel, !name.isEmpty { names.append(name) }
+        next =
+          group.value(forKey: "accessibilityContainer") as? NSObject
+          ?? (group as? UIResponder)?.next
       }
-      return languages
+      return names
     }
 
     /// A double tap.
@@ -160,5 +171,18 @@ import UIKit
     let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW)
     let function = try #require(dlsym(library, "_AXSSetAutomationEnabled"))
     unsafeBitCast(function, to: (@convention(c) (Int32) -> Void).self)(1)
+  }
+}
+
+extension NSAttributedString {
+  /// The language each part is spoken in, as "nb-Latn-NO".
+  var spokenLanguages: [String] {
+    var languages: [String] = []
+    enumerateAttribute(
+      .accessibilitySpeechLanguage, in: NSRange(location: 0, length: length)
+    ) { value, _, _ in
+      if let language = value as? String { languages.append(language) }
+    }
+    return languages
   }
 }

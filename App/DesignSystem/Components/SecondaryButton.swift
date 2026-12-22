@@ -10,11 +10,12 @@ struct SecondaryButton: View {
   }
 
   private let title: String
-  private let symbol: Symbol
+  private let symbol: Symbol?
   private let role: Role
   private let action: () -> Void
 
-  init(_ title: String, symbol: Symbol, role: Role = .normal, action: @escaping () -> Void) {
+  /// Only the answers of the Understanding Prompt have no symbol (6.24).
+  init(_ title: String, symbol: Symbol?, role: Role = .normal, action: @escaping () -> Void) {
     self.title = title
     self.symbol = role == .destructive ? .trash : symbol
     self.role = role

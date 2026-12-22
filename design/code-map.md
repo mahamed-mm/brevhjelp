@@ -25,3 +25,9 @@ Which Swift file draws which component of the Figma file `LahLIw3nnbtC8IWQJEDCnA
 | Readback Row | 14:139 | 6.7, 6.10 | `App/DesignSystem/Components/ReadBackRow.swift` |
 | Contact Block | 14:187 | 6.16 | `App/DesignSystem/Components/ContactBlock.swift` |
 | Official Link Row | 14:188 | 6.17 | `App/DesignSystem/Components/LinkRow.swift` |
+| AI Disclosure | 14:63 | 6.11 | `App/DesignSystem/Components/DisclosureLine.swift` |
+| Language Switcher | 14:97 | 6.12 | `App/DesignSystem/Components/LanguageSwitcher.swift` |
+| Progress Bar | 16:132 | 6.18 | `App/DesignSystem/Components/SendProgress.swift` |
+| Error Card | 43:200 | 6.19 | `App/DesignSystem/Components/ErrorCard.swift` |
+| Thumbnail | 72:2707 | 6.21 | `App/DesignSystem/Components/ThumbnailStrip.swift` |
+| Understanding Prompt | 70:2723 | 6.24 | `App/DesignSystem/Components/UnderstandingPrompt.swift` |
