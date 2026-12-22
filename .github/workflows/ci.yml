@@ -59,7 +59,7 @@ jobs:
   # Linux, in the official Swift image: only one macOS job gets a runner at a time on this
   # account, and a second one waiting 15 minutes is cancelled unrun (run 51015017884).
   # Linting and the manifest check need no Xcode. The image is pinned to the Swift that
-  # macos-26 ships with Xcode 26.6 (Swift 6.3.3, swift format 6.3.0), so lint rules match.
+  # macos-26 ships with Xcode 26.6 (Swift 6.3.3), so lint rules match.
   architecture:
     runs-on: ubuntu-latest
     container: swift:6.3.3-noble
@@ -76,10 +76,16 @@ jobs:
           swift --version
           swift format --version
           python3 --version
-      - name: swift format is the version the lint rules were written for
+      # Xcode 26.6's swift format reports 6.3.0 and the Linux toolchain's reports 6.3.3 (run
+      # 51018534650); both are the Swift 6.3 release line. Any 6.3.x passes; another minor
+      # version fails, since its rules may differ.
+      - name: swift format is the release line the lint rules were written for
         run: |
           v="$(swift format --version)"
-          [ "$v" = "6.3.0" ] || { echo "swift format $v, expected 6.3.0"; exit 1; }
+          case "$v" in
+            6.3.*) echo "swift format $v (6.3 line)" ;;
+            *) echo "swift format $v, expected 6.3.x"; exit 1 ;;
+          esac
       - name: Architecture, logging and key-name checks
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
