@@ -8,7 +8,7 @@ enum Tier {
   case somali
   /// 1: Somali light at the default size, with the layout forced right-to-left or with
   /// Increase Contrast.
-  case single(rtl: Bool = false, contrast: Bool = false)
+  case single(rtl: Bool, contrast: Bool)
 
   var cases: [SnapshotCase] {
     switch self {

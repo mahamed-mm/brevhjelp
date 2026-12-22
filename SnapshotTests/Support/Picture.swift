@@ -51,11 +51,11 @@ struct Picture: Equatable {
 
 extension Picture {
   /// A pixel differs when a channel is further off than this.
-  static let channelTolerance = 8
+  static let channelTolerance = 2
   /// How many pixels may differ. Measured on iPhone 17 · iOS 27.2 with Body text: a view drawn
-  /// again differs in 0 pixels, in the same run and in another run. A lost full stop is 8
-  /// pixels, a lost ring over an å 18 and a changed digit 47 or more. 0.1 % of the smallest
-  /// picture would be 351.
+  /// again differs in 0 pixels, in the same run and in another run. A lost full stop is at least
+  /// 8 pixels, a lost ring over an å 18 and a changed digit 47. 0.1 % of the smallest picture
+  /// would be 351.
   static let maxDifferingPixels = 4
 
   /// What is wrong with this picture, or nil when it matches `expected`.

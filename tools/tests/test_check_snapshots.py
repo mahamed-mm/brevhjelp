@@ -43,6 +43,25 @@ CODE_MAP = """# Code map
 | Button | 13:66 | `App/PrimaryButton.swift` |
 """
 
+TESTS = """import Testing
+
+@MainActor
+struct ScreenSnapshots {
+  @Test func promise() throws {
+    try snapshot("promise", .matrix) { _ in PromiseView() }
+  }
+
+  @Test func resultFound() throws {
+    try snapshot("result.found", .somali) { _ in ResultView() }
+  }
+
+  @Test func rtlLowB() throws {
+    try snapshot("rtl.low.b", .single(rtl: true, contrast: false)) { _ in LowView() }
+  }
+}
+"""
+TESTS_PATH = "SnapshotTests/ScreenSnapshots.swift"
+
 SOMALI = ["so-light-default.png", "so-dark-default.png", "so-light-ax5.png"]
 MATRIX = [f"{language}-{look}-{size}.png"
           for language in ("so", "nb", "en")
@@ -61,6 +80,7 @@ class CheckSnapshotsTests(unittest.TestCase):
         for name in SOMALI:
             self.picture(f"result.found/{name}")
         self.picture("rtl.low.b/so-light-default.png")
+        self.write(TESTS_PATH, TESTS)
 
     def write(self, path, text):
         path = self.root / path
@@ -73,6 +93,10 @@ class CheckSnapshotsTests(unittest.TestCase):
     def change(self, old, new):
         self.assertIn(old, COVERAGE)
         self.write("design/snapshot-coverage.md", COVERAGE.replace(old, new))
+
+    def change_tests(self, old, new):
+        self.assertIn(old, TESTS)
+        self.write(TESTS_PATH, TESTS.replace(old, new))
 
     def drop(self, path):
         (self.root / "SnapshotTests/References" / path).unlink()
@@ -135,6 +159,152 @@ class CheckSnapshotsTests(unittest.TestCase):
         self.assertViolations("missing: SnapshotTests/References/ENVIRONMENT",
                               allow_missing=True)
 
+    # The tests that make the pictures
+
+    NO_TEST = "call: rtl.low.b: no test makes its pictures"
+    RTL_CALL = 'try snapshot("rtl.low.b", .single(rtl: true, contrast: false))'
+
+    def test_a_recorded_state_needs_a_test(self):
+        self.change_tests(self.RTL_CALL, "_ =")
+        self.assertViolations(self.NO_TEST)
+        self.assertViolations(self.NO_TEST, allow_missing=True)
+
+    def test_a_state_without_pictures_needs_no_test_yet(self):
+        self.drop("rtl.low.b/so-light-default.png")
+        self.change_tests(self.RTL_CALL, "_ =")
+        self.assertViolations(allow_missing=True)
+
+    def test_a_call_without_pictures_is_an_error_unless_missing_is_allowed(self):
+        self.drop("rtl.low.b/so-light-default.png")
+        self.assertViolations(
+            "missing: SnapshotTests/References/rtl.low.b/so-light-default.png")
+        self.assertViolations(allow_missing=True)
+
+    def test_a_call_in_a_comment_does_not_count(self):
+        for before, after in (("// ", ""), ("/* /* old */ ", " */ _ ="), ("/// ", "")):
+            with self.subTest(before):
+                self.change_tests(self.RTL_CALL + " { _ in LowView() }",
+                                  f"{before}{self.RTL_CALL} {{ _ in LowView() }}{after}")
+                self.assertViolations(self.NO_TEST)
+
+    def test_a_call_in_a_string_does_not_count(self):
+        call = self.RTL_CALL.replace('"', '\\"')
+        for text in (f'"{call}"', f'"""\n    {self.RTL_CALL}\n    """', f'#"{self.RTL_CALL}"#'):
+            with self.subTest(text):
+                self.change_tests(self.RTL_CALL + " { _ in LowView() }", f"let text = {text}")
+                self.assertViolations(self.NO_TEST)
+
+    def test_text_before_a_call_does_not_hide_it(self):
+        for line in ('let url = "http://127.0.0.1" // a "quote',
+                     'let text = "a \\(name("}")) // \\" {"', 'let raw = #"a " { \\ "#',
+                     'let text = """\n      { " }}\n      """', "/* { \" /* } */ */"):
+            with self.subTest(line):
+                self.change_tests(self.RTL_CALL, f"{line}\n    {self.RTL_CALL}")
+                self.assertViolations()
+
+    def test_a_disabled_test_counts_as_missing(self):
+        note = " (not counted: SnapshotTests/ScreenSnapshots.swift:{})"
+        header = "@Test func rtlLowB() throws {"
+        for old, new, line in (
+                (header, header.replace("@Test", '@Test(.disabled("later"))'), 14),
+                (header, header.replace("@Test", "@Test(.enabled(if: isReady))"), 14),
+                (header, header.replace("@Test ", ""), 14),
+                ("@MainActor\n", "@MainActor @Suite(.disabled())\n", 14),
+                ("  " + header, f"  #if OLD\n  {header}", 15),
+                (self.RTL_CALL, f"if isReady {{ {self.RTL_CALL} {{ _ in }} }}\n    _ =", 14),
+                (self.RTL_CALL, f"withKnownIssue {{ {self.RTL_CALL} }}\n    _ =", 14)):
+            with self.subTest(new):
+                self.change_tests(old, new)
+                expected = self.NO_TEST + note.format(line)
+                self.assertIn(expected, snapshots.check(self.root, True))
+
+    def test_code_after_endif_counts(self):
+        self.change_tests("@MainActor\n", "#if DEBUG\nlet isReady = true\n#endif\n@MainActor\n")
+        self.assertViolations()
+
+    def test_two_tests_for_one_state(self):
+        self.write("SnapshotTests/More/Copy.swift", TESTS.replace("promise", "result.found", 0))
+        self.assertViolations(*[
+            f"call: {name}: 2 tests make its pictures "
+            f"(SnapshotTests/More/Copy.swift:{line}, SnapshotTests/ScreenSnapshots.swift:{line})"
+            for name, line in (("promise", 6), ("result.found", 10), ("rtl.low.b", 14))])
+
+    def test_the_tier_of_the_row(self):
+        where = "call: SnapshotTests/ScreenSnapshots.swift"
+        for old, new, violation in (
+                ('"promise", .matrix', '"promise", .somali',
+                 f"{where}:6: promise has .somali, its row needs .matrix"),
+                ("rtl: true, contrast: false", "rtl: false, contrast: false",
+                 f"{where}:14: rtl.low.b has .single(rtl: false, contrast: false), "
+                 "its row needs .single(rtl: true, contrast: false)"),
+                ("rtl: true, contrast: false", "rtl: false, contrast: true",
+                 f"{where}:14: rtl.low.b has .single(rtl: false, contrast: true), "
+                 "its row needs .single(rtl: true, contrast: false)"),
+                ("rtl: true, contrast: false", "rtl: true, contrast: true",
+                 f"{where}:14: rtl.low.b has .single(rtl: true, contrast: true), "
+                 "its row needs .single(rtl: true, contrast: false)")):
+            with self.subTest(new):
+                self.change_tests(old, new)
+                self.assertViolations(violation)
+                self.assertViolations(violation, allow_missing=True)
+
+    def test_a_contrast_state(self):
+        self.change("| `rtl.low.b` |", "| `contrast.low.b` |")
+        self.drop("rtl.low.b/so-light-default.png")
+        (self.root / "SnapshotTests/References/rtl.low.b").rmdir()
+        self.picture("contrast.low.b/so-light-default.png")
+        self.change_tests('"rtl.low.b", .single(rtl: true, contrast: false)',
+                          '"contrast.low.b", .single(rtl: false, contrast: true)')
+        self.assertViolations()
+        self.change_tests('"rtl.low.b"', '"contrast.low.b"')
+        self.assertViolations(
+            "call: SnapshotTests/ScreenSnapshots.swift:14: contrast.low.b has "
+            ".single(rtl: true, contrast: false), its row needs "
+            ".single(rtl: false, contrast: true)")
+
+    def test_a_call_over_several_lines(self):
+        self.change_tests('snapshot("rtl.low.b", .single(rtl: true, contrast: false))',
+                          'snapshot(\n      "rtl.low.b",\n      Tier.single(\n        rtl: true, '
+                          'contrast: false\n      ), in: references\n    )')
+        self.assertViolations()
+
+    def test_the_id_must_be_a_plain_string(self):
+        for text in ("id", '"rtl.\\(name)"', '#"rtl.low.b"#', '"rtl." + name'):
+            with self.subTest(text):
+                self.change_tests('"rtl.low.b"', text)
+                self.assertViolations(
+                    self.NO_TEST,
+                    "call: SnapshotTests/ScreenSnapshots.swift:14: the id is not a plain string")
+
+    def test_the_tier_must_be_written_out(self):
+        for text in ("tier", ".single(rtl: isMirrored, contrast: false)", ".single(rtl: true)"):
+            with self.subTest(text):
+                self.change_tests(".single(rtl: true, contrast: false)", text)
+                self.assertViolations(
+                    self.NO_TEST, "call: SnapshotTests/ScreenSnapshots.swift:14: "
+                    "the tier of rtl.low.b is not written out")
+
+    def test_a_call_with_an_unknown_id(self):
+        self.change_tests('snapshot("promise", .matrix) { _ in PromiseView() }',
+                          'snapshot("promise", .matrix) { _ in PromiseView() }\n'
+                          '    try snapshot("promis", .matrix) { _ in PromiseView() }')
+        self.assertViolations(
+            "call: SnapshotTests/ScreenSnapshots.swift:7: 'promis' is not in the table",
+            allow_missing=True)
+
+    def test_the_helpers_own_tests_are_left_out(self):
+        self.write("SnapshotTests/HelperTests.swift",
+                   'try snapshot("test.state", tier) { _ in }\n'
+                   "@MainActor func snapshot(_ id: String, _ tier: Tier) {}\n"
+                   "view.snapshot(id)\n")
+        self.assertViolations()
+
+    def test_a_row_cannot_use_the_helpers_ids(self):
+        self.change("| `rtl.low.b` | — | 1 |",
+                    "| `rtl.low.b` | — | 1 |\n| `test.state` | — | S |")
+        self.assertViolations("coverage: test.state: 'test.' is for the helper's own tests",
+                              allow_missing=True)
+
     # Figma frames
 
     def test_a_frame_nothing_names(self):
@@ -176,6 +346,30 @@ class CheckSnapshotsTests(unittest.TestCase):
         self.change("| `rtl.low.b` | — |", "| `rtl.low.b` | soon |")
         self.assertViolations("coverage: rtl.low.b: 'soon' is not a frame id or —")
 
+    def test_a_row_with_a_missing_cell(self):
+        for old, new, violation in (
+                ("| `rtl.low.b` | — | 1 |", "| `rtl.low.b` | — | 1 |\n| `low.a` | — |",
+                 "coverage: '| `low.a` | — |' has no Tier"),
+                ("| `rtl.low.b` | — | 1 |", "| `rtl.low.b` | — | 1 |\n| `low.a` | | S |",
+                 "coverage: '| `low.a` |  | S |' has no Figma"),
+                ("| 21:264 | 04 Scanner |", "| 21:264 | 04 Scanner |\n| 24:821 |",
+                 "coverage: '| 24:821 |' has no Name"),
+                ("| 21:264 | Apple's own screen. |",
+                 "| 21:264 | Apple's own screen. |\n| 24:821 |",
+                 "coverage: '| 24:821 |' has no Reason")):
+            with self.subTest(new):
+                self.change(old, new)
+                self.assertViolations(violation)
+
+    def test_a_frame_listed_twice(self):
+        self.change("| 21:264 | 04 Scanner |",
+                    "| 21:264 | 04 Scanner |\n| 19:183 | 02 Privacy Promise |")
+        self.assertViolations("coverage: 19:183: listed twice under '## Figma frames'")
+        self.change("| 21:264 | Apple's own screen. |",
+                    "| 21:264 | Apple's own screen. |\n| 21:264 | Again. |")
+        self.assertViolations(
+            "coverage: 21:264: listed twice under '## Frames without a picture'")
+
     def test_an_empty_or_renamed_section_is_an_error(self):
         for heading in ("States", "Frames without a picture", "Figma frames"):
             with self.subTest(heading):
@@ -202,6 +396,11 @@ class CheckSnapshotsTests(unittest.TestCase):
     def test_code_map_row_without_a_swift_file(self):
         self.write("design/code-map.md", CODE_MAP.replace("`App/PrimaryButton.swift`", "soon"))
         self.assertViolations("code map: Button: no Swift file")
+
+    def test_code_map_row_with_a_missing_cell(self):
+        self.write("design/code-map.md", CODE_MAP + "| Card | 13:70 |\n")
+        self.write("App/PrimaryButton.swift", "")
+        self.assertViolations("code map: Card: no Swift file")
 
     def test_code_map_without_a_table(self):
         self.write("design/code-map.md", "# Code map\n")

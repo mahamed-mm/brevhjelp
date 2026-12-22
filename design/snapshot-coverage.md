@@ -11,6 +11,11 @@ picture without a row, a row without its pictures, or a frame that nothing names
   layout, `contrast.` turns on Increase Contrast.
 - **—** in the Figma column: `screens.md` defines the state and Figma has no frame for it.
 
+One `snapshot("<state id>", .<tier>)` call in `SnapshotTests/` makes the pictures of a state, and
+the checker compares its tier with the row. A screen that is too high and does not scroll fails;
+only a state id that starts with `components.` may be higher than a screen. Ids that start with
+`test.` belong to the helper's own tests and never stand here.
+
 The pictures show the running example of `design/mockups/strings.md` and nothing else.
 
 In a picture higher than 2,730 pt, such as a long screen at AX5, the glass of the system's

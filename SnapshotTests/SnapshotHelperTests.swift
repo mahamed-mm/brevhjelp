@@ -24,36 +24,138 @@ struct SnapshotHelperTests {
     }
   }
 
-  @Test func tallContentIsNotBlankAtTheEnd() throws {
+  /// 2730 is the highest picture `drawHierarchy` can make.
+  @Test(arguments: [2730, 2731, 9000])
+  func tallContentIsNotBlankAtTheEnd(height: Int) throws {
     let tall = try picture(SnapshotCase()) { _ in
-      VStack(spacing: 0) {
-        Color(.surface).frame(height: 8960)
-        Color(.primary).frame(minHeight: 40)
-      }
-      .ignoresSafeArea()
-    }
-    #expect(tall.height >= 9000)
-    #expect(tall.hex(200, tall.height - 1) == hex(.primary))
-    #expect(tall.hex(200, tall.height / 2) == hex(.surface))
-  }
-
-  /// A long text at the largest size, with a bar after it that must be whole.
-  @Test(arguments: Container.allCases)
-  func ax5SomaliIsNotCutAtTheBottom(_ container: Container) throws {
-    let picture = try picture(SnapshotCase(isAX5: true)) { _ in
-      contained(in: container) {
+      ScrollView {
         VStack(spacing: 0) {
-          Text(verbatim: RunningExample.explanation.summarySo).typeStyle(.paragraph)
+          Color(.surface).frame(height: CGFloat(height - 62 - 34 - 40))
           Color(.primary).frame(height: 40)
         }
       }
     }
-    #expect(picture.width == 402)
-    #expect(picture.height > 1500)
+    #expect(tall.height == height)
+    #expect(tall.hex(200, height / 2) == hex(.surface))
+    try expectABarAtTheEnd(of: tall)
+    #expect(tall.hex(200, height - 1) == hex(.bg))
+  }
+
+  /// A long text at the largest size, with a bar after it that must be whole.
+  private var longText: some View {
+    VStack(spacing: 0) {
+      Text(verbatim: RunningExample.explanation.summarySo).typeStyle(.paragraph)
+      Color(.primary).frame(height: 40)
+    }
+  }
+
+  private func expectABarAtTheEnd(of picture: Picture) throws {
     let bar = picture.rows(of: hex(.primary))
     #expect(bar.count >= 38)
     // It ends where the area of the home indicator begins.
     #expect(try abs(#require(bar.last) - (picture.height - 34 - 1)) <= 1)
+  }
+
+  @Test(arguments: [Container.scrollView, .navigationStack])
+  func ax5SomaliIsNotCutAtTheBottom(_ container: Container) throws {
+    let picture = try picture(SnapshotCase(isAX5: true)) { _ in
+      contained(in: container) { longText }
+    }
+    #expect(picture.width == 402)
+    #expect(picture.height > 1500)
+    try expectABarAtTheEnd(of: picture)
+  }
+
+  /// On a phone these are squeezed into one screen, and the rest of the text cannot be read.
+  @Test(arguments: [false, true])
+  func aScreenThatDoesNotScrollFails(isInNavigationStack: Bool) throws {
+    let error = #expect(throws: SnapshotError.self) {
+      _ = try picture(SnapshotCase(isAX5: true)) { _ in
+        if isInNavigationStack { NavigationStack { longText } } else { longText }
+      }
+    }
+    guard case .doesNotScroll(let points) = try #require(error) else {
+      Issue.record("\(String(describing: error))")
+      return
+    }
+    #expect(points > 1000)
+    #expect(error?.description.contains("\(points) pt") == true)
+  }
+
+  /// 778 pt are left between the status bar and the home indicator.
+  @Test func theLastPointOfAScreenCounts() throws {
+    func screen(_ height: CGFloat) throws -> Picture {
+      try picture(SnapshotCase()) { _ in Color(.primary).frame(height: height) }
+    }
+    #expect(try screen(778).height == 874)
+    #expect(throws: SnapshotError.doesNotScroll(by: 1)) { _ = try screen(779) }
+    #expect(throws: SnapshotError.doesNotScroll(by: 122)) { _ = try screen(900) }
+  }
+
+  /// The window grows for the scroll view, which must not make room for what is outside it.
+  @Test func tallContentBesideAScrollViewFails() throws {
+    let scroll = ScrollView { Color(.surface).frame(height: 2000) }
+    let pinned = Color(.primary).frame(height: 900)
+    #expect(throws: SnapshotError.doesNotScroll(by: 122)) {
+      _ = try picture(SnapshotCase()) { _ in
+        scroll.safeAreaInset(edge: .bottom, spacing: 0) { pinned }
+      }
+    }
+    #expect(throws: SnapshotError.doesNotScroll(by: 122)) {
+      _ = try picture(SnapshotCase()) { _ in
+        VStack(spacing: 0) {
+          pinned
+          scroll
+        }
+      }
+    }
+  }
+
+  /// The controller of the page underneath has no height, which is not a page that is too high.
+  @Test func aPushedPageFits() throws {
+    let picture = try picture(SnapshotCase()) { _ in
+      NavigationStack(path: .constant([1])) {
+        Color(.surface).navigationDestination(for: Int.self) { _ in
+          ScrollView { Color(.surface).frame(height: 2000) }
+        }
+      }
+    }
+    #expect(picture.height > 2000 + 62 + 34)
+  }
+
+  @Test func aPinnedBarIsBelowTheContent() throws {
+    let picture = try picture(SnapshotCase()) { _ in
+      ScrollView { Color(.surface).frame(height: 2000) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color(.primary).frame(height: 40) }
+    }
+    #expect(picture.height == 62 + 2000 + 40 + 34)
+    #expect(picture.hex(200, 62 + 1990) == hex(.surface))
+  }
+
+  /// A component is not a screen: it may be as high as it likes.
+  @Test func onlyAComponentGrowsToItsContent() throws {
+    let component = try picture(SnapshotCase(isAX5: true), of: "components.card") { _ in longText }
+    #expect(component.height > 1500)
+    try expectABarAtTheEnd(of: component)
+    #expect(throws: SnapshotError.self) {
+      _ = try picture(SnapshotCase(isAX5: true), of: "component.card") { _ in longText }
+    }
+  }
+
+  /// The stack guesses its height from the first rows, which are higher than the others.
+  @Test func aLazyStackLeavesNoEmptySpace() throws {
+    let heights = (0..<80).map { $0 < 10 ? 120 : 30 + $0 % 5 * 7 }
+    let picture = try picture(SnapshotCase()) { _ in
+      ScrollView {
+        LazyVStack(spacing: 0) {
+          ForEach(heights.indices, id: \.self) { row in
+            Color(row == 79 ? .primary : .surface).frame(height: CGFloat(heights[row]))
+          }
+        }
+      }
+    }
+    #expect(picture.height == 62 + heights.reduce(0, +) + 34)
+    try expectABarAtTheEnd(of: picture)
   }
 
   @Test(arguments: Container.allCases)
@@ -84,7 +186,7 @@ struct SnapshotHelperTests {
 
   @Test func contentThatStaysCutStops() {
     #expect(throws: SnapshotError.cut(by: 100)) {
-      try picture(SnapshotCase()) { _ in
+      _ = try picture(SnapshotCase()) { _ in
         ScrollView { Color(.primary).frame(height: 300) }.frame(height: 200)
       }
     }
@@ -133,14 +235,15 @@ struct SnapshotHelperTests {
     #expect(picture.hex(isRightToLeft ? 0 : 401, row) == hex(.bg))
   }
 
-  @Test func uikitContainersFollowTheForcedDirection() throws {
-    var directions: [UITraitEnvironmentLayoutDirection] = []
+  /// SwiftUI passes its own direction to the UIKit views inside it, but not to the window.
+  @Test func theWindowFollowsTheForcedDirection() throws {
+    var directions: [UITraitEnvironmentLayoutDirection?] = []
     for isRightToLeft in [false, true] {
       _ = try picture(SnapshotCase(isRightToLeft: isRightToLeft)) { _ in
-        DirectionProbe { directions.append($0) }
+        WindowProbe { directions.append($0.traitCollection.layoutDirection) }
       }
     }
-    #expect(directions.first == .leftToRight && directions.last == .rightToLeft)
+    #expect(directions == [.leftToRight, .rightToLeft])
   }
 
   @Test(arguments: AppLanguage.allCases)
@@ -159,6 +262,14 @@ struct SnapshotHelperTests {
 
   // MARK: Timing
 
+  @Test func coreAnimationStandsAtItsFirstFrame() throws {
+    for _ in 0..<3 {
+      let picture = try picture(SnapshotCase()) { _ in SlidingBar().frame(height: 40) }
+      #expect(!picture.rows(of: hex(.primary), x: 0).isEmpty)
+      #expect(picture.rows(of: hex(.primary), x: 24).isEmpty)
+    }
+  }
+
   @Test func animationsAndCursorsDoNotChangeThePicture() throws {
     let pictures = try (0..<4).map { _ in
       try picture(SnapshotCase()) { _ in
@@ -176,10 +287,17 @@ struct SnapshotHelperTests {
 
   // MARK: Comparison
 
-  @Test func theSameViewGivesTheSamePicture() throws {
-    let first = try picture(SnapshotCase()) { _ in LetterSample() }
-    let second = try picture(SnapshotCase()) { _ in LetterSample() }
-    #expect(first.mismatch(with: second) == nil)
+  /// The limits of `Picture` rest on this: not one pixel differs.
+  @Test(arguments: [
+    SnapshotCase(), SnapshotCase(isDark: true), SnapshotCase(isAX5: true),
+    SnapshotCase(isDark: true, isAX5: true), SnapshotCase(isRightToLeft: true),
+    SnapshotCase(isHighContrast: true),
+  ])
+  func theSameViewGivesTheSamePicture(_ snapshotCase: SnapshotCase) throws {
+    let first = try picture(snapshotCase) { _ in LetterSample() }
+    for _ in 0..<2 {
+      #expect(try picture(snapshotCase) { _ in LetterSample() } == first)
+    }
   }
 
   @Test func onePixelShiftFails() throws {
@@ -188,13 +306,20 @@ struct SnapshotHelperTests {
     #expect(moved.mismatch(with: there) != nil)
   }
 
+  /// Equal in light and 7 apart in dark, so only the dark picture can tell them from each other.
+  @Test func swappedNearColoursFail() throws {
+    let right = try picture(SnapshotCase(isDark: true)) { _ in Color(.bg) }
+    let wrong = try picture(SnapshotCase(isDark: true)) { _ in Color(.deadlineText) }
+    #expect(wrong.mismatch(with: right) != nil)
+  }
+
   /// 3 and 8 are the digits most alike. All the rest of a high picture is the same. The two
   /// heights are drawn in the two ways of `SnapshotWindow.draw()`.
   @Test(arguments: [2000, 6000], [false, true])
   func oneChangedDigitFails(height: Int, isDark: Bool) throws {
     func dated(_ date: String) throws -> Picture {
       try picture(SnapshotCase(isDark: isDark)) { _ in
-        VStack(spacing: 0) {
+        ScrollView {
           Color(.surface).frame(height: CGFloat(height))
           Text(verbatim: date).typeStyle(.body)
         }
@@ -209,7 +334,7 @@ struct SnapshotHelperTests {
 
   @Test func anotherHeightFails() throws {
     let short = try picture(SnapshotCase()) { _ in Color(.bg) }
-    let tall = try picture(SnapshotCase()) { _ in Color(.bg).frame(height: 1000) }
+    let tall = try picture(SnapshotCase()) { _ in ScrollView { Color(.bg).frame(height: 1000) } }
     #expect(tall.mismatch(with: short)?.contains("402 × 874") == true)
   }
 
@@ -225,11 +350,13 @@ struct SnapshotHelperTests {
     var references = try temporaryReferences()
     references.system = "iPhone 99 · iOS 99.0"
     let error = #expect(throws: SnapshotError.self) {
-      try snapshot("test.state", .single(), in: references) { _ in Color(.bg) }
+      try snapshot("test.state", .single(rtl: false, contrast: false), in: references) { _ in
+        Color(.bg)
+      }
     }
     let message = try #require(error).description
     #expect(message.contains("iPhone 99 · iOS 99.0"))
-    #expect(message.contains("iPhone 17 · iOS 27.2"))
+    #expect(message.contains(SnapshotReferences.repository.system))
   }
 
   @Test func theRepositoryWasRecordedOnThisSystem() throws {
@@ -244,7 +371,9 @@ struct SnapshotHelperTests {
   @Test func aMissingReferenceFailsAndIsNotRecorded() throws {
     let references = try temporaryReferences()
     let failures = try failures {
-      try snapshot("test.state", .single(), in: references) { _ in Color(.bg) }
+      try snapshot("test.state", .single(rtl: false, contrast: false), in: references) { _ in
+        Color(.bg)
+      }
     }
     #expect(failures.count == 1)
     #expect(failures.first?.contains("test.state/so-light-default.png") == true)
@@ -267,6 +396,43 @@ struct SnapshotHelperTests {
 
     references.isRecording = false
     try snapshot("test.state", .somali, in: references) { _ in Color(.primary) }
+  }
+
+  /// The content ignores the language, and the saved pictures were made the same way.
+  @Test func aMatrixInOneLanguageFails() throws {
+    var references = try temporaryReferences()
+    for snapshotCase in Tier.matrix.cases {
+      let saved = try picture(snapshotCase) { _ in Color(.bg) }
+      _ = try references.record(saved, at: "test.state/\(snapshotCase.fileName)")
+    }
+    let compared = try failures {
+      try snapshot("test.state", .matrix, in: references) { _ in Color(.bg) }
+    }
+    #expect(compared.count == 8)
+    let first = try #require(compared.first)
+    #expect(first.contains("nb-light-default.png is the same as so-light-default.png"))
+
+    references.folder = try temporaryReferences().folder
+    references.isRecording = true
+    let recorded = try failures {
+      try snapshot("test.state", .matrix, in: references) { _ in Color(.bg) }
+    }
+    #expect(recorded.contains { $0.contains("en-dark-ax5.png is the same as so-dark-ax5.png") })
+    let files = try FileManager.default.subpathsOfDirectory(atPath: references.folder.path)
+    #expect(files == ["ENVIRONMENT"])
+  }
+
+  @Test func aMatrixInThreeLanguagesPasses() throws {
+    var references = try temporaryReferences()
+    func check() throws {
+      try snapshot("test.state", .matrix, in: references) { localization in
+        Text(verbatim: localization.text(.langContinue)).typeStyle(.body)
+      }
+    }
+    references.isRecording = true
+    #expect(try failures(check).map { $0.contains("12 new, 0 changed") } == [true])
+    references.isRecording = false
+    try check()
   }
 
   @Test func aDifferenceFails() throws {
@@ -293,10 +459,10 @@ struct SnapshotHelperTests {
       Tier.somali.cases.map(\.fileName) == [
         "so-light-default.png", "so-dark-default.png", "so-light-ax5.png",
       ])
-    #expect(Tier.single().cases == [SnapshotCase()])
-    #expect(Tier.single(rtl: true).cases == [SnapshotCase(isRightToLeft: true)])
-    #expect(Tier.single(contrast: true).cases == [SnapshotCase(isHighContrast: true)])
-    #expect(Tier.single(rtl: true).cases.map(\.fileName) == ["so-light-default.png"])
+    let mirrored = Tier.single(rtl: true, contrast: false).cases
+    #expect(mirrored == [SnapshotCase(isRightToLeft: true)])
+    #expect(mirrored.map(\.fileName) == ["so-light-default.png"])
+    #expect(Tier.single(rtl: false, contrast: true).cases == [SnapshotCase(isHighContrast: true)])
   }
 
   // MARK: Helpers
@@ -319,7 +485,7 @@ struct SnapshotHelperTests {
     references.isRecording = false
     try FileManager.default.createDirectory(
       at: references.folder, withIntermediateDirectories: true)
-    try Data("iPhone 17 · iOS 27.2\n".utf8)
+    try Data("\(references.system)\n".utf8)
       .write(to: references.folder.appending(path: "ENVIRONMENT"))
     return references
   }
@@ -357,7 +523,7 @@ extension Picture {
 /// A few lines of the running example, as a screen would show them.
 private struct LetterSample: View {
   var body: some View {
-    VStack(alignment: .leading) {
+    ScrollView {
       Text(verbatim: RunningExample.letter).typeStyle(.body)
       Text(verbatim: RunningExample.explanation.summarySo).typeStyle(.paragraph)
     }
@@ -374,6 +540,30 @@ private struct PulsingBar: View {
         withAnimation(.linear(duration: 1).repeatForever()) { isWide = true }
       }
   }
+}
+
+/// A bar that Core Animation moves from the left edge to the right one, over and over.
+private struct SlidingBar: UIViewRepresentable {
+  final class Bar: UIView {
+    private let bar = CALayer()
+
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      guard window != nil else { return }
+      bar.frame = CGRect(x: 0, y: 0, width: 20, height: 40)
+      bar.backgroundColor = UIColor(named: ColorToken.primary.rawValue)?.cgColor
+      layer.addSublayer(bar)
+      let slide = CABasicAnimation(keyPath: "position.x")
+      slide.fromValue = 10
+      slide.toValue = 390
+      slide.duration = 0.2
+      slide.repeatCount = .infinity
+      bar.add(slide, forKey: nil)
+    }
+  }
+
+  func makeUIView(context: Context) -> Bar { Bar() }
+  func updateUIView(_ view: Bar, context: Context) {}
 }
 
 /// A text field with a blinking cursor.
@@ -399,23 +589,23 @@ private struct LocaleProbe: View {
   }
 }
 
-/// Reports the layout direction UIKit sees.
-private struct DirectionProbe: UIViewControllerRepresentable {
-  final class Controller: UIViewController {
-    var report: (UITraitEnvironmentLayoutDirection) -> Void = { _ in }
+/// Reports the window it is put in.
+private struct WindowProbe: UIViewRepresentable {
+  final class Probe: UIView {
+    var report: (UIWindow) -> Void = { _ in }
 
-    override func viewDidLayoutSubviews() {
-      super.viewDidLayoutSubviews()
-      report(traitCollection.layoutDirection)
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      if let window { report(window) }
     }
   }
 
-  let report: (UITraitEnvironmentLayoutDirection) -> Void
+  let report: (UIWindow) -> Void
 
-  func makeUIViewController(context: Context) -> Controller {
-    let controller = Controller()
-    controller.report = report
-    return controller
+  func makeUIView(context: Context) -> Probe {
+    let probe = Probe()
+    probe.report = report
+    return probe
   }
-  func updateUIViewController(_ controller: Controller, context: Context) {}
+  func updateUIView(_ view: Probe, context: Context) {}
 }

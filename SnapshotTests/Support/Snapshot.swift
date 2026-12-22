@@ -14,6 +14,10 @@ import UIKit
 /// example (`RunningExample`) and the app's own copy, nothing else. A generated ID number must
 /// never be in a picture.
 ///
+/// A screen that is too high and does not scroll fails, and so does a matrix whose pictures are
+/// the same in two languages. tools/check_snapshots.py reads the calls: write `id` and `tier` out
+/// here, directly in a `@Test` function. Ids that start with `test.` are for the helper's own tests.
+///
 /// SwiftUI animations are shown at their end and Core Animation at its first frame. Nothing
 /// waits for work on the main queue, so give the view its final state, and never the clock.
 @MainActor func snapshot(
@@ -22,10 +26,15 @@ import UIKit
   @ViewBuilder content: (LocalizationController) -> some View
 ) throws {
   try references.checkSystem()
+  let pictures = try tier.cases.map { ($0, try picture($0, of: id, content: content)) }
+  let untranslated = untranslated(pictures)
+  for problem in untranslated {
+    Issue.record("\(id): \(problem)", sourceLocation: sourceLocation)
+  }
+  if references.isRecording && !untranslated.isEmpty { return }
   var recorded: [String] = []
-  for snapshotCase in tier.cases {
+  for (snapshotCase, actual) in pictures {
     let path = "\(id)/\(snapshotCase.fileName)"
-    let actual = try picture(snapshotCase, content: content)
     if references.isRecording {
       if let change = try references.record(actual, at: path) { recorded.append(change) }
     } else {
@@ -42,9 +51,27 @@ import UIKit
   }
 }
 
+/// The pictures that look the same in an earlier language: their content ignores the language.
+private func untranslated(_ pictures: [(SnapshotCase, Picture)]) -> [Comment] {
+  pictures.enumerated().compactMap { index, current in
+    let twin = pictures[..<index].first { earlier in
+      var translated = earlier.0
+      translated.language = current.0.language
+      return translated == current.0 && current.1.mismatch(with: earlier.1) == nil
+    }
+    return twin.map {
+      """
+      \(current.0.fileName) is the same as \($0.0.fileName). The content does not use the \
+      language it is given.
+      """
+    }
+  }
+}
+
 enum SnapshotError: Error, Equatable, CustomStringConvertible {
   case wrongSystem(actual: String, recorded: String)
   case cut(by: Int)
+  case doesNotScroll(by: Int)
   case noImage
 
   var description: String {
@@ -59,6 +86,11 @@ enum SnapshotError: Error, Equatable, CustomStringConvertible {
       """
       \(points) pt of the content stay out of sight however high the window is. Something in \
       it scrolls inside a fixed height.
+      """
+    case .doesNotScroll(let points):
+      """
+      The content that does not scroll is \(points) pt too high for the screen, so a phone \
+      squeezes or cuts it. Put it in the ScrollView.
       """
     case .noImage:
       "The view could not be drawn."
