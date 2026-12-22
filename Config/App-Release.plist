@@ -4,5 +4,7 @@
 <dict>
 	<key>BHExplainEndpoint</key>
 	<string></string>
+	<key>NSCameraUsageDescription</key>
+	<string>To read a letter, Brevhjelp needs the camera. The photo stays on your phone.</string>
 </dict>
 </plist>
