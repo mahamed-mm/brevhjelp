@@ -1,15 +1,14 @@
 name: CI
 # One run per commit: pull requests are tested as merged into main, main is tested after
-# each merge, and any other branch runs on demand ("Run workflow"). macOS runners are
-# scarce, so a duplicate push run per PR commit only lengthened the queue.
+# each merge, and any other branch runs on demand ("Run workflow").
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
 
-# A newer commit cancels the older, still-queued run of the same PR or branch, so it stops
-# holding macOS runners. Runs on main are never cancelled: every merge keeps its result.
+# A newer commit cancels the older, still-running run of the same PR or branch.
+# Runs on main are never cancelled: every merge keeps its result.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -17,12 +16,10 @@ concurrency:
 permissions:
   contents: read
 
-# GitHub's newest macOS image is macos-26, which offers Xcode 26.x only
-# (one Xcode major per macOS image). Local development uses Xcode 27;
-# raise both values together when a macos-27 image exists.
-# "26.6" also matches 26.6.x patch releases, which replace 26.6.0 on the image.
-env:
-  XCODE_VERSION: "26.6"
+# Linux only. The macOS job (app build, DocumentCore tests: NoDiskWrite, OCR, redaction,
+# Release pipeline) was removed on 2026-12-22: GitHub's hosted macOS arm64 runners could not
+# be acquired (run 51029072743). Run those tests locally before merging DocumentCore changes;
+# see docs/decisions.md.
 
 jobs:
   checks:
@@ -56,10 +53,8 @@ jobs:
       - name: Eval harness tests (fixture provider only)
         run: PYTHONPATH=proxy python -m unittest discover -s evals/tools
 
-  # Linux, in the official Swift image: only one macOS job gets a runner at a time on this
-  # account, and a second one waiting 15 minutes is cancelled unrun (run 51015017884).
-  # Linting and the manifest check need no Xcode. The image is pinned to the Swift that
-  # macos-26 ships with Xcode 26.6 (Swift 6.3.3), so lint rules match.
+  # In the official Swift image: linting and the manifest check need no Xcode. Pinned to
+  # Swift 6.3.3, the Swift that Xcode 26.6 ships, so lint rules match the Xcode toolchain.
   architecture:
     runs-on: ubuntu-latest
     container: swift:6.3.3-noble
@@ -102,32 +97,3 @@ jobs:
   # Also builds the app: a separate macOS job for a 30-second build kept waiting 15 minutes
   # for a runner and being cancelled unrun (runs 50999209145, 51004448941), so it shares
   # this job's runner instead.
-  package:
-    runs-on: macos-26
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v4
-      - name: Select Xcode (pinned)
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: ${{ env.XCODE_VERSION }}
-      - name: Record toolchain
-        run: |
-          xcodebuild -version
-          swift --version
-          swift format --version
-      # First, so a broken app build fails in seconds rather than after the tests.
-      - name: Build app
-        run: xcodebuild build -project Brevhjelp.xcodeproj -scheme Brevhjelp -destination "$(tools/sim-destination.sh)"
-      - name: Test DocumentCore
-        working-directory: DocumentCore
-        run: xcodebuild test -scheme DocumentCore-Package -destination "$(../tools/sim-destination.sh)"
-      # Architecture 9.4 and 9.7 in the release configuration. PipelineTests uses public API
-      # only, but Release builds every test bundle in the scheme and the unit-test bundles use
-      # @testable, so testability is switched on for this build.
-      - name: Pipeline tests in Release (architecture 9.4, 9.7)
-        working-directory: DocumentCore
-        run: >-
-          xcodebuild test -scheme DocumentCore-Package -configuration Release
-          ENABLE_TESTABILITY=YES -only-testing:PipelineTests
-          -destination "$(../tools/sim-destination.sh)"
