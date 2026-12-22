@@ -75,6 +75,7 @@
 		B06E5A65A6B22B04C90027FE /* SettingsRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 432313EF934BABD24AA8BECA /* SettingsRow.swift */; };
 		B22ED43F25DBEC36561C31D0 /* SecureStore in Frameworks */ = {isa = PBXBuildFile; productRef = 90B048AFA55B7642B72E6703 /* SecureStore */; };
 		B2EE0211A4C5F85BB3059AE6 /* Schema in Frameworks */ = {isa = PBXBuildFile; productRef = FC9264A3AC276E48DB40F30E /* Schema */; };
+		B3D88A0D81E7F2B91ACBDC08 /* Drawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8442B9E26B4CCB3E6980746 /* Drawing.swift */; };
 		B472E2A956714129C8B7EC31 /* SnapshotRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66711CC6FAED8B5FD60948CE /* SnapshotRenderer.swift */; };
 		B5EA5B682933B33FC9926C4C /* LinkRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 970C7F87470A96EECE7E49E1 /* LinkRow.swift */; };
 		B8EDCB9D31A804EE43BA89A0 /* SpikeLabApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 266BC633636ED0DD9E617AF6 /* SpikeLabApp.swift */; };
@@ -97,6 +98,7 @@
 		E1542BBFA4190570EFDF3CCE /* LetterFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63CECD88CA1048EED7A29B45 /* LetterFixtures.swift */; };
 		E23D286247E55B4AC0E3BD8E /* DocumentText in Frameworks */ = {isa = PBXBuildFile; productRef = E5B338130B62D39272305D2E /* DocumentText */; };
 		ED9C8DFB40D37C47996D6000 /* RunningExample.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9527C39BD4A57A9B2B1D7C1 /* RunningExample.swift */; };
+		F10E35EEFBF014B107BC6700 /* ButtonKeepingWhole.swift in Sources */ = {isa = PBXBuildFile; fileRef = D621B1BCFDE8E3580678D262 /* ButtonKeepingWhole.swift */; };
 		F252E671C9A8166D26BED84D /* NeverCut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CB6CAC9548B866EDD2879B8 /* NeverCut.swift */; };
 		F418C3570D8A9D22B9214A3C /* EmptyState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89C876233829FD84963BF1A9 /* EmptyState.swift */; };
 		F41C0F38FB0C89B67D845FDC /* LetterFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63CECD88CA1048EED7A29B45 /* LetterFixtures.swift */; };
@@ -189,6 +191,7 @@
 		B1F0241827F7829D7E684374 /* CaptureSpike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureSpike.swift; sourceTree = "<group>"; };
 		B2613573C922B70723F83A74 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		B29AD5B789A709AD0D30AFB9 /* SpikeList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpikeList.swift; sourceTree = "<group>"; };
+		B8442B9E26B4CCB3E6980746 /* Drawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drawing.swift; sourceTree = "<group>"; };
 		B9527C39BD4A57A9B2B1D7C1 /* RunningExample.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunningExample.swift; sourceTree = "<group>"; };
 		BC0D5196DCA1B06E7A0DAD87 /* PrivacyUISpike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyUISpike.swift; sourceTree = "<group>"; };
 		BECBA4938E6D09F48DC2DDEA /* BackupFlagSpike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupFlagSpike.swift; sourceTree = "<group>"; };
@@ -197,6 +200,7 @@
 		C303E901D37A284EB33A24C8 /* AppEndpoint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEndpoint.swift; sourceTree = "<group>"; };
 		D0FD3251F02D304325F4D896 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		D3CBA47C5CEB559EFCBF8FE8 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		D621B1BCFDE8E3580678D262 /* ButtonKeepingWhole.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButtonKeepingWhole.swift; sourceTree = "<group>"; };
 		D7FD6BB0B9739732E138D508 /* PrimaryButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrimaryButton.swift; sourceTree = "<group>"; };
 		D9488B15DCBA0A2524CCC0A8 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		D95F82B83C8EFC6F72B17E0E /* EndpointTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EndpointTests.swift; sourceTree = "<group>"; };
@@ -250,6 +254,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		018AA5C20FA8FF43BBDF6F79 /* PrivacyUITests */ = {
+			isa = PBXGroup;
+			children = (
+				B8442B9E26B4CCB3E6980746 /* Drawing.swift */,
+			);
+			name = PrivacyUITests;
+			path = DocumentCore/Tests/PrivacyUITests;
+			sourceTree = "<group>";
+		};
 		1447CF51FFAF3BB331D3DF9F /* App */ = {
 			isa = PBXGroup;
 			children = (
@@ -364,6 +377,7 @@
 				7462C52D9D39EF79AE4C263F /* AppUITests */,
 				F9F2DFAA2D1436C7A47DA7F7 /* Config */,
 				CEA3F51FDC468CBFFD91FB08 /* Packages */,
+				018AA5C20FA8FF43BBDF6F79 /* PrivacyUITests */,
 				1754561889E89FEF3FE8BFFF /* SnapshotTests */,
 				8364F71FCA1534F51BDB5B78 /* SpikeLab */,
 				D644BD0F1E078D8591F9D438 /* TestSupport */,
@@ -375,6 +389,7 @@
 			isa = PBXGroup;
 			children = (
 				44E2C4029B99A16ACB253F11 /* BackGestures.swift */,
+				D621B1BCFDE8E3580678D262 /* ButtonKeepingWhole.swift */,
 				33DA6605AE9F0D3D6F20A28A /* Card.swift */,
 				97914B5DEC4FE24C40157654 /* ConfidenceBadge.swift */,
 				309E6347683387DFA80F6F50 /* ContactBlock.swift */,
@@ -684,6 +699,7 @@
 			files = (
 				19FCE845F6F1DA4D988CA2C8 /* AITextTests.swift in Sources */,
 				9DB3D3CA10BF8AA441FAB65C /* ComponentTests.swift in Sources */,
+				B3D88A0D81E7F2B91ACBDC08 /* Drawing.swift in Sources */,
 				3ED6DDD09BA05DEE2D03F8C2 /* EndpointTests.swift in Sources */,
 				C0BCBA14AF857798913FB45C /* HostedView.swift in Sources */,
 				32FB0CDF45D28620FCBFFDD2 /* LetterComponentTests.swift in Sources */,
@@ -721,6 +737,7 @@
 				15C3D88F369D6569EAAB7EFB /* AppLanguage.swift in Sources */,
 				434C73646B209D08AA8F9053 /* BackGestures.swift in Sources */,
 				03C463C4CDAF2EA1A2C3095D /* BrevhjelpApp.swift in Sources */,
+				F10E35EEFBF014B107BC6700 /* ButtonKeepingWhole.swift in Sources */,
 				725B5FE7CEB51A0860C24ED9 /* Card.swift in Sources */,
 				56AC9409ED1764F6DF77E60D /* ColorToken.swift in Sources */,
 				74C1160E83506728FB534696 /* ConfidenceBadge.swift in Sources */,

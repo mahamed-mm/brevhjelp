@@ -125,6 +125,43 @@ struct LetterComponentTests {
     #expect(try #require(rtl.last).minX < 20)
   }
 
+  /// "uke" is another time limit than "uker": what fits on a line of the block is whole.
+  @available(iOS 18, *)
+  @Test(arguments: Letter.samples, [DynamicTypeSize.large, .accessibility3, .accessibility5])
+  func quotesBreakOnlyWhatIsTooWide(letter: Letter, size: DynamicTypeSize) throws {
+    let quote = Letter(text: "«" + letter.text + "»", pieces: letter.pieces)
+    for screen in [375, 390, 402] as [CGFloat] {
+      let lines = try drawnLines(of: quote.text, width: screen - 40) {
+        Card(header: nil, symbol: nil) {
+          SourceQuote(letter.text, label: "Warqadda waxaa ku qoran:", form: .standalone)
+        }
+        .dynamicTypeSize(size)
+        .localized(by: LocalizationController(language: .so))
+      }
+      // 16 pt on both sides in the card, and 16 and 12 in the block.
+      let faults = try quote.faults(in: lines, width: screen - 40 - 32 - 28) { piece in
+        piece.typeStyle(.paragraph).dynamicTypeSize(size)
+      }
+      #expect(faults == [], "\(screen): \(lines)")
+    }
+  }
+
+  /// A frame with nothing in it would look like a sentence that we lost.
+  @Test(arguments: ["", " \n", "\u{200B}\u{A0}", "«»."])
+  func aBlankQuoteIsNotDrawn(quote: String) async throws {
+    let block = SourceQuote(quote, label: "Warqadda waxaa ku qoran:", form: .standalone)
+    let shown = try await HostedView {
+      VStack {
+        block
+        Text(verbatim: "NAV")
+      }
+    }
+    #expect(try shown.onlyElement().label == "NAV")
+    let renderer = ImageRenderer(
+      content: block.localized(by: LocalizationController(language: .so)))
+    #expect(renderer.cgImage == nil)
+  }
+
   /// The boxes around the lines of words, from the top. The rule and the border at the edges are
   /// lower than words.
   private func rowsOfWords(
@@ -333,6 +370,39 @@ struct LetterComponentTests {
     #expect(languages(unsure) == ["en", "nb", "en"])
   }
 
+  /// The Norwegian word for the kind of letter is heard in Norwegian (3.4, P65).
+  @Test func theNorwegianWordOfAValueIsNorwegian() async throws {
+    func row(
+      _ value: String?, _ word: String?, isUncertain: Bool = false
+    ) async throws -> HostedView.Element {
+      try await HostedView(language: .en) {
+        ReadBackRow(
+          label: "Letter type", value: value, isUncertain: isUncertain, isLetterText: false,
+          norwegianWord: word)
+      }.onlyElement()
+    }
+    let type = try await row("a decision (vedtak)", "vedtak", isUncertain: true)
+    #expect(type.label == "Letter type: a decision (vedtak). Check this")
+    #expect(languages(type) == ["en", "nb", "en"])
+    for (value, word) in [
+      ("a decision (vedtak)", nil), ("a decision (vedtak)", "krav"), ("a decision (vedtak)", ""),
+      ("a decision (vedtaket)", "vedtak"), (nil, "vedtak"),
+    ] {
+      let row = try await row(value, word)
+      #expect(row.label == "Letter type: \(value ?? "Not found")")
+      #expect(languages(row) == ["en"], "\(value ?? "nil"), \(word ?? "nil")")
+    }
+  }
+
+  /// Only the word itself, and the one in parentheses when it is there twice.
+  @Test func onlyTheNorwegianWordIsNorwegian() {
+    var spoken = SpokenLabel()
+    spoken.app("Fra Kravbanken. Dette er et krav om å betale (krav).", norwegian: "krav")
+    let norwegian = spoken.text.runs.filter { $0.languageIdentifier == "nb" }
+    #expect(norwegian.map { String(spoken.text[$0.range].characters) } == ["krav"])
+    #expect(norwegian.first.map { String(spoken.text[$0.range.upperBound...].characters) } == ").")
+  }
+
   /// Not finding something is not a mistake to check (screens.md 2.6).
   @Test(arguments: [nil, "", " \n"], [true, false])
   func aValueThatWasNotFoundSaysSo(value: String?, isLetterText: Bool) async throws {
@@ -377,6 +447,33 @@ struct LetterComponentTests {
     #expect(opened.isEmpty)
     call.activate()
     #expect(opened.map(\.absoluteString) == ["tel:12345678"])
+  }
+
+  /// "Call" on one line and the whole number on the next, when the button can hold it (6.16).
+  @available(iOS 18, *)
+  @Test(
+    arguments: ["12 34 56 78", "+47 12 34 56 78"],
+    [DynamicTypeSize.large, .accessibility1, .accessibility2, .accessibility3, .accessibility5])
+  func theNumberOfTheCallButtonIsWhole(phone: String, size: DynamicTypeSize) throws {
+    for (screen, isPrimary) in [(320, true), (375, false), (402, true), (402, false)] {
+      func lines(_ text: String, _ content: some View) throws -> [String] {
+        try drawnLines(of: text, width: CGFloat(screen) - 40) {
+          content.dynamicTypeSize(size)
+            .localized(by: LocalizationController(language: .nb))
+        }
+      }
+      let tel = try #require(PhoneLink.url(for: phone)).absoluteString
+      let block = ContactBlock(
+        found(phone: phone, tel: tel, quote: "Ring oss."), isPrimary: isPrimary)
+      let shown = try lines("Ring \u{2066}\(phone)", block)
+      #expect(shown.joined(separator: " ") == "Ring \(phone)", "\(screen)")
+      // A button with nothing but the number tells whether a line can hold it.
+      let own = try lines(
+        phone, PrimaryButton(phone, symbol: .phoneFill) {}.padding(.horizontal, 16))
+      if own.count == 1 {
+        #expect(shown.contains { $0.hasSuffix(phone) }, "\(screen): \(shown)")
+      }
+    }
   }
 
   @Test func contactBlockSaysThatTheNumberIsUnsure() async throws {
@@ -437,6 +534,56 @@ struct LetterComponentTests {
     link.activate()
     try await HostedView.wait(for: "the page") { !opened.isEmpty }
     #expect(opened == [.skatteetatenNo])
+  }
+
+  /// A hyphen in an address is read as a part of it.
+  @available(iOS 18, *)
+  @Test(arguments: DomainKey.allCases, [DynamicTypeSize.accessibility3, .accessibility5])
+  func anAddressHasNoHyphenOfOurs(domain: DomainKey, size: DynamicTypeSize) throws {
+    let title = "Fur \u{2066}" + domain.rawValue
+    for (screen, isPrimary) in [(320, true), (320, false), (375, true), (402, false)] {
+      let forms = [
+        title,
+        "Fur \u{2066}" + LineBreaks.parts(of: domain.rawValue).joined(separator: "\u{200B}"),
+        "Fur \u{2066}" + LineBreaks.drawnParts(of: domain.rawValue).joined(separator: "\u{200B}"),
+      ]
+      let lines = try forms.lazy.map { form in
+        try drawnLines(of: form, width: CGFloat(screen) - 40) {
+          LinkRow(domain: domain, isPrimary: isPrimary).dynamicTypeSize(size)
+            .localized(by: LocalizationController(language: .so))
+        }
+      }.first { !$0.isEmpty }
+      #expect(
+        lines?.joined().filter { $0 != " " } == title.filter { !" \u{2066}".contains($0) },
+        "\(screen): \(lines ?? [])")
+    }
+  }
+
+  // MARK: Identifiers
+
+  /// A UI test finds what a person can press, and every heading, by the key of its words.
+  @Test func controlsAndHeadingsHaveTheirKeys() async throws {
+    func keys(@ViewBuilder _ content: () -> some View) async throws -> [String: String] {
+      let elements = try await HostedView(language: .en, content).elements
+      return Dictionary(
+        uniqueKeysWithValues: elements.compactMap { element in
+          element.identifier.flatMap { $0.isEmpty ? nil : ($0, element.label) }
+        })
+    }
+    for isPrimary in [true, false] {
+      #expect(
+        try await keys { ContactBlock(found(), isPrimary: isPrimary) }
+          == ["contact.label": "Contact NAV", "contact.call": "Call 12 34 56 78"])
+      #expect(
+        try await keys { LinkRow(domain: .navNo, isPrimary: isPrimary) }
+          == ["link.row": "Open nav.no"])
+    }
+    #expect(
+      try await keys { ContactBlock(.notFound(sender: "NAV"), isPrimary: false) }
+        == ["contact.label": "Contact NAV"])
+    #expect(try await keys { LetterTextPill {} } == ["original.pill": "Letter text"])
+    #expect(
+      try await keys { letter("NAV") } == ["original.heading": "Letter text, as we read it"])
   }
 
   // MARK: No copying (P57)

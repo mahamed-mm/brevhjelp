@@ -81,6 +81,8 @@ targets:
       - path: AppTests/Letters
         type: folder
       - TestSupport
+      # What is drawn on each line. The package's own tests use the same.
+      - DocumentCore/Tests/PrivacyUITests/Drawing.swift
     dependencies:
       - target: Brevhjelp
     settings:

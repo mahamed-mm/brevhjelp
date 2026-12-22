@@ -1,6 +1,8 @@
 import SwiftUI
 import Testing
 
+@testable import PrivacyUI
+
 /// A view as it is drawn on white, for tests that ask where things end up on the screen.
 @MainActor struct Drawing {
   let size: CGSize
@@ -70,32 +72,118 @@ import Testing
 
 @available(iOS 18, *)
 private final class DrawnLayouts {
-  private(set) var layouts: [Text.Layout] = []
-  func store(_ layouts: [Text.Layout]) { self.layouts = layouts }
+  private(set) var layouts: [(text: Text.Layout, origin: CGPoint)] = []
+  func store(_ layouts: [(Text.Layout, CGPoint)]) { self.layouts = layouts }
 }
 
-/// The lines in which the view draws one of `texts`, or none when it draws another text or cuts
-/// it. A layout does not tell its text, only the place of each character in it.
+/// The lines in which the view draws `text`, as a person sees them, or none when it draws another
+/// text or cuts it. A hyphen that the system adds where it breaks a word is "‐".
 @available(iOS 18, *)
 @MainActor func drawnLines(
-  of texts: [String], width: CGFloat, @ViewBuilder _ content: () -> some View
+  of text: String, width: CGFloat, @ViewBuilder _ content: () -> some View
 ) throws -> [String] {
   let drawn = DrawnLayouts()
   _ = try Drawing(width: width) {
     content().overlayPreferenceValue(Text.LayoutKey.self) { layouts in
-      let _ = drawn.store(layouts.map(\.layout))
-      Color.clear
+      GeometryReader { proxy in
+        let _ = drawn.store(layouts.map { ($0.layout, proxy[$0.origin]) })
+        Color.clear
+      }
     }
   }
-  for layout in drawn.layouts {
-    let places = layout.map { line in line.flatMap(\.characterIndices) }
-    guard let start = places.first?.first, let end = places.last?.last,
-      let units = texts.map({ Array($0.utf16) })
-        .first(where: { $0.count == start.distance(to: end) + 1 })
-    else { continue }
-    return places.map { line in
-      String(decoding: line.map { units[start.distance(to: $0)] }, as: UTF16.self)
+  // A layout does not tell its text, only the place of each character in it. So the text is found
+  // by the lengths of its pieces: one, or one for each piece of the flow.
+  func length(_ layout: Text.Layout) -> Int {
+    let places = layout.flatMap { $0.flatMap(\.characterIndices) }
+    guard !layout.isTruncated, let first = places.min(), let last = places.max() else { return 0 }
+    return first.distance(to: last) + 1
+  }
+  let flow = FlowItem.items(of: [.text(text)]).map { item in
+    if case .word(let word) = item.content { (word, item.gap.spaces) } else { ("", 0) }
+  }
+  for form in [[(LineBreaks.forAWideLine(text), 0)], [(text, 0)], flow] {
+    let lengths = form.map(\.0.utf16.count)
+    let starts = drawn.layouts.indices.filter { start in
+      drawn.layouts[start...].prefix(form.count).map { length($0.text) } == lengths
+    }
+    guard let start = starts.first else { continue }
+    var lines: [(baseline: CGFloat, pieces: [(x: CGFloat, spaces: Int, text: String)])] = []
+    for ((layout, origin), (piece, spaces)) in zip(drawn.layouts[start...], form) {
+      let units = Array(piece.utf16)
+      let first = layout.flatMap { $0.flatMap(\.characterIndices) }.min()!
+      for (number, line) in layout.enumerated() {
+        var places = line.flatMap(\.characterIndices).map { first.distance(to: $0) }
+        let next = layout.dropFirst(number + 1).first?.first?.characterIndices.first
+        // The hyphen has the place of the character after it, on the next line.
+        let isHyphenated = next != nil && places.last == next.map { first.distance(to: $0) }
+        if isHyphenated { places.removeLast() }
+        let words =
+          String(decoding: places.map { units[$0] }, as: UTF16.self)
+          .filter { !["\u{200B}", "\u{2060}", "\u{2066}"].contains($0) } + (isHyphenated ? "‐" : "")
+        let baseline = origin.y + line.origin.y
+        if number == 0, let above = lines.last, abs(above.baseline - baseline) < 2 {
+          lines[lines.count - 1].pieces.append((origin.x, spaces, words))
+        } else {
+          lines.append((baseline, [(origin.x, 0, words)]))
+        }
+      }
+    }
+    return lines.map { line in
+      // From left to right, wherever the piece stands in the text.
+      line.pieces.sorted { $0.x < $1.x }
+        .map { String(repeating: " ", count: $0.spaces) + $0.text }.joined()
+        .trimmingCharacters(in: .whitespacesAndNewlines)
     }
   }
   return []
+}
+
+/// Letter text, and the pieces of it that no line may break when one line can hold them.
+struct Letter: Sendable, CustomTestStringConvertible {
+  let text: String
+  /// Numbers of several groups, and addresses. Every word is a piece too.
+  let pieces: [String]
+
+  var testDescription: String { text }
+
+  /// Every way of being too wide, each with other text that is not.
+  static let samples = [
+    Letter(text: "Ring oss på +47 12 34 56 78 innen tre uker.", pieces: ["+47 12 34 56 78"]),
+    Letter(
+      text: "Utbetalt 1 180 2 360 12 500 3 000 4 500 9 000 fra 01.12.2026. Hilsen NAV i dag.",
+      pieces: ["01.12.2026."]),
+    Letter(
+      text: "Fra 01.12.2026 12 34 56 78 kl. 10–12, se www.skatteetaten.no/klage innen 3 uker.",
+      pieces: ["01.12.2026", "10–12,", "www.skatteetaten.no/klage"]),
+    Letter(
+      text: "Skriv til innbetaling@skatteetaten.no eller +4712345678 om arbeidsavklaringspenger.",
+      pieces: ["innbetaling@skatteetaten.no", "+4712345678"]),
+  ]
+
+  /// What is wrong with these lines, for text that has `width` on each of them.
+  @MainActor func faults(
+    in lines: [String], width: CGFloat, @ViewBuilder _ style: (Text) -> some View
+  ) throws -> [String] {
+    var faults: [String] = []
+    let words = text.split(separator: " ").map(String.init)
+    if lines.map({ $0.replacing("‐", with: "") }).joined().filter({ $0 != " " })
+      != text.filter({ $0 != " " })
+    {
+      faults.append("not the whole text")
+    }
+    for piece in words + pieces where !lines.contains(where: { $0.contains(piece) }) {
+      let renderer = ImageRenderer(content: style(Text(verbatim: piece)).fixedSize())
+      let own = CGFloat(try #require(renderer.cgImage).width)
+      // Within a point it can go both ways.
+      if own + 1 < width { faults.append("\(piece) is broken and takes only \(own)") }
+    }
+    let unbroken = lines.joined().filter { $0 != " " }
+    for piece in pieces where !unbroken.contains(piece.filter { $0 != " " }) {
+      faults.append("a hyphen in \(piece)")
+    }
+    if lines.last?.contains(where: { $0.isLetter || $0.isNumber }) != true {
+      faults.append("a mark alone on the last line")
+    }
+    return faults
+  }
 }

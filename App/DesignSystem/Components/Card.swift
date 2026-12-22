@@ -4,11 +4,17 @@ import SwiftUI
 /// VoiceOver: its header is a heading, and everything in it is reached on its own.
 struct Card<Content: View>: View {
   private let header: String?
+  private let headerKey: L10nKey?
   private let symbol: Symbol?
   private let content: Content
 
-  init(header: String?, symbol: Symbol?, @ViewBuilder content: () -> Content) {
+  /// `headerKey` is the copy key of `header`, by which UI tests find it.
+  init(
+    header: String?, headerKey: L10nKey? = nil, symbol: Symbol?,
+    @ViewBuilder content: () -> Content
+  ) {
     self.header = header
+    self.headerKey = headerKey
     self.symbol = symbol
     self.content = content()
   }
@@ -23,6 +29,7 @@ struct Card<Content: View>: View {
         .foregroundStyle(Color(.textPrimary))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier(headerKey?.rawValue ?? "")
       }
       content
     }

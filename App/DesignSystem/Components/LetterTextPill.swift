@@ -28,6 +28,7 @@ struct LetterTextPill: View {
     .buttonStyle(LetterTextPillStyle())
     .neverCut()
     .accessibilityHint(Text(verbatim: localization.text(.a11yHintOriginalPill)))
+    .identified(by: .originalPill)
   }
 }
 

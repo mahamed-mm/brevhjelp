@@ -22,11 +22,21 @@ struct LinkRow: View {
   var body: some View {
     let note = localization.text(.linkNote)
     VStack(alignment: .leading, spacing: Space.s1) {
-      link
-        .accessibilityLabel(Text(verbatim: localization.text(.linkRow, domain.rawValue)))
-        .accessibilityHint(Text(verbatim: note))
-        .accessibilityRemoveTraits(.isButton)
-        .accessibilityAddTraits(.isLink)
+      // The name breaks after its dot when it has no room on a line, and never with a hyphen.
+      ButtonKeepingWhole(
+        forms: [
+          (title([domain.rawValue]), [domain.rawValue]),
+          (title(LineBreaks.parts(of: domain.rawValue)), LineBreaks.parts(of: domain.rawValue)),
+        ],
+        lastTitle: title(LineBreaks.drawnParts(of: domain.rawValue))
+      ) { title in
+        link(title)
+          .accessibilityLabel(Text(verbatim: localization.text(.linkRow, domain.rawValue)))
+          .accessibilityHint(Text(verbatim: note))
+          .accessibilityRemoveTraits(.isButton)
+          .accessibilityAddTraits(.isLink)
+          .identified(by: .linkRow)
+      }
       Text(verbatim: note)
         .typeStyle(.paragraph)
         .foregroundStyle(Color(.textSecondary))
@@ -36,10 +46,13 @@ struct LinkRow: View {
     .fullScreenCover(isPresented: $isOpen) { officialPage(domain) }
   }
 
-  @ViewBuilder private var link: some View {
-    // The name runs from left to right in every language, and breaks after its dot.
-    let name = domain.rawValue.replacing(".", with: "." + String(LineBreaks.opportunity))
-    let title = localization.text(.linkRow, "\u{2066}" + name + "\u{2069}")
+  /// The name runs from left to right in every language, and may break between `parts`.
+  private func title(_ parts: [String]) -> String {
+    let name = parts.joined(separator: String(LineBreaks.opportunity))
+    return localization.text(.linkRow, "\u{2066}" + name + "\u{2069}")
+  }
+
+  @ViewBuilder private func link(_ title: String) -> some View {
     if isPrimary {
       PrimaryButton(title, symbol: .arrowUpForwardSquare) { isOpen = true }
     } else {

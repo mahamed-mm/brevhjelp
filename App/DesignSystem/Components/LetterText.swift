@@ -29,6 +29,7 @@ struct LetterText: View {
         .foregroundStyle(Color(.quoteText))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+        .identified(by: .originalHeading)
       VStack(alignment: .leading, spacing: Space.s3) {
         ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
           switch block {

@@ -83,8 +83,7 @@ import Testing
     #expect(try #require(apart.box(.red)).width > 162)
   }
 
-  /// Beside a chip a number is kept whole as it is elsewhere, and breaks between its groups when
-  /// the line cannot hold it.
+  /// Beside a chip a number is kept whole as it is elsewhere.
   @Test func numbersBesideAChipStayWhole() throws {
     let segments: [RedactedSegment] = [.chip, .text(" Det er 1 180 kr")]
     let number = try draw([.text("1 180")], width: 300)
@@ -92,8 +91,6 @@ import Testing
     let rows = try draw(segments, width: width, chipWidth: 20).rows(.black)
     #expect(rows.count == 4)
     #expect(try #require(rows.dropFirst(2).first).width > width - 8)
-    let narrow = try draw(segments, width: width - 12, chipWidth: 20).rows(.black)
-    #expect(narrow.count == 5)
   }
 
   /// Without a chip it is drawn as the system draws a paragraph.

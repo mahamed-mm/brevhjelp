@@ -32,22 +32,15 @@ public struct RedactedParagraph<Chip: View>: View {
     self.chip = chip()
   }
 
-  @Environment(\.lineSpacing) private var lineSpacing
   @Environment(\.layoutDirection) private var layoutDirection
 
   public var body: some View {
     Group {
       if segments.contains(.chip) {
-        // An attributed range can have neither an edge nor round corners, so each word and each
-        // chip is a view.
-        ParagraphFlow(lineSpacing: lineSpacing, chipLineSpacing: chipLineSpacing) {
-          // Gives the layout the width of a space and the height of an empty line.
-          Text(verbatim: "\u{A0}")
-          ForEach(Array(FlowItem.items(of: segments).enumerated()), id: \.offset) { _, item in
-            view(of: item)
-              .layoutValue(key: FlowGapKey.self, value: item.gap)
-          }
-        }
+        FlowingText(
+          segments: segments, chipLineSpacing: chipLineSpacing,
+          chip: chip.environment(\.layoutDirection, layoutDirection)
+        )
         .textSelection(.disabled)
       } else {
         SensitiveText(segments.map(\.letterText).joined())
@@ -56,21 +49,6 @@ public struct RedactedParagraph<Chip: View>: View {
     .environment(\.layoutDirection, .leftToRight)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(spokenText))
-  }
-
-  @ViewBuilder private func view(of item: FlowItem) -> some View {
-    switch item.content {
-    case .word(let word):
-      Text(verbatim: word)
-    case .chip(let opening, let closing):
-      HStack(alignment: .lastTextBaseline, spacing: 0) {
-        // The marks first get what they need, and the chip what is left.
-        if !opening.isEmpty { Text(verbatim: opening).fixedSize().layoutPriority(1) }
-        chip.environment(\.layoutDirection, layoutDirection)
-        if !closing.isEmpty { Text(verbatim: closing).fixedSize().layoutPriority(1) }
-      }
-      .layoutValue(key: FlowIsChipKey.self, value: true)
-    }
   }
 
   private var spokenText: AttributedString {

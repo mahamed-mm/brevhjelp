@@ -38,12 +38,20 @@ struct ContactBlock: View {
     case .found(let sender, let phone, let tel, let quote, let isUncertain):
       card(sender) {
         if isUncertain { ConfidenceBadge(.checkThis) }
-        callButton(phone) { openURL(tel) }
-          .accessibilityLabel(Text(verbatim: localization.text(.contactCall, phone)))
-          .accessibilityValue(
-            Text(
-              verbatim: isUncertain
-                ? localization.text(ConfidenceBadge.Kind.checkThis.key) : ""))
+        // The verb on one line and the number whole on the next, when it has room there (6.16).
+        ButtonKeepingWhole(
+          forms: [(callTitle(LineBreaks.onOneLine(phone)), [phone])],
+          lastTitle: callTitle(LineBreaks.betweenDigitGroups(phone))
+        ) { title in
+          callButton(title) { openURL(tel) }
+            .accessibilityLabel(Text(verbatim: localization.text(.contactCall, phone)))
+            .accessibilityValue(
+              Text(
+                verbatim: isUncertain
+                  ? localization.text(ConfidenceBadge.Kind.checkThis.key) : "")
+            )
+            .identified(by: .contactCall)
+        }
         SourceQuote(quote, label: localization.text(.quoteFromLetter), form: .standalone)
       }
     case .notFound(let sender):
@@ -59,17 +67,20 @@ struct ContactBlock: View {
     _ sender: String?, @ViewBuilder content: () -> some View
   ) -> some View {
     Card(
-      header: sender.map { localization.text(.contactLabel, $0) }, symbol: nil, content: content
+      header: sender.map { localization.text(.contactLabel, $0) }, headerKey: .contactLabel,
+      symbol: nil, content: content
     )
     .neverCut()
   }
 
+  /// The number runs from left to right in every language: U+2066 and U+2069 keep it apart.
+  private func callTitle(_ number: String) -> String {
+    localization.text(.contactCall, "\u{2066}" + number + "\u{2069}")
+  }
+
   @ViewBuilder private func callButton(
-    _ phone: String, call: @escaping () -> Void
+    _ title: String, call: @escaping () -> Void
   ) -> some View {
-    // The number runs from left to right in every language: U+2066 and U+2069 keep it apart.
-    let title = localization.text(
-      .contactCall, "\u{2066}" + LineBreaks.betweenDigitGroups(phone) + "\u{2069}")
     if isPrimary {
       PrimaryButton(title, symbol: .phoneFill, action: call)
     } else {

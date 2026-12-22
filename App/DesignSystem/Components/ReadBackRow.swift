@@ -8,16 +8,22 @@ struct ReadBackRow: View {
   private let value: String?
   private let isUncertain: Bool
   private let isLetterText: Bool
+  private let norwegianWord: String?
 
   /// Without a `value` the row says that it was not found, and carries no badge: that is not a
   /// mistake to check. `isLetterText`: the value is a sentence of the letter, and is shown and
-  /// spoken as a quote.
-  init(label: String, value: String?, isUncertain: Bool, isLetterText: Bool) {
+  /// spoken as a quote. `norwegianWord`: the part of any other value that is Norwegian, as
+  /// "vedtak" in "a decision (vedtak)", for VoiceOver (P65).
+  init(
+    label: String, value: String?, isUncertain: Bool, isLetterText: Bool,
+    norwegianWord: String? = nil
+  ) {
     let isFound = value?.hasWords == true
     self.label = label
     self.value = isFound ? value : nil
     self.isUncertain = isUncertain && isFound
     self.isLetterText = isLetterText
+    self.norwegianWord = norwegianWord
   }
 
   @Environment(LocalizationController.self) private var localization
@@ -49,7 +55,9 @@ struct ReadBackRow: View {
       spoken.app(localization.text(.quoteFromLetter))
       spoken.letter(value)
     } else {
-      spoken.app(label + ": " + (value ?? localization.text(.reviewNotFound)))
+      spoken.app(
+        label + ": " + (value ?? localization.text(.reviewNotFound)),
+        norwegian: value == nil ? nil : norwegianWord)
     }
     if isUncertain { spoken.app(localization.text(ConfidenceBadge.Kind.checkThis.key)) }
     return spoken

@@ -117,6 +117,12 @@ import UIKit
     @MainActor var label: String { node.accessibilityLabel ?? "" }
     @MainActor var value: String { node.accessibilityValue ?? "" }
     @MainActor var hint: String { node.accessibilityHint ?? "" }
+    @MainActor var identifier: String? {
+      // SwiftUI's elements have one without saying that they do.
+      let name = #selector(getter: UIAccessibilityIdentification.accessibilityIdentifier)
+      return node.responds(to: name)
+        ? node.perform(name)?.takeUnretainedValue() as? String : nil
+    }
     @MainActor var traits: UIAccessibilityTraits { node.accessibilityTraits }
     @MainActor var frame: CGRect { node.accessibilityFrame }
 

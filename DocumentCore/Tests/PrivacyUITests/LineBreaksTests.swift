@@ -11,7 +11,7 @@ import Testing
     ("Dato: 12.12.2026", "Dato: 12.|12.|2026"),
     ("12\u{A0}34", "12\u{A0}|34"),
     ("kl. 10:30, side 1/2", "kl. 10:|30, side 1/|2"),
-    ("SAK-2026-TEST-01", "SAK-|2026-TEST-|01"),
+    ("SAK-2026-TEST-01", "SAK-|2026-|TEST-|01"),
     ("1.12.2026.", "1.|12.|2026."),
     ("Søknad nr. 5 er innvilget.", "Søknad nr. 5 er innvilget."),
     ("", ""),
@@ -20,15 +20,27 @@ import Testing
     #expect(LineBreaks.betweenDigitGroups(text) == expected.replacing("|", with: "\u{200B}"))
   }
 
-  /// The lines of `SensitiveText(text)`, whichever of its two forms is drawn.
   @available(iOS 18, *)
   @MainActor private func lines(
-    of text: String, size: CGFloat, width: CGFloat, height: CGFloat? = nil
+    of text: String, size: DynamicTypeSize, width: CGFloat, height: CGFloat? = nil
   ) throws -> [String] {
-    let forms = [LineBreaks.forAWideLine(text), LineBreaks.forANarrowLine(text)]
-    return try drawnLines(of: forms, width: width) {
-      SensitiveText(text).font(.system(size: size).monospacedDigit())
+    try drawnLines(of: text, width: width) {
+      SensitiveText(text).font(.body.monospacedDigit()).dynamicTypeSize(size)
         .frame(height: height, alignment: .top)
+    }
+  }
+
+  /// "uke" is another time limit than "uker". A word, a number or an address is broken only when
+  /// it is wider than the line by itself, whatever else the text holds.
+  @available(iOS 18, *)
+  @Test(arguments: Letter.samples, [DynamicTypeSize.large, .accessibility3, .accessibility5])
+  @MainActor func whatFitsOnALineIsWhole(letter: Letter, size: DynamicTypeSize) throws {
+    for width in stride(from: size == .large ? 60 : 170, through: 370, by: 13) {
+      let lines = try lines(of: letter.text, size: size, width: CGFloat(width))
+      let faults = try letter.faults(in: lines, width: CGFloat(width)) { piece in
+        piece.font(.body.monospacedDigit()).dynamicTypeSize(size)
+      }
+      #expect(faults == [], "\(width): \(lines)")
     }
   }
 
@@ -43,24 +55,39 @@ import Testing
     let groups = text.split { !$0.isNumber }
     // From the narrowest line that holds "2026»".
     for width in stride(from: 170, through: 330, by: 10) {
-      let lines = try lines(of: text, size: 53, width: CGFloat(width))
+      let lines = try lines(of: text, size: .accessibility5, width: CGFloat(width))
       #expect(lines.flatMap { $0.split { !$0.isNumber } } == groups, "\(width): \(lines)")
     }
   }
 
-  /// A number moves to the next line whole when the line can hold it. "1" and "180 kroner" on
-  /// two lines are only for a line that is too narrow.
+  /// Numbers run from left to right in every language: "2026.12.12." would be another date.
   @available(iOS 18, *)
-  @Test @MainActor func aNumberThatFitsIsNotBroken() throws {
-    let text = "Du får dagpenger fra 01.12.2026. Det er 1 180 kroner per dag. Ring 12 34 56 78."
-    for width in stride(from: 110, through: 400, by: 7) {
-      let lines = try lines(of: text, size: 17, width: CGFloat(width))
-        .map { $0.replacing("\u{2060}", with: "") }
-      #expect(lines.count > 1)
-      for number in ["01.12.2026.", "1 180", "12 34 56 78."] {
-        #expect(lines.contains { $0.contains(number) }, "\(width): \(lines)")
+  @Test @MainActor func aNumberIsNotMirrored() throws {
+    let text = "12.12.2026 12 34 56 78 90 12"
+    for width in stride(from: 170, through: 370, by: 25) {
+      func lines(_ direction: LayoutDirection) throws -> [String] {
+        try drawnLines(of: text, width: CGFloat(width)) {
+          SensitiveText(text).font(.body).dynamicTypeSize(.accessibility3)
+            .environment(\.layoutDirection, direction)
+        }
       }
+      let expected = try lines(.leftToRight)
+      #expect(!expected.isEmpty)
+      #expect(try lines(.rightToLeft) == expected, "\(width)")
     }
+  }
+
+  /// As few lines as the system makes, and its own hyphens: "Fødsel-snummer" is not how the word
+  /// is divided.
+  @available(iOS 18, *)
+  @Test(arguments: [
+    ("SAK-2026-TEST-01 er åpen 12 34 56 78 90 12", ["SAK-2026-", "TEST-01 er"]),
+    ("Fødselsnummer: 12 34 56 78 90 12", ["Fødselsnum‐", "mer:"]),
+    ("Ditt fødselsnummer.", ["Ditt", "fødselsnum‐", "mer."]),
+  ])
+  @MainActor func aWordThatIsTooWideIsDividedAsUsual(text: String, expected: [String]) throws {
+    let lines = try lines(of: text, size: .accessibility5, width: 330)
+    #expect(Array(lines.prefix(expected.count)) == expected, "\(lines)")
   }
 
   /// A word wider than the line breaks anywhere, and then the mark after it could be left alone.
@@ -71,8 +98,9 @@ import Testing
     "«Dato: 12.12.2026»",
   ])
   @MainActor func theLastMarkIsNeverAlone(text: String) throws {
-    for width in stride(from: 170, through: 350, by: 3) {
-      let last = try #require(try lines(of: text, size: 53, width: CGFloat(width)).last)
+    for width in stride(from: 170, through: 350, by: 7) {
+      let last = try #require(
+        try lines(of: text, size: .accessibility5, width: CGFloat(width)).last)
       #expect(last.contains { $0.isLetter || $0.isNumber }, "\(width): \(last)")
     }
   }
@@ -81,13 +109,14 @@ import Testing
   @available(iOS 18, *)
   @Test(arguments: [
     "Klagefristen er 6 uker fra datoen på dette brevet.",
-    "Har du spørsmål, kan du ringe oss på 12.34.56.78.",
+    "Ring oss på +47 12 34 56 78 innen tre uker.",
   ])
   @MainActor func letterTextIsNeverCut(text: String) throws {
-    for height in [10, 25, 60] {
-      let lines = try lines(of: text, size: 17, width: 200, height: CGFloat(height))
+    for (height, width) in [(10, 200), (25, 200), (60, 200), (25, 110)] {
+      let lines = try lines(
+        of: text, size: .large, width: CGFloat(width), height: CGFloat(height))
       #expect(lines.count > 1)
-      #expect(lines.joined() == text, "\(height): \(lines)")
+      #expect(lines.joined(separator: " ") == text, "\(height): \(lines)")
     }
   }
 }

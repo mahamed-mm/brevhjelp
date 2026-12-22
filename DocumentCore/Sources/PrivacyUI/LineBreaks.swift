@@ -2,7 +2,8 @@
 /// VoiceOver says, and every value that is compared, keeps the string as it came.
 ///
 /// Left alone, the system breaks "1 180 kroner" after the 1, and a word that is wider than the
-/// line between any two characters: "23.01.202" and "7" is another date.
+/// line between any two characters: "23.01.202" and "7" is another date. In an address it adds a
+/// hyphen, which is then read as a part of it.
 public enum LineBreaks {
   /// A line may end here (U+200B). It has no width and no hyphen.
   public static let opportunity: Character = "\u{200B}"
@@ -14,69 +15,146 @@ public enum LineBreaks {
     ".", ",", ":", "/", "-", "\u{2013}", "\u{A0}", "\u{202F}",
   ]
 
-  /// `text` with a place to break after every separator inside a number, as "23.01.2027".
+  /// `text` with a place to break after every separator inside a number, as "23.01.2027" and
+  /// "SAK-2026-TEST-01".
   ///
   /// A digit group that is itself wider than the line, as in a phone number without spaces, still
   /// breaks.
   public static func betweenDigitGroups(_ text: String) -> String {
-    let characters = Array(text)
-    var result = ""
-    for (index, character) in characters.enumerated() {
-      result.append(character)
-      guard separators.contains(character), index > 0, index + 1 < characters.count else {
-        continue
-      }
-      let before = characters[index - 1]
-      if (before.isNumber || before.isLetter) && characters[index + 1].isNumber {
-        result.append(opportunity)
-      }
+    broken(text) { before, separator, after in
+      separators.contains(separator)
+        && (before?.isAlphanumeric == true && after.isNumber
+          || before?.isNumber == true && after.isLetter)
     }
-    return result
   }
 
-  /// For a line that can hold every one of `piecesToKeepWhole(in:)`: no number is broken.
+  /// `number` on one line, for a line that can hold it.
+  public static func onOneLine(_ number: String) -> String {
+    number.reduce(into: "") { result, character in
+      result.append(character)
+      if character.isBreakingSpace { result.append(joiner) }
+    }
+  }
+
+  /// `text` for a line that can hold every one of `piecesToKeepWhole(in:)`: none is broken.
   static func forAWideLine(_ text: String) -> String {
     let characters = Array(text)
+    var joined: Set<Int> = []
+    for word in words(in: characters) {
+      if word.isInNumber { joined.insert(word.range.lowerBound - 1) }
+      var end = word.range.lowerBound
+      for part in parts(of: String(characters[word.range])).dropLast() {
+        end += part.count
+        // After these the system does not break.
+        if ![".", ",", ":", "\u{A0}", "\u{202F}"].contains(characters[end - 1]) {
+          joined.insert(end - 1)
+        }
+      }
+    }
     return characters.indices.reduce(into: "") { result, index in
       result.append(characters[index])
-      if isSpaceInNumber(characters, index) { result.append(joiner) }
+      if joined.contains(index) { result.append(joiner) }
     }
   }
 
-  /// For a line that cannot: numbers break between their digit groups, and the marks at the end,
-  /// as in "brevet.»", take the last letter with them.
-  static func forANarrowLine(_ text: String) -> String {
-    let marks = text.reversed().prefix(while: \.isPunctuation).count
-    let words = text.dropLast(marks)
-    guard marks > 0, let last = words.last,
-      !(last.isNumber && words.dropLast().last?.isNumber == true)
-    else { return betweenDigitGroups(text) }
-    return betweenDigitGroups(String(words.dropLast())) + String(opportunity) + String(last)
-      + text.suffix(marks)
-  }
-
-  /// The numbers with more than one digit group, and the last word when marks follow it.
+  /// The pieces of `text` that break in the wrong place when a line cannot hold them: numbers of
+  /// several groups, addresses, and the last word when marks follow it.
   static func piecesToKeepWhole(in text: String) -> [String] {
     let characters = Array(text)
-    let pieces = characters.indices.split { index in
-      characters[index].isBreakingSpace && !isSpaceInNumber(characters, index)
-    }.map { String(characters[$0]) }
-    var kept = pieces.filter { piece in
-      piece.contains(where: \.isBreakingSpace) || betweenDigitGroups(piece) != piece
+    var pieces: [Range<Int>] = []
+    for word in words(in: characters) {
+      if word.isInNumber, let last = pieces.last {
+        pieces[pieces.count - 1] = last.lowerBound..<word.range.upperBound
+      } else {
+        pieces.append(word.range)
+      }
     }
-    if let last = pieces.last, last.last?.isPunctuation == true { kept.append(last) }
-    return kept
+    let strings = pieces.map { String(characters[$0]) }
+    return strings.enumerated().compactMap { index, piece in
+      let isLast = index == strings.count - 1
+      let canBreak = piece.contains(where: \.isBreakingSpace) || parts(of: piece).count > 1
+      return canBreak || (isLast && piece.last?.isPunctuation == true) ? piece : nil
+    }
+  }
+
+  /// A word that is wider than the line breaks between these. One of them breaks only when it is
+  /// wider than the line by itself.
+  public static func parts(of word: String) -> [String] {
+    parts(of: word, isAddress: isAddress(word))
+  }
+
+  /// The parts, ready for a line that may be too narrow for one of them: an address breaks
+  /// without a hyphen, and the marks at the end, as in "brevet.»", take the last letter with them.
+  public static func drawnParts(of word: String) -> [String] {
+    let isAddress = isAddress(word)
+    return parts(of: word, isAddress: isAddress).map { part in
+      if isAddress {
+        return broken(part) { _, character, after in
+          character.isAlphanumeric && after.isAlphanumeric
+        }
+      }
+      let marks = part.reversed().prefix(while: \.isPunctuation).count
+      let letters = part.dropLast(marks)
+      // Two digits are never parted for this.
+      guard marks > 0, letters.count > 1, letters.last?.isLetter == true else { return part }
+      // Without the joiner the system would look for the hyphens of "Fødselsnumme".
+      return letters.dropLast() + String([joiner, opportunity]) + part.suffix(marks + 1)
+    }
+  }
+
+  private static func parts(of word: String, isAddress: Bool) -> [String] {
+    let broken =
+      isAddress
+      ? broken(word) { before, separator, after in
+        !separator.isAlphanumeric && before?.isAlphanumeric == true && after.isAlphanumeric
+      } : betweenDigitGroups(word)
+    return broken.split(separator: opportunity).map(String.init)
+  }
+
+  /// The words of the text, and whether the space before each is one inside a number.
+  private static func words(in characters: [Character]) -> [(range: Range<Int>, isInNumber: Bool)] {
+    characters.indices.split { characters[$0].isBreakingSpace }.map { word in
+      (word, isSpaceInNumber(characters, word.lowerBound - 1))
+    }
   }
 
   /// Whether there is a space at `index` with a digit on both sides.
   static func isSpaceInNumber(_ characters: [Character], _ index: Int) -> Bool {
-    characters[index].isBreakingSpace && !characters[index].isNewline
-      && index > 0 && index + 1 < characters.count
+    index > 0 && index + 1 < characters.count
+      && characters[index].isBreakingSpace && !characters[index].isNewline
       && characters[index - 1].isNumber && characters[index + 1].isNumber
+  }
+
+  /// "nav.no", "https://…" and "post@…".
+  private static func isAddress(_ word: String) -> Bool {
+    if word.contains("@") || word.contains("://") { return true }
+    guard word.contains(".") else { return false }
+    let characters = Array(word)
+    return characters.indices.dropFirst().dropLast(2).contains { index in
+      characters[index] == "." && characters[index - 1].isAlphanumeric
+        && characters[index + 1].isLetter && characters[index + 2].isLetter
+    }
+  }
+
+  /// `text` with an opportunity after each character for which `mayBreak` says so. It gets the
+  /// characters on both sides as well.
+  private static func broken(
+    _ text: String, where mayBreak: (Character?, Character, Character) -> Bool
+  ) -> String {
+    var result = ""
+    var before: Character?
+    for (character, after) in zip(text, text.dropFirst()) {
+      result.append(character)
+      if mayBreak(before, character, after) { result.append(opportunity) }
+      before = character
+    }
+    return result + text.suffix(1)
   }
 }
 
 extension Character {
   /// White space where a line may end.
   var isBreakingSpace: Bool { isWhitespace && self != "\u{A0}" && self != "\u{202F}" }
+
+  fileprivate var isAlphanumeric: Bool { isLetter || isNumber }
 }
