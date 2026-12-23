@@ -41,9 +41,9 @@ struct RootView: View {
 
   @ViewBuilder private var start: some View {
     switch model.stage {
-    case .language: Color(.bg)
-    case .promise: Color(.bg)
-    case .main: Color(.bg)
+    case .language: LanguageSelectView(model: model, inSettings: false)
+    case .promise: PrivacyPromiseView(model: model)
+    case .main: CameraPrimerView(model: model)
     }
   }
 
@@ -51,7 +51,7 @@ struct RootView: View {
 
   @ViewBuilder private func screen(_ route: Route) -> some View {
     switch route {
-    case .cameraDenied: Color(.bg)
+    case .cameraDenied: CameraDeniedView(model: model)
     case .review: Color(.bg)
     case .redaction: Color(.bg)
     case .processing: Color(.bg)
@@ -59,7 +59,7 @@ struct RootView: View {
     case .history: Color(.bg)
     case .saved: Color(.bg)
     case .settings: Color(.bg)
-    case .language: Color(.bg)
+    case .language: LanguageSelectView(model: model, inSettings: true)
     case .support: Color(.bg)
     case .privacyPolicy: Color(.bg)
     case .aiInfo: Color(.bg)

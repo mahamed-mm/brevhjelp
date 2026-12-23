@@ -1,9 +1,11 @@
 import XCTest
 
 final class SmokeUITests: XCTestCase {
+  /// From clean settings, the app starts on Language Select.
   @MainActor func testAppLaunches() {
     let app = XCUIApplication()
+    app.launchEnvironment["BH_RESET"] = "1"
     app.launch()
-    XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+    XCTAssertTrue(app.buttons["lang.continue"].waitForExistence(timeout: 10))
   }
 }
