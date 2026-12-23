@@ -13,11 +13,14 @@ struct FullTextView: View {
   @State private var number = 1
 
   var body: some View {
+    // Neither fades: an animation around the end of the letter would keep its text readable.
     if let text {
       SheetPage { FullTextPage(text: text, number: $number, onClose: onClose) }
+        .transition(.identity)
     } else {
       // Closing it only when this is on the screen keeps the text from sliding out with the sheet.
       Color(.surfaceElevated).ignoresSafeArea().onAppear(perform: onClose)
+        .transition(.identity)
     }
   }
 }
@@ -77,12 +80,30 @@ struct FullTextPage: View {
   }
 }
 
+/// Reads the session in a body of its own. A sheet on its way out is not updated by its owner any
+/// more, and one whose owner is gone never is, but both still hear that the session was emptied.
+private struct LetterInWorkText: View {
+  let session: ScanSession?
+  let onClose: () -> Void
+
+  var body: some View {
+    FullTextView(text: session.flatMap(FullText.init(of:)), onClose: onClose)
+  }
+}
+
 extension View {
-  /// Opens the letter's text over this view. Put it on a view that stays when the letter ends,
-  /// not inside an `if let` of the letter: the sheet can only become blank while its owner is there.
-  func fullTextSheet(isShown: Binding<Bool>, text: FullText?) -> some View {
+  /// Opens the text of the letter in work over this view, with its photos. When the letter ends,
+  /// the sheet is blank at once and closes, wherever this stands.
+  func fullTextSheet(isShown: Binding<Bool>, of session: ScanSession?) -> some View {
     sheet(isPresented: isShown) {
-      FullTextView(text: text) { isShown.wrappedValue = false }
+      LetterInWorkText(session: session) { isShown.wrappedValue = false }
+    }
+  }
+
+  /// Opens the redacted text of a saved letter over this view.
+  func fullTextSheet(isShown: Binding<Bool>, saved text: String?) -> some View {
+    sheet(isPresented: isShown) {
+      FullTextView(text: text.map(FullText.init(saved:))) { isShown.wrappedValue = false }
     }
   }
 }

@@ -14,9 +14,21 @@ struct FullText {
   private let source: Source
   private let photos: [CapturedPage]
 
-  /// For Text Review: the pages as they were read. Nothing has been removed from them yet, so an
-  /// ID number is still there.
-  init(read document: RecognizedDocument, photos: [CapturedPage]) {
+  /// For a letter in work: what is sent, as soon as there is such a text. Before that, on Text
+  /// Review, what was read. nil when there is no letter any more.
+  @MainActor init?(of session: ScanSession) {
+    if let letter = session.letter {
+      self.init(redacted: letter.text, photos: session.pages)
+    } else if let document = session.document {
+      self.init(read: document, photos: session.pages)
+    } else {
+      return nil
+    }
+  }
+
+  /// The pages as they were read. Nothing has been removed from them yet, so an ID number is still
+  /// there. Private, so that no screen shows this text when it has a redacted one.
+  private init(read document: RecognizedDocument, photos: [CapturedPage]) {
     source = .read(document)
     self.photos = photos
   }
