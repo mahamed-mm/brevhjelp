@@ -87,6 +87,30 @@ import Testing
     #expect(try await store.index() == [a.indexRow, b.indexRow, c.indexRow])
   }
 
+  /// Before the first save there is no folder, and it cannot be made either.
+  @Test func aFolderThatCannotBeMadeOnALockedPhoneSaysSo() async throws {
+    let parent = tempDir()
+    defer { cleanup(parent) }
+    try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+    let store = RecordStore<Rec>(directory: parent.appendingPathComponent("History"))
+    try permit(0o500, parent)
+    await #expect(throws: StoreFailure.locked) { try await store.save(a) }
+    try permit(0o700, parent)
+    try await store.save(a)
+    #expect(try await store.index() == [a.indexRow])
+  }
+
+  /// Only content that cannot be decoded is damaged. A file that cannot be read now may be whole.
+  @Test func aRecordIsDamagedOnlyWhenItsContentIs() async throws {
+    defer { cleanup(dir) }
+    let store = try await stored()
+    try Data("garbage".utf8).write(to: file(a.id))
+    await #expect(throws: StoreFailure.damaged) { try await store.load(id: a.id) }
+    try FileManager.default.removeItem(at: file(b.id))
+    try FileManager.default.createDirectory(at: file(b.id), withIntermediateDirectories: false)
+    await #expect(throws: StoreFailure.readFailed) { try await store.load(id: b.id) }
+  }
+
   /// The index cannot be read, so nobody knows which rows it has: it is not replaced.
   @Test func aLockedIndexIsNotABrokenOne() async throws {
     defer { cleanup(dir) }

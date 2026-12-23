@@ -90,6 +90,7 @@ import SecureStore
       isOnDisk = await records.hasFiles()
       if settings.isHistoryTurnedOff && isOnDisk { _ = await removeAll() }
       if isOn && !isLoaded { await readRows() }
+      await removeEmptyFolder()
     }
   }
 
@@ -102,7 +103,8 @@ import SecureStore
     case letter(HistoryRecord)
     /// There is no such letter, and it is not in the list any more.
     case gone
-    /// Not now. It is whole, as far as anybody knows.
+    /// Not now: the phone is locked, or the file could not be read for another reason that can pass.
+    /// The letter is whole, as far as anybody knows.
     case locked
     /// Damaged, or from a later version of the app. All the user can do with it is delete it.
     case unreadable
@@ -115,7 +117,7 @@ import SecureStore
       do throws(StoreFailure) {
         if let record = try await records.load(id: id) { return .letter(record) }
       } catch {
-        return error == .locked ? .locked : .unreadable
+        return error == .damaged ? .unreadable : .locked
       }
       if rows.contains(where: { $0.id == id }) { await readRows() }
       return .gone
@@ -146,10 +148,15 @@ import SecureStore
       guard let wasSaved = try? await records.delete(id: id) else { return false }
       rows.removeAll { $0.id == id }
       if wasSaved { counters.add(.deletedOne) }
-      // The last of the letters that were there although history is not on.
-      if !settings.historyEnabled && isLoaded && rows.isEmpty { _ = await removeAll() }
+      await removeEmptyFolder()
       return true
     }
+  }
+
+  /// Without a letter history is on only when its setting says so. A letter that cannot be read has
+  /// a row, so nothing goes unseen.
+  private func removeEmptyFolder() async {
+    if !settings.historyEnabled && isLoaded && rows.isEmpty { _ = await removeAll() }
   }
 
   /// True when nothing is left. After false the rows are the letters that are.

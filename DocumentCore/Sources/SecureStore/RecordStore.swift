@@ -19,6 +19,8 @@ extension StorableRecord {
 
 public enum StoreFailure: Error, Sendable {
   case writeFailed, readFailed
+  /// The file was read, and its content is no record that this version of the app knows.
+  case damaged
   /// The files cannot be opened while the phone is locked. Trying again later helps.
   case locked
 }
@@ -172,7 +174,7 @@ public actor RecordStore<Record: StorableRecord> {
     let data = try readData(url)
     do { return try JSONDecoder().decode(Record.self, from: data) } catch {
       log.failure("record decode failed")
-      throw .readFailed
+      throw .damaged
     }
   }
 

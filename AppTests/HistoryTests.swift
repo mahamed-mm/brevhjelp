@@ -497,6 +497,63 @@ struct HistoryTests {
     #expect(!file.folderExists)
   }
 
+  /// The user has deleted each letter, and then the setting was lost. "On" without a letter would
+  /// say that the next one is saved.
+  @Test func anEmptyFolderWithoutItsSettingGoes() async throws {
+    let id = try #require(try await save())
+    #expect(await store.delete(id))
+    #expect(file.folderExists)
+    UserDefaults.standard.removePersistentDomain(forName: test.suite)
+    let lost = AppSettings(defaults: test.defaults)
+    let next = HistoryStore(directory: test.history, settings: lost, counters: counters) {
+      [test] in test.now
+    }
+    await next.retryPending()
+    #expect(!next.isOn)
+    #expect(!next.isLoaded)
+    #expect(!file.folderExists)
+    #expect(counts == [0, 0, 0])
+  }
+
+  /// A record that cannot be read is no empty folder.
+  @Test func aDamagedLetterWithoutItsSettingStays() async throws {
+    let id = try #require(try await save())
+    try Data("x".utf8).write(to: file.record(id))
+    try FileManager.default.removeItem(at: file.index)
+    UserDefaults.standard.removePersistentDomain(forName: test.suite)
+    let lost = AppSettings(defaults: test.defaults)
+    let next = HistoryStore(directory: test.history, settings: lost, counters: counters) {
+      [test] in test.now
+    }
+    await next.retryPending()
+    #expect(next.isOn)
+    #expect(next.rows.map(\.id) == [id])
+    #expect(try file.records() == [id])
+  }
+
+  @Test func historyWithoutALetterStaysOn() async throws {
+    let id = try #require(try await save())
+    #expect(await store.delete(id))
+    let next = await reopened()
+    #expect(next.isOn)
+    #expect(next.isLoaded)
+    #expect(settings.historyEnabled)
+  }
+
+  /// It is "On" until the deletion has worked, also for a letter saved in this run.
+  @Test func historyIsOnWhileItIsDeleted() async throws {
+    _ = try await save()
+    let disk = await HeldDisk(store)
+    defer { disk.release() }
+    let off = Task { await store.turnOffAndDelete() }
+    try await wait { !settings.historyEnabled }
+    await disk.settle()
+    #expect(store.isOn)
+    disk.release()
+    #expect(await off.value)
+    #expect(!store.isOn)
+  }
+
   @Test func turningOnKeepsLettersWithoutTheirSetting() async throws {
     let id = try await save()
     UserDefaults.standard.removePersistentDomain(forName: test.suite)
@@ -569,6 +626,12 @@ struct HistoryTests {
     #expect(await store.load(id).isLocked)
     try file.unlock(file.record(id))
     let whole = try Data(contentsOf: file.record(id))
+    // Any other error can pass too: a folder in the place of the file cannot be read as one.
+    try FileManager.default.removeItem(at: file.record(id))
+    try FileManager.default.createDirectory(
+      at: file.record(id), withIntermediateDirectories: false)
+    #expect(await store.load(id).isLocked)
+    try FileManager.default.removeItem(at: file.record(id))
     try Data("x".utf8).write(to: file.record(id))
     #expect(await store.load(id).isUnreadable)
     try whole.write(to: file.record(id))
