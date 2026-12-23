@@ -192,8 +192,8 @@ public enum LetterReader {
 
   /// Which sentence is shown: the lowest comes first, and of two alike the first in the letter.
   private enum Rank: Int {
-    /// Worded as a time limit, with a day that does not exist. It may be a misread one, so the
-    /// user is shown it, as not sure.
+    /// A time limit, due date or appointment with a day that does not exist. It may be a misread
+    /// one, so the user is shown it, as not sure.
     case misreadLimit
     /// The reader's own time limit, or a labelled due date or appointment.
     case limit
@@ -208,11 +208,12 @@ public enum LetterReader {
       let written = dates(in: sentence)
       guard !written.isEmpty || matches(period, in: sentence) else { continue }
       let isWorded = isWordedAsLimit(sentence)
+      let isLabelled = hasLimitLabel(sentence)
       let isReal = written.allSatisfy(isRealDate)
       let rank: Rank =
-        if isWorded && !isReal {
+        if (isWorded || isLabelled) && !isReal {
           .misreadLimit
-        } else if hasFrist(sentence) || hasLimitLabel(sentence) {
+        } else if hasFrist(sentence) || isLabelled {
           .limit
         } else if isWorded {
           .within

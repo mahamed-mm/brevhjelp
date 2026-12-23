@@ -243,6 +243,18 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
     }
   }
 
+  /// P122a: a misread due date or appointment is what the user must check.
+  @Test(arguments: ["Oppmøte", "Tid", "Time", "Forfallsdato"])
+  func aMisreadLabelledDateComesBeforeAGoodTimeLimit(label: String) throws {
+    let field = "\(label): 31.02.2027"
+    let limit = "Fristen for å klage er 01.03.2027."
+    for page in [[limit, field], [field, limit]] {
+      let found = try sentence([page])
+      #expect(found?.value == field)
+      #expect(found?.isSure == false)
+    }
+  }
+
   /// The first of the two, and only the time limit is sure.
   @Test(arguments: ["Oppmøte", "Tid", "Time", "Forfallsdato"])
   func aLabelledDateCountsAsMuchAsATimeLimit(label: String) throws {
