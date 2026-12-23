@@ -28,39 +28,43 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
 
 /// The one sentence with a date that Text Review shows (P121).
 @Suite struct DateSentenceTests {
-  /// What the reader finds in each test letter; nil is "Not found".
-  static let expected: [(id: String, sentence: String?)] = [
-    ("L01", "Klagefristen er 6 uker fra du mottok vedtaket."),
-    ("L02", "Vi ber deg sende oss en skriftlig uttalelse innen 3 uker fra datoen på dette brevet."),
-    ("L03", "Tid: mandag 11. januar 2027 klokken 10.00"),
-    ("L04", "Betalingsfrist: 15.01.2027"),
-    ("L05", "Fra 1. februar 2027 går NAV over til en ny løsning for meldekort."),
-    ("L06", "Fristen for å klage er 15. februar 2027."),
-    ("L07", "Svarfrist: 12.01.2027"),
-    ("L08", "Forfall: 20.01.2027"),
-    ("L09", nil),
-    ("L10", "Svarfrist for å takke ja: 05.01.2027."),
-    ("L11", "Forfallsdato: 05.02.2027"),
-    ("L12", "Oppstartssamtalen er tirsdag 19. januar 2027 kl. 10.00."),
-    ("L13", "Du kan klage på vedtaket innen tre uker fra du ble underrettet om vedtaket."),
-    ("L14", "Du kan uttale deg innen 14 dager fra datoen på dette brevet."),
-    ("L15", "Oppmøte: mandag 11. januar 2027 kl. 09.30"),
-    ("L16", "Klagefristen er 31.01.2027."),
-    ("L17", "Per 18.11.2026 har vi registrert egenandeler på til sammen 3 450 kroner."),
-    ("L18", "Endringene gjelder fra 1. mars 2027."),
+  /// What the reader finds in each test letter, and whether it is sure; nil is "Not found".
+  static let expected: [(id: String, sentence: String?, isSure: Bool)] = [
+    ("L01", "Klagefristen er 6 uker fra du mottok vedtaket.", true),
+    (
+      "L02", "Vi ber deg sende oss en skriftlig uttalelse innen 3 uker fra datoen på dette brevet.",
+      true
+    ),
+    ("L03", "Tid: mandag 11. januar 2027 klokken 10.00", false),
+    ("L04", "Betalingsfrist: 15.01.2027", true),
+    ("L05", "Fra 1. februar 2027 går NAV over til en ny løsning for meldekort.", false),
+    ("L06", "Fristen for å klage er 15. februar 2027.", true),
+    ("L07", "Svarfrist: 12.01.2027", true),
+    ("L08", "Forfall: 20.01.2027", false),
+    ("L09", nil, false),
+    ("L10", "Svarfrist for å takke ja: 05.01.2027.", true),
+    ("L11", "Forfallsdato: 05.02.2027", false),
+    ("L12", "Oppstartssamtalen er tirsdag 19. januar 2027 kl. 10.00.", false),
+    ("L13", "Du kan klage på vedtaket innen tre uker fra du ble underrettet om vedtaket.", true),
+    ("L14", "Du kan uttale deg innen 14 dager fra datoen på dette brevet.", true),
+    ("L15", "Oppmøte: mandag 11. januar 2027 kl. 09.30", false),
+    ("L16", "Klagefristen er 31.01.2027.", true),
+    ("L17", "Fra 1. januar 2027 begynner opptellingen av egenandeler på nytt.", false),
+    ("L18", "Endringene gjelder fra 1. mars 2027.", false),
     (
       "L19",
       "Beløpet må betales innen 14 dager fra brevets dato til kontonummer 4506 07 10133 med KID "
-        + "31129912477."
+        + "31129912477.", true
     ),
-    ("L20", "Tilbudet gjelder til 31.01.2027 og kan ikke kombineres med andre tilbud."),
+    ("L20", "Tilbudet gjelder til 31.01.2027 og kan ikke kombineres med andre tilbud.", false),
   ]
 
   @Test(arguments: expected.indices, [false, true])
   func everyTestLetter(index: Int, hasPositions: Bool) throws {
-    let (id, wanted) = Self.expected[index]
+    let (id, wanted, isSure) = Self.expected[index]
     let found = try sentence(Self.letter(id), hasPositions: hasPositions)
     #expect(found?.value == wanted, "\(id)")
+    #expect(found?.isSure ?? false == isSure, "\(id)")
   }
 
   /// The pages of a letter in `LetterSchemaTests`, with its empty lines.
@@ -274,5 +278,295 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
       let page = ["\(label): 11.01.2027", "Du må svare innen 3 uker."]
       #expect(try sentence([page])?.value == "Du må svare innen 3 uker.")
     }
+  }
+
+  // MARK: Short letters, each for a rule
+
+  struct Short: Sendable, CustomTestStringConvertible {
+    let testDescription: String
+    /// The lines of the page. An empty one is a gap.
+    let page: String
+    let sentence: String?
+    var isSure = false
+  }
+
+  static let short: [Short] = [
+    Short(
+      testDescription: "fields without a colon",
+      page: """
+        Skatteetaten
+        Dato 14.12.2026
+        Vår referanse 2026/55
+
+        Skattemelding for 2026
+
+        Skattemeldingen er klar 16. mars 2027. Fristen for å levere den er 30. april 2027.
+        """, sentence: "Fristen for å levere den er 30. april 2027.", isSure: true),
+    Short(
+      testDescription: "an invoice without colons",
+      page: """
+        Prøve Strøm AS
+        Fakturadato 14.12.2026
+        Forfallsdato 04.01.2027
+        KID 1234
+        Du får svar innen 3 uker.
+        """, sentence: "Forfallsdato 04.01.2027"),
+    Short(
+      testDescription: "an old limit stands behind",
+      page: """
+        Skatteetaten
+        Deres dato: 01.12.2026
+        Vår dato: 14.12.2026
+
+        Du har ikke levert mva-meldingen som hadde frist 10. desember 2026.
+        Du må levere innen 11.01.2027 for å unngå tvangsmulkt.
+        """, sentence: "Du må levere innen 11.01.2027 for å unngå tvangsmulkt.", isSure: true),
+    Short(
+      testDescription: "an old date of a limit that still runs",
+      page: """
+        UDI
+        Dato: 14.12.2026
+        Du får svar 1. februar 2027.
+        Du kan klage på vedtaket av 1. desember 2026 innen 3 uker.
+        """, sentence: "Du kan klage på vedtaket av 1. desember 2026 innen 3 uker.", isSure: true),
+    Short(
+      testDescription: "an old date alone",
+      page: "NAV\nDato: 14.12.2026\nFristen var 7. desember 2026.",
+      sentence: "Fristen var 7. desember 2026.", isSure: true),
+    Short(
+      testDescription: "senest",
+      page: """
+        Utlendingsdirektoratet
+        Dato: 14.12.2026
+        Du søkte om familieinnvandring 03.01.2027.
+        Send oss passkopi senest 15. januar 2027. Du kan også levere hos politiet.
+        """, sentence: "Send oss passkopi senest 15. januar 2027.", isSure: true),
+    Short(
+      testDescription: "innan",
+      page: """
+        Prøvefjord kommune
+        Dato: 14.12.2026
+        Barnet kan byrje 1. februar 2027.
+        Du må svare innan 8. januar 2027.
+        """, sentence: "Du må svare innan 8. januar 2027.", isSure: true),
+    Short(
+      testDescription: "a bullet",
+      page: """
+        Dette må du gjøre:
+        • lese vedtaket
+        • sende legeerklæring innen 6. januar 2027
+        • møte på kontoret
+        """, sentence: "• sende legeerklæring innen 6. januar 2027", isSure: true),
+    Short(
+      testDescription: "a small letter goes on",
+      page: "Pengene kommer. Søknadsfristen er den 25. i hver måned, neste gang 25. januar 2027.",
+      sentence: "Søknadsfristen er den 25. i hver måned, neste gang 25. januar 2027.", isSure: true),
+    Short(
+      testDescription: "mva.",
+      page: "Beløpet er 500 kr inkl. mva. og må betales innen 8. januar 2027.",
+      sentence: "Beløpet er 500 kr inkl. mva. og må betales innen 8. januar 2027.", isSure: true),
+    Short(
+      testDescription: "f.eks. and jf. before a capital or a sign",
+      page: "Klagefristen, jf. § 29 og f.eks. NAVs brev, er tre uker.",
+      sentence: "Klagefristen, jf. § 29 og f.eks. NAVs brev, er tre uker.", isSure: true),
+    Short(
+      testDescription: "nr. and ca.",
+      page: "Du må betale ca. 5 000 kr for sak nr. 12 innen 8. januar 2027.",
+      sentence: "Du må betale ca. 5 000 kr for sak nr. 12 innen 8. januar 2027.", isSure: true),
+    Short(
+      testDescription: "no year",
+      page: "Du søkte 1. desember 2026. Fristen for å svare er 8. januar.",
+      sentence: "Fristen for å svare er 8. januar.", isSure: true),
+    Short(
+      testDescription: "a short month", page: "Du søkte 1. desember 2026. Fristen er 8. jan. 2027.",
+      sentence: "Fristen er 8. jan. 2027.", isSure: true),
+    Short(
+      testDescription: "a date with /",
+      page: "Prøve Strøm AS\nFakturadato: 14.12.2026\nBetalingsfrist: 08/01/2027\nTakk.",
+      sentence: "Betalingsfrist: 08/01/2027", isSure: true),
+    Short(
+      testDescription: "a date over two lines",
+      page: "Prøve Inkasso AS\nBetalingsfrist: 08.\n01.2027\nKrav fra 01.11.2026.",
+      sentence: "Betalingsfrist: 08. 01.2027", isSure: true),
+    Short(
+      testDescription: "a table of dates",
+      page: """
+        Hovedopptak barnehage
+
+        Åpner 15. januar 2027
+        Søknadsfrist 1. mars 2027
+        Svar 15. april 2027
+        """, sentence: "Søknadsfrist 1. mars 2027", isSure: true),
+    Short(
+      testDescription: "a short line that ends in a date",
+      page: "Vi skriver om saken din.\nMøtet 1. desember 2026\nFristen er 8. januar 2027.",
+      sentence: "Fristen er 8. januar 2027.", isSure: true),
+    Short(
+      testDescription: "a sentence that begins with its date, under the letterhead",
+      page: "NAV\nOslo, 14. desember 2026\n8. januar 2027 er fristen din.",
+      sentence: "8. januar 2027 er fristen din.", isSure: true),
+    Short(
+      testDescription: "a line that ends in a small word goes on",
+      page: "Beløpet må betales innen 14 dager til konto 4506 med\nKID 1234 og ditt navn.",
+      sentence: "Beløpet må betales innen 14 dager til konto 4506 med KID 1234 og ditt navn.",
+      isSure: true),
+    Short(
+      testDescription: "a row under the head of a table",
+      page: "Vi skriver om saken din.\nTermin og forfall\n1. termin 20.08.2027 2 100 kr",
+      sentence: "1. termin 20.08.2027 2 100 kr"),
+    Short(
+      testDescription: "an appointment above the telephone number",
+      page: """
+        NAV Eksempelby
+        Dato: 14.12.2026
+
+        Innkalling til samtale
+
+        Mandag 11. januar 2027 kl. 10.00
+        Prøvegata 1, 2. etasje
+
+        Telefon: 55 00 00 00
+        Ta med legitimasjon til samtalen.
+        """, sentence: "Mandag 11. januar 2027 kl. 10.00"),
+    Short(
+      testDescription: "a date on the line after, above the telephone number",
+      page: """
+        NAV Eksempelby
+        Dato: 14.12.2026
+        Vi ringer deg torsdag
+        7. januar 2027 kl. 13.15
+        Telefon: 55 00 00 00
+        """, sentence: "Vi ringer deg torsdag 7. januar 2027 kl. 13.15"),
+    Short(
+      testDescription: "two fields on one line",
+      page: """
+        Prøve Strøm AS
+        Fakturadato: 14.12.2026 Forfallsdato: 04.01.2027
+        Kundenr: 12 KID: 123
+        Du får svar innen 3 uker.
+        """, sentence: "Fakturadato: 14.12.2026 Forfallsdato: 04.01.2027"),
+    Short(
+      testDescription: "når",
+      page: """
+        NAV
+        Dato: 14.12.2026
+        Når: mandag 11. januar 2027
+        Hvor: Prøvegata 1
+        Du får svar på søknaden innen 3 uker.
+        """, sentence: "Når: mandag 11. januar 2027"),
+    Short(
+      testDescription: "a day with a time comes before a promise",
+      page: """
+        NAV
+        Dato: 14.12.2026
+        Du får referat innen 5 dager.
+        Du må møte 11. januar 2027 kl. 10.00.
+        """, sentence: "Du må møte 11. januar 2027 kl. 10.00."),
+    Short(
+      testDescription: "an appointment on the day of the letter",
+      page: """
+        NAV
+        Oslo, 14. desember 2026
+        Vi kaller deg inn til et møte.
+        Dato: 14.12.2026 kl. 15.00
+        """, sentence: "Dato: 14.12.2026 kl. 15.00"),
+    Short(
+      testDescription: "a date of birth behind another label",
+      page: """
+        NAV
+        Dato: 14.12.2026
+        Gjelder: Amina Prøve, født 01.02.2022
+        Vi har fått søknaden din.
+        """, sentence: nil),
+    Short(
+      testDescription: "the letter's own date again",
+      page: """
+        Prøvebanken
+        Oslo, 14. desember 2026
+        Vi skriver til deg om kontoen din.
+        Oslo, 14. desember 2026
+        """, sentence: nil),
+  ]
+
+  @Test(arguments: short, [false, true])
+  func aShortLetter(letter: Short, hasPositions: Bool) throws {
+    let page = letter.page.components(separatedBy: "\n")
+    let found = try sentence([page], hasPositions: hasPositions)
+    #expect(found?.value == letter.sentence)
+    #expect(found?.isSure ?? false == letter.isSure)
+  }
+
+  /// P25: a limit that cannot be read is shown, not sure, and never a promise in its place.
+  @Test(arguments: [
+    "Fristen for å klage er 15.O1.2027.", "Svarfrist: 15.012027", "Svarfrist: l5.01.2027",
+    "Svarfrist: 15 01.2027", "Svarfrist: 15,01.2027", "Svarfrist: 15.01 2 027",
+    "Fristen for å klage er l5. januar 2027.", "Fristen for å klage er 15, januar 2027.",
+    "Fristen for å klage er 15. ianuar 2027.", "Fristen for å klage er 15.01.7027.",
+    "Forfallsdato: O4.01.2027", "Du må møte 1l. januar 2027 kl. 10.00.",
+    "Du må møte 39. januar 2027 kl. 10.00.",
+  ])
+  func aLimitThatCannotBeReadComesFirst(limit: String) throws {
+    for page in [[limit, "Du får svar innen 3 uker."], ["Du får svar innen 3 uker.", limit]] {
+      let found = try sentence([["NAV", "Dato: 14.12.2026"] + page])
+      #expect(found?.value == limit)
+      #expect(found?.isSure == false)
+    }
+  }
+
+  /// A number, a sum and a word that are no dates, in a sentence about a limit.
+  @Test(arguments: [
+    "Betal innen fristen til konto 4506 07 10133 med KID 31129912477.",
+    "Betal 12 500 kr innen fristen.", "Fristen for 1. termin 2027 står på giroen.",
+    "Ring 55 00 20 27 om fristen.",
+  ])
+  func aNumberIsNoBrokenDate(line: String) throws {
+    #expect(try sentence([[line]]) == nil)
+    #expect(try sentence([[line, "Svar innen 3 uker."]])?.value == "Svar innen 3 uker.")
+  }
+
+  @Test func onlyTheFirstPageHasALetterhead() throws {
+    let page = ["Oppstart: 01.02.2027", "Saksnummer: 26/12"]
+    #expect(try sentence([["NAV"], page])?.value == "Oppstart: 01.02.2027")
+  }
+
+  @Test func theLetterheadStopsAtATimeLimit() throws {
+    let page = [
+      "NAV", "Send klagen innen 3 uker til", "Eksempelby kommune.", "Telefon: 55 00 00 00",
+    ]
+    #expect(
+      try sentence([page])?.value == "Send klagen innen 3 uker til Eksempelby kommune.")
+  }
+
+  @Test func aSumOrAValueEndsAShortLine() throws {
+    #expect(
+      try sentence([["Å betale 1 650,00 kr", "Betal innen 14 dager."]])?.value
+        == "Betal innen 14 dager.")
+    #expect(
+      try sentence([["Betalingsfrist:", "14 dager", "Betal nå"]])?.value
+        == "Betalingsfrist: 14 dager")
+  }
+
+  /// The first word of the next line would have had room, or would not.
+  @Test func theRoomAtTheEndOfALineTellsAHeading() throws {
+    let heading = ["Slik klager du på vedtaket", "Du kan klage innen 3 uker fra i dag."]
+    #expect(try sentence([heading])?.value == heading[1])
+    let full = [
+      "Du kan klage på dette vedtaket ved å sende et brev til",
+      "NAV Arbeid og ytelser i Eksempelby innen 3 uker fra denne dagen.",
+    ]
+    #expect(try sentence([full])?.value == full.joined(separator: " "))
+  }
+
+  /// 40 000 characters are the most that a letter can have. Four times the text may take about four
+  /// times as long, and not sixteen. The shortest of some runs, because the machine can be busy.
+  @Test(arguments: ["kl. 1 ", "1. "])
+  func theTimeGrowsWithTheLengthOnly(piece: String) throws {
+    func time(_ length: Int) throws -> Duration {
+      let page = [String(repeating: piece, count: length / piece.count)]
+      return try (0..<4).map { _ in
+        try ContinuousClock().measure { _ = try sentence([page]) }
+      }.min()!
+    }
+    #expect(try time(40_000) < time(10_000) * 9)
   }
 }
