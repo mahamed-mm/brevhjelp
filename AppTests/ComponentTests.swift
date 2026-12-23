@@ -60,7 +60,10 @@ struct ComponentTests {
 
   @Test func closeControlTarget() async throws {
     let header = try await HostedView {
-      SheetHeader(Self.text(.aisheetHeading), closeTitle: Self.text(.sheetClose)) {}
+      SheetHeader(
+        Self.text(.aisheetHeading), titleKey: .aisheetHeading, closeTitle: Self.text(.sheetClose),
+        closeKey: .sheetClose
+      ) {}
     }
     let close = try header.element("Xir")
     #expect(close.frame.width >= 44 && close.frame.height >= 44)
@@ -227,10 +230,14 @@ struct ComponentTests {
     let heading = try await HostedView { SentenceHeading(Self.text(.reviewHeading)) }.onlyElement()
     #expect(heading.traits.contains(.header))
     let sheet = try await HostedView {
-      SheetHeader(Self.text(.aisheetHeading), closeTitle: Self.text(.sheetClose)) {}
+      SheetHeader(
+        Self.text(.aisheetHeading), titleKey: .aisheetHeading, closeTitle: Self.text(.sheetClose),
+        closeKey: .sheetClose
+      ) {}
     }
     #expect(sheet.elements.map(\.label) == [Self.text(.aisheetHeading), "Xir"])
     #expect(sheet.elements.map { $0.traits.contains(.header) } == [true, false])
+    #expect(sheet.elements.map(\.identifier) == ["aisheet.heading", "sheet.close"])
     let empty = try await HostedView {
       EmptyState(symbol: .tray, text: Self.text(.historyEmpty))
     }.onlyElement()
@@ -265,7 +272,10 @@ struct ComponentTests {
   @Test func sheetTitleIsReadBeforeClose() async throws {
     var closed = 0
     let sheet = try await HostedView(textSize: .accessibilityExtraExtraExtraLarge) {
-      SheetHeader(Self.text(.aisheetHeading), closeTitle: Self.text(.sheetClose)) { closed += 1 }
+      SheetHeader(
+        Self.text(.aisheetHeading), titleKey: .aisheetHeading, closeTitle: Self.text(.sheetClose),
+        closeKey: .sheetClose
+      ) { closed += 1 }
     }
     let labels = sheet.elements.map(\.label)
     #expect(labels == [Self.text(.aisheetHeading), "Xir"])

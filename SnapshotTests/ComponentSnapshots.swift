@@ -64,8 +64,14 @@ struct ComponentSnapshots {
   @Test func sheetHeader() throws {
     try snapshot("components.sheet_header", .somali) { l10n in
       column(spacing: Space.blockGap) {
-        SheetHeader(l10n.text(.aisheetHeading), closeTitle: l10n.text(.sheetClose)) {}
-        SheetHeader(l10n.text(.hsheetHeading), closeTitle: l10n.text(.sheetClose)) {}
+        SheetHeader(
+          l10n.text(.aisheetHeading), titleKey: .aisheetHeading, closeTitle: l10n.text(.sheetClose),
+          closeKey: .sheetClose
+        ) {}
+        SheetHeader(
+          l10n.text(.hsheetHeading), titleKey: .hsheetHeading, closeTitle: l10n.text(.sheetClose),
+          closeKey: .sheetClose
+        ) {}
       }
     }
   }
@@ -279,7 +285,203 @@ struct ComponentSnapshots {
     }
   }
 
+  @Test func disclosureLine() throws {
+    try snapshot("components.disclosure_line", .somali) { _ in
+      column { DisclosureLine {} }
+    }
+  }
+
+  @Test func languageSwitcher() throws {
+    try snapshot("components.language_switcher", .somali) { _ in
+      column(spacing: Space.blockGap) {
+        LanguageSwitcher(selection: .constant(.so))
+        LanguageSwitcher(selection: .constant(.nb))
+        LanguageSwitcher(selection: .constant(.en))
+      }
+    }
+  }
+
+  @Test func languageSheet() throws {
+    try snapshot("components.language_sheet", .somali) { _ in
+      LanguageSheet(selection: .so, onSelect: { _ in }, onClose: {})
+        .background(Color(.surfaceElevated))
+    }
+  }
+
+  @Test func sendProgress() throws {
+    try snapshot("components.send_progress", .somali) { _ in
+      column(spacing: Space.blockGap) {
+        SendProgress(isBodySent: false, removedCount: 1)
+        SendProgress(isBodySent: true, removedCount: 1)
+        SendProgress(isBodySent: true, removedCount: 0)
+      }
+    }
+  }
+
+  @Test func readingProgress() throws {
+    try snapshot("components.reading_progress", .somali) { _ in
+      column { ReadingProgress() }
+    }
+  }
+
+  /// What an Error Card's sheet shows. A picture cannot present a sheet.
+  private struct ErrorSheet<Content: View, Buttons: View>: View {
+    let card: ErrorCard<Content, Buttons>
+    var body: some View { SheetPage { card.parts }.background(Color(.surfaceElevated)) }
+  }
+
+  /// The card, or from AX1, where it is a sheet, that sheet.
+  private struct CardOrSheet<Card: View, Sheet: View>: View {
+    @ViewBuilder let card: Card
+    @ViewBuilder let sheet: Sheet
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var body: some View { if dynamicTypeSize.isAccessibilitySize { sheet } else { card } }
+  }
+
+  private func serverError(_ l10n: LocalizationController) -> ErrorCard<some View, some View> {
+    ErrorCard(
+      title: l10n.text(.processingErrorServerTitle), titleKey: .processingErrorServerTitle,
+      symbol: .exclamationmarkTriangle, message: [l10n.text(.processingErrorServerBody)]
+    ) {
+      Text(verbatim: l10n.text(.processingErrorRetryNote))
+        .typeStyle(.paragraph)
+        .foregroundStyle(Color(.textSecondary))
+    } buttons: {
+      PrimaryButton(l10n.text(.processingErrorRetry), symbol: .paperplane) {}
+      SecondaryButton(l10n.text(.processingErrorBack), symbol: .chevronBackward) {}
+    } onSwipeAway: {
+    }
+  }
+
+  private func unreadable(
+    _ l10n: LocalizationController, isFirstFailure: Bool
+  ) -> ErrorCard<some View, some View> {
+    ErrorCard(
+      title: l10n.text(.unreadHeading), titleKey: .unreadHeading,
+      symbol: .docTextMagnifyingglass, message: []
+    ) {
+      VStack(spacing: 0) {
+        IconRow(symbol: .sunMax, text: l10n.text(.unreadTip1))
+        IconRow(symbol: .handRaised, text: l10n.text(.unreadTip2))
+        IconRow(symbol: .rectangleDashed, text: l10n.text(.unreadTip3))
+        if !isFirstFailure { IconRow(symbol: .person2, text: l10n.text(.unreadTip4)) }
+      }
+    } buttons: {
+      PrimaryButton(l10n.text(.unreadRetry), symbol: .docViewfinder) {}
+      SecondaryButton(l10n.text(.unreadCant), symbol: .buildingColumns) {}
+      QuietLink(l10n.text(.unreadClose)) {}
+    } onSwipeAway: {
+    }
+  }
+
+  /// In a page.
+  @Test func errorCard() throws {
+    try snapshot("components.error_card", .somali) { l10n in
+      CardOrSheet {
+        column { serverError(l10n) }
+      } sheet: {
+        ErrorSheet(card: serverError(l10n))
+      }
+    }
+  }
+
+  @Test func errorCardOverAScreen() throws {
+    try snapshot("components.error_card_over_screen", .somali) { l10n in
+      CardOrSheet {
+        column { ThumbnailStrip(pages: [RunningExample.page(1)]) { _ in } }
+          .errorCard(isShown: true) { unreadable(l10n, isFirstFailure: false) }
+      } sheet: {
+        ErrorSheet(card: unreadable(l10n, isFirstFailure: false))
+      }
+    }
+  }
+
+  /// Also below AX1, where the card does not fit on the phone.
+  @Test func errorSheet() throws {
+    try snapshot("components.error_sheet", .somali) { l10n in
+      ErrorSheet(card: unreadable(l10n, isFirstFailure: true))
+    }
+  }
+
+  @Test func thumbnailStrip() throws {
+    try snapshot("components.thumbnail_strip", .somali) { _ in
+      column(spacing: Space.s10) {
+        ForEach([1, 3, 5], id: \.self) { count in
+          ThumbnailStrip(pages: (1...count).map(RunningExample.page)) { _ in }
+        }
+      }
+    }
+  }
+
+  @Test func understandingPrompt() throws {
+    try snapshot("components.understanding_prompt", .somali) { _ in
+      column(spacing: Space.blockGap) {
+        UnderstandingPrompt { _ in }
+        // The Somali answers have no room in one row. These have.
+        UnderstandingPrompt { _ in }.localized(by: LocalizationController(language: .nb))
+      }
+    }
+  }
+
   // MARK: Pixels
+
+  /// 6.19 and 4.4: paper with a shadow, that is a shadow only in light mode.
+  @Test(arguments: [false, true])
+  func errorCardIsPaper(isDark: Bool) throws {
+    let snapshotCase = SnapshotCase(isDark: isDark)
+    let card = try picture(snapshotCase) { l10n in
+      column {
+        ErrorCard(
+          title: l10n.text(.unreadHeading), titleKey: .unreadHeading,
+          symbol: .docTextMagnifyingglass, message: []
+        ) {
+        } buttons: {
+          Color(.quoteRule).frame(height: Size.button)
+        } onSwipeAway: {
+        }
+      }
+    }
+    let lowest = try #require(card.rows(of: hex(.quoteRule, snapshotCase)).last)
+    let edge = lowest + Int(Space.s5)
+    #expect(try card.hex(201, edge - 5) == hex(.surfaceElevated, snapshotCase))
+    #expect(try (card.hex(201, edge + 3) != hex(.bg, snapshotCase)) == !isDark)
+  }
+
+  /// 6.19: the scrim covers all of the screen, also under the system's bars, and the card stands in
+  /// the middle of what is between them.
+  @Test(arguments: [false, true])
+  func theScrimCoversTheWholeScreen(isDark: Bool) throws {
+    let snapshotCase = SnapshotCase(isDark: isDark)
+    let shown = try picture(snapshotCase) { l10n in
+      Color(.bg).ignoresSafeArea()
+        .errorCard(isShown: true) { unreadable(l10n, isFirstFailure: true) }
+    }
+    let scrim = try picture(snapshotCase) { _ in
+      Color(.bg).overlay { Color(.scrim) }.ignoresSafeArea()
+    }.hex(200, 400)
+    for (x, y) in [(2, 2), (399, 2), (201, 30), (8, 437), (2, 871), (399, 871)] {
+      #expect(shown.hex(x, y) == scrim, "\(x), \(y)")
+    }
+    // Exactly its colour: in dark mode `rows(of:)` takes the scrim for paper as well.
+    let color = try hex(.surfaceElevated, snapshotCase)
+    let paper = (0..<shown.height).filter { shown.hex(30, $0) == color }
+    let first = try #require(paper.first)
+    let last = try #require(paper.last)
+    #expect(abs((first + last) / 2 - (62 + 874 - 34) / 2) <= 1)
+  }
+
+  /// 6.18: with Increase Contrast the track is `border-strong`.
+  @Test(arguments: [false, true])
+  func increaseContrastDarkensTheProgressTrack(isHighContrast: Bool) throws {
+    let snapshotCase = SnapshotCase(isHighContrast: isHighContrast)
+    let progress = try picture(snapshotCase) { _ in
+      column { SendProgress(isBodySent: false, removedCount: 0) }
+    }
+    let bar = 62 + Int(Space.topInset) + Int(Size.progressBar / 2)
+    let track = try hex(isHighContrast ? .borderStrong : .border, snapshotCase)
+    #expect(progress.hex(Int(Space.screenMargin) + 20, bar) == track)
+    #expect(try progress.hex(201, bar) == hex(.textPrimary, snapshotCase))
+  }
 
   /// 6.9 and 6.8: the rule stands on the side where the app's lines start.
   @Test(arguments: [false, true])
