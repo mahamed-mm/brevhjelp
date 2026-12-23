@@ -64,8 +64,14 @@ struct ScanFlowTests {
     _ model: AppModel, onAdd: @escaping () -> Void = {}
   ) async throws -> HostedView {
     let session = try #require(model.session)
-    return try await HostedView { Prompt(model: model, session: session, onAdd: onAdd) }
+    return try await HostedView {
+      Prompt(model: model, session: session, onAdd: onAdd)
+        .environment(\.tellVoiceOver) { [notices] in notices.all.append($0) }
+    }
   }
+
+  @MainActor private final class Notices { var all: [VoiceOverNotice] = [] }
+  private let notices = Notices()
 
   /// Follows the letter, as the scan cover does.
   private struct Prompt: View {
@@ -173,6 +179,20 @@ struct ScanFlowTests {
     #expect(words.spokenLanguages == [language.rawValue])
   }
 
+  @Test func theWaitIsAnnouncedOnce() async throws {
+    let model = try model(pages: 2)
+    let shown = try await prompt(model)
+    #expect(notices.all.isEmpty)
+    try shown.element(text(.multipageDone)).activate()
+    try await driver.recognizer.calls.arrived()
+    try await HostedView.wait(for: "the wait") {
+      shown.elements.contains { $0.label == text(.ocrReading) }
+    }
+    let words = PagesSheet.readingWords(in: LocalizationController(language: .so))
+    #expect(notices.all == [.announcement(words)])
+    driver.answerAll()
+  }
+
   // MARK: Error Unreadable
 
   private func card(_ model: AppModel) async throws -> HostedView {
@@ -270,6 +290,25 @@ struct ScanFlowTests {
     #expect(model.counters.total(.unreadable) == 2)
   }
 
+  @Test func theWebsiteTapIsCounted() async throws {
+    let model = try await unreadableModel()
+    let session = try #require(model.session)
+    let shown = try await HostedView {
+      UnreadableView(model: model, session: session)
+        .environment(\.officialPage) { _ in AnyView(Color.clear) }
+    }
+    try shown.element(text(.unreadCant)).activate()
+    try await HostedView.wait(for: "the picker") {
+      shown.elements.contains { $0.label == text(.pickerNav) }
+    }
+    try shown.element(text(.pickerNav)).activate()
+    let link = text(.linkRow, DomainKey.navNo.rawValue)
+    try await HostedView.wait(for: "NAV") { shown.elements.contains { $0.label == link } }
+    #expect(model.counters.total(.contactTaps) == 0)
+    try shown.element(link).activate()
+    #expect(model.counters.total(.contactTaps) == 1)
+  }
+
   // MARK: The sender picker
 
   private typealias Sender = SenderPage.Sender
@@ -286,7 +325,87 @@ struct ScanFlowTests {
         .environment(\.officialPage) { domain in
           AnyView(Color.clear.onAppear { taps.opened.append(domain) })
         }
+        .environment(\.tellVoiceOver) { [notices] in notices.all.append($0) }
     }
+  }
+
+  /// The picker as the sheet it is.
+  private func pickerSheet(textSize: UIContentSizeCategory) async throws -> HostedView {
+    let shown = try await HostedView(textSize: textSize) {
+      Color.clear.sheet(isPresented: .constant(true)) {
+        SenderPickerView(onContact: {}, onClose: {})
+      }
+    }
+    try await settled(shown)
+    return shown
+  }
+
+  /// Until the sheet has stopped moving and growing.
+  private func settled(_ host: HostedView) async throws {
+    var (last, since) = ("", ContinuousClock.now)
+    try await HostedView.wait(for: "a sheet at rest") {
+      let current = "\(host.elements.map { "\($0.label) \($0.frame)" }) \(sheetFrame(host))"
+      if current != last { (last, since) = (current, .now) }
+      return host.sheet?.isBeingPresented == false && since.duration(to: .now) > .milliseconds(300)
+    }
+  }
+
+  private func sheetFrame(_ host: HostedView) -> CGRect {
+    host.sheet.map { $0.view.convert($0.view.bounds, to: nil) } ?? .null
+  }
+
+  private func scrollView(_ host: HostedView) throws -> UIScrollView {
+    func find(_ view: UIView) -> UIScrollView? {
+      view as? UIScrollView ?? view.subviews.lazy.compactMap(find).first
+    }
+    return try #require(host.sheet?.view.flatMap(find))
+  }
+
+  /// The list, and then the short page of one sender: each has the room it needs and no more.
+  @Test func theSheetIsAsHighAsItsContent() async throws {
+    let shown = try await pickerSheet(textSize: .large)
+    func spare() throws -> CGFloat {
+      let page = try scrollView(shown)
+      let insets = page.adjustedContentInset
+      return page.bounds.height - insets.top - insets.bottom - page.contentSize.height
+    }
+    let list = sheetFrame(shown).height
+    #expect(try abs(spare()) < 1)
+    try shown.element(text(.pickerNav)).activate()
+    try await settled(shown)
+    #expect(try abs(spare()) < 1)
+    #expect(sheetFrame(shown).height < list - 100)
+  }
+
+  /// A row at the end of a long list leads to the start of the sender's page, and Back to the
+  /// start of the list.
+  @Test func eachPageOfThePickerStartsAtItsTitle() async throws {
+    let shown = try await pickerSheet(textSize: .accessibilityExtraExtraExtraLarge)
+    let page = try scrollView(shown)
+    let start = page.contentOffset.y
+    for (row, title) in [
+      (L10nKey.pickerBank, L10nKey.pickerBank), (.pickerBack, .pickerHeading),
+    ] {
+      try shown.scrollSheet(toEnd: true)
+      #expect(page.contentOffset.y > start + 100)
+      try #require(shown.elements.first { $0.identifier == row.rawValue }).activate()
+      try await HostedView.wait(for: title.rawValue) {
+        shown.elements.contains { $0.traits.contains(.header) && $0.label == text(title) }
+      }
+      try await settled(shown)
+      #expect(abs(page.contentOffset.y - start) < 1)
+    }
+  }
+
+  @Test func voiceOverIsToldOfEachPageOfThePicker() async throws {
+    let shown = try await picker(Taps())
+    #expect(notices.all.isEmpty)
+    try shown.element(text(.pickerBank)).activate()
+    try await shows(shown, .pickerBank)
+    #expect(notices.all == [.screenChanged])
+    try shown.element(text(.pickerBack)).activate()
+    try await shows(shown, .pickerHeading)
+    #expect(notices.all == [.screenChanged, .screenChanged])
   }
 
   private func shows(_ host: HostedView, _ key: L10nKey) async throws {
@@ -327,6 +446,9 @@ struct ScanFlowTests {
       shown.elements.map(\.label) == [
         text(sender.name), text(.sheetClose), link, text(.pickerBack),
       ])
+    // The name is Norwegian here too, and Close is not.
+    #expect(
+      shown.elements.prefix(2).map { $0.spokenLanguages.map { $0.prefix(2) } } == [["nb"], ["so"]])
     // The one filled button of the page.
     let frame = try shown.element(link).frame
     #expect(shown.pixel(x: frame.minX + 20, y: frame.minY + 6) == hex(.primary))
@@ -356,6 +478,7 @@ struct ScanFlowTests {
       shown.elements.map(\.label) == [
         text(sender.name), text(.sheetClose), text(.pickerFallback), text(.pickerBack),
       ])
+    #expect(shown.elements.first?.spokenLanguages.map { $0.prefix(2) } == ["so"])
     #expect(shown.elements.allSatisfy { !$0.traits.contains(.link) })
     try shown.element(text(.pickerBack)).activate()
     try await shows(shown, .pickerHeading)

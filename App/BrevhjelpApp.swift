@@ -20,10 +20,18 @@ struct BrevhjelpApp: App {
 
   var body: some Scene {
     WindowGroup {
-      RootView(model: model)
-        #if DEBUG
-          .scanner(of: Self.debug)
-        #endif
+      #if DEBUG
+        Self.root(model, launch: Self.debug)
+      #else
+        RootView(model: model)
+      #endif
     }
   }
+
+  #if DEBUG
+    /// Not in `body`, because a test cannot show a scene.
+    static func root(_ model: AppModel, launch: DebugLaunch) -> some View {
+      RootView(model: model).scanner(of: launch)
+    }
+  #endif
 }

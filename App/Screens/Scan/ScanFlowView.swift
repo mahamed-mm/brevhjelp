@@ -25,6 +25,9 @@ private struct ScanStepView: View {
   @Environment(\.documentScanner) private var documentScanner
   /// "Add page" has opened the scanner. The letter stays at its pages meanwhile.
   @State private var isAdding = false
+  /// The number of the opening that is, or comes next. A scanner that has reported may do it again
+  /// when another one is open.
+  @State private var opening = 0
 
   private var isScannerOpen: Bool {
     session.step == .scanning || session.step == .pages && isAdding
@@ -38,7 +41,7 @@ private struct ScanStepView: View {
     ZStack {
       Color.clear
       if isScannerOpen {
-        documentScanner(calls).ignoresSafeArea()
+        documentScanner(calls(of: opening)).ignoresSafeArea().id(opening)
       } else if session.step == .unreadable {
         UnreadableView(model: model, session: session)
       }
@@ -48,18 +51,19 @@ private struct ScanStepView: View {
     }
   }
 
-  private var calls: ScannerCalls {
+  private func calls(of opening: Int) -> ScannerCalls {
     ScannerCalls(
       onFinish: { pages in
-        close { pages.isEmpty ? model.scannerCancelled() : session.scanned(pages) }
+        close(opening) { pages.isEmpty ? model.scannerCancelled() : session.scanned(pages) }
       },
-      onCancel: { close(then: model.scannerCancelled) },
-      onFailure: { close(then: session.scannerFailed) })
+      onCancel: { close(opening, then: model.scannerCancelled) },
+      onFailure: { close(opening, then: session.scannerFailed) })
   }
 
-  /// What the scanner reports counts once, and only for the letter it was opened for.
-  private func close(then report: () -> Void) {
-    guard model.session === session, isScannerOpen else { return }
+  /// What the scanner reports counts once, and only while that scanner is open.
+  private func close(_ opening: Int, then report: () -> Void) {
+    guard model.session === session, isScannerOpen, opening == self.opening else { return }
+    self.opening += 1
     isAdding = false
     report()
   }

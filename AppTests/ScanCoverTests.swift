@@ -212,6 +212,27 @@ struct ScanCoverTests {
     try await shows(host, .scanner)
   }
 
+  /// The first scanner of this letter tells again while the one of "Add page" is open.
+  @Test func anOldScannerDoesNotCloseTheNextOne() async throws {
+    let host = try await app()
+    let first = try #require(scanner.calls)
+    first.onFinish([page()])
+    try await shows(host, .prompt)
+    try tap(host, .multipageAdd)
+    try await shows(host, .scanner)
+    first.onFinish([page()])
+    first.onCancel()
+    first.onFailure()
+    #expect(try session.pages.count == 1)
+    #expect(try session.failedReads == 0)
+    #expect(try session.step == .pages)
+    try await later()
+    try await shows(host, .scanner)
+    scanner.calls?.onFinish([page()])
+    try await shows(host, .prompt)
+    #expect(try session.pages.count == 2)
+  }
+
   // MARK: No way out but the buttons (P96)
 
   @Test(arguments: [false, true])
@@ -276,6 +297,14 @@ struct ScanCoverTests {
     scanner.calls?.onFinish([new])
     try await shows(host, .prompt)
     #expect(try session.pages.map(\.image) == [new.image, photos[2]])
+
+    try await openActions(host, page: 2)
+    try host.element(text(.pageactionsRetake)).activate()
+    try await shows(host, .scanner)
+    let last = page(.black)
+    scanner.calls?.onFinish([last])
+    try await shows(host, .prompt)
+    #expect(try session.pages.map(\.image) == [new.image, last.image])
   }
 
   /// P109: this Cancel closes the dialog. The one at the top of the sheet leaves the letter.

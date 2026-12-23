@@ -10,6 +10,7 @@ struct SenderPickerView: View {
   /// Closes this sheet and nothing else.
   let onClose: () -> Void
 
+  @Environment(\.tellVoiceOver) private var tellVoiceOver
   @State private var picked: SenderPage.Sender?
 
   init(onContact: @escaping () -> Void, onClose: @escaping () -> Void) {
@@ -20,18 +21,24 @@ struct SenderPickerView: View {
   var body: some View {
     ScrollViewReader { page in
       FittedSheet {
-        SenderPage(picked: $picked, onContact: onContact, onClose: onClose).id(Self.page)
+        SenderPage(picked: $picked, onContact: onContact, onClose: onClose)
+          .background(alignment: .top) {
+            // The space that `SheetPage` has above the content.
+            Color.clear
+              .frame(height: Space.s6)
+              .id(Self.start)
+              .alignmentGuide(.top) { _ in Space.s6 }
+          }
       }
       // The list may have been scrolled. VoiceOver starts at the title as well.
       .onChange(of: picked) {
-        page.scrollTo(Self.page, anchor: .top)
-        AccessibilityNotification.ScreenChanged().post()
+        page.scrollTo(Self.start, anchor: .top)
+        tellVoiceOver(.screenChanged)
       }
     }
   }
 
-  /// Marks the page, to scroll to its start.
-  private static let page = 0
+  private static let start = 0
 }
 
 /// What the sheet shows: the list, or what we know of the sender that was picked.
@@ -51,6 +58,10 @@ struct SenderPage: View {
       case .unknown: .pickerUnknown
       }
     }
+
+    /// The language of its name, when that is not the app's: the offices have Norwegian names in
+    /// every language.
+    var nameLanguage: String? { Allowlist.domain(for: key) == nil ? nil : "nb" }
 
     /// As in our list, `Allowlist`.
     var key: SenderKey {
@@ -76,8 +87,8 @@ struct SenderPage: View {
     let title = picked?.name ?? .pickerHeading
     VStack(alignment: .leading, spacing: Space.blockGap) {
       SheetHeader(
-        l10n.text(title), titleKey: title, closeTitle: l10n.text(.sheetClose),
-        closeKey: .sheetClose, onClose: onClose)
+        l10n.text(title), languageTag: picked?.nameLanguage, titleKey: title,
+        closeTitle: l10n.text(.sheetClose), closeKey: .sheetClose, onClose: onClose)
       if let picked { contact(picked) } else { list }
     }
   }
@@ -86,10 +97,8 @@ struct SenderPage: View {
     paragraph(.pickerHint, .textSecondary)
     VStack(spacing: Space.s2) {
       ForEach(Sender.allCases, id: \.self) { sender in
-        // The offices have Norwegian names in every language.
-        let isOffice = Allowlist.domain(for: sender.key) != nil
         OptionRow(
-          l10n.text(sender.name), languageTag: isOffice ? "nb" : nil, state: .navigates
+          l10n.text(sender.name), languageTag: sender.nameLanguage, state: .navigates
         ) {
           picked = sender
         }

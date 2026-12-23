@@ -9,6 +9,7 @@ struct PagesSheet: View {
   let prompt: PagesPrompt
 
   @Environment(LocalizationController.self) private var l10n
+  @Environment(\.tellVoiceOver) private var tellVoiceOver
 
   var body: some View {
     FittedSheet { prompt }
@@ -18,7 +19,7 @@ struct PagesSheet: View {
       .accessibilityAction(.escape) {}
       .onChange(of: prompt.isReading) {
         guard prompt.isReading else { return }
-        AccessibilityNotification.Announcement(Self.readingWords(in: l10n)).post()
+        tellVoiceOver(.announcement(Self.readingWords(in: l10n)))
       }
   }
 
@@ -58,7 +59,7 @@ struct PagesPrompt: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Space.blockGap) {
-      // Cancel stays where it is, and works, while the pages are read.
+      // Cancel stays, and works, while the pages are read.
       SheetHeader(
         l10n.text(.multipageQuestion), titleKey: .multipageQuestion,
         closeTitle: l10n.text(.pageactionsCancel), closeKey: .pageactionsCancel,

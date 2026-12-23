@@ -109,6 +109,41 @@ struct DebugLaunchTests {
     #expect(isTheSame)
   }
 
+  enum ScannerButton: String, CaseIterable { case all, one, cancel, fail }
+
+  /// In the app as it is started, from the button to the letter.
+  @Test(arguments: ScannerButton.allCases)
+  func eachButtonOfTheScannerEndsTheScan(button: ScannerButton) async throws {
+    let launch = DebugLaunch(environment: ["BH_LETTER": "NAV\n— Page 2 —\nTo\n— Page 3 —\nTre"])
+    let test = try TestDependencies()
+    let settings = AppSettings(defaults: test.defaults)
+    settings.language = .so
+    settings.promiseSeen = true
+    let model = AppModel(dependencies: launch.dependencies(from: test.dependencies()))
+    model.launch()
+    model.startScan()
+    let session = try #require(model.session)
+    let host = try await HostedView { BrevhjelpApp.root(model, launch: launch) }
+    let identifier = "debug.scanner.\(button.rawValue)"
+    try await HostedView.wait(for: "the scanner") {
+      host.elements.contains { $0.identifier == identifier }
+    }
+    #expect(session.step == .scanning)
+    try #require(host.elements.first { $0.identifier == identifier }).activate()
+    switch button {
+    case .all:
+      #expect(session.step == .pages)
+      #expect(session.pages.map(\.number) == [1, 2, 3])
+    case .one:
+      #expect(session.step == .pages)
+      #expect(session.pages.map(\.number) == [1])
+    case .cancel: #expect(model.session == nil)
+    case .fail:
+      #expect(session.step == .unreadable)
+      #expect(session.failedReads == 1)
+    }
+  }
+
   // MARK: The camera
 
   @Test func theCameraIsAsTheTestAsks() async throws {
