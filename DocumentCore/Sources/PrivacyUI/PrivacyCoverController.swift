@@ -82,6 +82,12 @@ public final class PrivacyCoverController {
     }
   }
 
+  /// To be called when the answer of `whileInactive` has changed: the scene may be inactive.
+  public func askAgain() {
+    guard scene?.activationState == .foregroundInactive else { return }
+    becameInactive()
+  }
+
   private func becameInactive() {
     if whileInactive() { show() } else { hide() }
   }

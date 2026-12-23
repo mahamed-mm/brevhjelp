@@ -9,6 +9,7 @@ import UIKit
 /// the window is used.
 @MainActor final class ShownApp {
   let model: AppModel
+  let scanner = TestScanner()
   let scene: UIWindowScene
   private let window: UIWindow
   private let phase = Phase()
@@ -19,9 +20,14 @@ import UIKit
 
   private struct Root: View {
     let model: AppModel
+    let scanner: TestScanner
     let phase: Phase
 
-    var body: some View { RootView(model: model).environment(\.scenePhase, phase.value) }
+    var body: some View {
+      RootView(model: model)
+        .environment(\.documentScanner, scanner.view)
+        .environment(\.scenePhase, phase.value)
+    }
   }
 
   init(_ model: AppModel) throws {
@@ -29,7 +35,8 @@ import UIKit
     scene = try #require(
       UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
     window = UIWindow(windowScene: scene)
-    window.rootViewController = UIHostingController(rootView: Root(model: model, phase: phase))
+    window.rootViewController = UIHostingController(
+      rootView: Root(model: model, scanner: scanner, phase: phase))
     window.isHidden = false
     window.layoutIfNeeded()
   }

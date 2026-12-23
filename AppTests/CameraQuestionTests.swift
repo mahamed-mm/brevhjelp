@@ -142,4 +142,43 @@ struct CameraQuestionTests {
     inactive { #expect(!window.isCoverVisible) }
     call.answer(false)
   }
+  // MARK: The question comes or goes while the scene is inactive
+
+  /// The scene is inactive until `check` returns, and says so.
+  private func staysInactive(_ check: () async throws -> Void) async throws {
+    try await withSceneState(.foregroundInactive) {
+      post(UIScene.willDeactivateNotification)
+      defer { post(UIScene.didActivateNotification) }
+      try await check()
+    }
+  }
+
+  /// The answer opens the camera or another screen before the scene is active again.
+  @Test(arguments: [true, false])
+  func theWindowCoverComesWhenTheQuestionGoes(isAllowed: Bool) async throws {
+    let call = try await ask()
+    try await staysInactive {
+      #expect(!window.isCoverVisible)
+      call.answer(isAllowed)
+      try await HostedView.wait(for: "the cover after the answer") { window.isCoverVisible }
+      #expect(!openTrees.contains(true))
+    }
+    #expect(!window.isCoverVisible)
+  }
+
+  /// The question came while a letter still slid out. When that is gone, the word to tap shows.
+  @Test func theWindowCoverGoesWhenOnlyTheQuestionIsLeft() async throws {
+    model.open(.history)
+    try await app.settled()
+    try await Task.sleep(for: .milliseconds(300))
+    model.path = []
+    model.startScan()
+    let call = try await camera.calls.next()
+    try await staysInactive {
+      #expect(window.isCoverVisible)
+      try await HostedView.wait(for: "the sentence behind the question") { !window.isCoverVisible }
+      #expect(!app.isMoving)
+    }
+    call.answer(false)
+  }
 }

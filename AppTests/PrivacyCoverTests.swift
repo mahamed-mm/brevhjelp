@@ -187,6 +187,36 @@ struct PrivacyCoverTests {
     #expect(!open.accessibilityElementsHidden)
   }
 
+  // MARK: The answer changes
+
+  /// Asked again, the app's answer counts only while the scene is inactive: an app in use is never
+  /// covered, and one in the background always is.
+  @Test func theAnswerCountsAgainOnlyWhileInactive() async throws {
+    var covers = false
+    cover.observe(object: source, scene: scene) { covers }
+    await withSceneState(.foregroundInactive) {
+      deactivate()
+      #expect(!cover.isCoverVisible)
+      covers = true
+      cover.askAgain()
+      #expect(cover.isCoverVisible)
+      covers = false
+      cover.askAgain()
+      #expect(!cover.isCoverVisible)
+    }
+    covers = true
+    try #require(scene.activationState == .foregroundActive)
+    cover.askAgain()
+    #expect(!cover.isCoverVisible)
+    await withSceneState(.background) {
+      center.post(name: UIScene.didEnterBackgroundNotification, object: source)
+      covers = false
+      cover.askAgain()
+      #expect(cover.isCoverVisible)
+    }
+    activate()
+  }
+
   // MARK: Helpers
 
   /// Over the windows of the tests that run at the same time.

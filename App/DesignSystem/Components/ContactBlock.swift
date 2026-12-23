@@ -17,9 +17,11 @@ struct ContactBlock: View {
 
   private let state: State
   private let isPrimary: Bool
+  private let onCall: () -> Void
 
-  /// `isPrimary`: the call is the screen's one filled button (Result Low Confidence).
-  init(_ state: State, isPrimary: Bool) {
+  /// `isPrimary`: the call is the screen's one filled button (Result Low Confidence). `onCall` is
+  /// called for each tap, before the phone opens.
+  init(_ state: State, isPrimary: Bool, onCall: @escaping () -> Void = {}) {
     if case .found(let sender, let phone, let tel, let quote, _) = state,
       !quote.hasWords || PhoneLink.url(for: phone) != tel
     {
@@ -28,6 +30,7 @@ struct ContactBlock: View {
       self.state = state
     }
     self.isPrimary = isPrimary
+    self.onCall = onCall
   }
 
   @Environment(LocalizationController.self) private var localization
@@ -43,14 +46,17 @@ struct ContactBlock: View {
           forms: [(callTitle(LineBreaks.onOneLine(phone)), [phone])],
           lastTitle: callTitle(LineBreaks.betweenDigitGroups(phone))
         ) { title in
-          callButton(title) { openURL(tel) }
-            .accessibilityLabel(Text(verbatim: localization.text(.contactCall, phone)))
-            .accessibilityValue(
-              Text(
-                verbatim: isUncertain
-                  ? localization.text(ConfidenceBadge.Kind.checkThis.key) : "")
-            )
-            .identified(by: .contactCall)
+          callButton(title) {
+            onCall()
+            openURL(tel)
+          }
+          .accessibilityLabel(Text(verbatim: localization.text(.contactCall, phone)))
+          .accessibilityValue(
+            Text(
+              verbatim: isUncertain
+                ? localization.text(ConfidenceBadge.Kind.checkThis.key) : "")
+          )
+          .identified(by: .contactCall)
         }
         SourceQuote(quote, label: localization.text(.quoteFromLetter), form: .standalone)
       }

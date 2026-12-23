@@ -1,12 +1,13 @@
 #!/bin/sh
 # Runs the app's test suites on the iPhone 17 simulator, on this Mac (CI is Linux only).
-# Usage: tools/app-tests.sh unit|snapshots|ui|all
+# Usage: tools/app-tests.sh unit|snapshots|ui|release|all
 # Exits 1 when a suite fails, runs zero tests, has no readable result or cannot start. Each run gets its own folder under
 # build/test-results/ with the .xcresult bundles and the mock-proxy logs.
 # To save new snapshot pictures: TEST_RUNNER_RECORD_SNAPSHOTS=1 tools/app-tests.sh snapshots
 # (that run always fails; look at the pictures, then run again without it).
 # `redraws` in the last lines: how often a picture differed as little as the glass of a bar button
 # does, and was drawn again. They do not fail the run. The result bundle names them as warnings.
+# `release` builds the app that ships and looks for the debug code in it (App/Debug).
 # `ui` needs ports 8787 and 8788 free and proxy/.venv; it starts and stops the mock proxy.
 set -eu
 
@@ -14,8 +15,9 @@ case "${1:-}" in
   unit) suites="AppTests" ;;
   snapshots) suites="SnapshotTests" ;;
   ui) suites="AppUITests" ;;
-  all) suites="AppTests SnapshotTests AppUITests" ;;
-  *) echo "usage: tools/app-tests.sh unit|snapshots|ui|all" >&2; exit 2 ;;
+  release) suites="Release" ;;
+  all) suites="AppTests SnapshotTests AppUITests Release" ;;
+  *) echo "usage: tools/app-tests.sh unit|snapshots|ui|release|all" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "$0")/.."
@@ -86,6 +88,39 @@ print(d["passedTests"] + d["failedTests"] + d["expectedFailures"],
     echo unreadable
 }
 
+# Sets `verdict`. With the code of App/Debug in it, the app would take a letter from outside.
+#
+# The names of its types are looked for as well as its BH_ keys: the compiler makes a text of up to
+# 15 characters part of the instructions, where nobody finds it. The build folder is always the
+# same one, so that there is one copy.
+check_release() {
+  folder="$PWD/build/release"
+  binary="$folder/Build/Products/Release-iphoneos/Brevhjelp.app/Brevhjelp"
+  status=0
+  xcodebuild build -quiet -project Brevhjelp.xcodeproj -scheme Brevhjelp -configuration Release \
+    -destination "generic/platform=iOS" -derivedDataPath "$folder" \
+    CODE_SIGNING_ALLOWED=NO || status=$?
+  names="$(cat App/Debug/*.swift |
+    grep -oE 'BH_[A-Z_]+|(struct|class|enum|actor) Debug[A-Za-z]+' | sed 's/.* //' | sort -u)" || true
+  if [ "$status" -ne 0 ]; then
+    verdict="FAILED (xcodebuild exit $status)"
+  elif [ -z "$names" ]; then
+    verdict="FAILED (no names in App/Debug)"
+  # A text that has to be there: this is our app, and `strings` can read it.
+  elif [ "$(strings -a "$binary" | grep -cF BHExplainEndpoint)" -eq 0 ]; then
+    verdict="FAILED (cannot read the app)"
+  else
+    found="$(strings -a "$binary" | grep -oF "$names" | sort -u | paste -sd, - | sed 's/,/, /g')"
+    if [ -n "$found" ]; then
+      verdict="FAILED (debug code in the app: $found)"
+    else
+      verdict="none of $(echo "$names" | wc -l | tr -d ' ') debug names in the app, passed"
+      return 0
+    fi
+  fi
+  return 1
+}
+
 mkdir -p "$results"
 summary=""
 failed=0
@@ -99,6 +134,12 @@ $suite: FAILED (not run: the mock proxy did not start)"
     continue
   fi
   echo "== $suite"
+  if [ "$suite" = Release ]; then
+    check_release || failed=1
+    summary="$summary
+$suite: $verdict"
+    continue
+  fi
   result="$results/$suite.xcresult"
   status=0
   xcodebuild test -quiet -project Brevhjelp.xcodeproj -scheme "$suite" \
