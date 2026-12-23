@@ -96,12 +96,14 @@ struct PageCutRedactionTests {
     #expect(text.hasSuffix(lines.last!))
   }
 
-  /// Only what can belong to one number goes: no other six digits before the first six, and none
-  /// above a line with a digit.
+  /// Only what can belong to one number goes: no other six digits before the first six, none above
+  /// a line with a digit, no part of a longer figure and no word.
   @Test(arguments: [
     (["Ref 123456 010203", "Navn"], ["Ref 123456", "Navn"]),
     (["Ref 123456", "010203", "Navn"], ["Ref 123456", "Navn"]),
     (["123456", "Rad 1", "12345", "Navn"], ["123456", "Rad 1", "Navn"]),
+    (["1234567", "12345", "Navn"], ["1234567", "Navn"]),
+    (["BolSso", "12345", "Navn"], ["BolSso", "Navn"]),
   ])
   func pageCutTakesTheDigitsOfOneNumber(_ lines: [String], _ left: [String]) throws {
     #expect(try cutText(lines).hasSuffix("x\n" + left.joined(separator: "\n")))
@@ -166,6 +168,8 @@ struct PageCutRedactionTests {
     ("two lines, spaces", { "Født \(pairs($0, " "))\n\($0.suffix(5))" }),
     ("an edge behind", { "\($0.prefix(6)) \($0.suffix(5))|" }),
     ("an edge between", { "\($0.prefix(6)) |\($0.suffix(5))" }),
+    ("an edge between and behind", { "\($0.prefix(6)) | \($0.suffix(5))|" }),
+    ("two lines, edge behind the first", { "\($0.prefix(6)) |\n\($0.suffix(5))" }),
     ("dots, an edge behind", { "\(pairs($0, ".")) \($0.suffix(5))|" }),
     ("a box for each digit", { $0.map(String.init).joined(separator: " ") }),
     ("a box for each digit, |", { $0.map(String.init).joined(separator: " | ") }),
