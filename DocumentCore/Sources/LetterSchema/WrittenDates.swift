@@ -857,7 +857,8 @@ private struct Finder {
           // "1 måned før 30. juni" counts from the date; "ikke før 23. januar" is its beginning.
           return self.word(j - 1).map {
             TimeLimit.periods.contains($0)
-              || (TimeLimit.negatable.contains(word) && TimeLimit.negations.contains($0))
+              || (TimeLimit.negatable.contains(word) && TimeLimit.negations.contains($0)
+                && !isCondition(j - 2))
           } != true
         }
         if isLimitNoun(j) || isTimeLeft(j) { return true }
@@ -889,6 +890,12 @@ private struct Finder {
       j -= 1
     }
     return false
+  }
+
+  /// "Betaler du [ikke før 23. januar]" is "if you do not pay before": a time limit (P145). Not
+  /// "Penger får du ikke før", where the word before "du" has no capital letter.
+  private func isCondition(_ j: Int) -> Bool {
+    word(j).map(TimeLimit.persons.contains) == true && atom(j - 1)?.isCapital == true
   }
 
   /// "12.00", the hour of "kl. 12" and "5pm", or digits that are no date.
@@ -1250,6 +1257,7 @@ private enum TimeLimit {
   /// "Ikke før 23. januar"
   static let negatable: Set<String> = ["før", "before"]
   static let negations: Set<String> = ["ikke", "ikkje", "not"]
+  static let persons: Set<String> = ["du", "dere", "de", "vi", "me"]
   /// "You have until", "du har til"
   static let having: Set<String> = ["have", "has", "har"]
   static let middays: Set<String> = ["noon", "midnight", "midnatt"]

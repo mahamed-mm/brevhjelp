@@ -171,6 +171,7 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     ("Pengene kommer ikke før 5. februar.", true),
     ("Pengane kjem ikkje før fredag 5. februar.", true),
     ("The money comes not before 5 February.", true),
+    ("Penger får du ikke før 5. februar.", true),
     ("Du må svara innan 5. februar.", false),
     ("Du må svara seinast 5. februar.", false),
     ("Du må svara innan 23. januar.", true),
@@ -212,6 +213,22 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     #expect(try isKept("The letter names 23 January 2027.", letter: letter))
     #expect(
       try isKept("You must answer by 23 January 2027.", letter: letter, deadline: "2027-01-23"))
+  }
+
+  /// Ruling P145: "Betaler du ikke før" is "if you do not pay before", a time limit.
+  @Test(arguments: [
+    "Betaler du ikke før 5. februar 2027, går saken videre.",
+    "Svarer du ikke før 5. februar, stopper pengene.",
+    "Svarar du ikkje før 5. februar, stoppar pengane.",
+  ])
+  func aConditionIsALimit(text: String) throws {
+    let letter = "Møtet er fredag 5. februar 2027."
+    #expect(try !isKept(text, letter: letter))
+    #expect(try isKept(text, letter: letter, deadline: "2027-02-05"))
+    #expect(
+      try isKept(
+        "You must answer by 5 February 2027.",
+        letter: text.replacing("februar,", with: "februar 2027,")))
   }
 
   /// "Due" behind a date belongs to the date after it.
