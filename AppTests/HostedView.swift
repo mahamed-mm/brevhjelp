@@ -4,25 +4,45 @@ import UIKit
 
 @testable import Brevhjelp
 
-/// A view on an iPhone 17 screen, as VoiceOver meets it.
+/// A view on a phone's screen, as VoiceOver meets it.
 @MainActor struct HostedView {
-  static let size = CGSize(width: 402, height: 874)
+  /// The size of a screen, and how much of it the system covers.
+  struct Screen: Sendable {
+    let size: CGSize
+    let top: CGFloat
+    let bottom: CGFloat
+
+    static let iPhone17 = Screen(size: CGSize(width: 402, height: 874), top: 62, bottom: 34)
+
+    /// What is between the safe areas.
+    var room: CGRect {
+      CGRect(x: 0, y: top, width: size.width, height: size.height - top - bottom)
+    }
+  }
+
+  static let size = Screen.iPhone17.size
 
   private let window: UIWindow
 
   init(
     language: AppLanguage = .so, textSize: UIContentSizeCategory = .large,
-    @ViewBuilder _ content: () -> some View
+    on screen: Screen = .iPhone17, @ViewBuilder _ content: () -> some View
   ) async throws {
     try Self.turnAccessibilityOn()
     let scene = try #require(
       UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-    window = UIWindow(windowScene: scene)
-    window.frame = CGRect(origin: .zero, size: Self.size)
+    let window = ScreenWindow(windowScene: scene)
+    window.insets = UIEdgeInsets(top: screen.top, left: 0, bottom: screen.bottom, right: 0)
+    window.frame = CGRect(origin: .zero, size: screen.size)
+    self.window = window
     window.traitOverrides.preferredContentSizeCategory = textSize
     window.rootViewController = UIHostingController(
       rootView: content().localized(by: LocalizationController(language: language)))
+    // The view in it still keeps clear of what the phone that the tests run on covers at the top.
+    window.rootViewController?.additionalSafeAreaInsets.top = screen.top - window.ownTop
     window.isHidden = false
+    window.layoutIfNeeded()
+    try #require(window.rootViewController?.view.safeAreaInsets == window.insets)
     // SwiftUI builds its elements in later turns of the main queue.
     var last: [String] = []
     try await Self.wait(for: "elements that stay the same") {
@@ -43,6 +63,31 @@ import UIKit
         ContinuousClock.now < end, "waited ten seconds for \(what)", sourceLocation: sourceLocation)
       try await Task.sleep(for: .milliseconds(10))
     }
+  }
+
+  /// The reader changes the text size while the view is shown.
+  func setTextSize(_ size: DynamicTypeSize) {
+    window.traitOverrides.preferredContentSizeCategory = UIContentSizeCategory(size)
+  }
+
+  /// The sheet over the view.
+  var sheet: UIViewController? { window.rootViewController?.presentedViewController }
+
+  /// Scrolls the sheet to its start or its end.
+  func scrollSheet(toEnd: Bool) throws {
+    func find(_ view: UIView) -> UIScrollView? {
+      view as? UIScrollView ?? view.subviews.lazy.compactMap(find).first
+    }
+    let page = try #require(sheet?.view.flatMap(find))
+    let end = page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.height
+    let start = -page.adjustedContentInset.top
+    page.contentOffset.y = toEnd ? max(end, start) : start
+    window.layoutIfNeeded()
+  }
+
+  /// The view that a finger there would touch.
+  func touched(x: CGFloat, y: CGFloat) -> UIView? {
+    window.hitTest(CGPoint(x: x, y: y), with: nil)
   }
 
   /// Everything VoiceOver can stop at, in its order.
@@ -111,6 +156,26 @@ import UIKit
     return pixel
   }
 
+  /// From where to where the row `y` is dark.
+  func dark(y: CGFloat) -> ClosedRange<Int>? {
+    let width = Int(window.bounds.width)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let row = CGRect(x: 0, y: y.rounded(.down), width: window.bounds.width, height: 1)
+    let image = UIGraphicsImageRenderer(bounds: row, format: format).image { _ in
+      window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+    }
+    var gray = [UInt8](repeating: 255, count: width)
+    CGContext(
+      data: &gray, width: width, height: 1, bitsPerComponent: 8, bytesPerRow: width,
+      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)?
+      .draw(image.cgImage!, in: CGRect(x: 0, y: 0, width: width, height: 1))
+    guard let first = gray.firstIndex(where: { $0 < 100 }),
+      let last = gray.lastIndex(where: { $0 < 100 })
+    else { return nil }
+    return first...last
+  }
+
   struct Element {
     fileprivate let node: NSObject
 
@@ -128,14 +193,25 @@ import UIKit
 
     /// The language each part of the label is spoken in, as "nb-Latn-NO".
     @MainActor var spokenLanguages: [String] {
-      guard let label = node.accessibilityAttributedLabel else { return [] }
-      var languages: [String] = []
-      label.enumerateAttribute(
-        .accessibilitySpeechLanguage, in: NSRange(location: 0, length: label.length)
-      ) { value, _, _ in
-        if let language = value as? String { languages.append(language) }
+      node.accessibilityAttributedLabel?.spokenLanguages ?? []
+    }
+
+    /// The same for the value.
+    @MainActor var valueLanguages: [String] {
+      node.accessibilityAttributedValue?.spokenLanguages ?? []
+    }
+
+    /// The names of the groups it is in, from the inside. VoiceOver says one when it enters it.
+    @MainActor var groups: [String] {
+      var names: [String] = []
+      var next = node.value(forKey: "accessibilityContainer") as? NSObject
+      while let group = next {
+        if let name = group.accessibilityLabel, !name.isEmpty { names.append(name) }
+        next =
+          group.value(forKey: "accessibilityContainer") as? NSObject
+          ?? (group as? UIResponder)?.next
       }
-      return languages
+      return names
     }
 
     /// A double tap.
@@ -160,5 +236,25 @@ import UIKit
     let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW)
     let function = try #require(dlsym(library, "_AXSSetAutomationEnabled"))
     unsafeBitCast(function, to: (@convention(c) (Int32) -> Void).self)(1)
+  }
+}
+
+/// Has the safe areas of the screen it stands for, whatever phone the tests run on.
+private final class ScreenWindow: UIWindow {
+  var insets = UIEdgeInsets.zero
+  override var safeAreaInsets: UIEdgeInsets { insets }
+  var ownTop: CGFloat { super.safeAreaInsets.top }
+}
+
+extension NSAttributedString {
+  /// The language each part is spoken in, as "nb-Latn-NO".
+  var spokenLanguages: [String] {
+    var languages: [String] = []
+    enumerateAttribute(
+      .accessibilitySpeechLanguage, in: NSRange(location: 0, length: length)
+    ) { value, _, _ in
+      if let language = value as? String { languages.append(language) }
+    }
+    return languages
   }
 }

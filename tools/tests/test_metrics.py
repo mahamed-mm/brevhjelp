@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC = (ROOT / "design/design-system.md").read_text(encoding="utf-8")
+CSS = (ROOT / "design/mockups/assets/components.css").read_text(encoding="utf-8")
 SWIFT = (ROOT / "App/DesignSystem/Metrics.swift").read_text(encoding="utf-8")
 
 
@@ -78,6 +79,26 @@ class MetricsTests(unittest.TestCase):
         thumbnail = next(v for k, v in table.items() if k.startswith("Thumbnail"))[0]
         width, tall = re.match(r"(\d+) wide × (\d+) tall", thumbnail).groups()
         self.assertEqual(size["thumbnail"], (float(width), float(tall)))
+
+    def test_progress_bar_of_6_18(self):
+        size = constants("Size")
+        tall, inline = re.search(
+            r"indeterminate bar, (\d+) pt tall.*?smaller (\d+) pt bar",
+            section("6.18 Progress/Reassurance"), re.S).groups()
+        self.assertEqual((size["progressBar"], size["inlineProgressBar"]),
+                         (float(tall), float(inline)))
+        # The document gives no figures for the segment; the mockup does.
+        segment = CSS.split("\n.progress-reassurance__segment {\n")[1].split("\n}\n")[0]
+        share = re.search(r"inline-size: (\d+)%;", segment)[1]
+        seconds = re.search(r"animation: progress-travel ([\d.]+)s", segment)[1]
+        self.assertEqual(size["progressSegment"], float(share) / 100)
+        self.assertEqual(constants("Motion")["crossing"], float(seconds))
+        # With Reduce Motion: "one crossing in about four seconds, linear".
+        reduced = CSS.split("@media (prefers-reduced-motion: reduce)")
+        slow = [found[1] for part in reduced[1:]
+                if (found := re.search(r"animation: progress-travel (\d+)s linear infinite;",
+                                       part))]
+        self.assertEqual(constants("Motion")["slowCrossing"], float(slow[0]))
 
     def test_figures_stated_in_a_sentence(self):
         for enum, name, value, sentence in (

@@ -1,0 +1,32 @@
+import Capture
+import CoreGraphics
+import Foundation
+import Recognition
+import SecureStore
+
+/// What the app takes from outside itself. Tests give their own.
+struct Dependencies {
+  /// For `AppSettings` and `UsageCounters`, and nobody else.
+  var defaults: UserDefaults
+  var recognizer: any LetterRecognizing
+  var explainer: any LetterExplaining
+  var camera: any CameraPermission
+  /// Where saved letters are, when the user turns saving on.
+  var historyDirectory: URL
+  /// Emptied at every launch.
+  var scratchDirectories: [URL]
+  var quality: @Sendable (CGImage) -> QualityVerdict
+  var now: () -> Date
+
+  static func live() -> Dependencies {
+    Dependencies(
+      defaults: .standard,
+      recognizer: TextRecognizer(),
+      explainer: LiveExplainer(endpoint: AppEndpoint.url(from: Bundle.main.infoDictionary ?? [:])),
+      camera: SystemCameraPermission(),
+      historyDirectory: .applicationSupportDirectory.appending(path: "History"),
+      scratchDirectories: ContainerPurge.scratchDirectories(),
+      quality: QualityCheck.verdict,
+      now: { Date() })
+  }
+}

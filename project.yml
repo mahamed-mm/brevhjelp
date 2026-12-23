@@ -127,6 +127,7 @@ targets:
       - path: TestSupport
         excludes:
           - RunningExample.swift
+          - TestDependencies.swift
     dependencies:
       - target: Brevhjelp
     settings:

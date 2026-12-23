@@ -1,8 +1,104 @@
+import PrivacyUI
 import SwiftUI
 
+/// The one navigation stack of the app, the scan cover and the privacy cover.
 struct RootView: View {
+  let model: AppModel
+
+  @Environment(\.scenePhase) private var scenePhase
+  /// The path when it has not changed for a second, so that no other screen still slides out.
+  @State private var restingPath: [Route]?
+
+  /// The system's camera question stands over Camera Primer and nothing else. The word to tap is on
+  /// that screen, so the user has to see it.
+  private var showsCameraQuestion: Bool { model.isAskingForCamera && restingPath == [] }
+
   var body: some View {
-    Color(.bg)
-      .ignoresSafeArea()
+    @Bindable var model = model
+    NavigationStack(path: $model.path) {
+      start.navigationDestination(for: Route.self, destination: screen)
+    }
+    .tapLock(changes: model.stageChanges)
+    // Only the letter's step opens and closes it, so that the two cannot disagree.
+    .fullScreenCover(isPresented: .constant(model.showsScanner)) { scan }
+    // A sheet or a cover stands above this one. The window that `SceneCover` brings is above them.
+    .privacyCover(style: .brevhjelp(model.l10n), whileInactive: !showsCameraQuestion)
+    .background(
+      SceneCover(style: .brevhjelp(model.l10n)) { !showsCameraQuestion }.accessibilityHidden(true)
+    )
+    .localized(by: model.l10n)
+    // The question comes and goes while the scene is inactive, and no notification tells of it.
+    .onChange(of: showsCameraQuestion) { PrivacyCoverController.shared.askAgain() }
+    .onChange(of: scenePhase) {
+      if scenePhase == .active { model.becameActive() }
+    }
+    .task(id: model.path) { [path = model.path] in
+      restingPath = nil
+      try? await Task.sleep(for: .seconds(1))
+      if !Task.isCancelled { restingPath = path }
+    }
+  }
+
+  @ViewBuilder private var start: some View {
+    switch model.stage {
+    case .language: Color(.bg)
+    case .promise: Color(.bg)
+    case .main: Color(.bg)
+    }
+  }
+
+  private var scan: some View { ScanFlowView(model: model) }
+
+  @ViewBuilder private func screen(_ route: Route) -> some View {
+    switch route {
+    case .cameraDenied: Color(.bg)
+    case .review: Color(.bg)
+    case .redaction: Color(.bg)
+    case .processing: Color(.bg)
+    case .result: Color(.bg)
+    case .history: Color(.bg)
+    case .saved: Color(.bg)
+    case .settings: Color(.bg)
+    case .language: Color(.bg)
+    case .support: Color(.bg)
+    case .privacyPolicy: Color(.bg)
+    case .aiInfo: Color(.bg)
+    case .about: Color(.bg)
+    }
+  }
+}
+
+extension PrivacyCoverStyle {
+  @MainActor static func brevhjelp(_ l10n: LocalizationController) -> Self {
+    PrivacyCoverStyle(
+      background: UIColor(Color(.privacyCoverBg)), foreground: UIColor(Color(.privacyCoverText)),
+      title: l10n.text(.primerAppName))
+  }
+}
+
+/// Puts the app's cover on the scene of the window it is in, as soon as there is one.
+private struct SceneCover: UIViewRepresentable {
+  let style: PrivacyCoverStyle
+  let whileInactive: @MainActor () -> Bool
+
+  func makeUIView(context: Context) -> SceneView {
+    let view = SceneView()
+    view.style = style
+    return view
+  }
+
+  func updateUIView(_ view: SceneView, context: Context) { view.whileInactive = whileInactive }
+
+  final class SceneView: UIView {
+    var style: PrivacyCoverStyle?
+    var whileInactive: @MainActor () -> Bool = { true }
+
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      guard let scene = window?.windowScene else { return }
+      PrivacyCoverController.shared.install(in: scene, style: style) { [weak self] in
+        self?.whileInactive() ?? true
+      }
+    }
   }
 }

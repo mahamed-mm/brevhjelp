@@ -1374,13 +1374,77 @@ Additional checks per field:
 | Field | Extra check | On failure |
 |---|---|---|
 | `deadline_source_quote`, basis `absolute` | Parse every date in the quote (dd.mm.yyyy, dd.mm.yy, d. månedsnavn yyyy, månedsnavn as bokmål or nynorsk). At least one must parse and one of the parsed dates must equal `deadline`. If none parses, the sentence does not state the date and the basis was wrong | `deadline` → null, `deadline_basis` → null, `deadline_source_quote` → null, add `quote_not_found`, confidence capped at medium |
-| `deadline_source_quote`, basis `relative_anchored` | `letter_date_source_quote` must verify and contain a date equal to `letter_date`. The deadline quote must contain a period (`\d+\s*(dag|dager|uke|uker|veke|veker|måned|måneder|månad|månader)` or the number words en/ett/to/tre/fire/fem/seks/sju/syv/åtte/ni/ti/fjorten/tretti). `deadline` must equal `letter_date` + period. Weeks = 7 days; months = calendar months, clamped to the last day | Same as above |
+| `deadline_source_quote`, basis `relative_anchored` | `letter_date_source_quote` must verify and contain a date equal to `letter_date`. The deadline quote must contain a period (`\d+\s*(dag|dager|dagar|uke|uker|veke|veker|måned|måneder|månad|månader)` or the number words en/ett/to/tre/fire/fem/seks/sju/syv/åtte/ni/ti/fjorten/tretti). `deadline` must equal `letter_date` + period. Weeks = 7 days; months = calendar months, clamped to the last day. The letter must also say that the period starts at its own date (rule below the table) | Same as above |
 | `deadline_source_quote`, basis `relative_unanchored` | Quote verifies; `deadline` is null | Quote → null, basis → null, add `quote_not_found` |
 | `contact.source_quote` | The digits of `contact.phone` (after removing spaces, `+47`, parentheses, hyphens) must appear as a digit sequence in the normalised quote with any separators removed; `contact.email` must appear case-insensitively | `phone`/`email` → null, `source_quote` → null, add `quote_not_found`, add `no_contact`, confidence capped at medium |
 | `what_to_do[].source_quote` | Substring only | Remove that item; if any item is removed add `quote_not_found`; if all items are removed the client shows `result.asks.none` |
 | `sender_source_quote` | Substring; if `sender` is non-null, normalised `sender` should appear in the normalised quote (warn only; letterheads abbreviate) | Quote → null, add `sender` to `uncertain_fields`, add `quote_not_found`, confidence capped at medium |
 | `letter_type_source_quote` | Substring | Quote → null, add `letter_type` to `uncertain_fields`, add `quote_not_found`, confidence capped at medium |
 | `letter_date_source_quote` | Substring; a parsed date must equal `letter_date` | `letter_date` → null, quote → null, add `letter_date` to `uncertain_fields`; if the deadline was `relative_anchored` it falls too |
+
+**Where a counted period starts.** The check accepts a short list of sentence
+shapes and nothing else. The quote is looked up in the letter, so a quote that
+stops early does not hide the rest of its sentence. At every place the quote
+occurs, all of these must hold:
+
+- The sentence has the shape *lead, period, start, end*. Lead: "innen",
+  "innan", "senest", "seinast", "er", "på" or "har" directly before the number.
+  Start, directly after the period: "fra", "frå" or "etter" (optionally
+  "regnet" or "rekna" first) and the letter's own date: "dato(en) på/i/for
+  (dette) brevet", "(dette) brevets dato", "brevdato(en)", "dagens dato", "dags
+  dato", "i dag" or "dato". End: a full stop there (the end of the
+  text alone may be a cut photo), or the sentence goes on only with payment
+  details ("til konto ... med KID ...") or with ", ellers ...".
+- Before the period the sentence has no denial ("ikke", "ingen"), no receipt or
+  notification and no past tense that retells a letter ("ga", "fikk", "hadde",
+  "ble", "kunne" ...); after "ellers" it has no word that could name another start.
+- Unless the wording says "dette brevet", neither the start of the sentence nor
+  the sentence before it retells or dates an earlier letter ("viser til",
+  "forrige", "sendte", "skulle", "vårt brev av 3. ...") or holds a full date
+  earlier than `letter_date`: "brevets dato" may then be that letter's. Nor does
+  the start of the sentence cite one ("ifølge", "i henhold til", "varselet").
+- None of the two sentences before and the two after starts the limit elsewhere:
+  a word such as "frist(en)", "klagetid(en)", "begynner", "løper", "regnes" or
+  "den gjelder" together with "fra", "etter", "når", "før" or receipt. A
+  neighbour with a period of another length is another limit, unless it names
+  this one ("For din sak er klagefristen 3 uker") or either only says "fristen":
+  then there is no date. A neighbour that moves the limit ("ny frist er") also
+  removes it.
+
+A sentence of more than 1,500 characters, here or in those neighbours, also gives
+no date. The words before the lead and around the sentence can only be checked
+against lists, so that part stays a list of what is refused.
+
+Everything else gives no date, including a bare "innen 6 uker", "fra du mottok
+vedtaket", ranges and a start named only in a neighbouring sentence (stricter
+than prompt rule 3). The patterns are in `proxy/brevhjelp_proxy/anchor.py` and
+`DeadlineAnchor.swift`; `tools/tests/test_anchor_parity.py` keeps them equal and
+both run `evals/deadline-anchor-vectors.json`. Add a new shape to the vectors
+first.
+
+Known limits where a wrong date can still pass:
+
+- an earlier letter named without a full date (2026-11-03, 3/11-2026,
+  03-11-2026, "03. 11. 2026", "3. nov. 2026" and "i november" are not read as
+  one) or the listed words, cited as "brevet" or "vedtaket" ("Fristen i
+  brevet er ..."), more than one sentence back, or with a short date inside a
+  sentence ("vårt brev 3.11. og kravet"), where the full stop ends the sentence;
+- a limit moved in other words than "er utsatt", "blir utsatt" and "ny frist er"
+  ("er forlenget til", "er endret til", "Ny frist: ...", "Den nye fristen er
+  ..."), or given as a date beside the period ("Klagefristen er 20.12.2026.");
+- another length for the reader without a word for the limit ("For deg gjelder 3
+  uker."), with another word for it ("Søknadsfristen er 3 uker.", "Du må klage
+  innen 3 uker."), or for one group only ("Bor du i utlandet ...");
+- two limits in one sentence, quoted from the second ("Svar innen 3 uker, senest
+  4 uker fra brevets dato.");
+- another start named further away or in words that are not listed;
+- a `letter_date` taken from another letter's date in the text;
+- a period from the letter's date that is not the reader's deadline (letter L06,
+  which the evals measure).
+
+Many correct letters get no date, for example "..., på nav.no eller i posten",
+"Fristen kan forlenges ... før", or an older date in the sentence before ("Vi
+mottok søknaden din 03.11.2026.") without "dette brevet".
 
 "Confidence capped at medium" means `high` becomes `medium`; `medium` and
 `low` are unchanged. A deadline failure alone never forces `low`, because

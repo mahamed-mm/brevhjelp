@@ -1,5 +1,7 @@
+import Capture
 import LetterSchema
 import Redaction
+import UIKit
 
 /// The invented letters of design/mockups/strings.md ("Running example content") and their
 /// explanations: the only letter text a picture may show. Compiled into the unit and snapshot
@@ -298,5 +300,25 @@ extension RunningExample.Draft {
       uncertainFields: explanation.uncertainFields,
       needsHumanHelp: explanation.needsHumanHelp,
       originalLanguageDetected: explanation.originalLanguageDetected)
+  }
+}
+
+extension RunningExample {
+  /// A page as the scanner hands it over, drawn from the letter that has no ID number. Page 2
+  /// starts at the letter's second paragraph, and so on, so that no two pages look the same.
+  static func page(_ number: Int) -> CapturedPage {
+    let paper = CGRect(x: 0, y: 0, width: 620, height: 877)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let text = letterWithoutID.components(separatedBy: "\n\n").dropFirst(number - 1)
+      .joined(separator: "\n\n")
+    let picture = UIGraphicsImageRenderer(bounds: paper, format: format).image { context in
+      UIColor.white.setFill()
+      context.fill(paper)
+      (text as NSString).draw(
+        in: paper.insetBy(dx: 60, dy: 60),
+        withAttributes: [.font: UIFont.systemFont(ofSize: 20), .foregroundColor: UIColor.black])
+    }
+    return CapturedPage(number: number, image: picture.cgImage!)
   }
 }
