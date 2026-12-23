@@ -300,8 +300,11 @@ public enum LetterReader {
         best = (rank, Found(value: sentence, isSure: isSure))
       }
     }
-    // The letter's own date can be misread, and then the old limit is the real one.
-    if let best, hasOldLimit, best.rank != .past {
+    // The letter's own date can be misread, and then the old limit is the real one. A sentence with
+    // a later day of its own needs no such check: an old limit is ordinary in a reminder.
+    if let best, let ownDate, hasOldLimit, best.rank != .past,
+      !dates(in: best.found.value).contains(where: { isRealDate($0) && isBefore(ownDate, $0) })
+    {
       return Found(value: best.found.value, isSure: false)
     }
     return best?.found

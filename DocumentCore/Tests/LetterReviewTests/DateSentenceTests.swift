@@ -320,7 +320,7 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
 
         Du har ikke levert mva-meldingen som hadde frist 10. desember 2026.
         Du må levere innen 11.01.2027 for å unngå tvangsmulkt.
-        """, sentence: "Du må levere innen 11.01.2027 for å unngå tvangsmulkt."),
+        """, sentence: "Du må levere innen 11.01.2027 for å unngå tvangsmulkt.", isSure: true),
     Short(
       testDescription: "an old date of a limit that still runs",
       page: """
@@ -333,6 +333,18 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
       testDescription: "a promise in place of an old limit is not sure",
       page: "NAV\nDato: 14.12.2026\nFristen var 7. desember 2026.\nDu får svar innen 3 uker.",
       sentence: "Du får svar innen 3 uker."),
+    Short(
+      testDescription: "a day of its own that is not after the letter's is no proof",
+      page: """
+        NAV
+        Dato: 14.12.2026
+        Fristen var 7. desember 2026.
+        Du må svare innen 14.12.2026.
+        """, sentence: "Du må svare innen 14.12.2026."),
+    Short(
+      testDescription: "a day without a year is no proof",
+      page: "NAV\nDato: 14.12.2026\nFristen var 7. desember 2026.\nDu må svare innen 8. januar.",
+      sentence: "Du må svare innen 8. januar."),
     Short(
       testDescription: "a misread year of the letter hides no limit",
       page: """
