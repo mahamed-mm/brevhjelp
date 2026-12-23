@@ -239,6 +239,14 @@ protocol LetterExplaining: Sendable {
     step = .redaction
   }
 
+  /// The pages stay, to be read again, taken again or added to.
+  func backToPages() {
+    guard step == .review else { return }
+    document = nil
+    readBack = nil
+    step = .pages
+  }
+
   func backToReview() {
     guard step == .redaction else { return }
     letter = nil

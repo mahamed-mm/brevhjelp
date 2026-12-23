@@ -7,31 +7,14 @@ public enum ContainerPurge {
 
   public enum PurgeFailure: Error, Sendable { case incomplete }
 
-  /// Empties Caches and tmp (Gate 7 V-B fallback). Called at launch and on Delete all data.
-  public static func purgeScratch() throws {
-    let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
-    try purgeScratch(directories: caches + [FileManager.default.temporaryDirectory])
-  }
-
-  /// Architecture 4.5 steps 2 to 6, each independent of the previous one's success.
-  public static func purgeEverything(historyDirectory: URL, defaultsDomain: String) {
-    let defaults: UserDefaults? =
-      defaultsDomain == Bundle.main.bundleIdentifier
-      ? .standard : UserDefaults(suiteName: defaultsDomain)
-    purgeEverything(
-      historyDirectory: historyDirectory, scratchDirectories: scratchDirectories(),
-      urlCache: .shared, defaults: defaults, defaultsDomain: defaultsDomain)
-    purgeKeychain()  // step 6; not injectable, so never reached from tests
-  }
-
-  // MARK: - Internal, injectable
-
-  static func scratchDirectories() -> [URL] {
+  /// Caches and tmp.
+  public static func scratchDirectories() -> [URL] {
     FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
       + [FileManager.default.temporaryDirectory]
   }
 
-  static func purgeScratch(directories: [URL]) throws {
+  /// Empties the folders (Gate 7 V-B fallback). Called at launch and on Delete all data.
+  public static func purgeScratch(directories: [URL]) throws {
     var failed = false
     for directory in directories {
       let items = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
@@ -47,6 +30,21 @@ public enum ContainerPurge {
       throw PurgeFailure.incomplete
     }
   }
+
+  /// Architecture 4.5 steps 2 to 6, each independent of the previous one's success.
+  public static func purgeEverything(
+    historyDirectory: URL, scratchDirectories: [URL] = scratchDirectories(), defaultsDomain: String
+  ) {
+    let defaults: UserDefaults? =
+      defaultsDomain == Bundle.main.bundleIdentifier
+      ? .standard : UserDefaults(suiteName: defaultsDomain)
+    purgeEverything(
+      historyDirectory: historyDirectory, scratchDirectories: scratchDirectories,
+      urlCache: .shared, defaults: defaults, defaultsDomain: defaultsDomain)
+    purgeKeychain()  // step 6; not injectable, so never reached from tests
+  }
+
+  // MARK: - Internal, injectable
 
   /// Steps 2 to 5.
   static func purgeEverything(

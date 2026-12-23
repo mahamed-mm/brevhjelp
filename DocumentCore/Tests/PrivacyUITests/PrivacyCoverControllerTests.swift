@@ -29,7 +29,8 @@ import UIKit
     #expect(!controller.isCoverVisible)
     center.post(name: UIScene.willDeactivateNotification, object: source)
     #expect(controller.isCoverVisible)
-    #expect(controller.overlayWindow?.windowLevel == .alert + 1)
+    // UIKit gives an app no higher level than this. The keyboard is one above it.
+    #expect(controller.overlayWindow?.windowLevel == UIWindow.Level(10_000_000))
     #expect(controller.overlayWindow?.isHidden == false)
     #expect(counter.calls == 1)
     center.post(name: UIScene.didActivateNotification, object: source)

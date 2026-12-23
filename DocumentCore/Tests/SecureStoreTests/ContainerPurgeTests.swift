@@ -21,6 +21,14 @@ import Testing
     }
   }
 
+  /// What the app gives when it launches.
+  @Test func theScratchFoldersAreCachesAndTmp() {
+    let names = ContainerPurge.scratchDirectories().map(\.lastPathComponent)
+    #expect(names.first == "Caches")
+    #expect(names.count == 2)
+    #expect(ContainerPurge.scratchDirectories().last == FileManager.default.temporaryDirectory)
+  }
+
   @Test func purgeEverythingLeavesNoHistoryAndEmptyDefaults() async throws {
     let root = tempDir()
     defer { cleanup(root) }

@@ -7,7 +7,14 @@ import UIKit
 public final class PrivacyCoverController {
   public static let shared = PrivacyCoverController()
 
+  /// The highest an app can have. Only the keyboard's window is above it, by one, so the keyboard
+  /// is put away when the cover comes.
+  private static let level = UIWindow.Level(10_000_000)
+
   private var window: UIWindow?
+  /// The windows behind the cover that VoiceOver could read before it came, and can again when it
+  /// goes. Weak: one may be closed in between.
+  private let closedWindows = NSHashTable<UIWindow>.weakObjects()
   /// Weak: this object outlives a closed window, and must not keep the letter on it.
   private weak var scene: UIWindowScene?
   private var style: PrivacyCoverStyle?
@@ -62,6 +69,8 @@ public final class PrivacyCoverController {
 
   private func show() {
     ignoreSnapshot()
+    // Also when the cover is up already: a window may have come since.
+    defer { closeWindowsBehind() }
     guard window == nil else { return }
     let newWindow: UIWindow
     if let scene {
@@ -70,7 +79,7 @@ public final class PrivacyCoverController {
       // Only in tests: a scene that is gone sends no notification.
       newWindow = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
     }
-    newWindow.windowLevel = .alert + 1
+    newWindow.windowLevel = Self.level
     let controller = UIViewController()
     controller.view = PrivacyCoverView(style: style)
     newWindow.rootViewController = controller
@@ -80,9 +89,20 @@ public final class PrivacyCoverController {
     window = newWindow
   }
 
+  private func closeWindowsBehind() {
+    for other in scene?.windows ?? [] where other !== window {
+      UIView.performWithoutAnimation { _ = other.endEditing(true) }
+      guard !other.accessibilityElementsHidden else { continue }
+      other.accessibilityElementsHidden = true
+      closedWindows.add(other)
+    }
+  }
+
   private func hide() {
     window?.isHidden = true
     window = nil
+    for other in closedWindows.allObjects { other.accessibilityElementsHidden = false }
+    closedWindows.removeAllObjects()
   }
 
   /// Test inspection: the overlay window's level and view tree.
