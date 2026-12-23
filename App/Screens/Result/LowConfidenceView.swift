@@ -1,0 +1,256 @@
+import LetterPipeline
+import LetterSchema
+import PrivacyUI
+import SwiftUI
+
+/// The result of a letter in work that the app is not sure of (screens.md 2.10). What it shows is
+/// `LowConfidencePage`; this is what it reads from the model and tells it.
+struct LowConfidenceView: View {
+  let model: AppModel
+
+  /// Another language than the app's, for the explanation of this letter only.
+  @State private var language: AppLanguage?
+  @State private var isTextShown = false
+
+  var body: some View {
+    // Around the page, so that it is still there to go blank when the letter ends.
+    page.fullTextSheet(isShown: $isTextShown, of: model.session)
+  }
+
+  @ViewBuilder private var page: some View {
+    // The letter is gone before the screen is: it still slides out.
+    if let session = model.session, let result = session.result, result.variant != .result,
+      let letter = session.letter
+    {
+      LowConfidencePage(
+        content: .make(
+          result, explanationLanguage: language ?? model.l10n.language, l10n: model.l10n),
+        letterText: letter.text.value,
+        language: Binding(
+          get: { language ?? model.l10n.language },
+          set: {
+            language = $0
+            model.explanationSwitched(to: $0)
+          }),
+        isAISheetDue: !model.settings.aiSheetSeen,
+        onAISheetClosed: { model.settings.aiSheetSeen = true },
+        onLetterText: {
+          model.letterTextOpened()
+          isTextShown = true
+        },
+        onContact: model.contactTapped,
+        onScanAgain: { leave(session, by: model.scanAgain) },
+        onDone: { leave(session, by: model.endSession) })
+    } else {
+      Color(.bg)
+    }
+  }
+
+  /// Two fingers can press both buttons at once. The second must not end the scan that the first
+  /// has begun.
+  private func leave(_ session: ScanSession, by way: () -> Void) {
+    if model.session === session { way() }
+  }
+}
+
+/// A result the app is not sure of, of the letter in work or of a saved one, from the disclosure
+/// to the last button.
+struct LowConfidencePage: View {
+  let content: LowConfidenceContent
+  /// Without ID numbers.
+  let letterText: String
+  /// For a saved letter only.
+  var savedOn: Date?
+  /// Of the explanation, not of the app. Variant A has none.
+  @Binding var language: AppLanguage
+  let isAISheetDue: Bool
+  let onAISheetClosed: () -> Void
+  let onLetterText: () -> Void
+  /// For each tap on the number or a website, also in the sender picker.
+  let onContact: () -> Void
+  let onScanAgain: () -> Void
+  let onDone: () -> Void
+
+  @Environment(LocalizationController.self) private var localization
+
+  var body: some View {
+    // No way back but its buttons, as on a sure result.
+    ScreenScaffold(title: nil, back: nil) {
+      ResultTop(
+        savedOn: savedOn, isAISheetDue: isAISheetDue, onAISheetClosed: onAISheetClosed,
+        onLetterText: onLetterText)
+      switch content {
+      case .unsure(let content): unsure(content)
+      case .partial(let content, let letterType): partial(content, letterType)
+      }
+      LetterText(
+        text: letterText, chipLabel: localization.text(.redactChip),
+        pageLabel: { localization.text(.pageMarker, String($0)) })
+      buttons
+    } buttons: {
+    }
+  }
+
+  @ViewBuilder private func unsure(_ content: UnsureContent) -> some View {
+    heading(.lowHeadingA)
+    SensitiveText(content.subline)
+      .typeStyle(.body)
+      .foregroundStyle(Color(.textPrimary))
+      .readEarly(.known)
+    if content.sender != nil || content.letterDate != nil {
+      Card(
+        header: localization.text(.lowUnderstoodLabel), headerKey: .lowUnderstoodLabel,
+        symbol: nil
+      ) {
+        if let sender = content.sender { FactLine(fact: sender, symbol: nil) }
+        if let date = content.letterDate { FactLine(fact: date, symbol: .calendar) }
+      }
+      .readEarly(.known)
+    }
+    waysToSender
+  }
+
+  @ViewBuilder private func partial(
+    _ content: ResultContent, _ letterType: LetterType
+  ) -> some View {
+    LanguageSwitcher(selection: $language).readEarly(.language)
+    heading(.lowHeadingB)
+    Group {
+      SenderLineView(line: content.senderLine, letterType: letterType)
+      SummaryCard(paragraphs: content.paragraphs, language: language)
+      DeadlineBanner(content.banner)
+    }
+    .readEarly(.known)
+    waysToSender
+    LetterItemsCard(items: content.items, language: language)
+  }
+
+  private func heading(_ key: L10nKey) -> some View {
+    SentenceHeading(localization.text(key)).identified(by: key).readEarly(.heading)
+  }
+
+  private var waysToSender: some View {
+    WaysToSenderView(ways: content.ways, onContact: onContact).readEarly(.known)
+  }
+
+  private var buttons: some View {
+    let isDonePrimary = content.ways.primary == .done
+    return VStack(spacing: Space.buttonGap) {
+      // The filled button stands above the others (design-system 6.2).
+      if isDonePrimary {
+        PrimaryButton(localization.text(.resultDone), symbol: .checkmarkCircle, action: onDone)
+          .identified(by: .resultDone)
+      }
+      if case .unsure = content {
+        SecondaryButton(
+          localization.text(.lowScanAgain), symbol: .docViewfinder, action: onScanAgain
+        )
+        .identified(by: .lowScanAgain)
+      }
+      if !isDonePrimary {
+        SecondaryButton(localization.text(.resultDone), symbol: .checkmarkCircle, action: onDone)
+          .identified(by: .resultDone)
+      }
+    }
+  }
+}
+
+/// One thing that the letter proves, in a sentence of ours. VoiceOver reads it as one element.
+private struct FactLine: View {
+  let fact: UnsureContent.Fact
+  let symbol: Symbol?
+
+  @Environment(LocalizationController.self) private var localization
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Space.s1) {
+      if let symbol {
+        SymbolLabel(text: fact.sentence, symbol: symbol, style: .body)
+      } else {
+        SensitiveText(fact.sentence).typeStyle(.body)
+      }
+      if fact.isUncertain { ConfidenceBadge(.checkThis) }
+    }
+    .foregroundStyle(Color(.textPrimary))
+    .neverCut()
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(spoken))
+  }
+
+  private var spoken: AttributedString {
+    var spoken = SpokenLabel()
+    spoken.app(fact.sentence)
+    if fact.isUncertain { spoken.app(localization.text(ConfidenceBadge.Kind.checkThis.key)) }
+    return spoken.text
+  }
+}
+
+/// The number, the website, or the question who sent the letter. The first there is stands out.
+private struct WaysToSenderView: View {
+  let ways: WaysToSender
+  let onContact: () -> Void
+
+  @Environment(LocalizationController.self) private var localization
+  @State private var picker = SheetOpening()
+
+  var body: some View {
+    switch ways.primary {
+    case .call, .link:
+      ContactBlock(ways.contact, isPrimary: true, onCall: onContact)
+      if let link = ways.link {
+        LinkRow(domain: link, isPrimary: ways.primary == .link, onOpen: onContact)
+      }
+    case .done:
+      Text(verbatim: localization.text(.lowNoContact))
+        .typeStyle(.paragraph)
+        .foregroundStyle(Color(.textPrimary))
+        .neverCut()
+        .identified(by: .lowNoContact)
+      SecondaryButton(localization.text(.lowPickSender), symbol: .buildingColumns) {
+        picker.open()
+      }
+      .identified(by: .lowPickSender)
+      .sheet(isPresented: $picker.isOpen, onDismiss: pickerHasGone) {
+        SenderPickerView(onContact: onContact) { picker.isOpen = false }
+          .onAppear { picker.hasCome = true }
+      }
+    }
+  }
+
+  private func pickerHasGone() { picker.hasGone() }
+}
+
+/// Whether a sheet is open, for a button that is pressed again while the sheet slides away.
+///
+/// After a swipe or a scrub SwiftUI tells that the sheet has closed when it is gone from the screen,
+/// about half a second later. A finger reaches the button before that, and setting `isOpen` once
+/// more would change nothing.
+struct SheetOpening {
+  var isOpen = false
+  /// It covers the button now, so a tap on the button means that it is on its way out.
+  var hasCome = false
+  private var isAwaited = false
+
+  mutating func open() {
+    if isOpen { isAwaited = hasCome } else { isOpen = true }
+  }
+
+  mutating func hasGone() {
+    if isAwaited { isOpen = true }
+    isAwaited = false
+    hasCome = false
+  }
+}
+
+/// What VoiceOver reads before the rest of the screen, from the last to the first. On the screen
+/// the heading stands below the pill and the switcher, but it says how far the rest can be
+/// trusted, so it is heard right after the disclosure (ruling P130).
+enum ReadEarly: Int {
+  case letterPill, known, language, heading, disclosure
+}
+
+extension View {
+  func readEarly(_ part: ReadEarly) -> some View {
+    accessibilitySortPriority(Double(part.rawValue + 1))
+  }
+}
