@@ -342,14 +342,19 @@ of a box and no digit: `|2027` is no row of five.
   a deadline in boxes. If the five stand on one line, a line break ends their
   row, and a digit below it does not count. The five may also stand in a row
   and alone in brackets, `Personnummer (12345)`; the brackets stay.
-- directly after a valid date (2.2) with any ID label in the label window of
-  the date. Here the date may also be eight true digits in a row, `ddmmyyyy`,
-  within the same limits and with no true digit directly before or after them:
-  OCR returns boxes for single digits that way. The eight digits stay. When an
-  ID label stands directly before the date, on the same line, the five may be
-  split as in the first case: `Fødselsnummer: 01.02.1990 1 2 3 4 5`. A run of the
-  label rule that is no more than the eight digits and the first of these five
-  does not take the date with it.
+- directly after a valid date (2.2) with any ID label in the label window of the
+  date. Here the date may also be eight true digits in a row, `ddmmyyyy`, within
+  the same limits and with no true digit directly before or after them: OCR
+  returns boxes for single digits that way. The eight digits stay. When an ID
+  label stands directly before the date, on the same line, the five may be split
+  as in the first case: `Fødselsnummer: 01.02.1990 1 2 3 4 5`. The label may
+  also end the line above the date, when the lines of the date and the five hold
+  nothing else but whitespace and one line character at either end and between
+  the two, the edges of boxes. The five then stand on one line, or are single
+  digits on more lines than one. In a sentence they stay, and so do `1200` and a
+  `1` below it. A run of the label rule with 12 digits, the eight of the date
+  and the first of these five, does not take the date with it. A shorter run
+  does: 11 digits can be a whole number.
 - above their heading, as OCR returns headings that stand below the boxes: the
   five stand alone on a line, or directly after a valid date that stands alone
   with them, and the next line holds a label of the first case. One line, of
@@ -435,13 +440,13 @@ needs nothing more; the count is derivable and so adds nothing.
 - **A date of birth with a four-digit year hides that digits are missing.** With
   an ID label before it, exactly five digits behind it go (2.4). When OCR drops
   one of them (`Fnr 01.02.1990 1234`), the four stay: they are more often a
-  time, a year or a postcode. Split digits (`123 45`) go only with the label
-  directly before the date and on its line, or directly before the digits. With
-  the label on the line above the date they stay, and OCR often returns it there
-  when the date has a box of its own: 33 of 120 numbers were left in such test
-  pictures, 18 of them for this reason. With the date typed behind the label 55
-  of 360 were left, mostly because OCR returned four of the five digits or no
-  label, or read the line between two boxes as `/`.
+  time, a year or a postcode. Split digits (`123 45`) go only directly after
+  "Personnummer", or with the label directly before the date: on its line, or on
+  the line above when nothing else stands with the date and the digits. In test
+  pictures with the label above and boxes for the last five digits 128 of 720
+  numbers were left, and 33 of 120 with `123 45` in type: OCR misread the label
+  in two places or more, returned four digits, or read the line between two
+  boxes as `/`.
 - **A date of birth with a four-digit year and the last five digits, without
   an ID label,** stay: `Født 01.02.1990 12345`. With the label before the date,
   a date in another form than `01.02.1990` or `01021990` stops the rule
@@ -481,7 +486,8 @@ needs nothing more; the count is derivable and so adds nothing.
   (`Personnummer (1 2 3 4 5)`), or when a note begins the line below the label
   and the digits follow it.
 - **A figure directly behind split digits.** `Personnummer 1 2 3 4 5 2 barn` on
-  one line looks like a longer row of boxes, and all of it stays.
+  one line looks like a longer row of boxes, and all of it stays, and so does
+  `Personnummer 123 45 1`.
 - **One box for each digit.** Missed when OCR returns fewer than nine digits
   one by one, returns some of them in groups (`12 3 4`), reads a digit near
   the middle as a letter such as `O`, or reads the line between them as `/`.
@@ -514,15 +520,21 @@ needs nothing more; the count is derivable and so adds nothing.
   number (`412 34 567`), or `2026 1` of a year and an amount (`2026 1 500`). All
   of 50 000 such texts each lost them. So do a date with single digits
   (`5 12 26`), an amount with a figure behind it, also on the next line (`1 500`
-  and `2 stk`), and `2 2027` in "Person nr. 2 2027". The same holds behind a
-  date that stands directly after an ID label. A deadline in boxes stays.
-  Amounts (`12 345`, `1 500`), a phone number of eight digits, and four digits
-  with a town stay, also behind a line (`|0150 Oslo`). The price of the last
-  one: when OCR reads a first or last 1 as `|`, the other four digits stay.
+  and `2 stk`), and `2 2027` in "Person nr. 2 2027" or `1 5 400` in "Person nr.
+  1 5 400 kr". The same holds behind a date that stands directly after an ID
+  label. A deadline in boxes stays. Amounts (`12 345`, `1 500`), a phone number
+  of eight digits, and four digits with a town stay, also behind a line
+  (`|0150 Oslo`). The price of the last one: when OCR reads a first or last 1 as
+  `|`, the other four digits stay.
 - **A page cut below a short date and five digits.** When a page is cut off
   below `Forfall 05.12.26`, `12345` and one or two lines of words, the date and
   the five digits go: `12345` can belong to a heading that was cut off, and
   `05.12.26` can be the first six digits of the number.
+- **A customer number called an ID number.** "Kunde ID nummer" with 10 to 12
+  digits behind it loses them: `id nummer` is a label.
+- **The edge of a box read as a letter that touches the date** (`01.02.1990ł`,
+  22 of 144 test pictures). What stands behind the letter is not directly after
+  the date, so the last five digits stay.
 - **Five digits after an eight-digit number** go when an ID label stands before
   it and the eight are a valid date (`Fnr oppgis. Sak 05122026 12345`), 50 000
   of 50 000. About 1 in 1 400 of all eight-digit numbers is one.

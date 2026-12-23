@@ -186,7 +186,28 @@ extension SlowSearch {
         }
       }
     }
-    let split = (labelled + splitBehindADate)
+    // The label ends the line above, and nothing else stands with the date and the five.
+    let belowALabel = (dates + eightDigits).filter { date in
+      let start = (chars[..<date.lowerBound].lastIndex(where: \.isNewline) ?? -1) + 1
+      return String(chars[start..<date.lowerBound]).matches(
+        "\\A\(space)*\(lineCharacter)?\(space)*\\z")
+        && idLabels.contains {
+          isDirectlyAfterLabel($0.upperBound, date.lowerBound)
+            && chars[$0.upperBound..<date.lowerBound].contains(where: \.isNewline)
+        }
+    }.flatMap { date in
+      chars.indices.dropFirst(date.upperBound).filter { start in
+        let gap = chars[date.upperBound..<start]
+        return value(start, chars) != nil && gap.filter(\.isNewline).count <= 1
+          && String(gap).matches("\\A\(spaceOrBreak)*\(lineCharacter)?\(spaceOrBreak)*\\z")
+      }.flatMap { splitFives(from: $0, chars) }.filter { five in
+        let isBoxes = !String(chars[five]).matches("[0-9]{2}")
+        return (isBoxes || !chars[five].contains(where: \.isNewline))
+          && String(chars[five.upperBound...].prefix { !$0.isNewline })
+            .matches("\\A\(space)*\(lineCharacter)?\(space)*\\z")
+      }
+    }
+    let split = (labelled + splitBehindADate + belowALabel)
       .filter { five in !dates.contains { $0.overlaps(five) } }
     return split + inBrackets + dated + above
   }

@@ -1,8 +1,8 @@
 import DocumentText
 
 /// The printed forms of an ID number that are not one run of 11 digits (docs/ai-pipeline.md 2.2
-/// and 2.4, rulings P98 to P104, P113, P116 and P119): the two parts with a heading between them,
-/// a box for each digit, and the last five digits alone. `CandidateScanner` cannot see these.
+/// and 2.4, rulings P98 to P104, P113, P116, P119 and P125): the two parts with a heading between
+/// them, a box for each digit, and the last five digits alone. `CandidateScanner` cannot see these.
 ///
 /// What is returned is to be removed: the checksum or the label is already checked. Ranges may
 /// overlap.
@@ -135,12 +135,13 @@ enum PrintedForms {
     }
   }
 
-  // MARK: The last five digits alone (P99, P101, P104, P113, P116, P119)
+  // MARK: The last five digits alone (P99, P101, P104, P113, P116, P119, P125)
 
   /// Five digit-like characters directly after a label that names them, directly after a date of
   /// birth with an ID label before it, or above their heading, whatever the checksum. They may be
-  /// split behind their label, and behind a date with an ID label directly before it. In brackets
-  /// they count behind their label only.
+  /// split behind their label, and behind a date with an ID label directly before it: on its line,
+  /// or on the line above when nothing else stands with them. In brackets they count behind their
+  /// label only.
   private static func lastFiveAlone(_ chars: [Character], _ values: [Int?]) -> [Range<Int>] {
     let notes = Dictionary(
       uniqueKeysWithValues: BracketNote.ranges(in: chars).map { ($0.upperBound, $0.lowerBound) })
@@ -161,15 +162,17 @@ enum PrintedForms {
           .filter { IDLabel.namesLastFiveDigits(endingAt: $0, in: chars) }
       }
       let labels = labelEnds(before: start)
-      let isBehindALabelledDate = endsOfWhatStands(before: start, chars)
-        .compactMap { startOfBirth[$0] }
-        .contains { date in
-          endsOfWhatStands(before: date, notes: notes, chars).contains {
-            IDLabel.stands(endingAt: $0, in: chars)
-              && !chars[$0..<date].contains(where: \.isNewline)
-          }
+      if !labels.isEmpty { found += fives }
+      for end in endsOfWhatStands(before: start, chars) {
+        guard let date = startOfBirth[end] else { continue }
+        let labels = endsOfWhatStands(before: date, notes: notes, chars)
+          .filter { IDLabel.stands(endingAt: $0, in: chars) }
+        if labels.contains(where: { !chars[$0..<date].contains(where: \.isNewline) }) {
+          found += fives
+        } else if !labels.isEmpty {
+          found += fives.filter { isAlone($0, with: date..<end, chars) }
         }
-      if !labels.isEmpty || isBehindALabelledDate { found += fives }
+      }
       if let five = fives.first(where: { $0.count == 5 }) {
         if let bracket = bracket(around: five, chars), !labelEnds(before: bracket).isEmpty {
           found.append(five)
@@ -284,6 +287,20 @@ enum PrintedForms {
       .map { $0 - CandidateScanner.dateLength } + [five.lowerBound]
     return isEdge(from: five.upperBound, by: 1, chars)
       && starts.contains { isEdge(from: $0 - 1, by: -1, chars) }
+  }
+
+  /// Nothing but the edges of boxes stands with `date` and `five` on their lines, so this is a form
+  /// and no sentence. Digits on more lines than one are single digits, each in its box: `1200` and
+  /// a digit below it are two figures.
+  private static func isAlone(_ five: Range<Int>, with date: Range<Int>, _ chars: [Character])
+    -> Bool
+  {
+    isEdge(from: date.lowerBound - 1, by: -1, chars) && isEdge(from: five.upperBound, by: 1, chars)
+      && chars[date.upperBound..<five.lowerBound].allSatisfy {
+        $0.isWhitespace || OCRConfusables.isLine($0)
+      }
+      && (!chars[five].contains(where: \.isNewline)
+        || !five.dropLast().contains { isTrueDigit($0, chars) && isTrueDigit($0 + 1, chars) })
   }
 
   /// Only whitespace, and one line at most, stand between `start` and the end of its line.

@@ -6,7 +6,7 @@ import Testing
 /// Forms print a number in more pieces than one: with a heading between the parts, with a box for
 /// each digit, or with the date of birth and the last five digits apart.
 /// Privacy: generated numbers stay in memory. Booleans and counts only.
-@Suite("ID number under two headings, in digit boxes or beside a date (P98 to P119)")
+@Suite("ID number under two headings, in digit boxes or beside a date (P98 to P125)")
 struct PrintedFormsTests {
   private let token = RedactedText.token
   /// Never valid together, so the checksum cannot remove them.
@@ -394,7 +394,7 @@ struct PrintedFormsTests {
       for date in ["01.02.1990", "01021990"] {
         for five in [
           "1 2 3 4 5", "123 45", "1|2|3|4|5", "1 | 2 | 3 | 4 | 5", "1\n2\n3\n4\n5", last,
-        ] {
+        ] where !isARunOfTen(date, gap, five) {
           let before = "\(label) \(date)\(gap)"
           #expect(try becomes("\(before)\(token) Oslo", "\(before)\(five) Oslo"), "\(five)")
         }
@@ -415,7 +415,7 @@ struct PrintedFormsTests {
       #expect(try becomes(expected, "Fnr \(run) og Personnummer \(last)", count: 2), "\(run)")
     }
     for before in [
-      "Født 01.02.1990", "Fødselsnummer\n01.02.1990", "Fødselsnummer (11 siffer)\n01.02.1990",
+      "Født 01.02.1990", "Fødselsnummer\nx 01.02.1990", "Fødselsnummer\n\n01.02.1990",
       "Fnr oppgis innen 01.02.1990", "Fnr Navn 01.02.1990", "Fnr (oppgis (nå)) 01.02.1990",
       "Fnr | | 01.02.1990", "Fnr 01.02.1990 (5 siffer)",
     ] {
@@ -423,6 +423,60 @@ struct PrintedFormsTests {
         #expect(try stays("\(before)\(gap)\(five) Oslo"), "\(before)")
       }
     }
+  }
+
+  /// P125: the label may end the line above, when nothing else stands with the date and the five.
+  @Test(arguments: [" ", " | ", "\n", "|", "\n| ", "\r\n"])
+  func splitDigitsBelowALabelledDateAreRemoved(_ gap: String) throws {
+    for label in [
+      "Fødselsnummer:", "Ditt fødselsnummer (11 siffer)", "Fnr. |", "Pers. nr.", "rødselsnummer",
+    ] {
+      for (before, after) in [
+        ("\n01.02.1990", ""), ("\r\n01021990", "\nOslo"), ("\n  01.02.1990", " |\n12 dager"),
+      ] {
+        for five in [
+          "1 2 3 4 5", "123 45", "1|2|3|4|5", "1 | 2 | 3 | 4 | 5", "1\n2\n3\n4\n5", last,
+        ] where !isARunOfTen(before, gap, five) {
+          let start = "\(label)\(before)\(gap)"
+          #expect(try becomes("\(start)\(token)\(after)", "\(start)\(five)\(after)"), "\(five)")
+        }
+      }
+    }
+    #expect(try becomes("Fnr\n| 01.02.1990\(gap)\(token)", "Fnr\n| 01.02.1990\(gap)1 2 3 4 5"))
+    for before in [
+      "Født\n01.02.1990", "Fødselsnummer\nFødt 01.02.1990", "Fødselsnummer\n- 01.02.1990",
+      "Fødselsnummer oppgis\n01.02.1990", "Fødselsnummer\n\n01.02.1990", "Fnr\n(5) 01.02.1990",
+      "Fnr |\n| 01.02.1990", "Fnr\n5 01.02.1990", "Fnr\n|| 01.02.1990",
+    ] {
+      #expect(try stays("\(before)\(gap)1 2 3 4 5"), "\(before)")
+      #expect(try stays("\(before)\(gap)123 45"), "\(before)")
+    }
+    for figures in [
+      "12:00", "kl. 12.00", "1 500 kr", "12 345", "1200", "0150 Oslo", "14 dager", "412 34 567",
+      "06.12.2026", "1 500 2 stk", "1 500\n2 stk", "1 500\n2", "1200\n1", "12 30\n5",
+      "5 12 26 kl. 9",
+      "1 2 3 4 5 kr", "123 45 kr", "1 2 3 4 5 ||", "1 2 3 4 5,", "0 5 1 2 2 6", "1\n2\n3\n4\n5\n6",
+      "1 2 3 4", "|2027",
+    ] {
+      #expect(try stays("Fødselsnummer:\n05.12.2026\(gap)\(figures)"), "\(figures)")
+    }
+    for mark in [" - ", ": ", ". ", ", "] {
+      #expect(try stays("Fødselsnummer:\n05.12.2026\(mark)1 2 3 4 5"))
+    }
+  }
+
+  /// The edge of a box between them is read as 1 as well, and the next edge ends the run.
+  private func isARunOfTen(_ date: String, _ gap: String, _ five: String) -> Bool {
+    date.hasSuffix("01021990") && gap == "|" && five.hasPrefix("1 |")
+  }
+
+  /// A run that ends early can be a number of 11 digits: then its first eight are no date.
+  @Test func eightDigitsOfARunOfElevenAreRemoved() throws {
+    for run in ["01021990 -  1 2 3", "01021990 -   1 2"] {
+      let rest = run.hasSuffix("3") ? " 4 5" : " 3 4 5"
+      #expect(try becomes("Fnr \(token) Oslo", "Fnr \(run)\(rest) Oslo"))
+    }
+    #expect(try becomes("Fnr \(token) Oslo", "Fnr 01021990|1 | 2 | 3 | 4 | 5 Oslo"))
   }
 
   /// A deadline in boxes has more digits than five.
@@ -683,6 +737,7 @@ struct PrintedFormsTests {
         "x",
       ]
       + ["Kundepnr", "Personnumme", "Fødse snummer", "personer", "Fødselsdato Personnummel"]
+      + ["Fødselsnummer\n01.02.1990", "Fnr:\n01.02.1990\n1\n2\n3\n4\n5\n"]
       + ["Pers. nr.", "person nr", "Fødsels\nnr", "(12345)", "( 12345 )", "Pnr (1234S)"]
       + ["Personnr. (5 siffer)", "Født (6 siffer)", "(5", "Pnr (12345678901234567890x)"]
       + [PageMarker.literal(page: 2)]

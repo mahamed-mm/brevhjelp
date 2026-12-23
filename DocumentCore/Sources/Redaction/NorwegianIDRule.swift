@@ -13,7 +13,7 @@ public protocol RedactionRule: Sendable {
 ///   found, unless another true digit is glued to it.
 /// - Label rule: every 10–12 digit-like run, and every number printed in two
 ///   boxes (P84), with an ID label in its window, whatever its checksum.
-/// - The forms that are not one run of digits (`PrintedForms`, P98 to P104, P113, P116, P119).
+/// - The forms that are not one run of digits (`PrintedForms`, P98 to P104, P113, P116, P119, P125).
 ///
 /// None of them removes any part of a valid `dd.mm.yyyy` (P103, P114).
 ///
@@ -42,10 +42,12 @@ public struct NorwegianIDRule: RedactionRule {
       let indices = Array(text.indices) + [text.endIndex]
       let printed = printed.map { offsets(of: $0, in: indices) }
       let births = CandidateScanner.datesInEightDigits(in: chars)
+      let ofTwelve = Set(runs.filter { $0.digits.count == 12 }.map(\.range))
       for range in labelled {
         let run = offsets(of: range, in: indices)
         guard IDLabel.isInWindow(before: run.lowerBound, in: chars),
-          !births.contains(where: { isRest(of: run, behind: $0, in: printed) })
+          !(ofTwelve.contains(range)
+            && births.contains { isRest(of: run, behind: $0, in: printed) })
         else { continue }
         found.insert(range)
       }
@@ -54,7 +56,8 @@ public struct NorwegianIDRule: RedactionRule {
   }
 
   /// True when `run` is the date of birth `birth` and the first of the five digits behind it, which
-  /// `printed` removes: six separators in a row of boxes end a run too early. The date stays (P119).
+  /// `printed` removes: six separators in a row of boxes end a run too early. The date stays (P119),
+  /// but only in a run of 12 digits: one of 11 can be a whole number (P125).
   /// Before it the run can hold the edge of a box, never a digit: a label stands there.
   private func isRest(
     of run: Range<Int>, behind birth: Range<Int>, in printed: [Range<Int>]
