@@ -61,11 +61,11 @@ struct ScanFlowTests {
   // MARK: The page prompt
 
   private func prompt(
-    _ model: AppModel, onAdd: @escaping () -> Void = {}
+    _ model: AppModel, choice: PageChoice = PageChoice(), onAdd: @escaping () -> Void = {}
   ) async throws -> HostedView {
     let session = try #require(model.session)
     return try await HostedView {
-      Prompt(model: model, session: session, onAdd: onAdd)
+      Prompt(model: model, session: session, choice: choice, onAdd: onAdd)
         .environment(\.tellVoiceOver) { [notices] in notices.all.append($0) }
     }
   }
@@ -77,9 +77,11 @@ struct ScanFlowTests {
   private struct Prompt: View {
     let model: AppModel
     let session: ScanSession
+    let choice: PageChoice
     let onAdd: () -> Void
     var body: some View {
-      PagesSheet(prompt: PagesPrompt(model: model, session: session, onAdd: onAdd))
+      PagesSheet(
+        prompt: PagesPrompt(model: model, session: session, choice: choice, onAdd: onAdd))
     }
   }
 
@@ -169,6 +171,29 @@ struct ScanFlowTests {
     #expect(model.session == nil)
     #expect(session.pages.isEmpty)
     #expect(model.counters.total(.unreadable) == 0)
+  }
+
+  /// A page that waits for its dialog, and one that has it but is not on the screen yet.
+  @Test(
+    arguments: [
+      (L10nKey.multipageDone, 2), (.multipageAdd, 2), (.multipageStartOver, 2),
+      (.pageactionsCancel, 2), (.multipageRetake, 1),
+    ], [true, false])
+  func noTapOutlivesThePrompt(button: (key: L10nKey, pages: Int), isWaiting: Bool) async throws {
+    let model = try model(pages: button.pages)
+    let choice = PageChoice()
+    var added = 0
+    let shown = try await prompt(model, choice: choice) { added += 1 }
+    let control = try shown.element(text(button.key))
+    choice.open(1)
+    if isWaiting { choice.open(button.pages) }
+    control.activate()
+    #expect(choice.page == nil)
+    // SwiftUI tells late that the first dialog has closed.
+    choice.close(choice.dialog)
+    #expect(choice.page == nil)
+    #expect(added == (button.key == .multipageAdd ? 1 : 0))
+    driver.answerAll()
   }
 
   @Test(arguments: AppLanguage.allCases)

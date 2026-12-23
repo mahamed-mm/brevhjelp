@@ -44,7 +44,12 @@ struct PagesPrompt: View {
   let isReading: Bool
   private let onAdd: () -> Void
 
-  init(model: AppModel, session: ScanSession, onAdd: @escaping () -> Void) {
+  /// `choice` is for tests, which tap a page and a button in one turn.
+  init(
+    model: AppModel, session: ScanSession, choice: PageChoice = PageChoice(),
+    onAdd: @escaping () -> Void
+  ) {
+    _choice = State(initialValue: choice)
     self.model = model
     self.session = session
     self.onAdd = onAdd
@@ -53,7 +58,7 @@ struct PagesPrompt: View {
   }
 
   @Environment(LocalizationController.self) private var l10n
-  @State private var choice = PageChoice()
+  @State private var choice: PageChoice
   @State private var photosHeight: CGFloat = 0
 
   var body: some View {
@@ -62,7 +67,7 @@ struct PagesPrompt: View {
       SheetHeader(
         l10n.text(.multipageQuestion), titleKey: .multipageQuestion,
         closeTitle: l10n.text(.pageactionsCancel), closeKey: .pageactionsCancel,
-        onClose: model.endSession)
+        onClose: { leave(by: model.endSession) })
       line(.multipageCount, l10n.text(.multipageCount, count), .textPrimary)
       photos
         .disabled(isReading)
@@ -106,22 +111,30 @@ struct PagesPrompt: View {
   private var buttons: some View {
     VStack(spacing: Space.buttonGap) {
       PrimaryButton(l10n.text(.multipageDone), symbol: .checkmarkCircle, isEnabled: !isReading) {
-        Task { await session.read() }
+        leave { Task { await session.read() } }
       }
       .identified(by: .multipageDone)
-      SecondaryButton(l10n.text(.multipageAdd), symbol: .docBadgePlus, action: onAdd)
+      SecondaryButton(l10n.text(.multipageAdd), symbol: .docBadgePlus) { leave(by: onAdd) }
         .identified(by: .multipageAdd)
       // One page is taken again in its place. More of them start from nothing.
       if count > 1 {
-        SecondaryButton(
-          l10n.text(.multipageStartOver), symbol: .arrowCounterclockwise, action: session.startOver
-        )
+        SecondaryButton(l10n.text(.multipageStartOver), symbol: .arrowCounterclockwise) {
+          leave(by: session.startOver)
+        }
         .identified(by: .multipageStartOver)
       } else {
-        SecondaryButton(l10n.text(.multipageRetake), symbol: .arrowCounterclockwise) { retake(1) }
-          .identified(by: .multipageRetake)
+        SecondaryButton(l10n.text(.multipageRetake), symbol: .arrowCounterclockwise) {
+          leave { retake(1) }
+        }
+        .identified(by: .multipageRetake)
       }
     }
+  }
+
+  /// Every button of the sheet leads away from the pages, and no dialog may open after that.
+  private func leave(by way: () -> Void) {
+    choice.end()
+    way()
   }
 
   private func retake(_ page: Int) { model.retake(page: page) }
@@ -162,6 +175,12 @@ struct PagesPrompt: View {
 
   /// Something is done to a page. What was tapped before that may have another number now.
   func forgetWaiting() { waiting = nil }
+
+  /// The pages are left: nothing is open, and nothing will be.
+  func end() {
+    waiting = nil
+    page = nil
+  }
 }
 
 /// What can be done to one page of the strip.
