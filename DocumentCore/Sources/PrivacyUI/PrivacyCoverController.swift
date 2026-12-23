@@ -18,7 +18,10 @@ public final class PrivacyCoverController {
   /// Weak: this object outlives a closed window, and must not keep the letter on it.
   private weak var scene: UIWindowScene?
   private var style: PrivacyCoverStyle?
+  private var whileInactive: @MainActor () -> Bool = { true }
   private var tokens: [any NSObjectProtocol] = []
+  /// Tells of the windows that come while the cover is up.
+  private var windowToken: (any NSObjectProtocol)?
   private let center: NotificationCenter
   private let ignoreSnapshot: @MainActor () -> Void
 
@@ -36,8 +39,17 @@ public final class PrivacyCoverController {
   }
 
   /// Without a style the cover is a neutral fill.
-  public func install(in scene: UIWindowScene, style: PrivacyCoverStyle? = nil) {
-    observe(object: scene, scene: scene, style: style)
+  ///
+  /// `whileInactive` is asked when the scene becomes inactive, and when it comes back from the
+  /// background: false where its windows may be seen, as behind a question of the system. In the
+  /// background they are always covered.
+  public func install(
+    in scene: UIWindowScene, style: PrivacyCoverStyle? = nil,
+    whileInactive: @escaping @MainActor () -> Bool = { true }
+  ) {
+    observe(object: scene, scene: scene, style: style, whileInactive: whileInactive)
+    // A scene that connects there has not been active, so no notification brings the cover.
+    if scene.activationState == .background { show() }
   }
 
   /// Internal seam: observes notifications posted by `object`. Tests pass a
@@ -48,28 +60,35 @@ public final class PrivacyCoverController {
   /// snapshot (L14). With `queue: .main` that only held because the main queue
   /// happens to run inline when posted on the main thread (review T15a). UIKit
   /// posts scene notifications on the main thread; `assumeIsolated` traps if not.
-  func observe(object: AnyObject, scene: UIWindowScene?, style: PrivacyCoverStyle? = nil) {
+  func observe(
+    object: AnyObject, scene: UIWindowScene?, style: PrivacyCoverStyle? = nil,
+    whileInactive: @escaping @MainActor () -> Bool = { true }
+  ) {
     for token in tokens { center.removeObserver(token) }
     hide()
     self.scene = scene
     self.style = style
-    tokens = [
-      center.addObserver(
-        forName: UIScene.willDeactivateNotification, object: object, queue: nil
-      ) { [weak self] _ in
-        MainActor.assumeIsolated { self?.show() }
-      },
-      center.addObserver(
-        forName: UIScene.didActivateNotification, object: object, queue: nil
-      ) { [weak self] _ in
-        MainActor.assumeIsolated { self?.hide() }
-      },
+    self.whileInactive = whileInactive
+    let moments: [(Notification.Name, @MainActor (PrivacyCoverController) -> Void)] = [
+      (UIScene.willDeactivateNotification, { $0.becameInactive() }),
+      (UIScene.didEnterBackgroundNotification, { $0.show() }),
+      (UIScene.willEnterForegroundNotification, { $0.becameInactive() }),
+      (UIScene.didActivateNotification, { $0.hide() }),
     ]
+    tokens = moments.map { name, act in
+      center.addObserver(forName: name, object: object, queue: nil) { [weak self] _ in
+        MainActor.assumeIsolated { if let self { act(self) } }
+      }
+    }
+  }
+
+  private func becameInactive() {
+    if whileInactive() { show() } else { hide() }
   }
 
   private func show() {
     ignoreSnapshot()
-    // Also when the cover is up already: a window may have come since.
+    // Also when the cover is up already: a window may have moved to the scene since.
     defer { closeWindowsBehind() }
     guard window == nil else { return }
     let newWindow: UIWindow
@@ -83,10 +102,15 @@ public final class PrivacyCoverController {
     let controller = UIViewController()
     controller.view = PrivacyCoverView(style: style)
     newWindow.rootViewController = controller
+    window = newWindow
+    windowToken = NotificationCenter.default.addObserver(
+      forName: UIWindow.didBecomeVisibleNotification, object: nil, queue: nil
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.closeWindowsBehind() }
+    }
     newWindow.isHidden = false
     // Now, not in the next turn of the main queue: the snapshot may come first.
     newWindow.layoutIfNeeded()
-    window = newWindow
   }
 
   private func closeWindowsBehind() {
@@ -99,6 +123,8 @@ public final class PrivacyCoverController {
   }
 
   private func hide() {
+    if let windowToken { NotificationCenter.default.removeObserver(windowToken) }
+    windowToken = nil
     window?.isHidden = true
     window = nil
     for other in closedWindows.allObjects { other.accessibilityElementsHidden = false }

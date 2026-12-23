@@ -6,7 +6,7 @@ import LetterPipeline
 /// no time but the one of the last question.
 @MainActor final class UsageCounters {
   enum Counter: String, CaseIterable {
-    // The first launch.
+    // The first launch. Its three screens count once for this phone.
     case languageSelect, privacyPromise, cameraPrimer, cameraAllowed, cameraRefused
     /// "Open Settings" on Camera Denied.
     case settingsOpened
@@ -23,12 +23,24 @@ import LetterPipeline
     /// A type of letter that has a deadline, without one.
     case deadlineMissing
     case typeVedtak, typeVarsel, typeKrav, typeInformasjon, typeInnkalling, typeAnnet
-    // The explanation, not the app.
+    // The next five count at most once for each letter and screen. `AppModel` sees to that.
+    // The language of the explanation, not of the app.
     case switchedToSo, switchedToNb, switchedToEn
-    case letterTextViewed, saved, deletedOne, deletedAll
+    case letterTextViewed
     /// The phone number or the link, where the app is not sure or could not read.
     case contactTaps
+    /// Counted by the store of saved letters, when it has done it.
+    case saved, deletedOne, deletedAll
     case understoodYes, understoodPartly, understoodNo
+
+    /// The language of the explanation was switched to this one.
+    static func switched(to language: AppLanguage) -> Self {
+      switch language {
+      case .so: .switchedToSo
+      case .nb: .switchedToNb
+      case .en: .switchedToEn
+      }
+    }
   }
 
   private static let firstResultSeconds = "firstResultSeconds"
@@ -46,6 +58,11 @@ import LetterPipeline
 
   func add(_ counter: Counter) {
     defaults.set(total(counter) + 1, forKey: Self.key(counter))
+  }
+
+  /// For what counts once on this phone.
+  func addOnce(_ counter: Counter) {
+    if total(counter) == 0 { add(counter) }
   }
 
   private static func key(_ counter: Counter) -> String { "count.\(counter.rawValue)" }
@@ -71,15 +88,6 @@ import LetterPipeline
     }
     let hasDeadline = [.vedtak, .varsel, .krav, .innkalling].contains(explanation.letterType)
     if hasDeadline && explanation.deadline == nil { add(.deadlineMissing) }
-  }
-
-  /// The language of the explanation was switched to this one.
-  func recordSwitch(to language: AppLanguage) {
-    switch language {
-    case .so: add(.switchedToSo)
-    case .nb: add(.switchedToNb)
-    case .en: add(.switchedToEn)
-    }
   }
 
   /// Stored once.

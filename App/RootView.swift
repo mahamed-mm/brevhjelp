@@ -6,20 +6,34 @@ struct RootView: View {
   let model: AppModel
 
   @Environment(\.scenePhase) private var scenePhase
+  /// The path when it has not changed for a second, so that no other screen still slides out.
+  @State private var restingPath: [Route]?
+
+  /// The system's camera question stands over Camera Primer and nothing else. The word to tap is on
+  /// that screen, so the user has to see it.
+  private var showsCameraQuestion: Bool { model.isAskingForCamera && restingPath == [] }
 
   var body: some View {
     @Bindable var model = model
     NavigationStack(path: $model.path) {
       start.navigationDestination(for: Route.self, destination: screen)
     }
+    .tapLock(changes: model.stageChanges)
     // Only the letter's step opens and closes it, so that the two cannot disagree.
     .fullScreenCover(isPresented: .constant(model.showsScanner)) { scan }
     // A sheet or a cover stands above this one. The window that `SceneCover` brings is above them.
-    .privacyCover(style: .brevhjelp(model.l10n))
-    .background(SceneCover(style: .brevhjelp(model.l10n)).accessibilityHidden(true))
+    .privacyCover(style: .brevhjelp(model.l10n), whileInactive: !showsCameraQuestion)
+    .background(
+      SceneCover(style: .brevhjelp(model.l10n)) { !showsCameraQuestion }.accessibilityHidden(true)
+    )
     .localized(by: model.l10n)
     .onChange(of: scenePhase) {
       if scenePhase == .active { model.becameActive() }
+    }
+    .task(id: model.path) { [path = model.path] in
+      restingPath = nil
+      try? await Task.sleep(for: .seconds(1))
+      if !Task.isCancelled { restingPath = path }
     }
   }
 
@@ -63,6 +77,7 @@ extension PrivacyCoverStyle {
 /// Puts the app's cover on the scene of the window it is in, as soon as there is one.
 private struct SceneCover: UIViewRepresentable {
   let style: PrivacyCoverStyle
+  let whileInactive: @MainActor () -> Bool
 
   func makeUIView(context: Context) -> SceneView {
     let view = SceneView()
@@ -70,15 +85,18 @@ private struct SceneCover: UIViewRepresentable {
     return view
   }
 
-  func updateUIView(_ view: SceneView, context: Context) {}
+  func updateUIView(_ view: SceneView, context: Context) { view.whileInactive = whileInactive }
 
   final class SceneView: UIView {
     var style: PrivacyCoverStyle?
+    var whileInactive: @MainActor () -> Bool = { true }
 
     override func didMoveToWindow() {
       super.didMoveToWindow()
       guard let scene = window?.windowScene else { return }
-      PrivacyCoverController.shared.install(in: scene, style: style)
+      PrivacyCoverController.shared.install(in: scene, style: style) { [weak self] in
+        self?.whileInactive() ?? true
+      }
     }
   }
 }

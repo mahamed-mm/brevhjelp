@@ -144,6 +144,7 @@ struct PrivacyCoverTests {
     closing?.windowScene = nil
     closing = nil
     let opened = window(UIViewController())
+    #expect(isTreeClosed)
     // Inactive twice in a row, as with a call while the notifications are down.
     deactivate()
     #expect(isTreeClosed)
@@ -162,6 +163,28 @@ struct PrivacyCoverTests {
     activate()
     #expect(!open.accessibilityElementsHidden)
     #expect(closed.accessibilityElementsHidden)
+  }
+
+  // MARK: A scene that connects
+
+  private final class BackgroundScene: UIWindowScene {
+    override var activationState: UIScene.ActivationState { .background }
+  }
+
+  /// It was never active, so nothing told the cover to come.
+  @Test func aSceneInTheBackgroundIsCoveredAtOnce() throws {
+    let open = window(UIViewController())
+    cover.install(in: scene)
+    #expect(!cover.isCoverVisible)
+    // A test has no scene in the background, and cannot make one.
+    let own: AnyClass = try #require(object_setClass(scene, BackgroundScene.self))
+    cover.install(in: scene)
+    object_setClass(scene, own)
+    #expect(cover.isCoverVisible)
+    #expect(open.accessibilityElementsHidden)
+    center.post(name: UIScene.didActivateNotification, object: scene)
+    #expect(!cover.isCoverVisible)
+    #expect(!open.accessibilityElementsHidden)
   }
 
   // MARK: Helpers

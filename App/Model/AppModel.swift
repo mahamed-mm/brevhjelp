@@ -10,6 +10,8 @@ import SecureStore
   enum Stage: Equatable { case language, promise, main }
 
   private(set) var stage: Stage
+  /// How often another first screen has come.
+  private(set) var stageChanges = 0
   /// The letter in work, or its result. nil on every other screen.
   private(set) var session: ScanSession?
   private(set) var cameraStatus: CameraStatus
@@ -22,15 +24,18 @@ import SecureStore
   /// The screens while there is no letter.
   private var screens: [Route] = []
 
-  @ObservationIgnored private let dependencies: Dependencies
   /// While the system asks whether the app may use the camera.
-  @ObservationIgnored private(set) var cameraRequest: Task<Void, Never>?
+  private(set) var cameraRequest: Task<Void, Never>?
+
+  @ObservationIgnored private let dependencies: Dependencies
   /// The user went from Camera Denied to the Settings app and has not come back.
   @ObservationIgnored private var isInSettings = false
   @ObservationIgnored private var isResultCounted = false
-  /// The stages of the first launch that were counted. nil in every later one.
-  @ObservationIgnored private var countedStages: Set<Stage>?
-  /// When the scanner opened first, in the run of the first launch.
+  /// What was counted for the letter in work.
+  @ObservationIgnored private var countedUses: Set<Use> = []
+  /// This run began before the end of the first launch.
+  @ObservationIgnored private let isFirstRun: Bool
+  /// When the scanner opened first, in such a run.
   @ObservationIgnored private var firstScan: Date?
 
   init(dependencies: Dependencies) {
@@ -39,25 +44,30 @@ import SecureStore
     counters = UsageCounters(defaults: dependencies.defaults, now: dependencies.now)
     l10n = LocalizationController(language: settings.language ?? .so)
     cameraStatus = dependencies.camera.status
-    stage =
+    let first: Stage =
       settings.language == nil ? .language : settings.promiseSeen ? .main : .promise
-    countedStages = stage == .main ? nil : []
+    stage = first
+    isFirstRun = first != .main
   }
 
   /// Once, when the app starts. The camera's and the system's leftovers go; one that cannot be
   /// deleted does not keep the user out.
   func launch() {
     try? ContainerPurge.purgeScratch(directories: dependencies.scratchDirectories)
-    enter(stage)
+    countStage()
   }
 
   private func enter(_ stage: Stage) {
     self.stage = stage
-    guard countedStages?.insert(stage).inserted == true else { return }
+    stageChanges += 1
+    countStage()
+  }
+
+  private func countStage() {
     switch stage {
-    case .language: counters.add(.languageSelect)
-    case .promise: counters.add(.privacyPromise)
-    case .main: counters.add(.cameraPrimer)
+    case .language: counters.addOnce(.languageSelect)
+    case .promise: counters.addOnce(.privacyPromise)
+    case .main: counters.addOnce(.cameraPrimer)
     }
   }
 
@@ -102,14 +112,17 @@ import SecureStore
   /// over Camera Primer.
   var showsScanner: Bool { session?.step.screens.isEmpty == true }
 
-  /// False where only an answer or the user's Stop leads on.
+  /// One screen back. False where the letter has no screen in the path.
   private func goBackInLetter() -> Bool {
     guard let session else { return false }
     switch session.step {
     case .review: session.backToPages()
     case .redaction: session.backToReview()
+    // Processing has no Back of its own, but the system can take it away while it slides in.
+    case .sending: session.stop()
+    case .failed: session.backToLetter()
     case .finished: endSession()
-    case .scanning, .pages, .reading, .unreadable, .sending, .failed: return false
+    case .scanning, .pages, .reading, .unreadable: return false
     }
     return true
   }
@@ -141,6 +154,9 @@ import SecureStore
 
   // MARK: The camera
 
+  /// From "Scan a letter" to the answer to the system's question, which stands over Camera Primer.
+  var isAskingForCamera: Bool { cameraRequest != nil && session == nil && path.isEmpty }
+
   /// "Scan a letter": the scanner, the system's question first, or Camera Denied.
   func startScan() {
     guard stage == .main, session == nil, path.isEmpty, cameraRequest == nil else { return }
@@ -165,8 +181,9 @@ import SecureStore
       recognizer: dependencies.recognizer, explainer: dependencies.explainer,
       quality: dependencies.quality)
     isResultCounted = false
+    countedUses = []
     counters.add(.scans)
-    if countedStages != nil && firstScan == nil { firstScan = dependencies.now() }
+    if isFirstRun && firstScan == nil { firstScan = dependencies.now() }
   }
 
   /// Camera Denied has opened the Settings app.
@@ -213,6 +230,7 @@ import SecureStore
       countingRetake { $0.startOver() }
     } else if session?.step == .finished || isSavedLetterOpen {
       endSession()
+      screens = []
       startScan()
     }
   }
@@ -243,15 +261,49 @@ import SecureStore
   }
 
   /// To the start screen, and nothing of the letter is left. For Done, Close, and Cancel while
-  /// the pages are read; also on a saved letter.
+  /// the pages are read. A saved letter is not in work: Done leads back to the list there, with
+  /// `back(from:)`.
   func endSession() {
-    if let session {
-      if session.step == .unreadable { counters.add(.unreadable) }
-      // A read or a send that is still running holds the session, so it must be empty first.
-      session.startOver()
-    }
-    session = nil
-    screens = []
+    guard let session else { return }
+    if session.step == .unreadable { counters.add(.unreadable) }
+    // A read or a send that is still running holds the session, so it must be empty first.
+    session.startOver()
+    self.session = nil
+  }
+
+  /// "Delete this" on the screen `route`, a result or a saved letter. Call it when the store has
+  /// deleted the letter. Leads to the list, where it is gone.
+  func letterDeleted(from route: Route) {
+    guard path.last == route, route == .result || isSavedLetterOpen else { return }
+    endSession()
+    screens = [.history]
+  }
+
+  // MARK: What the user does with a result
+  // prd.md section 6 measures these as shares of the results or of the screens. So each counts
+  // once for a letter and screen, however often it is done, and never on a saved letter.
+
+  private struct Use: Hashable {
+    let counter: UsageCounters.Counter
+    let step: ScanSession.Step
+  }
+
+  private func count(_ counter: UsageCounters.Counter, on step: ScanSession.Step) {
+    guard session?.step == step else { return }
+    if countedUses.insert(Use(counter: counter, step: step)).inserted { counters.add(counter) }
+  }
+
+  /// "Letter text" on a result. On Text Review it does not count.
+  func letterTextOpened() { count(.letterTextViewed, on: .finished) }
+
+  func explanationSwitched(to language: AppLanguage) {
+    count(.switched(to: language), on: .finished)
+  }
+
+  /// A phone number or a link of the sender. Counts where the app is not sure or could not read.
+  func contactTapped() {
+    count(.contactTaps, on: .unreadable)
+    if session?.result?.variant != .result { count(.contactTaps, on: .finished) }
   }
 }
 

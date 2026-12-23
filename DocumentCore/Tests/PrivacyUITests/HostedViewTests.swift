@@ -49,4 +49,16 @@ import UIKit
       #expect(cover.convert(cover.bounds, to: nil) == hosted.window.bounds)
     }
   }
+
+  /// What may be seen while the scene is inactive is still covered in the background.
+  @Test func modifierCanLeaveAnInactiveSceneOpen() {
+    func isCovered(_ phase: ScenePhase) -> Bool {
+      host(
+        Color.white.privacyCover(whileInactive: false).environment(\.scenePhase, phase)
+      ).views.contains { $0 is PrivacyCoverView }
+    }
+    #expect(!isCovered(.active))
+    #expect(!isCovered(.inactive))
+    #expect(isCovered(.background))
+  }
 }

@@ -13,14 +13,14 @@ import UIKit
   final class Counter { var calls = 0 }
 
   private func make(
-    style: PrivacyCoverStyle? = nil
+    style: PrivacyCoverStyle? = nil, whileInactive: Bool = true
   ) -> (PrivacyCoverController, NotificationCenter, NSObject, Counter) {
     let center = NotificationCenter()
     let counter = Counter()
     let controller = PrivacyCoverController(
       center: center, ignoreSnapshot: { counter.calls += 1 })
     let source = NSObject()
-    controller.observe(object: source, scene: nil, style: style)
+    controller.observe(object: source, scene: nil, style: style) { whileInactive }
     return (controller, center, source, counter)
   }
 
@@ -33,6 +33,25 @@ import UIKit
     #expect(controller.overlayWindow?.windowLevel == UIWindow.Level(10_000_000))
     #expect(controller.overlayWindow?.isHidden == false)
     #expect(counter.calls == 1)
+    center.post(name: UIScene.didActivateNotification, object: source)
+    #expect(!controller.isCoverVisible)
+  }
+
+  /// The app can say that what is on the screen may be seen while the scene is inactive. In the
+  /// background, where the system takes its picture, that does not count.
+  @Test(arguments: [true, false])
+  func theBackgroundIsAlwaysCovered(whileInactive: Bool) {
+    let (controller, center, source, counter) = make(whileInactive: whileInactive)
+    center.post(name: UIScene.willDeactivateNotification, object: source)
+    #expect(controller.isCoverVisible == whileInactive)
+    #expect(counter.calls == (whileInactive ? 1 : 0))
+    let first = controller.overlayWindow
+    center.post(name: UIScene.didEnterBackgroundNotification, object: source)
+    #expect(controller.isCoverVisible)
+    #expect(counter.calls == (whileInactive ? 2 : 1))
+    if whileInactive { #expect(controller.overlayWindow === first) }
+    center.post(name: UIScene.willEnterForegroundNotification, object: source)
+    #expect(controller.isCoverVisible == whileInactive)
     center.post(name: UIScene.didActivateNotification, object: source)
     #expect(!controller.isCoverVisible)
   }

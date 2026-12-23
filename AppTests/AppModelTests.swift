@@ -1,5 +1,7 @@
+import ExplainClient
 import Foundation
 import LetterPipeline
+import LetterSchema
 import Testing
 
 @testable import Brevhjelp
@@ -100,6 +102,29 @@ struct AppModelTests {
     }
   }
 
+  /// The lock on a first screen that has just come in hangs on this number.
+  @Test func everyChangeOfTheFirstScreenHasANumber() {
+    let model = driver.model()
+    model.launch()
+    #expect(model.stageChanges == 0)
+    model.acceptPromise()
+    #expect(model.stageChanges == 0)
+    model.chooseLanguage(.so)
+    #expect(model.stageChanges == 1)
+    model.backToLanguage()
+    #expect(model.stageChanges == 2)
+    model.chooseLanguage(.so)
+    model.open(.privacyPolicy)
+    model.back(from: .privacyPolicy)
+    #expect(model.stageChanges == 3)
+    model.acceptPromise()
+    #expect(model.stageChanges == 4)
+    model.open(.settings)
+    model.open(.language)
+    model.chooseLanguage(.en)
+    #expect(model.stageChanges == 4)
+  }
+
   // MARK: The screens without a letter
 
   @Test(arguments: [Route.language, .support, .privacyPolicy, .aiInfo, .about])
@@ -135,8 +160,11 @@ struct AppModelTests {
     model.back(from: .saved(first))
     #expect(model.path == [.history])
     model.open(.saved(second))
+    // There is no letter in work that could end. Done is a way back too.
     model.endSession()
-    #expect(model.path == [])
+    #expect(model.path == [.history, .saved(second)])
+    model.back(from: .saved(second))
+    #expect(model.path == [.history])
   }
 
   @Test func theLanguageFromSettingsAppliesAtOnceAndGoesBack() {
@@ -202,6 +230,28 @@ struct AppModelTests {
     model.becameActive()
     #expect(model.path == (isAllowed ? [] : [.cameraDenied]))
     #expect(!model.cameraWasTurnedOn)
+  }
+
+  /// The privacy cover stays away while this is true.
+  @Test(arguments: [true, false])
+  func theCameraQuestionLastsUntilItsAnswer(isAllowed: Bool) async throws {
+    let camera = HeldCamera()
+    let model = driver.readyModel(camera: camera)
+    #expect(!model.isAskingForCamera)
+    model.open(.settings)
+    model.startScan()
+    #expect(!model.isAskingForCamera)
+    model.back(from: .settings)
+    model.startScan()
+    #expect(model.isAskingForCamera)
+    let request = model.cameraRequest
+    let call = try await camera.calls.next()
+    #expect(model.isAskingForCamera)
+    #expect(model.session == nil)
+    #expect(model.path == [])
+    call.answer(isAllowed)
+    await request?.value
+    #expect(!model.isAskingForCamera)
   }
 
   @Test func aDeniedCameraShowsTheWayToSettings() {
@@ -288,11 +338,12 @@ struct AppModelTests {
   }
 
   /// The step that follows when the last screen of `step` goes, by the button, the swipe or the
-  /// scrub. nil is no letter at all; a step without a way back stays.
+  /// scrub. nil is no letter at all; a step without a screen stays.
   private static func back(from step: Step) -> Step? {
     switch step {
     case .review: .pages
     case .redaction: .review
+    case .sending, .failed: .redaction
     case .finished: nil
     default: step
     }
@@ -332,12 +383,30 @@ struct AppModelTests {
   }
 
   /// `NavigationStack` can take several screens away at once.
-  @Test func severalScreensGoAtOnce() async throws {
-    let model = try await driver.model(in: .redaction)
+  @Test(arguments: [Step.redaction, .sending, .failed])
+  func severalScreensGoAtOnce(step: Step) async throws {
+    let model = try await driver.model(in: step)
     model.path = []
     #expect(model.session?.step == .pages)
     #expect(model.session?.letter == nil)
     #expect(model.session?.document == nil)
+    driver.answerAll()
+  }
+
+  /// The system took Processing away while the letter was being sent. That is a stop: an answer
+  /// that still comes shows nothing and counts nothing.
+  @Test func aSendWhoseScreenIsGoneIsStopped() async throws {
+    let model = try await driver.model(in: .redaction)
+    let sending = Task { await model.send() }
+    let call = try await driver.explainer.calls.next()
+    model.path = [.review, .redaction]
+    call.answer(.success(ModelDriver.result))
+    await sending.value
+    #expect(driver.explainer.calls.cancelled == 1)
+    #expect(model.session?.step == .redaction)
+    #expect(model.session?.result == nil)
+    #expect(model.path == [.review, .redaction])
+    #expect(model.counters.total(.results) == 0)
   }
 
   @Test(arguments: Step.all)
@@ -415,6 +484,43 @@ struct AppModelTests {
     #expect(session != nil)
     model.endSession()
     #expect(session == nil)
+  }
+
+  /// "Delete this", when the saved copy is gone: to the list, from both screens that have it.
+  @Test func aDeletedLetterLeadsToTheList() async throws {
+    let model = try await driver.model(in: .finished)
+    model.settings.historyEnabled = true
+    let session = model.session
+    model.letterDeleted(from: .saved(UUID()))
+    #expect(model.path == [.result])
+    model.letterDeleted(from: .result)
+    #expect(model.path == [.history])
+    #expect(model.session == nil)
+    #expect(session?.result == nil)
+    #expect(session?.letter == nil)
+
+    let (first, second) = (UUID(), UUID())
+    model.open(.saved(first))
+    // Late, or a second time: what is on the screen now is something else.
+    model.letterDeleted(from: .result)
+    model.letterDeleted(from: .saved(second))
+    model.letterDeleted(from: .history)
+    #expect(model.path == [.history, .saved(first)])
+    model.letterDeleted(from: .saved(first))
+    model.letterDeleted(from: .saved(first))
+    #expect(model.path == [.history])
+    model.letterDeleted(from: .history)
+    #expect(model.path == [.history])
+  }
+
+  @Test(arguments: Step.all.filter { $0 != .finished })
+  func onlyALetterWithAResultCanBeDeleted(step: Step) async throws {
+    let model = try await driver.model(in: step)
+    let path = model.path
+    for route in path + [.result] { model.letterDeleted(from: route) }
+    #expect(model.session?.step == step)
+    #expect(model.path == path)
+    driver.answerAll()
   }
 
   // MARK: Scanning
@@ -500,26 +606,35 @@ struct AppModelTests {
 
   // MARK: What is counted
 
-  @Test func onboardingIsCountedOnce() {
+  /// Also by someone who leaves the app in the middle and begins again.
+  @Test func onboardingIsCountedOnceForThePhone() {
+    for _ in 1...2 {
+      let model = driver.model()
+      model.launch()
+      #expect(totals(model) == [.languageSelect: 1])
+    }
     let first = driver.model()
     first.launch()
-    #expect(totals(first) == [.languageSelect: 1])
     first.chooseLanguage(.so)
     first.backToLanguage()
     first.chooseLanguage(.so)
     #expect(totals(first) == [.languageSelect: 1, .privacyPromise: 1])
-    first.acceptPromise()
-    first.acceptPromise()
+    let second = driver.model()
+    second.launch()
+    #expect(second.stage == .promise)
+    #expect(totals(second) == [.languageSelect: 1, .privacyPromise: 1])
+    second.acceptPromise()
+    second.acceptPromise()
     let reached: [UsageCounters.Counter: Int] = [
       .languageSelect: 1, .privacyPromise: 1, .cameraPrimer: 1,
     ]
-    #expect(totals(first) == reached)
-    let second = driver.model()
-    second.launch()
-    second.open(.settings)
-    second.open(.language)
-    second.chooseLanguage(.nb)
     #expect(totals(second) == reached)
+    let third = driver.model()
+    third.launch()
+    third.open(.settings)
+    third.open(.language)
+    third.chooseLanguage(.nb)
+    #expect(totals(third) == reached)
   }
 
   @Test func aRetakeIsCountedWhereTheUserTakesAPhotoAgain() async throws {
@@ -564,9 +679,79 @@ struct AppModelTests {
     #expect(model.counters.total(.confidenceHigh) == 1)
   }
 
+  /// What prd.md section 6 measures as a share of the results or of the screens.
+  private static func use(_ model: AppModel) {
+    for _ in 1...3 {
+      model.letterTextOpened()
+      model.contactTapped()
+      for language in [AppLanguage.nb, .so, .nb, .en] { model.explanationSwitched(to: language) }
+    }
+  }
+
+  private static let uses: [UsageCounters.Counter] = [
+    .letterTextViewed, .contactTaps, .switchedToSo, .switchedToNb, .switchedToEn,
+  ]
+
+  /// A phone number or a link on an ordinary result is not a way out of a doubt.
+  @Test(
+    arguments: [
+      (RunningExample.explanation, [1, 0, 1, 1, 1]),
+      (RunningExample.with { $0.confidence = .low }, [1, 1, 1, 1, 1]),
+      (nil, [1, 1, 1, 1, 1]),
+    ] as [(LetterExplanation?, [Int])])
+  func aUseIsCountedOnceForALetter(explanation: LetterExplanation?, counts: [Int]) async throws {
+    let model = try await driver.model(in: .redaction)
+    let answer = Result<LetterResult, ExplainFailure>.success(
+      LetterResult(alreadyGuarded: explanation))
+    try await driver.send(model, answer: answer)
+    Self.use(model)
+    #expect(Self.uses.map(model.counters.total) == counts)
+    // The next letter counts for itself.
+    model.scanAgain()
+    try await driver.advance(model, to: .redaction)
+    try await driver.send(model, answer: answer)
+    Self.use(model)
+    #expect(Self.uses.map(model.counters.total) == counts.map { $0 * 2 })
+  }
+
+  /// The same letter on two screens: Error Unreadable, twice, and then a result.
+  @Test func aContactTapIsCountedForEachScreen() async throws {
+    let model = try await driver.model(in: .unreadable)
+    Self.use(model)
+    #expect(Self.uses.map(model.counters.total) == [0, 1, 0, 0, 0])
+    model.retryUnreadable()
+    try await driver.advance(model, to: .unreadable)
+    Self.use(model)
+    #expect(Self.uses.map(model.counters.total) == [0, 1, 0, 0, 0])
+    model.retryUnreadable()
+    try await driver.advance(model, to: .redaction)
+    try await driver.send(model, answer: .success(LetterResult(alreadyGuarded: nil)))
+    Self.use(model)
+    #expect(Self.uses.map(model.counters.total) == [1, 2, 1, 1, 1])
+  }
+
+  @Test(arguments: Step.all.filter { $0 != .unreadable && $0 != .finished })
+  func noUseIsCountedBeforeTheResult(step: Step) async throws {
+    let model = try await driver.model(in: step)
+    Self.use(model)
+    #expect(Self.uses.map(model.counters.total) == [0, 0, 0, 0, 0])
+    driver.answerAll()
+  }
+
+  @Test func noUseOfASavedLetterIsCounted() {
+    let model = driver.readyModel()
+    model.settings.historyEnabled = true
+    Self.use(model)
+    model.open(.history)
+    Self.use(model)
+    model.open(.saved(UUID()))
+    Self.use(model)
+    #expect(Self.uses.map(model.counters.total) == [0, 0, 0, 0, 0])
+  }
+
   @Test func aFailureIsNoResult() async throws {
     let model = try await driver.model(in: .failed)
-    #expect(totals(model) == [.scans: 1])
+    #expect(totals(model) == [.cameraPrimer: 1, .scans: 1])
   }
 
   /// From the first time the scanner opens to the first answer, in the run of the first launch.

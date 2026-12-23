@@ -25,17 +25,19 @@ import Testing
 
   init() throws { test = try TestDependencies() }
 
-  /// As on a phone that has the settings of `test`.
-  func model() -> AppModel {
-    AppModel(dependencies: test.dependencies(recognizer: recognizer, explainer: explainer))
+  /// As on a phone that has the settings of `test`. Without a `camera` it is the one of `test`.
+  func model(camera: (any CameraPermission)? = nil) -> AppModel {
+    var dependencies = test.dependencies(recognizer: recognizer, explainer: explainer)
+    if let camera { dependencies.camera = camera }
+    return AppModel(dependencies: dependencies)
   }
 
   /// Launched by someone who has been through the first launch.
-  func readyModel() -> AppModel {
+  func readyModel(camera: (any CameraPermission)? = nil) -> AppModel {
     let settings = AppSettings(defaults: test.defaults)
     settings.language = .so
     settings.promiseSeen = true
-    let model = model()
+    let model = model(camera: camera)
     model.launch()
     #expect(model.stage == .main)
     return model

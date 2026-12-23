@@ -9,40 +9,18 @@ import UIKit
 @MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
 struct RootViewTests {
   private let driver: ModelDriver
-  private let model: AppModel
-  private let scene: UIWindowScene
-  private let window: UIWindow
+  private let app: ShownApp
+  private var model: AppModel { app.model }
+  private var stack: UINavigationController? { app.stack }
+  private var presented: UIViewController? { app.presented }
 
   init() throws {
     driver = try ModelDriver()
-    model = driver.readyModel()
+    app = try ShownApp(driver.readyModel())
     model.settings.historyEnabled = true
-    scene = try #require(
-      UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-    window = UIWindow(windowScene: scene)
-    window.rootViewController = UIHostingController(rootView: RootView(model: model))
-    window.isHidden = false
-    window.layoutIfNeeded()
   }
 
-  private var stack: UINavigationController? {
-    func find(_ controller: UIViewController) -> UINavigationController? {
-      controller as? UINavigationController ?? controller.children.lazy.compactMap(find).first
-    }
-    return window.rootViewController.flatMap(find)
-  }
-
-  private var presented: UIViewController? { window.rootViewController?.presentedViewController }
-
-  /// Until the system shows what the model says: a screen for each part of the path over the
-  /// start screen, and the scan cover or none.
-  private func settled() async throws {
-    try await HostedView.wait(for: "\(model.path), scanner: \(model.showsScanner)") {
-      stack?.viewControllers.count == model.path.count + 1 && stack?.transitionCoordinator == nil
-        && (presented != nil) == model.showsScanner
-        && presented?.isBeingPresented != true && presented?.isBeingDismissed != true
-    }
-  }
+  private func settled() async throws { try await app.settled() }
 
   @Test func everyPageHasAScreen() async throws {
     try await settled()
@@ -74,9 +52,8 @@ struct RootViewTests {
     try await settled()
   }
 
-  /// At the pace of a user, who sees each screen before the next tap. The answer may come while
-  /// Processing is still on its way in.
-  private func showResult() async throws {
+  /// At the pace of a user, who sees each screen before the next tap.
+  private func showPreview() async throws {
     model.startScan()
     try await settled()
     #expect(presented != nil)
@@ -86,6 +63,11 @@ struct RootViewTests {
     model.session?.confirmText()
     #expect(model.path == [.review, .redaction])
     try await settled()
+  }
+
+  /// The answer may come while Processing is still on its way in.
+  private func showResult() async throws {
+    try await showPreview()
     try await driver.send(model, answer: .success(ModelDriver.result))
     #expect(model.path == [.result])
     try await settled()
@@ -105,13 +87,7 @@ struct RootViewTests {
   }
 
   @Test func aLetterGoesBackByTheSwipe() async throws {
-    model.startScan()
-    try await settled()
-    try await driver.advance(model, to: .review)
-    try await settled()
-    model.session?.confirmText()
-    try await settled()
-
+    try await showPreview()
     stack?.popViewController(animated: false)
     try await HostedView.wait(for: "the review") { model.session?.step == .review }
     try await settled()
@@ -129,6 +105,83 @@ struct RootViewTests {
     try await settled()
   }
 
+  /// `back: nil` blocks the swipe once Processing has appeared, and not while it slides in.
+  @Test(arguments: [ScanSession.Step.sending, .failed], [true, false])
+  func aProcessingTakenAwayIsLeft(step: ScanSession.Step, slidesIn: Bool) async throws {
+    try await showPreview()
+    let sending = Task { await model.send() }
+    let call = try await driver.explainer.calls.next()
+    if step == .failed {
+      call.answer(.failure(.service))
+      await sending.value
+    }
+    #expect(model.session?.step == step)
+    if slidesIn {
+      try await HostedView.wait(for: "the slide") {
+        app.isMoving && stack?.viewControllers.count == 4
+      }
+    } else {
+      try await settled()
+    }
+    stack?.popViewController(animated: false)
+    try await HostedView.wait(for: "the preview") { model.session?.step == .redaction }
+    try await settled()
+    #expect(model.path == [.review, .redaction])
+    if step == .sending {
+      call.answer(.success(ModelDriver.result))
+      await sending.value
+      #expect(driver.explainer.calls.cancelled == 1)
+      #expect(model.session?.step == .redaction)
+    }
+    // The letter is still there and can be sent.
+    try await driver.send(model, answer: .success(ModelDriver.result))
+    try await settled()
+    #expect(model.path == [.result])
+  }
+
+  /// The words of the screens, which the app's own do not have yet.
+  private struct NamedScreens: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+      NavigationStack(path: $model.path) {
+        Text(verbatim: "start").navigationDestination(for: Route.self) { route in
+          Text(verbatim: "\(route)")
+        }
+      }
+    }
+  }
+
+  /// "Delete this" on a result: the system draws the list where the result was, without a slide.
+  @Test func theListTakesThePlaceOfADeletedResult() async throws {
+    let model = try await driver.model(in: .finished)
+    let view = try await HostedView { NamedScreens(model: model) }
+    func words() -> [String] { view.elements.map(\.label).filter { $0 != "Back" } }
+    try await HostedView.wait(for: "the result") { words() == ["result"] }
+    model.letterDeleted(from: .result)
+    try await HostedView.wait(for: "the list") { words() == ["history"] }
+    #expect(view.navigation?.viewControllers.count == 2)
+    #expect(view.navigation?.transitionCoordinator == nil)
+    view.navigation?.popViewController(animated: false)
+    try await HostedView.wait(for: "the start screen") { words() == ["start"] }
+    #expect(model.path == [])
+  }
+
+  @Test func theAppLooksAtTheCameraWhenItIsInUseAgain() async throws {
+    driver.test.camera.status = .denied
+    model.startScan()
+    try await settled()
+    #expect(model.path == [.cameraDenied])
+    app.scenePhase = .inactive
+    try await HostedView.wait(for: "the scene") { app.isCovered }
+    driver.test.camera.status = .granted
+    #expect(model.path == [.cameraDenied])
+    app.scenePhase = .active
+    try await HostedView.wait(for: "the start screen") { model.path == [] }
+    #expect(model.cameraWasTurnedOn)
+    try await settled()
+  }
+
   /// Only the step opens and closes the scan cover.
   @Test func theScanCoverCannotBeTakenAway() async throws {
     model.startScan()
@@ -143,6 +196,7 @@ struct RootViewTests {
   @Test func theCoverIsReady() throws {
     let shared = PrivacyCoverController.shared
     #expect(!shared.isCoverVisible)
+    let scene = app.scene
     NotificationCenter.default.post(name: UIScene.willDeactivateNotification, object: scene)
     defer {
       NotificationCenter.default.post(name: UIScene.didActivateNotification, object: scene)
@@ -158,9 +212,9 @@ struct RootViewTests {
   @Test func theSystemKeepsNoState() async throws {
     try await showResult()
     #expect(!(Route.result is any Encodable))
-    #expect(scene.userActivity == nil)
+    #expect(app.scene.userActivity == nil)
     // SwiftUI keeps a record of its own, with the name of the window and nothing else.
-    let kept = scene.session.stateRestorationActivity?.userInfo ?? [:]
+    let kept = app.scene.session.stateRestorationActivity?.userInfo ?? [:]
     #expect(kept.keys.allSatisfy { $0 == AnyHashable("com.apple.SwiftUI.sceneID") })
     #expect(stack?.viewControllers.allSatisfy { $0.userActivity == nil } == true)
   }

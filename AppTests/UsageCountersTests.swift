@@ -27,6 +27,14 @@ import Testing
     #expect(UsageCounters(defaults: test.defaults) { .now }.total(.scans) == 2)
   }
 
+  @Test func onceMeansOnceForThePhone() {
+    counters.addOnce(.languageSelect)
+    counters.addOnce(.languageSelect)
+    counters.addOnce(.privacyPromise)
+    UsageCounters(defaults: test.defaults) { .now }.addOnce(.languageSelect)
+    #expect([Counter.languageSelect, .privacyPromise].map(counters.total) == [1, 1])
+  }
+
   /// The three rates of prd.md section 6 that come from an answer, and the two tallies. Nothing
   /// else of the letter is counted.
   @Test(
@@ -76,11 +84,10 @@ import Testing
   }
 
   @Test func eachLanguageHasItsOwnCounter() {
-    counters.recordSwitch(to: .so)
-    counters.recordSwitch(to: .nb)
-    counters.recordSwitch(to: .nb)
-    counters.recordSwitch(to: .en)
-    #expect([.switchedToSo, .switchedToNb, .switchedToEn].map(counters.total) == [1, 2, 1])
+    #expect(
+      [AppLanguage.so, .nb, .en].map(Counter.switched) == [
+        .switchedToSo, .switchedToNb, .switchedToEn,
+      ])
   }
 
   @Test func promptAtMostWeekly() {
