@@ -126,6 +126,8 @@ protocol LetterExplaining: Sendable {
 
   func scannerFailed() {
     guard step == .scanning || step == .pages else { return }
+    // The user may add a page next, and that photo is not the one that was to be taken again.
+    retaken = nil
     failedReads += 1
     step = .unreadable
   }
@@ -199,11 +201,17 @@ protocol LetterExplaining: Sendable {
     }
     guard document.pageCount == pages.count else { return .unreadable([]) }
     // A blurry page may hide the deadline; a blank back page hides nothing (R7).
-    let poor = zip(pages, document.pages).filter { Readability.isTooLittleText($0.1.text) }
-    let blurry = poor.filter { quality($0.0.image) == .blurry }
-    if !blurry.isEmpty { return .unreadable(blurry.map(\.1.number)) }
-    // When all of it is too little, then so is at least one page.
-    if hasTooLittleText(document.joinedText) { return .unreadable(poor.map(\.1.number)) }
+    let poor = zip(pages, document.pages)
+      .filter { Readability.isTooLittleText($0.1.text) }
+      .map { (number: $0.1.number, verdict: quality($0.0.image)) }
+    let blurry = poor.filter { $0.verdict == .blurry }
+    if !blurry.isEmpty { return .unreadable(blurry.map(\.number)) }
+    if hasTooLittleText(document.joinedText) {
+      // When all of it is too little, then so is at least one page. A new photo of a blank one
+      // would be as blank, so it is only asked for when there is no other.
+      let printed = poor.filter { $0.verdict != .tooLittleContent }
+      return .unreadable((printed.isEmpty ? poor : printed).map(\.number))
+    }
     return .readable(document, LetterReader.readBack(document))
   }
 
