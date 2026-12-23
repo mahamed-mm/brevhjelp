@@ -27,6 +27,8 @@ struct RootView: View {
       SceneCover(style: .brevhjelp(model.l10n)) { !showsCameraQuestion }.accessibilityHidden(true)
     )
     .localized(by: model.l10n)
+    // The question comes and goes while the scene is inactive, and no notification tells of it.
+    .onChange(of: showsCameraQuestion) { PrivacyCoverController.shared.askAgain() }
     .onChange(of: scenePhase) {
       if scenePhase == .active { model.becameActive() }
     }
