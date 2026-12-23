@@ -60,8 +60,8 @@ struct EngineInvariantTests {
     #expect(modeVRuns == recallSet.count * 5)
     #expect(modeVHeld == modeVRuns)
 
-    // Shapes that only the window search finds (rulings R16, R18, R21), so a
-    // regression of the rule to maximal runs fails the oracle here.
+    // Shapes that a search for whole runs of 11 digits misses (rulings R16, R18, R21, P81, P84,
+    // P98 to P105), so a regression of the rule to that fails the oracle here.
     var shapesHeld = 0
     var shapeRuns = 0
     for _ in 0..<5 {
@@ -70,6 +70,13 @@ struct EngineInvariantTests {
       let shapes = [
         "Dato 01.02.2026 \(spaced)", "1 2 3 4 5 6 \(spaced)", "Skjema OOO1O \(spaced)",
         "Ref \(n)| side", "Ref \(n)l side", "I\(spaced)",
+        "Rad 7|\(spaced)", "Rad \(n)|3", "2024S\(n)",
+        "Rad \(n.prefix(6)) | \(n.suffix(5))", "3|\(n.prefix(6))|\(n.suffix(5))|4",
+        "\(n.prefix(6))\nFødt\n\(n.suffix(5))", "\(n.prefix(6)) |\nPersonnr\n| \(n.suffix(5))",
+        "01.02.1990\n\(n.suffix(5))\nFødselsdato\nPersonnumme", "\(n) 05.12.2026",
+        "01.02.1990 \(n.suffix(5))\nFødselsdato Personnummer",
+        "Født 01.02.1990 Personnr \(n.suffix(5))", "Fnr 01.02.1990 | \(n.suffix(5))",
+        "Rad 3 \(n.map(String.init).joined(separator: " | "))",
       ]
       for shape in shapes {
         shapeRuns += 1
