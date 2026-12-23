@@ -558,15 +558,19 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
   }
 
   /// 40 000 characters are the most that a letter can have. Four times the text may take about four
-  /// times as long, and not sixteen. The shortest of some runs, because the machine can be busy.
+  /// times as long, and not sixteen. Both are measured in turns, and the shortest counts, because
+  /// other tests run beside this one.
   @Test(arguments: ["kl. 1 ", "1. "])
   func theTimeGrowsWithTheLengthOnly(piece: String) throws {
     func time(_ length: Int) throws -> Duration {
       let page = [String(repeating: piece, count: length / piece.count)]
-      return try (0..<4).map { _ in
-        try ContinuousClock().measure { _ = try sentence([page]) }
-      }.min()!
+      return try ContinuousClock().measure { _ = try sentence([page]) }
     }
-    #expect(try time(40_000) < time(10_000) * 9)
+    var (short, long) = (Duration.seconds(1_000), Duration.seconds(1_000))
+    for _ in 0..<5 {
+      short = min(short, try time(10_000))
+      long = min(long, try time(40_000))
+    }
+    #expect(long < short * 9)
   }
 }
