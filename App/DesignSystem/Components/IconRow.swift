@@ -44,6 +44,7 @@ struct IconRow: View {
     Text(verbatim: text)
       .typeStyle(.paragraph)
       .foregroundStyle(Color(.textPrimary))
+      .neverCut()
       .frame(maxWidth: .infinity, alignment: .leading)
   }
 

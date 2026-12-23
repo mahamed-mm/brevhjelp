@@ -7,6 +7,7 @@ struct RootView: View {
   let model: AppModel
 
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.tellVoiceOver) private var tellVoiceOver
   /// The path when it has not changed for a second, so that no other screen still slides out.
   @State private var restingPath: [Route]?
 
@@ -30,6 +31,8 @@ struct RootView: View {
     .localized(by: model.l10n)
     // The question comes and goes while the scene is inactive, and no notification tells of it.
     .onChange(of: showsCameraQuestion) { PrivacyCoverController.shared.askAgain() }
+    // One first screen in the place of another: VoiceOver would stay where the button was (P137).
+    .onChange(of: model.stageChanges) { tellVoiceOver(.screenChanged) }
     .onChange(of: scenePhase) {
       if scenePhase == .active { model.becameActive() }
     }
@@ -42,9 +45,9 @@ struct RootView: View {
 
   @ViewBuilder private var start: some View {
     switch model.stage {
-    case .language: Color(.bg)
-    case .promise: Color(.bg)
-    case .main: Color(.bg)
+    case .language: LanguageSelectView(model: model, inSettings: false)
+    case .promise: PrivacyPromiseView(model: model)
+    case .main: CameraPrimerView(model: model)
     }
   }
 
@@ -52,7 +55,7 @@ struct RootView: View {
 
   @ViewBuilder private func screen(_ route: Route) -> some View {
     switch route {
-    case .cameraDenied: Color(.bg)
+    case .cameraDenied: CameraDeniedView(model: model)
     case .review: Color(.bg)
     case .redaction: Color(.bg)
     case .processing: Color(.bg)
@@ -65,7 +68,7 @@ struct RootView: View {
     case .history: Color(.bg)
     case .saved: Color(.bg)
     case .settings: Color(.bg)
-    case .language: Color(.bg)
+    case .language: LanguageSelectView(model: model, inSettings: true)
     case .support: Color(.bg)
     case .privacyPolicy: Color(.bg)
     case .aiInfo: Color(.bg)
