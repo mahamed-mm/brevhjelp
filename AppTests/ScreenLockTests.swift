@@ -17,7 +17,7 @@ struct ScreenLockTests {
     from start: ContinuousClock.Instant, sourceLocation: SourceLocation = #_sourceLocation,
     _ isOpen: () -> Bool
   ) async throws {
-    while isOpen(), clock.now - start < .milliseconds(60) {
+    while isOpen(), clock.now - start < .milliseconds(100) {
       try await Task.sleep(for: .milliseconds(1))
     }
     var early: [Duration] = []

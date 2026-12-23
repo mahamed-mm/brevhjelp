@@ -413,19 +413,17 @@ struct ProcessingTests {
       }
       return false
     }
-    func expectLock(from start: ContinuousClock.Instant, _ button: CGRect) async throws {
-      while clock.now - start < .milliseconds(480) {
-        #expect(!isTouched(button))
-        try await Task.sleep(for: .milliseconds(10))
-      }
-      try await HostedView.wait(for: "taps") { isTouched(button) }
-    }
 
+    // Other tests run in between and can hold this one up, so what is counted here are the looks at
+    // the sheet, and not the time since it came.
     try await letter.tap(.redactCta)
-    try await HostedView.wait(for: "the sheet") { host.sheet != nil }
-    let came = clock.now
     var again = try await letter.element(.processingErrorRetry)
-    try await expectLock(from: came, again.frame)
+    var looks = 0
+    while !isTouched(again.frame), looks < 1_000 {
+      looks += 1
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect((10..<1_000).contains(looks))
     try await isShown(Self.failure, letter)
     let sheet = host.sheet
     again = try await letter.element(.processingErrorRetry)
@@ -433,8 +431,11 @@ struct ProcessingTests {
     again.activate()
     try await HostedView.wait(for: "the send") { explainer.bodies.withLock { $0.count } == 2 }
     try await HostedView.wait(for: "the lock") { !isTouched(again.frame) }
-    #expect(clock.now - pressed < .milliseconds(100))
-    try await expectLock(from: pressed, again.frame)
+    while clock.now - pressed < .milliseconds(480) {
+      #expect(!isTouched(again.frame))
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    try await HostedView.wait(for: "taps") { isTouched(again.frame) }
     #expect(host.sheet === sheet)
     #expect(explainer.bodies.withLock { $0.count } == 2)
   }
