@@ -84,10 +84,15 @@ public enum LetterReader {
       page.lines.map(\.string.precomposedStringWithCanonicalMapping)
     }
     let firstPage = pages[0]
+    let letterDate = letterDate(in: Array(firstPage.prefix(dateLines)))
+    let passages = zip(document.pages, pages).enumerated().flatMap { index, page in
+      passages(
+        in: page.1, gaps: Set(ParagraphGaps.lineIndices(in: page.0)),
+        letterhead: index == 0 ? letterheadEnd(in: page.1) : 0, letterDate: letterDate?.value)
+    }
     return ReadBack(
       sender: sender(in: Array(firstPage.prefix(letterheadLines))),
-      letterDate: letterDate(in: Array(firstPage.prefix(dateLines))),
-      dateSentence: dateSentence(in: pages.flatMap { $0 }.joined(separator: "\n")))
+      letterDate: letterDate, dateSentence: dateSentence(in: passages))
   }
 
   // MARK: Sender
@@ -185,22 +190,155 @@ public enum LetterReader {
   private static let frist = "frist"
   private static let innen = regex(wholeWord("innen"))
 
-  /// The first sentence with a date or a period. An impossible date may be a misread one, so
-  /// its sentence is kept for the user to check, as not sure.
-  private static func dateSentence(in text: String) -> Found<String>? {
-    for sentence in sentences(in: text) {
+  /// The first sentence with a date or a period that is worded as a time limit, or else the first
+  /// other one. An impossible date may be a misread one, so its sentence is kept for the user to
+  /// check, as not sure.
+  private static func dateSentence(in passages: [String]) -> Found<String>? {
+    var other: Found<String>?
+    for sentence in passages.flatMap(sentences) {
       let written = dates(in: sentence)
       guard !written.isEmpty || matches(period, in: sentence) else { continue }
-      let worded =
-        sentence.range(of: frist, options: .caseInsensitive) != nil
-        || matches(innen, in: sentence)
-      let sure = worded && written.allSatisfy(isRealDate)
-      return Found(value: sentence, isSure: sure)
+      if isWordedAsLimit(sentence) {
+        return Found(value: sentence, isSure: written.allSatisfy(isRealDate))
+      }
+      other = other ?? Found(value: sentence, isSure: false)
     }
-    return nil
+    return other
   }
 
-  /// Splits on `.`, `!` or `?` followed by whitespace or the end of the text.
+  private static func isWordedAsLimit(_ text: String) -> Bool {
+    text.range(of: frist, options: .caseInsensitive) != nil || matches(innen, in: text)
+  }
+
+  // MARK: Passages
+
+  /// "Dato: 10.12.2026", or only "Dato:" with its value on the next line. The colon of a time is
+  /// no label's.
+  private static let field = regex(
+    #"^\s*((?:[^.:!?]|\.(?!\s)){1,40})(?:(?<!\d):|:(?!\d))\s*(.*)$"#)
+  private static let administrative = regex(
+    #"dato|date|nummer|(?<!\p{L})\p{L}*nr|ref|sak|telefon|tlf|kid"#)
+  private static let ownDateLabel = regex(
+    #"^(?:(?:vår|deres|brevets|brev|faktura|utskrifts)[ -]?)?dato(?:\s*/.*)?$"#)
+  private static let birthLabel = regex("^(?:født|fødsels)")
+  /// Labels that keep their date also in the letterhead, where an invoice can have it.
+  private static let limitLabel = regex("forfall|^tid|^time|møte")
+  private static let writtenDate =
+    #"\d{1,2}\.\s?(?:\d{1,2}\.\d{2,4}|(?:"# + monthAlternatives + #")\s+\d{4})"#
+  /// "Oslo, 15. desember 2026", or the date alone.
+  private static let placeAndDate = regex(
+    #"^\s*(?:\p{L}+(?:\s\p{L}+)?,?\s+)?(?:den\s+)?"# + writtenDate + #"\s*$"#)
+  private static let endOfProse = regex(#"\p{L}{3}[.!?](?:\s|$)"#)
+  private static let amountAtEnd = regex(#"\d(?:\s?kr\.?|\s?kroner|,\d{2}|,-)\s*$"#)
+  private static let word = regex(#"\p{L}{2,}"#)
+  private static let bullet = regex(#"^\s*[-–•*]\s"#)
+
+  /// The label of a line that is a labelled field, and what stands after it. A sentence that
+  /// goes on from the line before does not begin with a capital, and is no field.
+  private static func label(of line: String) -> (label: String, value: String)? {
+    guard startsNew(line) || matches(datoLabel, in: line),
+      let groups = captureMatches(field, in: line).first?.groups, groups.count == 2
+    else { return nil }
+    return (groups[0].trimmingCharacters(in: .whitespaces), groups[1])
+  }
+
+  /// How many lines of the first page are the letterhead: down to the last reference, number or
+  /// date above the first sentence. 0 where there is none, and nothing is left out then.
+  private static func letterheadEnd(in lines: [String]) -> Int {
+    var end = 0
+    var hasDate = false
+    for (index, line) in lines.prefix(dateLines).enumerated() {
+      if let (label, value) = label(of: line) {
+        if matches(administrative, in: label) {
+          end = min(index + (value.isEmpty ? 2 : 1), lines.count)
+          hasDate = hasDate || matches(ownDateLabel, in: label)
+        }
+        continue
+      }
+      let isProse = count(word, in: line) >= 3 && matches(endOfProse, in: line)
+      if isProse || isWordedAsLimit(line) { break }
+      if !hasDate && matches(placeAndDate, in: line) {
+        end = index + 1
+        hasDate = true
+      }
+    }
+    return end
+  }
+
+  /// The parts of a page that no sentence goes beyond, without the letterhead and the letter's
+  /// own date.
+  private static func passages(
+    in lines: [String], gaps: Set<Int>, letterhead: Int, letterDate: DateComponents?
+  ) -> [String] {
+    var starts = [0]
+    for index in lines.indices.dropFirst()
+    where gaps.contains(index) || endsPassage(before: index, in: lines, letterhead: letterhead) {
+      starts.append(index)
+    }
+    return zip(starts, starts.dropFirst() + [lines.count]).compactMap { start, end in
+      guard start < end else { return nil }
+      let text = lines[start..<end].joined(separator: "\n")
+      guard let label = label(of: lines[start])?.label else {
+        return start < letterhead ? nil : text
+      }
+      // Two fields can be read as one line, and a time limit is never left out.
+      if isWordedAsLimit(text) { return text }
+      if matches(birthLabel, in: label) { return nil }
+      if matches(ownDateLabel, in: label) {
+        // An appointment can have the same label, with another date.
+        let date = firstValidDate(in: text)
+        return start < letterhead || letterDate == nil || date == letterDate ? nil : text
+      }
+      return start < letterhead && !matches(limitLabel, in: label) ? nil : text
+    }
+  }
+
+  private static func endsPassage(
+    before index: Int, in lines: [String], letterhead: Int
+  ) -> Bool {
+    let (last, next) = (lines[index - 1], lines[index])
+    if label(of: next) != nil || matches(bullet, in: next) || isTableRow(next) { return true }
+    if let (_, value) = label(of: last) {
+      // "Tid: 11. januar 2027 klokken", with the time on the next line.
+      let isCutShort = last.last?.isLetter == true && next.first?.isNumber == true
+      return !value.isEmpty && !goesOn(next) && !isCutShort
+    }
+    if index < letterhead { return true }
+    let hasLabelAbove = index > 1 && label(of: lines[index - 2])?.value.isEmpty == true
+    if isTableRow(last) || hasLabelAbove { return !goesOn(next) }
+    // "Å betale 1 650,00 kr", the last row of a table.
+    if startsNew(next), startsNew(last), matches(amountAtEnd, in: last), count(word, in: last) <= 3
+    {
+      return true
+    }
+    return startsNew(next)
+      && hasRoom(for: next, after: last, above: index > 1 ? lines[index - 2] : "")
+  }
+
+  /// Whether the first word of `next` would have had room after `last`, as after a heading: the
+  /// line was ended on purpose. Compared with the lines beside it, so that a narrow column counts
+  /// as it is. Lines of one paragraph differ a little in length.
+  private static func hasRoom(for next: String, after last: String, above: String) -> Bool {
+    let first = next.split(whereSeparator: \.isWhitespace).first?.count ?? 0
+    return Double(last.count + 1 + first) <= 0.85 * Double(max(next.count, above.count))
+  }
+
+  /// "Termin 1 15.01.2027 1 000 kr": a date, an amount at the end, and hardly a word.
+  private static func isTableRow(_ line: String) -> Bool {
+    !goesOn(line) && !dates(in: line).isEmpty && matches(amountAtEnd, in: line)
+      && count(word, in: line) <= 3
+  }
+
+  private static func startsNew(_ line: String) -> Bool {
+    line.first { !$0.isWhitespace }?.isUppercase == true
+  }
+
+  private static func goesOn(_ line: String) -> Bool {
+    line.first { !$0.isWhitespace }?.isLowercase == true
+  }
+
+  /// Splits on `.`, `!` or `?` followed by whitespace or the end of the text, but not inside
+  /// "15. januar" or "kl. 10.00".
   /// Each sentence keeps its end mark and has whitespace runs collapsed.
   private static func sentences(in text: String) -> [String] {
     var result: [String] = []
@@ -211,7 +349,9 @@ public enum LetterReader {
       guard character == "." || character == "!" || character == "?" else { continue }
       let atEnd = index + 1 == characters.count
       if atEnd || characters[index + 1].isWhitespace {
-        if character == "." && !atEnd && isOrdinalDay(before: current, after: characters, at: index)
+        if character == "." && !atEnd
+          && (isOrdinalDay(before: current, after: characters, at: index)
+            || isAbbreviation(before: current, after: characters, at: index))
         {
           continue
         }
@@ -236,6 +376,16 @@ public enum LetterReader {
     return matches(monthStart, in: rest)
   }
 
+  private static let abbreviation = regex(#"(?<!\p{L})(?:kl|nr|ca)\.$"#)
+
+  /// True for the dot of "kl. 10.00", "nr. 3" and "ca. 5": a number follows it.
+  private static func isAbbreviation(
+    before current: String, after characters: [Character], at index: Int
+  ) -> Bool {
+    characters[(index + 1)...].first { !$0.isWhitespace }?.isNumber == true
+      && matches(abbreviation, in: current)
+  }
+
   // MARK: Regex helpers
 
   private static func regex(_ pattern: String) -> NSRegularExpression {
@@ -245,6 +395,10 @@ public enum LetterReader {
 
   private static func matches(_ regex: NSRegularExpression, in text: String) -> Bool {
     regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+  }
+
+  private static func count(_ regex: NSRegularExpression, in text: String) -> Int {
+    regex.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
   }
 
   private static func captureMatches(

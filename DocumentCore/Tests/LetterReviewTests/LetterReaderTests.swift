@@ -127,9 +127,11 @@ private func scalars(_ text: String?) -> [Unicode.Scalar] {
     #expect(result.dateSentence?.isSure == false)
   }
 
-  @Test func dateSentenceIsTheFirstOne() {
-    let result = readBack(["Første 01.12.2026. Andre innen 02.12.2026."])
-    #expect(result.dateSentence?.value == "Første 01.12.2026.")
+  @Test func dateSentenceIsTheFirstOneWithFristOrInnen() {
+    let result = readBack(["Første 01.12.2026. Andre innen 02.12.2026. Frist 03.12.2026."])
+    #expect(result.dateSentence?.value == "Andre innen 02.12.2026.")
+    let other = readBack(["Første 01.12.2026. Andre 02.12.2026."])
+    #expect(other.dateSentence?.value == "Første 01.12.2026.")
   }
 
   @Test func dateSentenceInnenIsAWholeWord() {
@@ -257,10 +259,8 @@ private func scalars(_ text: String?) -> [Unicode.Scalar] {
     let result = readBack(["Dato: 10.12.2026.", "Svar innen 01.03.2027 eller 2. mars 2027."])
     #expect(result.letterDate?.value == ymd(2026, 12, 10))
     #expect(result.letterDate?.isSure == true)
-    #expect(result.dateSentence?.value == "Dato: 10.12.2026.")
-    #expect(result.dateSentence?.isSure == false)
-    let deadline = readBack(["Svar innen 01.03.2027 eller 2. mars 2027."])
-    #expect(deadline.dateSentence?.isSure == true)
+    #expect(result.dateSentence?.value == "Svar innen 01.03.2027 eller 2. mars 2027.")
+    #expect(result.dateSentence?.isSure == true)
   }
 
   @Test func decomposedTextStillMatches() {
@@ -275,8 +275,6 @@ private func scalars(_ text: String?) -> [Unicode.Scalar] {
     #expect(scalars(result.sender?.value) == scalars("R\u{00E5}de kommune"))
     #expect(
       scalars(result.dateSentence?.value)
-        == scalars(
-          "R\u{00E5}de kommune Dato: 10.12.2026 Du f\u{00E5}r svar innen 6 "
-            + "m\u{00E5}neder."))
+        == scalars("Du f\u{00E5}r svar innen 6 m\u{00E5}neder."))
   }
 }
