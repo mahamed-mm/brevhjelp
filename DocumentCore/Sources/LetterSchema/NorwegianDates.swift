@@ -79,7 +79,9 @@ enum NorwegianDates {
       }
       switch match.1[1] {
       case "dag", "dager", "dagar": return (DateComponents(day: count), range)
-      case "uke", "uker", "veke", "veker": return (DateComponents(day: count &* 7), range)
+      case "uke", "uker", "veke", "veker":
+        let days = count.multipliedReportingOverflow(by: 7)
+        return days.overflow ? nil : (DateComponents(day: days.partialValue), range)
       default: return (DateComponents(month: count), range)
       }
     }

@@ -153,7 +153,7 @@ Steps:
    - Sender, as recognised: "NAV" (from the letterhead text).
    - Letter date: "12 December 2026".
    - Sentence with a date, if one is found by on-device pattern matching:
-     "Du kan klage på vedtaket innen 6 uker." The row is labelled
+     "Klagefristen er 6 uker fra datoen på dette brevet." The row is labelled
      "Sentence with a date" (SO/NB to follow), never "Deadline", and shows
      the sentence only, never a computed date. No deadline is shown to the
      user before the guard in step 8 has run.

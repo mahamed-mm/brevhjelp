@@ -59,7 +59,7 @@ func redacted(_ text: String) throws -> RedactedText {
   /// The start of a counted deadline, shared with the proxy (pipeline 7.2).
   @Test func deadlineAnchorVectors() throws {
     let vectors = try loadVectors("deadline-anchor-vectors", as: MatchVector.self)
-    #expect(vectors.count == 116)
+    #expect(vectors.count == 168)
     for v in vectors {
       let ok = DeadlineAnchor.startsAtLetterDate(v.quote, in: try redacted(v.text))
       #expect(ok == (v.expected == "pass"), "anchor vector \(v.id)")

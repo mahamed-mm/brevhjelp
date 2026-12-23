@@ -11,7 +11,7 @@ VECTORS = pathlib.Path(__file__).resolve().parents[2] / "evals" / "deadline-anch
 class AnchorVectors(unittest.TestCase):
     def test_vectors(self):
         vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
-        self.assertEqual(len(vectors), 116)
+        self.assertEqual(len(vectors), 168)
         for v in vectors:
             with self.subTest(v["id"]):
                 self.assertEqual(

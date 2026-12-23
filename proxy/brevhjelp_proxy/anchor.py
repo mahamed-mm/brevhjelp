@@ -1,8 +1,9 @@
 """Where a counted deadline starts, docs/ai-pipeline.md 7.2.
 
-Mirrors DocumentCore/Sources/LetterSchema/DeadlineAnchor.swift rule for rule; both run
-evals/deadline-anchor-vectors.json. A wording that is not listed here gives no date: a
-missing date sends the reader to the letter, a wrong one can cost them a right.
+Mirrors DocumentCore/Sources/LetterSchema/DeadlineAnchor.swift pattern for pattern
+(tools/tests/test_anchor_parity.py compares them); both run
+evals/deadline-anchor-vectors.json. Only the listed sentence shapes give a date: a missing
+date sends the reader to the letter, a wrong one can cost them a right.
 Standard library only; nothing here logs or raises with letter content.
 """
 from __future__ import annotations
@@ -14,78 +15,83 @@ from brevhjelp_proxy.dates import find_period, period_length
 
 _WORD_START = r"(?<![^\W_])"
 _WORD_END = r"(?![^\W_])"
+_TEXT_END = r"(?![\s\S])"
 
-# The letter's own date. "brevet" without "dette", and "dato" alone, count only where the
-# clause ends: "datoen på brevet du fikk", "dato for mottak".
+# The accepted shape: LEAD, the period, "fra", the letter's own date, TAIL.
+_LEAD = re.compile(_WORD_START + r"(?:innen|innan|senest|seinast|er|på|har) " + _TEXT_END)
 _OWN_DATE = (
-    r"(?:fra|frå|etter) "
-    r"(?:(?:dato(?:en)? (?:på|i|for) dette brevet|(?:dette )?brevets dato|brevdatoen|brevdato"
-    r"|dagens dato|dags dato|i dag)" + _WORD_END
-    + r"(?! (?:du|dere|de|dei|som|der|vi|da|for|på|eller)" + _WORD_END + r")"
-    r"|(?:datoen (?:på|i|for) brevet|dato)(?=[.,;)!?]|(?![\s\S])))"
+    r"(?:fra|frå|etter) (?:dato(?:en)? (?:på|i|for) (?:dette )?brevet|(?:dette )?brevets dato"
+    r"|brevdatoen|brevdato|dagens dato|dags dato|i dag|dato)" + _WORD_END
 )
 _AT_OWN_DATE = re.compile(_OWN_DATE)
 _PERIOD_FROM_OWN_DATE = re.compile(r",? \(?(?:regnet |rekna )?" + _OWN_DATE)
-
-# Before the period, in the same sentence: the reader received something. "Vi må ha mottatt
-# svaret" is about the sender.
-_READER_RECEIVED = re.compile(
-    _WORD_START + r"(?:(?:du|dere|de) (?:har |hadde )?(?:mottok|mottatt|fikk|fekk|fått)"
-    r"|mottak(?:et)?|underret[^\W_]*|forkyn[^\W_]*)" + _WORD_END
+_NUMBER = r"(?:[0-9][0-9 .]{0,30}|\[id number removed\])"
+_TAIL = re.compile(
+    r"\)?(?: til konto(?:nummer|nr\.?)? " + _NUMBER + r"(?: ?med kid(?:-nummer)? " + _NUMBER
+    + r")?)?(?:[.!](?= |" + _TEXT_END + r")|" + _TEXT_END + r"|, (?:ellers|elles) )"
 )
-# After the letter's date, in the same sentence: a second start. "Etter ...loven" is a law.
-_SECOND_START = re.compile(
-    _WORD_START + r"(?:mott[^\W_]*|underret[^\W_]*|forkyn[^\W_]*|kunngj[^\W_]*|fikk|fekk|fått"
-    r"|(?<!ut )fra|frå|når|før|eller|men|dvs|etter(?! [^\W_]*lov(?:en|a)))" + _WORD_END
+# "Etter ...loven" is a law and "ut fra" is no start.
+_START_WORD = (
+    r"(?:(?<!ut )fra|frå|etter(?! [^\W_]{0,30}lov(?:en|a))|når|før|den dagen|fr[ae]m til deg)"
 )
-# In a sentence beside it: a limit, then a start.
-_LIMIT = re.compile(r"frist(?:en)?" + _WORD_END)
-_START = re.compile(_WORD_START + r"(?:(?<!ut )fra|frå|etter|når|før)" + _WORD_END)
-
-# A dated earlier letter: then "brevets dato" and "i dag" may be that letter's.
-_DAY = (
-    r"[0-9]{1,2}\. ?(?:[0-9]{1,2}\.|januar|februar|mars|april|mai|juni|juli|august|september"
-    r"|oktober|november|desember)"
-)
-_LETTER = r"(?:brev|varsel|vedtak|purring|påminnelse|faktura)"
-_EARLIER_LETTER = re.compile(
-    _LETTER + r"[^\W_]*(?:(?: (?:av|datert|sendt|fra|frå|den|vi|sendte|deg|dere|vårt|vår|ditt|din))*"
-    r"|(?: [^\W_]+){0,6} (?:av|datert|sendt|den)) " + _DAY
-    + "|" + _DAY + r"(?: ?[0-9]{2,4})? sendte vi (?:[^\W_]+ ){0,3}[^\W_]*" + _LETTER
+_RECEIPT = (
+    r"(?:(?:du|dere|de) (?:har |hadde )?(?:mottok|mottatt|mottar|fikk|fekk|fått)|mottak(?:et)?"
+    r"|underret[^\W_]{0,30}|forkyn[^\W_]{0,30}|kunngj[^\W_]{0,30}|kom(?:met|me)? fr[ae]m)"
 )
 
-# What may stand before a number that is only a part: "1,5", "2-3", "2 - 3", "6 til 8",
-# "1 000", "tjue en", "hundre og ti". The page marker "- page 2 -" is not a range.
-_PART_OF_NUMBER = re.compile(
-    r"(?:[^\W_][,./-]?|[0-9] |(?<!page )(?<!page [0-9])[0-9] - "
-    r"|(?:[0-9]|" + _WORD_START
-    + r"(?:en|ett|to|tre|fire|fem|seks|sju|syv|åtte|ni|ti|fjorten)) (?:til|og|eller|-) "
-    r"|(?:tjue|tretti|førti|femti|seksti|sytti|åtti|nitti|hundre|tusen) (?:og )?)(?![\s\S])"
+# What the accepted sentence may not hold before its period (a denial, receipt, or the past
+# tense of a retold letter), and after "ellers".
+_BEFORE = re.compile(
+    _WORD_START + "(?:ikke|ikkje|ga|gav|gitt|gjeve|fikk|fekk|fått|hadde|ble|blei|vart|kunne|krevde"
+    "|satte|saksbehandlingstid(?:en|a)?|" + _RECEIPT + ")" + _WORD_END
 )
+_AFTER = re.compile(
+    _WORD_START + "(?:" + _START_WORD + "|" + _RECEIPT + "|eller|men|mott[^\\W_]{0,30})" + _WORD_END
+)
+
+# "Brevets dato" and "i dag" may belong to an earlier letter that is retold or named with a
+# date. "Dette brevet" is always this one.
+_RETOLD = re.compile(
+    _WORD_START + r"(?:viser til|viste til|kopi av|vedtaksdato|fakturadato|forrige|førre|tidligere|tidlegare|sendte|sendt|skrev"
+    r"|skreiv|ba|bad|bedt|sto|stod|var|skulle|måtte|purr[^\W_]{0,30}|påminn[^\W_]{0,30})" + _WORD_END
+)
+_DATED_LETTER = re.compile(
+    r"(?:brev|varsel|vedtak|krav|faktura)[^\W_]{0,30}(?: [^\W_]{1,30}){0,6}"
+    r" (?:av|datert|den) [0-9]"
+)
+
+# A sentence nearby that starts the same limit elsewhere.
+_LIMIT = re.compile(
+    _WORD_START + r"(?:[^\W_]{0,30}frist[^\W_]{0,5}|klagetid[^\W_]{0,5}|begynner|starter|startar|byrjar|løper"
+    r"|regnes|reknast)" + _WORD_END
+)
+_STARTS = re.compile(_WORD_START + "(?:" + _START_WORD + "|" + _RECEIPT + ")" + _WORD_END)
+
 # A full stop after an abbreviation or a day number ("3. november") ends no sentence.
 _SENTENCE_END = re.compile(
-    r"(?<![ (]jf)(?<![ (]jfr)(?<![ (]fvl)(?<![ (]iht)(?<![ (]nr)(?<![ (]ca)(?<![ (]pkt)"
-    r"(?<![ (]kl)(?<![ (]dvs)(?<![ (]mv)(?<![ (]osv)(?<![ (]ev)(?<![ (]evt)(?<![ (]pga)"
-    r"(?<![ (]mht)(?<![ (]ift)(?<![ (]hhv)(?<![ (]inkl)(?<![ (]tlf)(?<![ (]bl\.a)"
-    r"(?<![ (]f\.eks)(?<![ (][0-9])(?<![ (][0-9][0-9])(?<!^[0-9])(?<!^[0-9][0-9])[.!?](?= )"
+    r"(?<![ (]jf)(?<![ (]jfr)(?<![ (]fvl)(?<![ (]forvl)(?<![ (]kap)(?<![ (]nr)(?<![ (]ca)"
+    r"(?<![ (]pkt)(?<![ (]kl)(?<![ (]evt)(?<![ (]evtl)(?<![ (]jan)(?<![ (]feb)(?<![ (]mar)"
+    r"(?<![ (]apr)(?<![ (]jun)(?<![ (]jul)(?<![ (]aug)(?<![ (]sep)(?<![ (]sept)(?<![ (]okt)"
+    r"(?<![ (]nov)(?<![ (]des)(?<![ (][0-9])(?<![ (][0-9][0-9])"
+    r"(?<!^[0-9])(?<!^[0-9][0-9])[.!?](?= )"
 )
+# Longer than any sentence of a letter; it also bounds the work on hostile text.
+_MAX_SENTENCE = 1500
 
 
 def starts_at_letter_date(quote: str, text: str) -> bool:
     """True when the letter says the first period in ``quote`` runs from its own date.
 
-    Every place where the quote occurs in ``text`` must say so directly after the period,
-    and neither that sentence nor a limit sentence beside it may name another start.
+    Every place where the quote occurs in ``text`` must have an accepted shape, and nothing
+    beside it may name another start or another letter.
     """
     nq, nt = normalise(quote), normalise(text)
     found = find_period(nq)
-    if found is None:
+    at = nt.find(nq)
+    if found is None or at < 0:
         return False
     start, end = found[2:]
     sentences = _sentences(nt)
-    at = nt.find(nq)
-    if at < 0:
-        return False
     while at >= 0:
         if not _starts_here(nt, sentences, at + start, at + end):
             return False
@@ -95,39 +101,40 @@ def starts_at_letter_date(quote: str, text: str) -> bool:
 
 def _starts_here(nt: str, sentences: list[tuple[int, int]], start: int, end: int) -> bool:
     """The same question for the one period at ``start``–``end`` in the letter."""
-    if _PART_OF_NUMBER.search(nt[max(0, start - 40):start]):
-        return False
-    own_date = _PERIOD_FROM_OWN_DATE.match(nt, end)
-    if own_date is None:
-        return False
     own = next(i for i, (_, stop) in enumerate(sentences) if end <= stop)
+    near = [nt[slice(*s)] for s in sentences[max(0, own - 2):own + 3]]
+    if any(len(s) > _MAX_SENTENCE for s in near):
+        return False
     first, last = sentences[own]
     before = nt[first:start]
-    if _READER_RECEIVED.search(before) or _SECOND_START.search(nt[own_date.end():last]):
+    if not _LEAD.search(before) or _BEFORE.search(before):
         return False
-    previous = nt[slice(*sentences[own - 1])] if own > 0 else ""
-    following = nt[slice(*sentences[own + 1])] if own + 1 < len(sentences) else ""
-    if " dette " not in own_date.group() and (
-        _EARLIER_LETTER.search(before) or _EARLIER_LETTER.search(previous)
-    ):
+    own_date = _PERIOD_FROM_OWN_DATE.match(nt, end)
+    tail = _TAIL.match(nt, own_date.end()) if own_date else None
+    if own_date is None or tail is None or _AFTER.search(nt[tail.end():last]):
         return False
+    if " dette " not in own_date.group():
+        previous = nt[slice(*sentences[own - 1])] if own > 0 else ""
+        if any(p.search(s) for p in (_RETOLD, _DATED_LETTER) for s in (previous, before)):
+            return False
     period = find_period(nt[start:end])
-    return not (_other_limit_start(previous, period) or _other_limit_start(following, period))
+    return not any(
+        _starts_elsewhere(nt[slice(*sentences[i])], period)
+        for i in range(max(0, own - 2), min(len(sentences), own + 3)) if i != own
+    )
 
 
-def _other_limit_start(sentence: str, period: tuple[int, str, int, int] | None) -> bool:
-    """True when ``sentence`` starts this limit elsewhere. A limit with a period of its own
-    that differs from ``period`` is another limit."""
-    limit = _LIMIT.search(sentence)
-    if limit is None:
+def _starts_elsewhere(sentence: str, period: tuple[int, str, int, int] | None) -> bool:
+    """True when ``sentence`` starts this limit elsewhere. "Klagefristen er 3 uker fra ..."
+    with a period of another length is another limit."""
+    if not _LIMIT.search(sentence):
         return False
     found = find_period(sentence)
-    if found is not None and period is not None and (
+    if found and period and _LEAD.search(sentence[:found[2]]) and (
         period_length(*found[:2]) != period_length(*period[:2])
     ):
         return False
-    return any(_AT_OWN_DATE.match(sentence, m.start()) is None
-               for m in _START.finditer(sentence, limit.end()))
+    return any(_AT_OWN_DATE.match(sentence, m.start()) is None for m in _STARTS.finditer(sentence))
 
 
 def _sentences(nt: str) -> list[tuple[int, int]]:
