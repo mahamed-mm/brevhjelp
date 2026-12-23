@@ -1,0 +1,317 @@
+import LetterSchema
+import PrivacyUI
+import SwiftUI
+
+/// The result of the letter in work (screens.md 2.9). What it shows is `ResultPage`; this is what
+/// it reads from the model and tells it.
+struct ResultView: View {
+  let model: AppModel
+  /// "Keep this letter", while saving is off.
+  var onKeep: () -> Void = {}
+  /// "Delete this", while saving is on.
+  var onDelete: () -> Void = {}
+
+  /// Another language than the app's, for this letter only.
+  @State private var language: AppLanguage?
+  /// nil before the screen has come.
+  @State private var question: ResultPage.Question?
+  @State private var isTextShown = false
+
+  var body: some View {
+    // Around the page, so that it is still there to go blank when the letter ends.
+    page.fullTextSheet(isShown: $isTextShown, of: model.session)
+  }
+
+  @ViewBuilder private var page: some View {
+    // An answer the app is unsure of has screens of its own and never looks like a sure one. And
+    // the letter is gone before the screen is: it still slides out.
+    if let session = model.session, let result = session.result, result.variant == .result,
+      let explanation = result.explanation, let letter = session.letter
+    {
+      ResultPage(
+        explanation: explanation, letterText: letter.text.value,
+        language: Binding(
+          get: { language ?? model.l10n.language },
+          set: {
+            language = $0
+            model.explanationSwitched(to: $0)
+          }),
+        question: question ?? .hidden,
+        lastButton: model.settings.historyEnabled ? .delete(onDelete) : .keep(onKeep),
+        isAISheetDue: !model.settings.aiSheetSeen,
+        onAISheetClosed: { model.settings.aiSheetSeen = true },
+        onLetterText: {
+          model.letterTextOpened()
+          isTextShown = true
+        },
+        onAnswer: answered,
+        onDone: { model.endSession() }
+      )
+      .onAppear(perform: ask)
+    } else {
+      Color(.bg)
+    }
+  }
+
+  /// Once for a result. A screen comes again when a cover over it goes.
+  private func ask() {
+    guard question == nil else { return }
+    if model.counters.shouldAskUnderstanding {
+      question = .asked
+      model.counters.recordAsked()
+    } else {
+      question = .hidden
+    }
+  }
+
+  private func answered(_ answer: UnderstandingPrompt.Answer) {
+    model.counters.recordAnswer(answer)
+    question = answer == .skip ? .hidden : .thanked
+  }
+}
+
+/// A result, of the letter in work or of a saved one, from the disclosure to the last button.
+struct ResultPage: View {
+  /// Whether the explanation helped.
+  enum Question {
+    case hidden, asked, thanked
+  }
+
+  enum LastButton {
+    /// Nothing is saved.
+    case keep(() -> Void)
+    /// This letter is.
+    case delete(() -> Void)
+  }
+
+  let explanation: LetterExplanation
+  /// Without ID numbers.
+  let letterText: String
+  /// For a saved letter only.
+  var savedOn: Date?
+  /// Of the explanation, not of the app.
+  @Binding var language: AppLanguage
+  let question: Question
+  let lastButton: LastButton
+  let isAISheetDue: Bool
+  let onAISheetClosed: () -> Void
+  let onLetterText: () -> Void
+  let onAnswer: (UnderstandingPrompt.Answer) -> Void
+  let onDone: () -> Void
+
+  @Environment(LocalizationController.self) private var localization
+
+  var body: some View {
+    let content = ResultContent.make(
+      explanation, variant: .result, explanationLanguage: language, l10n: localization)
+    // No way back but Done: it ends the letter, and a swipe is easily made by mistake.
+    ScreenScaffold(title: nil, back: nil) {
+      ResultTop(
+        savedOn: savedOn, isAISheetDue: isAISheetDue, onAISheetClosed: onAISheetClosed,
+        onLetterText: onLetterText)
+      LanguageSwitcher(selection: $language)
+      SenderLineView(line: content.senderLine, letterType: explanation.letterType)
+      SummaryCard(paragraphs: content.paragraphs, language: language)
+      DeadlineBanner(content.banner)
+      LetterItemsCard(items: content.items, language: language)
+      ContactBlock(content.contact, isPrimary: false)
+      if let domain = content.link { LinkRow(domain: domain, isPrimary: false) }
+      LetterText(
+        text: letterText, chipLabel: localization.text(.redactChip),
+        pageLabel: { localization.text(.pageMarker, String($0)) })
+      switch question {
+      case .hidden: EmptyView()
+      case .asked: UnderstandingPrompt(onAnswer: onAnswer)
+      case .thanked: ThanksLine()
+      }
+      // At the end of what there is to read, not over it (design-system 4.3).
+      VStack(spacing: Space.buttonGap) {
+        PrimaryButton(localization.text(.resultDone), symbol: .checkmarkCircle, action: onDone)
+          .identified(by: .resultDone)
+        switch lastButton {
+        case .keep(let keep):
+          SecondaryButton(
+            localization.text(.resultKeep), symbol: .clockArrowCirclepath, action: keep
+          )
+          .identified(by: .resultKeep)
+        case .delete(let delete):
+          SecondaryButton(
+            localization.text(.resultDelete), symbol: .trash, role: .destructive, action: delete
+          )
+          .identified(by: .resultDelete)
+        }
+      }
+    } buttons: {
+    }
+  }
+}
+
+/// What every result begins with, sure or not: that an AI made it, and the way to the letter's
+/// own text. Both sheets belong to it.
+struct ResultTop: View {
+  /// For a saved letter only.
+  let savedOn: Date?
+  /// The AI sheet has never been closed on this phone, so it comes by itself.
+  let isAISheetDue: Bool
+  let onAISheetClosed: () -> Void
+  let onLetterText: () -> Void
+
+  @Environment(LocalizationController.self) private var localization
+  @State private var hasCome = false
+  @State private var isAISheetShown = false
+  /// VoiceOver begins with the disclosure, not with what the last screen left it on.
+  @AccessibilityFocusState private var isDisclosureFocused: Bool
+
+  var body: some View {
+    DisclosureLine { isAISheetShown = true }
+      .accessibilityFocused($isDisclosureFocused)
+      .onAppear(perform: arrive)
+      .sheet(isPresented: $isAISheetShown, onDismiss: aiSheetClosed) {
+        AISheetView { isAISheetShown = false }
+      }
+    if let savedOn {
+      Text(verbatim: localization.text(.resultSavedOn, localization.date(savedOn)))
+        .typeStyle(.body)
+        .foregroundStyle(Color(.textSecondary))
+    }
+    LetterTextPill(action: onLetterText)
+  }
+
+  private func arrive() {
+    guard !hasCome else { return }
+    hasCome = true
+    if isAISheetDue { isAISheetShown = true } else { isDisclosureFocused = true }
+  }
+
+  private func aiSheetClosed() {
+    onAISheetClosed()
+    isDisclosureFocused = true
+  }
+}
+
+/// Who sent the letter and what it is, as one sentence or as rows to check.
+struct SenderLineView: View {
+  let line: ResultContent.SenderLine
+  /// Its Norwegian word is spoken as Norwegian (design-system 3.4).
+  let letterType: LetterType
+
+  var body: some View {
+    switch line {
+    case .sentence(let sentence):
+      SensitiveText(sentence)
+        .typeStyle(.body)
+        .foregroundStyle(Color(.textPrimary))
+        .accessibilityLabel(Text(spoken(sentence)))
+    case .rows(let rows):
+      if !rows.isEmpty {
+        Card(header: nil, symbol: nil) {
+          ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            ReadBackRow(
+              label: row.label, value: row.value, isUncertain: row.isUncertain,
+              isLetterText: false, norwegianWord: letterType.rawValue)
+          }
+        }
+      }
+    }
+  }
+
+  private func spoken(_ sentence: String) -> AttributedString {
+    var spoken = SpokenLabel()
+    spoken.app(sentence, norwegian: letterType.rawValue)
+    return spoken.text
+  }
+}
+
+/// The explanation, which says in its header that an AI made it. VoiceOver reads one paragraph
+/// after the other.
+struct SummaryCard: View {
+  let paragraphs: [String]
+  let language: AppLanguage
+
+  @Environment(LocalizationController.self) private var localization
+
+  var body: some View {
+    Card(
+      header: localization.text(.resultSummaryLabel), headerKey: .resultSummaryLabel,
+      symbol: .sparkles
+    ) {
+      VStack(alignment: .leading, spacing: Space.s2) {
+        ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
+          SensitiveText(paragraph)
+            .typeStyle(.paragraph)
+            .foregroundStyle(Color(.textPrimary))
+            .accessibilityLabel(Text(AttributedString(paragraph, spokenIn: language)))
+        }
+      }
+    }
+    .neverCut()
+  }
+}
+
+/// What the letter says, each thing with its own sentence of the letter right under it.
+struct LetterItemsCard: View {
+  let items: [ResultContent.Item]
+  let language: AppLanguage
+
+  @Environment(LocalizationController.self) private var localization
+
+  var body: some View {
+    Card(header: localization.text(.resultAsksLabel), headerKey: .resultAsksLabel, symbol: nil) {
+      if items.isEmpty {
+        Text(verbatim: localization.text(.resultAsksNone))
+          .typeStyle(.paragraph)
+          .foregroundStyle(Color(.textPrimary))
+      }
+      ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+        VStack(alignment: .leading, spacing: Space.s2) {
+          SensitiveText(item.text)
+            .typeStyle(.paragraph)
+            .foregroundStyle(Color(.textPrimary))
+          if item.isUncertain { ConfidenceBadge(.checkThis) }
+          SourceQuote(item.quote, label: localization.text(.quoteFromLetter), form: .compact)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(spoken(item)))
+      }
+    }
+    .neverCut()
+  }
+
+  /// The warning comes right after the claim, before a sentence that the listener may not
+  /// follow (design-system 6.10).
+  private func spoken(_ item: ResultContent.Item) -> AttributedString {
+    var proof = SpokenLabel()
+    if item.isUncertain { proof.app(localization.text(ConfidenceBadge.Kind.checkThis.key)) }
+    proof.app(localization.text(.quoteFromLetter))
+    proof.letter(item.quote)
+    let pause = item.text.last.map { ".!?:".contains($0) } == true ? " " : ". "
+    return AttributedString(item.text, spokenIn: language) + AttributedString(pause) + proof.text
+  }
+}
+
+/// In the place of the question, until the screen is left.
+private struct ThanksLine: View {
+  @Environment(LocalizationController.self) private var localization
+
+  var body: some View {
+    let thanks = localization.text(.feedbackThanks)
+    // An announcement gets no language from the screen.
+    let spoken = NSAttributedString(
+      string: thanks,
+      attributes: [.accessibilitySpeechLanguage: localization.language.rawValue])
+    Text(verbatim: thanks)
+      .typeStyle(.body)
+      .foregroundStyle(Color(.textPrimary))
+      .identified(by: .feedbackThanks)
+      // The button that VoiceOver was on is gone.
+      .onAppear { AccessibilityNotification.Announcement(spoken).post() }
+  }
+}
+
+extension AttributedString {
+  /// Words of the AI: in the language of the explanation, which need not be the app's.
+  fileprivate init(_ words: String, spokenIn language: AppLanguage) {
+    self.init(words)
+    self.languageIdentifier = language.rawValue
+  }
+}
