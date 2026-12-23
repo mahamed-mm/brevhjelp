@@ -190,24 +190,52 @@ public enum LetterReader {
   private static let frist = "frist"
   private static let innen = regex(wholeWord("innen"))
 
-  /// The first sentence with a date or a period that is worded as a time limit, or else the first
-  /// other one. An impossible date may be a misread one, so its sentence is kept for the user to
-  /// check, as not sure.
+  /// Which sentence is shown: the lowest comes first, and of two alike the first in the letter.
+  private enum Rank: Int {
+    /// Worded as a time limit, with a day that does not exist. It may be a misread one, so the
+    /// user is shown it, as not sure.
+    case misreadLimit
+    /// The reader's own time limit, or a labelled due date or appointment.
+    case limit
+    /// Only "innen": often what the office promises to do.
+    case within
+    case other
+  }
+
   private static func dateSentence(in passages: [String]) -> Found<String>? {
-    var other: Found<String>?
+    var best: (rank: Rank, found: Found<String>)?
     for sentence in passages.flatMap(sentences) {
       let written = dates(in: sentence)
       guard !written.isEmpty || matches(period, in: sentence) else { continue }
-      if isWordedAsLimit(sentence) {
-        return Found(value: sentence, isSure: written.allSatisfy(isRealDate))
+      let isWorded = isWordedAsLimit(sentence)
+      let isReal = written.allSatisfy(isRealDate)
+      let rank: Rank =
+        if isWorded && !isReal {
+          .misreadLimit
+        } else if hasFrist(sentence) || hasLimitLabel(sentence) {
+          .limit
+        } else if isWorded {
+          .within
+        } else {
+          .other
+        }
+      if best.map({ rank.rawValue < $0.rank.rawValue }) ?? true {
+        best = (rank, Found(value: sentence, isSure: isWorded && isReal))
       }
-      other = other ?? Found(value: sentence, isSure: false)
     }
-    return other
+    return best?.found
   }
 
   private static func isWordedAsLimit(_ text: String) -> Bool {
-    text.range(of: frist, options: .caseInsensitive) != nil || matches(innen, in: text)
+    hasFrist(text) || matches(innen, in: text)
+  }
+
+  private static func hasFrist(_ text: String) -> Bool {
+    text.range(of: frist, options: .caseInsensitive) != nil
+  }
+
+  private static func hasLimitLabel(_ sentence: String) -> Bool {
+    label(of: sentence).map { matches(limitLabel, in: $0.label) } ?? false
   }
 
   // MARK: Passages
@@ -221,8 +249,8 @@ public enum LetterReader {
   private static let ownDateLabel = regex(
     #"^(?:(?:vår|deres|brevets|brev|faktura|utskrifts)[ -]?)?dato(?:\s*/.*)?$"#)
   private static let birthLabel = regex("^(?:født|fødsels)")
-  /// Labels that keep their date also in the letterhead, where an invoice can have it.
-  private static let limitLabel = regex("forfall|^tid|^time|møte")
+  /// A due date or an appointment. It counts in the letterhead too, where an invoice can have it.
+  private static let limitLabel = regex(#"forfall|møte|^(?:tid|time|tidspunkt)(?!\p{L})"#)
   private static let writtenDate =
     #"\d{1,2}\.\s?(?:\d{1,2}\.\d{2,4}|(?:"# + monthAlternatives + #")\s+\d{4})"#
   /// "Oslo, 15. desember 2026", or the date alone.
@@ -300,7 +328,9 @@ public enum LetterReader {
     if label(of: next) != nil || matches(bullet, in: next) || isTableRow(next) { return true }
     if let (_, value) = label(of: last) {
       // "Tid: 11. januar 2027 klokken", with the time on the next line.
-      let isCutShort = last.last?.isLetter == true && next.first?.isNumber == true
+      let isCutShort =
+        (last.last?.isLetter == true || matches(abbreviation, in: last))
+        && next.first?.isNumber == true
       return !value.isEmpty && !goesOn(next) && !isCutShort
     }
     if index < letterhead { return true }

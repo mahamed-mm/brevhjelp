@@ -35,11 +35,7 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
     ("L03", "Tid: mandag 11. januar 2027 klokken 10.00"),
     ("L04", "Betalingsfrist: 15.01.2027"),
     ("L05", "Fra 1. februar 2027 går NAV over til en ny løsning for meldekort."),
-    (
-      "L06",
-      "Beløpet blir utbetalt til kontonummeret som er registrert hos oss, innen tre uker fra "
-        + "datoen på dette brevet."
-    ),
+    ("L06", "Fristen for å klage er 15. februar 2027."),
     ("L07", "Svarfrist: 12.01.2027"),
     ("L08", "Forfall: 20.01.2027"),
     ("L09", nil),
@@ -48,7 +44,7 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
     ("L12", "Oppstartssamtalen er tirsdag 19. januar 2027 kl. 10.00."),
     ("L13", "Du kan klage på vedtaket innen tre uker fra du ble underrettet om vedtaket."),
     ("L14", "Du kan uttale deg innen 14 dager fra datoen på dette brevet."),
-    ("L15", "Oppholdskortet sendes til folkeregistrert adresse innen to uker etter oppmøtet."),
+    ("L15", "Oppmøte: mandag 11. januar 2027 kl. 09.30"),
     ("L16", "Klagefristen er 31.01.2027."),
     ("L17", "Per 18.11.2026 har vi registrert egenandeler på til sammen 3 450 kroner."),
     ("L18", "Endringene gjelder fra 1. mars 2027."),
@@ -182,6 +178,9 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
     #expect(
       try sentence([["Tid: mandag 11. januar 2027 klokken", "10.00", "Sted: NAV Eksempel"]])?.value
         == "Tid: mandag 11. januar 2027 klokken 10.00")
+    #expect(
+      try sentence([["Oppmøte: mandag 11. januar 2027 kl.", "09.30", "Sted: UDI"]])?.value
+        == "Oppmøte: mandag 11. januar 2027 kl. 09.30")
   }
 
   @Test func theLastRowOfATableIsNoPartOfTheNextSentence() throws {
@@ -222,5 +221,46 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
     let found = try sentence([["Du får penger fra 01.12.2026.", "Svar innen 31.02.2027."]])
     #expect(found?.value == "Svar innen 31.02.2027.")
     #expect(found?.isSure == false)
+  }
+
+  /// P122: what the office promises to do is not the reader's own time limit.
+  @Test func aTimeLimitComesBeforeAPromise() throws {
+    let page = ["Du får svar innen 3 uker.", "Klagefristen er 15.02.2027."]
+    let found = try sentence([page])
+    #expect(found?.value == "Klagefristen er 15.02.2027.")
+    #expect(found?.isSure == true)
+    #expect(try sentence([Array(page.prefix(1))])?.value == "Du får svar innen 3 uker.")
+  }
+
+  @Test func aMisreadDateWithInnenComesBeforeAGoodTimeLimit() throws {
+    for page in [
+      ["Du må svare innen 31.02.2027.", "Fristen for å klage er 01.03.2027."],
+      ["Fristen for å klage er 01.03.2027.", "Du må svare innen 31.02.2027."],
+    ] {
+      let found = try sentence([page])
+      #expect(found?.value == "Du må svare innen 31.02.2027.")
+      #expect(found?.isSure == false)
+    }
+  }
+
+  /// The first of the two, and only the time limit is sure.
+  @Test(arguments: ["Oppmøte", "Tid", "Time", "Forfallsdato"])
+  func aLabelledDateCountsAsMuchAsATimeLimit(label: String) throws {
+    let field = "\(label): 11.01.2027"
+    let limit = "Fristen for å klage er 01.03.2027."
+    let promise = "Kortet sendes innen to uker."
+    let first = try sentence([[promise, field, limit]])
+    #expect(first?.value == field)
+    #expect(first?.isSure == false)
+    let second = try sentence([[promise, limit, field]])
+    #expect(second?.value == limit)
+    #expect(second?.isSure == true)
+  }
+
+  @Test func onlyTheWholeWordIsALabelOfAnAppointment() throws {
+    for label in ["Tidligere vedtak", "Timelønn fra"] {
+      let page = ["\(label): 11.01.2027", "Du må svare innen 3 uker."]
+      #expect(try sentence([page])?.value == "Du må svare innen 3 uker.")
+    }
   }
 }

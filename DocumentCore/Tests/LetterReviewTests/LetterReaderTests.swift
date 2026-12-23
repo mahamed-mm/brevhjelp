@@ -127,9 +127,9 @@ private func scalars(_ text: String?) -> [Unicode.Scalar] {
     #expect(result.dateSentence?.isSure == false)
   }
 
-  @Test func dateSentenceIsTheFirstOneWithFristOrInnen() {
-    let result = readBack(["Første 01.12.2026. Andre innen 02.12.2026. Frist 03.12.2026."])
-    #expect(result.dateSentence?.value == "Andre innen 02.12.2026.")
+  @Test func dateSentenceIsTheFirstOneWithFrist() {
+    let result = readBack(["Første 01.12.2026. Andre frist 02.12.2026. Frist 03.12.2026."])
+    #expect(result.dateSentence?.value == "Andre frist 02.12.2026.")
     let other = readBack(["Første 01.12.2026. Andre 02.12.2026."])
     #expect(other.dateSentence?.value == "Første 01.12.2026.")
   }
