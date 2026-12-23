@@ -254,6 +254,23 @@ struct AppModelTests {
     #expect(!model.isAskingForCamera)
   }
 
+  /// The cover in the views has to hear of the question, also when nothing else has changed.
+  @Test func theCameraQuestionTellsTheViews() async throws {
+    let camera = HeldCamera()
+    let model = driver.readyModel(camera: camera)
+    await confirmation { told in
+      withObservationTracking {
+        #expect(!model.isAskingForCamera)
+      } onChange: {
+        told()
+      }
+      model.startScan()
+    }
+    let request = model.cameraRequest
+    try await camera.calls.next().answer(false)
+    await request?.value
+  }
+
   @Test func aDeniedCameraShowsTheWayToSettings() {
     test.camera.status = .denied
     let model = driver.readyModel()
