@@ -19,23 +19,22 @@ struct Candidate: Equatable, CustomStringConvertible, CustomDebugStringConvertib
 enum CandidateScanner {
   private static let maxSeparators = 6
 
-  /// Maximal runs. With `acrossDashes` off, a dash of `SeparatorKind.dash` ends a run.
+  /// Maximal runs. A valid date ends a run and is in none (P114). With `acrossDashes` off, a dash
+  /// of `SeparatorKind.dash` ends one too.
   static func candidates(
     in text: String, digitCounts: ClosedRange<Int>, acrossDashes: Bool = true
   ) -> [Candidate] {
-    let chars = characters(of: text)
-    let indices = Array(text.indices) + [text.endIndex]
+    let (chars, values, indices) = read(text)
     let n = chars.count
-    let inDigitToken = digitTokens(chars)
     var result: [Candidate] = []
     var i = 0
     while i < n {
-      guard digitValue(chars, inDigitToken, i) != nil else {
+      guard let first = values[i] else {
         i += 1
         continue
       }
       var end = i
-      var digits = [digitValue(chars, inDigitToken, i)!]
+      var digits = [first]
       var trueDigits = isTrueDigit(chars[i]) ? 1 : 0
       var separators = 0
       var j = i + 1
@@ -54,7 +53,7 @@ enum CandidateScanner {
           k += 1
         }
         guard valid, separators + gap <= maxSeparators, k < n,
-          let value = digitValue(chars, inDigitToken, k)
+          let value = values[k]
         else { break }
         separators += gap
         digits.append(value)
@@ -132,10 +131,9 @@ enum CandidateScanner {
 
   static func separatorKind(_ c: Character) -> SeparatorKind? {
     switch c {
-    case " ", "\u{00A0}", "\u{202F}", "\t", "\n", "\r", "\r\n": return .whitespace
     case ".", "-", "\u{2013}", "/", ":": return .other
     case "\u{2010}", "\u{2011}", "\u{2012}", "\u{2014}", "\u{2212}": return .dash
-    default: return nil
+    default: return c.isWhitespace ? .whitespace : nil
     }
   }
 
@@ -147,20 +145,20 @@ enum CandidateScanner {
   }
 
   /// The characters of `text`, the digit each is read as where it is digit-like, and the index of
-  /// each and of the end.
+  /// each and of the end. The digits of a valid date have no value, so no rule can take a part of
+  /// one (P103, P114): a due date beside an amount or a time must stay whole.
   static func read(_ text: String) -> (
     chars: [Character], values: [Int?], indices: [String.Index]
   ) {
     let chars = characters(of: text)
     let inDigitToken = digitTokens(chars)
-    return (
-      chars, chars.indices.map { digitValue(chars, inDigitToken, $0) },
-      Array(text.indices) + [text.endIndex]
-    )
+    var values = chars.indices.map { digitValue(chars, inDigitToken, $0) }
+    for i in dates(in: chars).joined() { values[i] = nil }
+    return (chars, values, Array(text.indices) + [text.endIndex])
   }
 }
 
-// MARK: Dates (rulings P101, P103)
+// MARK: Dates (rulings P101, P103, P114, P116)
 
 extension CandidateScanner {
   static let dateLength = 10
@@ -175,6 +173,12 @@ extension CandidateScanner {
       else { return false }
       return isDate(chars[range].filter(isTrueDigit).compactMap(\.wholeNumberValue))
     }
+  }
+
+  /// Every `ddmmyyyy` in true digits, with no true digit directly before or after it.
+  static func datesInEightDigits(in chars: [Character]) -> [Range<Int>] {
+    chars.split { !isTrueDigit($0) }
+      .filter { isDate($0.compactMap(\.wholeNumberValue)) }.map(\.indices)
   }
 
   /// True for the digits of ddmmyyyy: day 01 to 31, month 01 to 12, year 1900 to 2099.
@@ -196,12 +200,10 @@ extension CandidateScanner {
   ///
   /// The 2.2 limits hold per window: at most 6 separators, never two non-whitespace separators
   /// in a row, at least `length − 3` true digits. No window crosses a page marker, and none shares
-  /// a character with a valid date (P103): a due date beside an amount must stay whole. From each
-  /// place two readings are tried, without and with a line between two boxes. Windows may
-  /// overlap; nothing is validated here.
+  /// a character with a valid date (P103). From each place two readings are tried, without and with
+  /// a line between two boxes. Windows may overlap; nothing is validated here.
   static func windows(in text: String, length: Int) -> [Candidate] {
     let (chars, values, indices) = read(text)
-    let inDates = Set(dates(in: chars).joined())
     var result: [Candidate] = []
     for start in chars.indices
     where values[start] != nil && (start == 0 || !isTrueDigit(chars[start - 1])) {
@@ -209,8 +211,7 @@ extension CandidateScanner {
         guard
           let window = window(
             from: start, length: length, inTwoBoxes: inTwoBoxes, chars, values),
-          window.end == chars.count || !isTrueDigit(chars[window.end]),
-          !(start..<window.end).contains(where: inDates.contains)
+          window.end == chars.count || !isTrueDigit(chars[window.end])
         else { continue }
         result.append(
           Candidate(
@@ -238,7 +239,7 @@ extension CandidateScanner {
     while digits.count < length {
       guard i < chars.count else { return nil }
       let isBetweenBoxes = lineIsAhead && digits.count == length - 5
-      let isLine = isBetweenBoxes && isLineLike(chars[i])
+      let isLine = isBetweenBoxes && OCRConfusables.isLine(chars[i])
       if !isLine, let value = values[i] {
         guard !isBetweenBoxes else { return nil }
         digits.append(value)
@@ -257,10 +258,5 @@ extension CandidateScanner {
       i += 1
     }
     return trueDigits >= length - 3 ? (i, digits, trueDigits) : nil
-  }
-
-  /// What a line between two boxes is read as.
-  static func isLineLike(_ c: Character) -> Bool {
-    c == "|" || c == "I" || c == "l" || c == "!"
   }
 }

@@ -14,18 +14,22 @@ extension SlowSearch {
   }
 
   // The classes of characters of 2.2, for regular expressions.
-  private static let space = "[ \\u00A0\\u202F\\t]"
-  private static let spaceOrBreak = "[ \\u00A0\\u202F\\t\\r\\n]"
+  private static let breaks = "\\r\\n\\x0B\\x0C\\x85\\u2028\\u2029"
+  private static let space = "[\\t\\p{Zs}]"
+  private static let spaceOrBreak = "[\\t\\p{Zs}\(breaks)]"
   private static let lineCharacter = "[|Il!]"
   private static let separator =
-    "[ \\u00A0\\u202F\\t\\r\\n.\\-\\u2013/:\\u2010\\u2011\\u2012\\u2014\\u2212]"
-  private static let lineBreak = "(?:\\r\\n|\\n|\\r(?!\\n))"
+    "[\\t\\p{Zs}\(breaks).\\-\\u2013/:\\u2010\\u2011\\u2012\\u2014\\u2212]"
+  private static let lineBreak = "(?:\\r\\n|\\r(?!\\n)|[\\n\\x0B\\x0C\\x85\\u2028\\u2029])"
+  /// A note in brackets, and a line that has no true digit outside such notes.
+  private static let note = "\\([^()\(breaks)]{0,20}\\)"
+  private static let words = "(?:\(note)|[^0-9\(breaks)])*"
 
   // MARK: 2.2, a heading between the parts
 
   private static func partsAroundAHeading(_ chars: [Character]) -> [Range<Int>] {
     let edge = "\(space)*\(lineCharacter)?\(space)*"
-    let between = "\\A\(edge)\(lineBreak)[^0-9\\r\\n]*\(lineBreak)\(edge)\\z"
+    let between = "\\A\(edge)\(lineBreak)\(words)\(lineBreak)\(edge)\\z"
     let sixes = rows(of: 6, chars).filter { !isTrue($0.lowerBound - 1, chars) }
     let fives = rows(of: 5, chars).filter { !isTrue($0.upperBound, chars) }
     var found: [Range<Int>] = []
@@ -42,10 +46,12 @@ extension SlowSearch {
     return found
   }
 
-  /// Every place where `count` digit-like characters stand in a row.
+  /// Every place where `count` digit-like characters stand in a row, no part of a valid date.
   private static func rows(of count: Int, _ chars: [Character]) -> [Range<Int>] {
-    chars.indices.dropLast(count - 1).map { $0..<$0 + count }
-      .filter { $0.allSatisfy { value($0, chars) != nil } }
+    let dates = validDates(chars)
+    return chars.indices.dropLast(count - 1).map { $0..<$0 + count }.filter { row in
+      row.allSatisfy { value($0, chars) != nil } && !dates.contains { $0.overlaps(row) }
+    }
   }
 
   private static func isTrue(_ i: Int, _ chars: [Character]) -> Bool {
@@ -98,7 +104,8 @@ extension SlowSearch {
   private static func lastFiveAlone(_ chars: [Character]) -> [Range<Int>] {
     let fives = rows(of: 5, chars).filter { five in
       five.filter { isTrue($0, chars) }.count >= 4 && !isTrue(five.lowerBound - 1, chars)
-        && !isTrue(five.upperBound, chars)
+        && !isTrue(five.upperBound, chars) && chars[five.lowerBound] != "|"
+        && chars[five.upperBound - 1] != "|"
     }
     let labels = labels(lastFiveLabels, in: chars)
     let dates = validDates(chars)
@@ -110,9 +117,26 @@ extension SlowSearch {
       return gap.filter(\.isNewline).count <= 1
         && String(gap).matches("\\A\(separator)*\(lineCharacter)?\(separator)*\\z")
     }
-    let labelled = fives.filter { five in labels.contains { isDirectlyAfter($0.upperBound, five) } }
+    /// The same behind a label, where notes in brackets may stand on the line of the label.
+    func isDirectlyAfterLabel(_ end: Int, _ start: Int) -> Bool {
+      guard end <= start else { return false }
+      let gap = String(chars[end..<start])
+      let notes = gap.offsets(of: note)
+      let rest = gap.enumerated().filter { i, _ in !notes.contains { $0.contains(i) } }.map(\.1)
+      let onTheLine = gap.prefix { !$0.isNewline }.count
+      return notes.allSatisfy { $0.upperBound <= onTheLine } && rest.filter(\.isNewline).count <= 1
+        && String(rest).matches("\\A\(separator)*\(lineCharacter)?\(separator)*\\z")
+    }
+    let labelled = labels.flatMap { label in
+      chars.indices.dropFirst(label.upperBound)
+        .filter { value($0, chars) != nil && isDirectlyAfterLabel(label.upperBound, $0) }
+        .flatMap { splitFives(from: $0, chars) }
+        .filter { five in !dates.contains { $0.overlaps(five) } }
+    }
+    let eightDigits = String(chars).offsets(
+      of: "(?<![0-9])(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])(?:19|20)[0-9]{2}(?![0-9])")
     let dated = fives.filter { five in
-      dates.contains {
+      (dates + eightDigits).contains {
         isDirectlyAfter($0.upperBound, five) && hasLabel(before: $0.lowerBound, chars)
       }
     }
@@ -131,7 +155,7 @@ extension SlowSearch {
       guard before.matches("\\A\(edge)(?:\(validDate)\(gap))?\\z"), after.matches("\\A\(edge)\\z")
       else { return false }
       let words = lines.dropFirst(own + 1).prefix(2).prefix { line in
-        !line.contains { isTrue($0, chars) }
+        String(chars[line]).matches("\\A\(words)\\z")
       }
       return words.contains { line in
         let readings = labels.filter {
@@ -140,12 +164,37 @@ extension SlowSearch {
         // Readings that begin at one place are one label.
         return Dictionary(grouping: readings, by: \.lowerBound).values.contains { label in
           !label.contains { reading in
-            fives.contains { isDirectlyAfter(reading.upperBound, $0) }
+            fives.contains { isDirectlyAfterLabel(reading.upperBound, $0.lowerBound) }
           }
         }
       }
     }
     return labelled + dated + above
+  }
+
+  /// Five digits that begin at `start`, in a row or split, but no amount (`12 345`).
+  private static func splitFives(from start: Int, _ chars: [Character]) -> [Range<Int>] {
+    // d a true digit, a another digit, i a line that is read as a digit, b that for `|`, j a line
+    // that is no digit, s whitespace.
+    let kinds = String(
+      chars.indices.map { i -> Character in
+        if isTrueDigit(chars[i]) { return "d" }
+        let isLine = lines.contains(chars[i])
+        if value(i, chars) != nil { return !isLine ? "a" : chars[i] == "|" ? "b" : "i" }
+        return isLine ? "j" : chars[i].isWhitespace ? "s" : "x"
+      })
+    let gap = "s*[ibj]?s*"
+    let five = "\\A[dai](?:\(gap)[daib]){3}\(gap)[dai]\\z"
+    let amount = "\\A[daib]{2}s+[daib]{3}\\z"
+    guard !isTrue(start - 1, chars) else { return [] }
+    let ends = (start...chars.count).prefix { end in
+      (start..<end).count(where: { isTrue($0, chars) }) <= 5
+    }
+    return ends.map { start..<$0 }.filter { range in
+      let seen = String(Array(kinds)[range])
+      return seen.count(where: { $0 == "d" }) >= 4 && !isTrue(range.upperBound, chars)
+        && seen.matches(five) && !seen.matches(amount)
+    }
   }
 
   // MARK: 2.4, labels

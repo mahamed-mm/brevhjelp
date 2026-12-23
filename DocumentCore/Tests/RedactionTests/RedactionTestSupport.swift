@@ -56,8 +56,8 @@ enum SlowSearch {
     let digits: [Int]
     /// A true digit stands directly before or after it.
     let isGlued: Bool
-    /// Found before P81 and P84 too: whole groups but for look-alikes at their outer ends (R18,
-    /// R21), with no line or dash as a separator.
+    /// Whole groups but for look-alikes at their outer ends (R18, R21), with no line or dash as a
+    /// separator (P81, P84).
     let isWholeGroups: Bool
   }
 
@@ -78,9 +78,6 @@ enum SlowSearch {
 
   static let digitOf = Dictionary(
     uniqueKeysWithValues: lookAlikes.map { ($0.seen, $0.digit) })
-  private static let whitespace: Set<Character> = [
-    " ", "\u{00A0}", "\u{202F}", "\t", "\n", "\r", "\r\n",
-  ]
   private static let marks: Set<Character> = [".", "-", "\u{2013}", "/", ":"]
 
   /// `inTwoBoxes`: with a line as a separator between the first 6 and the last 5.
@@ -101,7 +98,7 @@ enum SlowSearch {
         positions.append(i)
         if digits.count == 11 { break }
       } else if isSeparator(chars[i]) || dashes.contains(i) {
-        separators.append((i, whitespace.contains(chars[i])))
+        separators.append((i, chars[i].isWhitespace))
       } else {
         return nil
       }
@@ -152,7 +149,7 @@ enum SlowSearch {
   }
 
   private static func isSeparator(_ c: Character) -> Bool {
-    whitespace.contains(c) || marks.contains(c)
+    c.isWhitespace || marks.contains(c)
   }
 
   static func isTrueDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
