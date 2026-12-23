@@ -64,7 +64,7 @@ struct HistoryTests {
     let next = await reopened()
     #expect(next.rows == store.rows)
     #expect(next.rows.map(\.id) == [id])
-    let record = try #require(await next.load(id))
+    let record = try #require(await next.load(id).record)
     #expect(record.id == id)
     #expect(record.savedAt == test.now)
     #expect(record.recordVersion == 1)
@@ -75,7 +75,7 @@ struct HistoryTests {
   /// R17: Low Confidence A after an answer that could not be read.
   @Test func aLetterWithoutAnExplanationComesBack() async throws {
     let id = try #require(try await save(LetterResult(alreadyGuarded: nil)))
-    let record = try #require(await reopened().load(id))
+    let record = try #require(await reopened().load(id).record)
     #expect(record.explanation == nil)
     #expect(record.result.variant == .lowConfidenceA)
     #expect(record.letterText.contains("Vedtak om dagpenger"))
@@ -126,17 +126,29 @@ struct HistoryTests {
     #expect(await reopened().rows.map(\.id) == ids)
   }
 
+  /// The folder, and each file alone: it is moved out first, so that the folder cannot speak for it.
   @Test func everythingIsLeftOutOfTheBackup() async throws {
     _ = try await save()
     _ = try await save()
-    let paths = try file.all()
-    #expect(paths.count == 4)
-    for path in paths {
-      let values = try path.resourceValues(forKeys: [.isExcludedFromBackupKey])
-      #expect(values.isExcludedFromBackup == true)
+    func isExcluded(_ path: URL) throws -> Bool? {
+      try URL(filePath: path.path).resourceValues(forKeys: [.isExcludedFromBackupKey])
+        .isExcludedFromBackup
+    }
+    #expect(try isExcluded(test.history) == true)
+    let names = try file.names()
+    #expect(names.count == 3)
+    let plain = test.folder.appending(path: "plain")
+    try Data("x".utf8).write(to: plain)
+    #expect(try isExcluded(plain) == false)
+    for name in names {
+      let alone = test.folder.appending(path: name)
+      try FileManager.default.moveItem(at: test.history.appending(path: name), to: alone)
+      #expect(try isExcluded(alone) == true)
     }
   }
 
+  /// A new file takes the class of its folder. So this proves that all is protected, not that each
+  /// write asks for it.
   @Test(.enabled(if: !SavedFiles.isSimulator, "The simulator does not report Data Protection."))
   func everythingIsProtected() async throws {
     _ = try await save()
@@ -149,7 +161,7 @@ struct HistoryTests {
   /// Nothing of a letter in a log line or in the message of a failed test.
   @Test func nothingOfALetterIsInADescription() async throws {
     let id = try #require(try await save())
-    let record = try #require(await store.load(id))
+    let record = try #require(await store.load(id).record)
     var texts = [String(describing: record), String(reflecting: record), "\(store.rows)"]
     for value in [record, store.rows, store] as [Any] {
       var text = ""
@@ -167,7 +179,7 @@ struct HistoryTests {
     settings.historyEnabled = false
     #expect(try await save() == nil)
     await store.retryPending()
-    await store.removeLeftovers()
+    #expect(!store.isOn)
     #expect(!file.folderExists)
     #expect(store.rows.isEmpty)
     #expect(counts == [0, 0, 0])
@@ -176,8 +188,12 @@ struct HistoryTests {
   @Test func turnOffDeletesTheFolder() async throws {
     _ = try await save()
     _ = try await save()
+    #expect(store.isOn)
     #expect(await store.turnOffAndDelete())
     #expect(!settings.historyEnabled)
+    #expect(!store.isOn)
+    // An empty list would invite the user to scan a letter that is not saved.
+    #expect(!store.isLoaded)
     #expect(!file.folderExists)
     #expect(store.rows.isEmpty)
     #expect(counts == [2, 0, 1])
@@ -233,7 +249,7 @@ struct HistoryTests {
     #expect(store.rows.map(\.id) == [id])
     #expect(try file.records() == [id])
     #expect(counts == [1, 0, 0])
-    #expect(await reopened().load(id)?.result == ModelDriver.result)
+    #expect(await reopened().load(id).record?.result == ModelDriver.result)
   }
 
   /// It was scanned at that time, not when the phone was unlocked.
@@ -395,7 +411,7 @@ struct HistoryTests {
     #expect(await (first, second) == (true, true))
     #expect(store.rows.map(\.id) == [other])
     #expect(try file.records() == [other])
-    #expect(await store.load(id) == nil)
+    #expect(await store.load(id).isGone)
     #expect(counts == [2, 1, 0])
   }
 
@@ -418,21 +434,103 @@ struct HistoryTests {
     #expect(await !store.delete(id))
     #expect(await !store.deleteAll())
     #expect(store.rows.map(\.id) == [id])
-    #expect(counts == [1, 0, 0])
-    #expect(await !store.turnOffAndDelete())
-    #expect(!settings.historyEnabled)
+    #expect(store.isLoaded)
     #expect(counts == [1, 0, 0])
     try file.unlock()
-    await store.removeLeftovers()
+    #expect(await store.delete(id))
+    #expect(counts == [1, 1, 0])
+  }
+
+  /// P117: nothing new is saved, and the user goes on seeing "On" and the letters that are left,
+  /// also after a new start. The app tries again, and so does the button.
+  @Test(arguments: [true, false])
+  func historyStaysOnForTheUserUntilNothingIsLeft(isButton: Bool) async throws {
+    let id = try #require(try await save())
+    try file.lock()
+    #expect(await !store.turnOffAndDelete())
+    #expect(!settings.historyEnabled)
+    let next = await reopened()
+    for store in [store, next] {
+      #expect(store.isOn)
+      #expect(store.isLoaded)
+      #expect(store.rows.map(\.id) == [id])
+      #expect(await store.save(try letter(), ModelDriver.result) == nil)
+    }
+    #expect(counts == [1, 0, 0])
+    try file.unlock()
+    if isButton { #expect(await next.turnOffAndDelete()) } else { await next.retryPending() }
+    #expect(!next.isOn)
+    #expect(next.rows.isEmpty)
+    #expect(!next.isLoaded)
     #expect(!file.folderExists)
     #expect(counts == [1, 0, 1])
-    await store.removeLeftovers()
+    await next.retryPending()
     #expect(counts == [1, 0, 1])
   }
 
-  @Test func leftoversAreNeverTheLettersOfHistoryThatIsOn() async throws {
+  /// The setting was lost, and that is not "off": the letters are listed and can be deleted, and
+  /// nothing is deleted or saved by itself.
+  @Test func lettersWithoutTheirSettingAreListed() async throws {
+    let first = try #require(try await save())
+    test.now += 1
+    let second = try #require(try await save())
+    UserDefaults.standard.removePersistentDomain(forName: test.suite)
+    let lost = AppSettings(defaults: test.defaults)
+    let next = HistoryStore(directory: test.history, settings: lost, counters: counters) {
+      [test] in test.now
+    }
+    #expect(!next.isOn)
+    await next.retryPending()
+    await next.retryPending()
+    #expect(!lost.historyEnabled)
+    #expect(next.isOn)
+    #expect(next.rows.map(\.id) == [second, first])
+    #expect(await next.load(first).record != nil)
+    #expect(await next.save(try letter(), ModelDriver.result) == nil)
+    #expect(await next.delete(first))
+    #expect(next.isOn)
+    #expect(next.rows.map(\.id) == [second])
+    // With the last one history is what it is without letters.
+    #expect(await next.delete(second))
+    #expect(!next.isOn)
+    #expect(!next.isLoaded)
+    #expect(!file.folderExists)
+  }
+
+  @Test func turningOnKeepsLettersWithoutTheirSetting() async throws {
     let id = try await save()
-    await store.removeLeftovers()
+    UserDefaults.standard.removePersistentDomain(forName: test.suite)
+    let lost = AppSettings(defaults: test.defaults)
+    let next = HistoryStore(directory: test.history, settings: lost, counters: counters) {
+      [test] in test.now
+    }
+    await next.turnOn()
+    #expect(next.rows.map(\.id) == [id])
+    #expect(try await next.save(letter(), ModelDriver.result) != nil)
+    #expect(next.rows.count == 2)
+  }
+
+  /// "Off" stored again after the settings were wiped, for "Delete all data".
+  @Test func offCanBeStoredAgain() async throws {
+    _ = try await save()
+    try file.lock()
+    #expect(await !store.turnOffAndDelete())
+    UserDefaults.standard.removePersistentDomain(forName: test.suite)
+    #expect(!settings.isHistoryTurnedOff)
+    settings.historyEnabled = false
+    #expect(settings.isHistoryTurnedOff)
+    try file.unlock()
+    let later = AppSettings(defaults: test.defaults)
+    let next = HistoryStore(directory: test.history, settings: later, counters: counters) {
+      [test] in test.now
+    }
+    await next.retryPending()
+    #expect(!file.folderExists)
+  }
+
+  @Test func lettersOfHistoryThatIsOnAreNoLeftovers() async throws {
+    let id = try await save()
+    await store.retryPending()
     #expect(store.rows.map(\.id) == [id])
     #expect(file.folderExists)
   }
@@ -456,11 +554,29 @@ struct HistoryTests {
     #expect(row.id == id)
     #expect(row.sender == (hasIndex ? "NAV" : nil))
     #expect(row.isNotSure == !hasIndex)
-    #expect(await next.load(id) == nil)
+    #expect(await next.load(id).isUnreadable)
     #expect(await next.delete(id))
     #expect(next.rows.isEmpty)
     #expect(try file.records().isEmpty)
     #expect(counts == [1, 1, 0])
+  }
+
+  /// Only a letter that cannot be read is offered for deletion (P118), so the reason matters.
+  @Test func aLetterThatDoesNotOpenSaysWhy() async throws {
+    let id = try #require(try await save())
+    #expect(await store.load(UUID()).isGone)
+    try file.lock(file.record(id))
+    #expect(await store.load(id).isLocked)
+    try file.unlock(file.record(id))
+    let whole = try Data(contentsOf: file.record(id))
+    try Data("x".utf8).write(to: file.record(id))
+    #expect(await store.load(id).isUnreadable)
+    try whole.write(to: file.record(id))
+    #expect(await store.load(id).record != nil)
+    // One that is gone leaves the list.
+    try FileManager.default.removeItem(at: file.record(id))
+    #expect(await store.load(id).isGone)
+    #expect(store.rows.isEmpty)
   }
 
   @Test func aRecordWithoutItsExplanationIsDamaged() async throws {
@@ -469,7 +585,7 @@ struct HistoryTests {
     #expect(text.contains("\"explanation\":null"))
     try Data(text.replacing("\"explanation\":null", with: "\"e\":null").utf8)
       .write(to: file.record(id))
-    #expect(await store.load(id) == nil)
+    #expect(await store.load(id).isUnreadable)
   }
 
   // MARK: The app ended in the middle
@@ -487,7 +603,7 @@ struct HistoryTests {
     let next = await reopened()
     #expect(next.rows.map(\.id) == [second, first])
     #expect(try file.names() == ["\(first).json", "\(second).json", "index.json"].sorted())
-    #expect(await next.load(second)?.result == ModelDriver.result)
+    #expect(await next.load(second).record?.result == ModelDriver.result)
   }
 }
 
@@ -595,7 +711,7 @@ struct SavedLetterTests {
         !["/9j/", "\\/9j\\/", "iVBORw", "ZnR5c", "SUkq", "TU0AK", "JVBER"]
           .contains { text.contains($0) })
     }
-    let record = try #require(await model.history.load(id))
+    let record = try #require(await model.history.load(id).record)
     #expect(record.letterText == model.session?.letter?.text.value)
   }
 
@@ -620,7 +736,7 @@ struct SavedLetterTests {
     #expect(model.savedID == id)
     #expect(try file.records() == [id])
     #expect(counts(model) == [1, 0, 0])
-    #expect(await model.history.load(id)?.result == result)
+    #expect(await model.history.load(id).record?.result == result)
 
     model.endSession()
     #expect(model.savedID == nil)
@@ -715,6 +831,38 @@ struct SavedLetterTests {
     #expect(model.savedID == id)
     #expect(model.savedRow?.id == id)
     #expect(counts(model) == [1, 0, 0])
+  }
+
+  /// Two letters wait and one is deleted. A newer letter is saved before or after the phone is
+  /// unlocked. The one on the result is none of these.
+  @Test(arguments: [true, false])
+  func eachWaitingLetterIsItself(newerWaits: Bool) async throws {
+    let model = try await model(history: true)
+    try file.lock()
+    let letter = LetterPipeline.prepare(try driver.document(ModelDriver.letter + "\nAnnet brev"))
+    let deleted = try #require(await model.history.save(letter, ModelDriver.result))
+    test.now += 60
+    try await driver.send(model, answer: .success(ModelDriver.result))
+    await model.saving?.value
+    let id = try #require(model.savedID)
+    let time = test.now
+    test.now += 60
+    if !newerWaits { try file.unlock() }
+    let newer = try #require(await model.history.save(letter, ModelDriver.result))
+    #expect(model.savedRow == nil)
+    #expect(await model.history.delete(deleted))
+    #expect(model.history.isWaiting(id))
+    #expect(model.history.isWaiting(newer) == newerWaits)
+    if newerWaits { try file.unlock() }
+    model.becameActive()
+    await settled(model)
+    #expect(model.history.rows.map(\.id) == [newer, id])
+    #expect(try file.records() == [newer, id])
+    #expect(model.savedID == id)
+    #expect(model.savedRow?.id == id)
+    #expect(model.savedRow?.savedAt == time)
+    #expect(await model.history.load(id).record?.letterText == model.session?.letter?.text.value)
+    #expect(counts(model) == [2, 0, 0])
   }
 
   /// Only the redacted text waits, and the session has nothing left.
@@ -836,6 +984,32 @@ struct SavedLetterTests {
     #expect(counts(next) == [1, 0, 1])
   }
 
+  /// The run of the first launch tries again like every other.
+  @Test func aFailedDeletionIsTriedAgainInTheFirstRun() async throws {
+    let model = driver.model()
+    model.launch()
+    model.chooseLanguage(.so)
+    model.acceptPromise()
+    model.startScan()
+    try await driver.advance(model, to: .finished)
+    await model.keepLetter()
+    #expect(model.savedRow != nil)
+    model.endSession()
+    try file.lock()
+    #expect(await !model.history.turnOffAndDelete())
+    // For the user it is on: the list opens, and the letter is in it.
+    model.open(.history)
+    #expect(model.path == [.history])
+    model.back(from: .history)
+    try file.unlock()
+    model.becameActive()
+    await settled(model)
+    #expect(!file.folderExists)
+    #expect(counts(model) == [1, 0, 1])
+    model.open(.history)
+    #expect(model.path == [])
+  }
+
   /// Right after a restart of the phone the settings can look empty. That is not "off", also when
   /// the user goes through the first launch again.
   @Test func emptySettingsDeleteNothing() async throws {
@@ -852,7 +1026,23 @@ struct SavedLetterTests {
     next.becameActive()
     await settled(next)
     #expect(try file.records() == [id])
+    // This run knows language and promise, and still nothing about history (P120).
+    let third = driver.model()
+    third.launch()
+    third.becameActive()
+    await settled(third)
+    #expect(try file.records() == [id])
+    #expect(third.history.isOn)
+    third.open(.history)
+    #expect(third.path == [.history])
+    #expect(third.history.rows.map(\.id) == [id])
   }
+}
+
+extension HistoryStore.Opened {
+  fileprivate var isGone: Bool { if case .gone = self { true } else { false } }
+  fileprivate var isLocked: Bool { if case .locked = self { true } else { false } }
+  fileprivate var isUnreadable: Bool { if case .unreadable = self { true } else { false } }
 }
 
 /// Returns when `condition` is true. Throws when the test is out of time.

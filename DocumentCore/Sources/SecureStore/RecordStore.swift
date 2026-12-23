@@ -8,7 +8,8 @@ public protocol StorableRecord: Codable, Sendable {
   /// Has the `id` of the record.
   var indexRow: IndexRow { get }
   /// For a record that cannot be decoded and has no row in the index, so that the user can still
-  /// find and delete it. nil leaves it out. `modified` is when its file was written.
+  /// find and delete it. nil leaves it out. `modified` is when its file was written. It is not
+  /// stored: the record is tried again each time the index is read.
   static func unreadableRow(id: UUID, modified: Date) -> IndexRow?
 }
 
@@ -64,11 +65,15 @@ public actor RecordStore<Record: StorableRecord> {
   public func index() throws(StoreFailure) -> [Record.IndexRow] {
     guard exists(directory) else { return [] }
     let stored = try storedRows()
-    let rows = try rows(correcting: stored)
+    var unreadable: [Record.IndexRow] = []
+    let rows = try rows(correcting: stored, unreadable: &unreadable)
     // The rows are right also when they cannot be written now.
     if rows != stored { try? writeIndex(rows) }
-    return rows
+    return rows + unreadable
   }
+
+  /// There is a folder. Also on a locked phone.
+  public func hasFiles() -> Bool { exists(directory) }
 
   /// Afterwards nothing of the record is left, neither its file nor its row. False when there was
   /// nothing before either.
@@ -189,6 +194,14 @@ public actor RecordStore<Record: StorableRecord> {
   private func rows(
     correcting stored: [Record.IndexRow]?
   ) throws(StoreFailure) -> [Record.IndexRow] {
+    var unreadable: [Record.IndexRow] = []
+    return try rows(correcting: stored, unreadable: &unreadable)
+  }
+
+  /// `unreadable` gets the rows of the records that have none of their own.
+  private func rows(
+    correcting stored: [Record.IndexRow]?, unreadable: inout [Record.IndexRow]
+  ) throws(StoreFailure) -> [Record.IndexRow] {
     var missing = try recordIDs()
     var rows = (stored ?? []).filter { missing.remove($0.id) != nil }
     for id in missing.sorted(by: { $0.uuidString < $1.uuidString }) {
@@ -197,7 +210,7 @@ public actor RecordStore<Record: StorableRecord> {
         if error == .locked { throw .locked }
         let values = try? url.resourceValues(forKeys: [.contentModificationDateKey])
         let modified = values?.contentModificationDate ?? .distantPast
-        if let row = Record.unreadableRow(id: id, modified: modified) { rows.append(row) }
+        if let row = Record.unreadableRow(id: id, modified: modified) { unreadable.append(row) }
       }
     }
     return rows

@@ -144,7 +144,7 @@ import SecureStore
     let opens =
       switch (route, screens.last) {
       case (.settings, nil): stage == .main
-      case (.history, nil): stage == .main && settings.historyEnabled
+      case (.history, nil): stage == .main && history.isOn
       case (.saved, .history): true
       case (.privacyPolicy, nil): stage == .promise
       case (.language, .settings), (.support, .settings), (.privacyPolicy, .settings),
@@ -212,15 +212,7 @@ import SecureStore
     if before == .denied && cameraStatus == .granted { cameraWasTurnedOn = true }
     if cameraStatus == .granted || isInSettings { back(from: .cameraDenied) }
     isInSettings = false
-    tendSavedLetters()
-  }
-
-  /// What a locked phone or the end of the app has left undone.
-  private func tendSavedLetters() {
     Task { await history.retryPending() }
-    // A run that began without settings does not know that history is off: they look empty too when
-    // the app starts before the phone was first unlocked. That must not cost the user the letters.
-    if !isFirstRun { Task { await history.removeLeftovers() } }
   }
 
   // MARK: The letter

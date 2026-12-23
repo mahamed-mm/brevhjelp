@@ -4,7 +4,8 @@ import Observation
 import SecureStore
 
 /// The letters the user has chosen to keep, on this phone only (architecture 4.2). While history
-/// is off there is nothing on the disk, not even the folder.
+/// is off there is nothing on the disk, not even the folder; where a deletion has failed, `isOn`
+/// stays true until that is so.
 ///
 /// Each call begins when the ones before it have ended, so what was asked for last is what counts:
 /// a save never ends behind the deletion that was asked for after it. A call goes on when its
@@ -14,6 +15,8 @@ import SecureStore
   private(set) var rows: [HistoryRow] = []
   /// False until the list has been read. Then no rows does not mean that nothing is saved.
   private(set) var isLoaded = false
+  /// The folder is there.
+  private var isOnDisk = false
   /// The letters that could not be written because the phone was locked. In memory only.
   private var waiting: [HistoryRecord] = []
 
@@ -33,6 +36,11 @@ import SecureStore
     self.counters = counters
     self.now = now
   }
+
+  /// What the user sees as "On": history is on, or there is something on the disk all the same,
+  /// after a deletion that failed or without its setting. Saving asks for `settings.historyEnabled`
+  /// and not for this.
+  var isOn: Bool { settings.historyEnabled || isOnDisk }
 
   private func inTurn<Value: Sendable>(
     _ work: @escaping @MainActor () async -> Value
@@ -66,18 +74,22 @@ import SecureStore
       return error == .locked
     }
     waiting.removeAll { $0.id == record.id }
+    isOnDisk = true
     rows = Self.newestFirst([record.indexRow] + rows)
     counters.add(.saved)
     return true
   }
 
   /// Call it each time the app comes to the front, for then the phone is not locked. Writes what
-  /// waits, and reads the list if that has not worked yet.
+  /// waits, reads the list if that has not worked yet, and ends a deletion that failed or that the
+  /// end of the app cut short.
   func retryPending() async {
     await inTurn { [self] in
       if !settings.historyEnabled { waiting = [] }
       for record in waiting { _ = await write(record) }
-      if settings.historyEnabled && !isLoaded { await readRows() }
+      isOnDisk = await records.hasFiles()
+      if settings.isHistoryTurnedOff && isOnDisk { _ = await removeAll() }
+      if isOn && !isLoaded { await readRows() }
     }
   }
 
@@ -86,9 +98,28 @@ import SecureStore
 
   // MARK: Reading
 
-  /// nil when there is none, and when it cannot be read.
-  func load(_ id: UUID) async -> HistoryRecord? {
-    await inTurn { [self] in try? await records.load(id: id) }
+  enum Opened: Sendable {
+    case letter(HistoryRecord)
+    /// There is no such letter, and it is not in the list any more.
+    case gone
+    /// Not now. It is whole, as far as anybody knows.
+    case locked
+    /// Damaged, or from a later version of the app. All the user can do with it is delete it.
+    case unreadable
+
+    var record: HistoryRecord? { if case .letter(let record) = self { record } else { nil } }
+  }
+
+  func load(_ id: UUID) async -> Opened {
+    await inTurn { [self] in
+      do throws(StoreFailure) {
+        if let record = try await records.load(id: id) { return .letter(record) }
+      } catch {
+        return error == .locked ? .locked : .unreadable
+      }
+      if rows.contains(where: { $0.id == id }) { await readRows() }
+      return .gone
+    }
   }
 
   /// What is really on the disk. Keeps the rows there are when it cannot be read.
@@ -115,6 +146,8 @@ import SecureStore
       guard let wasSaved = try? await records.delete(id: id) else { return false }
       rows.removeAll { $0.id == id }
       if wasSaved { counters.add(.deletedOne) }
+      // The last of the letters that were there although history is not on.
+      if !settings.historyEnabled && isLoaded && rows.isEmpty { _ = await removeAll() }
       return true
     }
   }
@@ -126,15 +159,16 @@ import SecureStore
 
   private func removeAll() async -> Bool {
     waiting = []
-    let hadLetters = try? await records.deleteAll()
-    if settings.historyEnabled {
+    guard let hadLetters = try? await records.deleteAll() else {
+      isOnDisk = await records.hasFiles()
       await readRows()
-    } else {
-      rows = []
-      isLoaded = false
+      return false
     }
-    if hadLetters == true { counters.add(.deletedAll) }
-    return hadLetters != nil
+    isOnDisk = false
+    rows = []
+    isLoaded = settings.historyEnabled
+    if hadLetters { counters.add(.deletedAll) }
+    return true
   }
 
   // MARK: On and off
@@ -147,22 +181,14 @@ import SecureStore
     }
   }
 
-  /// False when something is still on the disk. History is off then too, and `removeLeftovers()`
-  /// tries again.
+  /// False when something is still on the disk. Nothing more is saved then either, but `isOn` stays
+  /// true; `retryPending()` and the next call try again.
   func turnOffAndDelete() async -> Bool {
     // At once, for the saves that have not begun, and again after a `turnOn()` that was before.
     settings.historyEnabled = false
     return await inTurn { [self] in
       settings.historyEnabled = false
       return await removeAll()
-    }
-  }
-
-  /// Only when it is certain that the user has turned history off: a deletion that did not work,
-  /// or that the end of the app cut short, is done now.
-  func removeLeftovers() async {
-    await inTurn { [self] in
-      if !settings.historyEnabled { _ = await removeAll() }
     }
   }
 }

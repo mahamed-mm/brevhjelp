@@ -101,6 +101,18 @@ import Testing
     #expect(try await store.index() == [a.indexRow, b.indexRow])
   }
 
+  /// Without an index the records are read. One that is locked now would be missing in a new index.
+  @Test func anIndexIsNotMadeWhileARecordIsLocked() async throws {
+    defer { cleanup(dir) }
+    let store = try await stored()
+    try FileManager.default.removeItem(at: index)
+    try permit(0o000, file(a.id))
+    await #expect(throws: StoreFailure.locked) { try await store.index() }
+    #expect(!FileManager.default.fileExists(atPath: index.path))
+    try permit(0o600, file(a.id))
+    #expect(try await store.index().count == 2)
+  }
+
   @Test func anyOtherFailureIsNotCalledLocked() async throws {
     defer { cleanup(dir) }
     try Data("x".utf8).write(to: dir)
@@ -213,6 +225,24 @@ import Testing
     #expect(try await RecordStore<Listed>(directory: dir).index() == rows)
     #expect(try await store.delete(id: id))
     #expect(try await store.index() == [rows[0]])
+  }
+
+  /// A later version of the app can read it. The row that stood in for it is not kept anywhere.
+  @Test func anUnreadableRecordHealsWhenItCanBeRead() async throws {
+    defer { cleanup(dir) }
+    let store = RecordStore<Listed>(directory: dir)
+    let id = UUID()
+    try await store.save(Listed(id: id, title: "title-a"))
+    let whole = try Data(contentsOf: file(id))
+    try Data("garbage".utf8).write(to: file(id))
+    try FileManager.default.removeItem(at: index)
+    #expect(try await store.index().map(\.title) != ["title-a"])
+    // Other calls write the index too.
+    let other = Listed(id: UUID(), title: "title-b")
+    try await store.save(other)
+    #expect(try await store.index().count == 2)
+    try whole.write(to: file(id))
+    #expect(try await Set(store.index().map(\.title)) == ["title-a", "title-b"])
   }
 
   /// The record went and its row did not. Deleting it again takes the row too.
