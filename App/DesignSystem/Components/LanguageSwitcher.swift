@@ -135,9 +135,11 @@ struct LanguageSheet: View {
 
   var body: some View {
     let label = localization.text(.resultLangHeader)
-    ScrollView {
+    SheetPage {
       VStack(alignment: .leading, spacing: Space.blockGap) {
-        SheetHeader(label, closeTitle: localization.text(.sheetClose), onClose: onClose)
+        SheetHeader(
+          label, titleKey: .resultLangHeader, closeTitle: localization.text(.sheetClose),
+          closeKey: .sheetClose, onClose: onClose)
         VStack(spacing: Space.s3) {
           ForEach(AppLanguage.allCases, id: \.self) { language in
             OptionRow(
@@ -153,11 +155,7 @@ struct LanguageSheet: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: label))
       }
-      .padding(.horizontal, Space.screenMargin)
-      .padding(.vertical, Space.s6)
     }
-    .presentationBackground(Color(.surfaceElevated))
-    .presentationDragIndicator(.visible)
   }
 }
 

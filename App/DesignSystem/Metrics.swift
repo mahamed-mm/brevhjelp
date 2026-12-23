@@ -76,10 +76,12 @@ enum Elevation {
   static let opacity: Double = 0.12
 }
 
-/// The two durations of our own (design-system 7).
+/// The durations of our own (design-system 7).
 enum Motion {
   /// The two fades.
   static let fade: TimeInterval = 0.15
   /// The segment of the progress bar, once across it (6.18; the figure is the mockup's).
   static let crossing: TimeInterval = 2.4
+  /// The same with Reduce Motion.
+  static let slowCrossing: TimeInterval = 4
 }

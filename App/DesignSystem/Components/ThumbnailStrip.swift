@@ -99,12 +99,16 @@ struct ThumbnailStrip: View {
 /// A label, centred in the width of the thumbnail above it. One that is wider asks for more width
 /// than there is, so that `ViewThatFits` takes the list.
 private struct UnderThumbnail: Layout {
+  /// Wider than every screen, but not infinite: `ViewThatFits` also places what it has passed over,
+  /// and SwiftUI stops the app when a place is not a number.
+  private static let tooWide = CGFloat(Int16.max)
+
   func sizeThatFits(
     proposal: ProposedViewSize, subviews: Subviews, cache: inout Void
   ) -> CGSize {
     let label = subviews[0].sizeThatFits(.unspecified)
     let fits = label.width <= Size.thumbnail.width
-    return CGSize(width: fits ? Size.thumbnail.width : .infinity, height: label.height)
+    return CGSize(width: fits ? Size.thumbnail.width : Self.tooWide, height: label.height)
   }
 
   func placeSubviews(
