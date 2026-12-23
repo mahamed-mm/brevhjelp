@@ -7,12 +7,14 @@ import SwiftUI
 struct LinkRow: View {
   private let domain: DomainKey
   private let isPrimary: Bool
+  private let onOpen: () -> Void
 
   /// `isPrimary`: the row is the screen's one filled button (Result Low Confidence without a
-  /// phone number).
-  init(domain: DomainKey, isPrimary: Bool) {
+  /// phone number). `onOpen` is called for each tap, before the page opens.
+  init(domain: DomainKey, isPrimary: Bool, onOpen: @escaping () -> Void = {}) {
     self.domain = domain
     self.isPrimary = isPrimary
+    self.onOpen = onOpen
   }
 
   @Environment(LocalizationController.self) private var localization
@@ -52,13 +54,16 @@ struct LinkRow: View {
     return localization.text(.linkRow, "\u{2066}" + name + "\u{2069}")
   }
 
+  private func open() {
+    onOpen()
+    isOpen = true
+  }
+
   @ViewBuilder private func link(_ title: String) -> some View {
     if isPrimary {
-      PrimaryButton(title, symbol: .arrowUpForwardSquare) { isOpen = true }
+      PrimaryButton(title, symbol: .arrowUpForwardSquare, action: open)
     } else {
-      Button {
-        isOpen = true
-      } label: {
+      Button(action: open) {
         SymbolLabel(text: title, symbol: .arrowUpForwardSquare, style: .headline)
       }
       .buttonStyle(LinkRowStyle())
