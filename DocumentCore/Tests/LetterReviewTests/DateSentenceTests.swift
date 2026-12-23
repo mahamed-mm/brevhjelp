@@ -342,6 +342,17 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
         Du må svare innen 14.12.2026.
         """, sentence: "Du må svare innen 14.12.2026."),
     Short(
+      testDescription: "a promise in place of an old appointment is not sure",
+      page: """
+        NAV
+        Dato: 16.02.2027
+        Du har time 13. januar 2027 kl. 10.00. Du får svar innen 3 uker.
+        """, sentence: "Du får svar innen 3 uker."),
+    Short(
+      testDescription: "an old limit beside a letter's date that cannot be right is not sure",
+      page: "NAV\nDato: 16.12.2028\nFristen var 7. desember 2026. Du må betale nå.",
+      sentence: "Fristen var 7. desember 2026."),
+    Short(
       testDescription: "a day without a year is no proof",
       page: "NAV\nDato: 14.12.2026\nFristen var 7. desember 2026.\nDu må svare innen 8. januar.",
       sentence: "Du må svare innen 8. januar."),
@@ -352,7 +363,7 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
         Dato: 16.12.2028
         Vedtak
         Klagefristen er 12. januar 2027. Du får svar innen 3 uker.
-        """, sentence: "Klagefristen er 12. januar 2027.", isSure: true),
+        """, sentence: "Klagefristen er 12. januar 2027."),
     Short(
       testDescription: "a misread year and a later date: the user must check",
       page: """
@@ -431,7 +442,7 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
     Short(
       testDescription: "an old date alone",
       page: "NAV\nDato: 14.12.2026\nFristen var 7. desember 2026.",
-      sentence: "Fristen var 7. desember 2026.", isSure: true),
+      sentence: "Fristen var 7. desember 2026."),
     Short(
       testDescription: "senest",
       page: """
@@ -602,6 +613,8 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
     "Fristen for å klage er l5. januar 2027.", "Fristen for å klage er 15, januar 2027.",
     "Fristen for å klage er 15. ianuar 2027.", "Fristen for å klage er 15.01.7027.",
     "Forfallsdato: O4.01.2027", "Du må møte 1l. januar 2027 kl. 10.00.",
+    "Du må møte ll. januar 2027 kl. 10.00.", "Du må møte ll.O1.2027 kl. 10.00.",
+    "Svarfrist: ll.01 2027",
     "Du må møte 39. januar 2027 kl. 10.00.",
   ])
   func aLimitThatCannotBeReadComesFirst(limit: String) throws {

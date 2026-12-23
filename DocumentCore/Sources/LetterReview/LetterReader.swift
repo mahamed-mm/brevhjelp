@@ -207,12 +207,12 @@ public enum LetterReader {
   /// "15.O1.2027", "15.012027", "15 01.2027": the shape of a date. With other marks than two full
   /// stops the year must look like one, so that an amount or an account number does not count.
   private static let brokenNumericDate = regex(
-    #"(?<![\p{L}\d])(?:D{1,2}\.D{1,2}\.D{2,4}|(?=D?\d)D{1,2}\s?[.,/ ]\s?D{1,2}\s?[.,/ ]?\s?[2z]\s?[0oq]DD)(?![\p{L}\d])"#
+    #"(?<![\p{L}\d])(?:D{1,2}\.D{1,2}\.D{2,4}|(?=D?\d|DD?\.)D{1,2}\s?[.,/ ]\s?D{1,2}\s?[.,/ ]?\s?[2z]\s?[0oq]DD)(?![\p{L}\d])"#
       .replacing("D", with: digitLike))
-  /// "l5. januar", "8, januar", "8. ianuar": a day and a word. One digit at least must be a digit:
+  /// "l5. januar", "8, januar", "8. ianuar": a day and a word. A digit or a full stop must be there:
   /// "og mai" is no date.
   private static let brokenNamedDate = regex(
-    #"(?<![\p{L}\d])(?=D?\d)D{1,2}(?:[.,]\s?|\s)([\p{L}\d]{3,9})(?![\p{L}\d])"#
+    #"(?<![\p{L}\d])(?=D?\d|DD?\.)D{1,2}(?:[.,]\s?|\s)([\p{L}\d]{3,9})(?![\p{L}\d])"#
       .replacing("D", with: digitLike))
 
   /// Whether something in the text has the shape of a date.
@@ -291,7 +291,8 @@ public enum LetterReader {
     var hasOldLimit = false
     for sentence in sentences where !isOwnDateLine(sentence, ownDate) {
       guard let (rank, isSure) = judge(sentence, after: trusted) else { continue }
-      if rank == .past, isWordedAsLimit(sentence) || hasLimitLabel(sentence),
+      if rank == .past,
+        isWordedAsLimit(sentence) || hasLimitLabel(sentence) || hasTimeOfDay(sentence),
         !dates(in: sentence).contains(where: { $0 == ownDate })
       {
         hasOldLimit = true
@@ -300,14 +301,25 @@ public enum LetterReader {
         best = (rank, Found(value: sentence, isSure: isSure))
       }
     }
-    // The letter's own date can be misread, and then the old limit is the real one. A sentence with
-    // a later day of its own needs no such check: an old limit is ordinary in a reminder.
-    if let best, let ownDate, hasOldLimit, best.rank != .past,
-      !dates(in: best.found.value).contains(where: { isRealDate($0) && isBefore(ownDate, $0) })
+    guard let best, let ownDate, mustBeChecked(best.found.value, best.rank, hasOldLimit, ownDate)
+    else { return best?.found }
+    return Found(value: best.found.value, isSure: false)
+  }
+
+  /// The letter's own date can be misread, and then an old limit or appointment is the real one, or
+  /// what is shown is an old one. A sentence with a later day of its own needs no such check: an old
+  /// limit is ordinary in a reminder.
+  private static func mustBeChecked(
+    _ sentence: String, _ rank: Rank, _ hasOldLimit: Bool, _ ownDate: DateComponents
+  ) -> Bool {
+    let written = dates(in: withoutBirthDates(sentence))
+    if hasOldLimit && rank != .past
+      && !written.contains(where: { isRealDate($0) && isBefore(ownDate, $0) })
     {
-      return Found(value: best.found.value, isSure: false)
+      return true
     }
-    return best?.found
+    return !written.isEmpty && !matches(period, in: sentence)
+      && written.allSatisfy { isBefore($0, ownDate) }
   }
 
   /// False when every other date is more than half a year before it: it is misread then.
