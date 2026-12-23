@@ -47,7 +47,7 @@ struct RootView: View {
     }
   }
 
-  private var scan: some View { Color(.bg) }
+  private var scan: some View { ScanFlowView(model: model) }
 
   @ViewBuilder private func screen(_ route: Route) -> some View {
     switch route {
