@@ -3,7 +3,7 @@ import Testing
 
 @testable import SecureStore
 
-struct Row: Codable, Sendable, Equatable {
+struct Row: Codable, Sendable, Equatable, Identifiable {
   var id: UUID
   var title: String
 }

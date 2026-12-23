@@ -85,6 +85,8 @@ targets:
       - TestSupport
       # What is drawn on each line. The package's own tests use the same.
       - DocumentCore/Tests/PrivacyUITests/Drawing.swift
+      # Valid ID numbers, made when a test runs.
+      - DocumentCore/Tests/LetterPipelineTests/GeneratedIDNumbers.swift
     dependencies:
       - target: Brevhjelp
     settings:

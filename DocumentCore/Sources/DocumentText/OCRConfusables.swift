@@ -15,4 +15,10 @@ public enum OCRConfusables {
     default: return nil
     }
   }
+
+  /// What a printed line, such as the edge of a box, is read as (P84). The accented letters are
+  /// misread digits, never lines.
+  public static func isLine(_ c: Character) -> Bool {
+    c == "|" || c == "I" || c == "l" || c == "!"
+  }
 }

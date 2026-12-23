@@ -19,6 +19,8 @@ import SecureStore
   private(set) var cameraWasTurnedOn = false
   let settings: AppSettings
   let counters: UsageCounters
+  /// The saved letters. It counts `saved`, `deletedOne` and `deletedAll` itself.
+  let history: HistoryStore
   let l10n: LocalizationController
 
   /// The screens while there is no letter.
@@ -26,6 +28,11 @@ import SecureStore
 
   /// While the system asks whether the app may use the camera.
   private(set) var cameraRequest: Task<Void, Never>?
+
+  /// While the letter in work is being saved.
+  private(set) var saving: Task<Void, Never>?
+  /// What the store called the letter in work.
+  private var keptID: UUID?
 
   @ObservationIgnored private let dependencies: Dependencies
   /// The user went from Camera Denied to the Settings app and has not come back.
@@ -42,6 +49,9 @@ import SecureStore
     self.dependencies = dependencies
     settings = AppSettings(defaults: dependencies.defaults)
     counters = UsageCounters(defaults: dependencies.defaults, now: dependencies.now)
+    history = HistoryStore(
+      directory: dependencies.historyDirectory, settings: settings, counters: counters,
+      now: dependencies.now)
     l10n = LocalizationController(language: settings.language ?? .so)
     cameraStatus = dependencies.camera.status
     let first: Stage =
@@ -55,6 +65,7 @@ import SecureStore
   func launch() {
     try? ContainerPurge.purgeScratch(directories: dependencies.scratchDirectories)
     countStage()
+    Task { await history.retryPending() }
   }
 
   private func enter(_ stage: Stage) {
@@ -133,7 +144,7 @@ import SecureStore
     let opens =
       switch (route, screens.last) {
       case (.settings, nil): stage == .main
-      case (.history, nil): stage == .main && settings.historyEnabled
+      case (.history, nil): stage == .main && history.isOn
       case (.saved, .history): true
       case (.privacyPolicy, nil): stage == .promise
       case (.language, .settings), (.support, .settings), (.privacyPolicy, .settings),
@@ -199,8 +210,10 @@ import SecureStore
     let before = cameraStatus
     cameraStatus = dependencies.camera.status
     if before == .denied && cameraStatus == .granted { cameraWasTurnedOn = true }
+    if cameraStatus != .granted { cameraWasTurnedOn = false }
     if cameraStatus == .granted || isInSettings { back(from: .cameraDenied) }
     isInSettings = false
+    Task { await history.retryPending() }
   }
 
   // MARK: The letter
@@ -258,6 +271,7 @@ import SecureStore
     if let firstScan {
       counters.recordFirstResult(seconds: dependencies.now().timeIntervalSince(firstScan))
     }
+    if settings.historyEnabled { saveLetter() }
   }
 
   /// To the start screen, and nothing of the letter is left. For Done, Close, and Cancel while
@@ -269,6 +283,9 @@ import SecureStore
     // A read or a send that is still running holds the session, so it must be empty first.
     session.startOver()
     self.session = nil
+    // A save that is still running goes on, and is the store's.
+    saving = nil
+    keptID = nil
   }
 
   /// "Delete this" on the screen `route`, a result or a saved letter. Call it when the store has
@@ -277,6 +294,40 @@ import SecureStore
     guard path.last == route, route == .result || isSavedLetterOpen else { return }
     endSession()
     screens = [.history]
+  }
+
+  // MARK: The saved copy of the letter in work
+
+  /// For "Delete this". Also while the letter waits for the phone to be unlocked, so it does not
+  /// mean "saved": that is `savedRow`. nil again when the copy is gone, and when the letter ends.
+  var savedID: UUID? { keptID.flatMap { history.isWaiting($0) ? $0 : savedRow?.id } }
+
+  /// For the "Saved" line: the letter is on the disk.
+  var savedRow: HistoryRow? { history.rows.first { $0.id == keptID } }
+
+  /// For "Keep this letter": there is a result, and it is neither saved nor being saved. With
+  /// history on that means that saving it has failed.
+  var canKeepLetter: Bool { session?.result != nil && saving == nil && savedID == nil }
+
+  /// "Keep this letter", when the user has agreed to turn history on. Returns when it is over;
+  /// `savedID` says how it ended.
+  func keepLetter() async {
+    saveLetter(turningHistoryOn: true)
+    await saving?.value
+  }
+
+  /// Does not wait for the disk.
+  private func saveLetter(turningHistoryOn: Bool = false) {
+    guard canKeepLetter, let session, let letter = session.letter, let result = session.result
+    else { return }
+    saving = Task { [weak session] in
+      if turningHistoryOn { await history.turnOn() }
+      let id = await history.save(letter, result)
+      // The letter may have ended, and another one begun.
+      guard let session, session === self.session else { return }
+      keptID = id
+      saving = nil
+    }
   }
 
   // MARK: What the user does with a result

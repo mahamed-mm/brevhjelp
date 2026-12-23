@@ -74,6 +74,7 @@ struct RunningExampleTests {
       (RunningExample.informationExplanation, RunningExample.informationLetter),
     ] {
       #expect(try QuoteGuard.apply(to: explanation, text: redacted(letter)) == explanation)
+      #expect(try DateGuard.apply(to: explanation, text: redacted(letter)) == explanation)
       #expect(AllowlistGuard.apply(to: explanation) == explanation)
       #expect(explanation.isSemanticallyValid())
       #expect(ResultRouting.route(.explained(explanation)) == .result)

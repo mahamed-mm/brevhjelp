@@ -1,0 +1,615 @@
+import Capture
+import Foundation
+import LetterPipeline
+import LetterSchema
+import Recognition
+import SwiftUI
+import Testing
+import UIKit
+
+@testable import Brevhjelp
+
+/// The result screen (2.9), and what it tells the model.
+@MainActor @Suite(.serialized, .timeLimit(.minutes(2)))
+struct ResultViewTests {
+  /// High enough for all of a result.
+  private static let tall = HostedView.Screen(
+    size: CGSize(width: 402, height: 6000), top: 62, bottom: 34)
+
+  private let driver: ModelDriver
+
+  init() throws { driver = try ModelDriver() }
+
+  /// A result as `ResultPage` shows it, with a language of its own.
+  private struct Page: View {
+    var explanation = RunningExample.explanation
+    @State var language: AppLanguage
+    var savedOn: Date?
+    var question = ResultPage.Question.hidden
+    var lastButton = ResultPage.LastButton.keep {}
+    var onDone: () -> Void = {}
+
+    var body: some View {
+      ResultPage(
+        explanation: explanation, letterText: RunningExample.letter, savedOn: savedOn,
+        language: $language, question: question, lastButton: lastButton, isAISheetDue: false,
+        onAISheetClosed: {}, onLetterText: {}, onAnswer: { _ in }, onDone: onDone)
+    }
+  }
+
+  private func labels(_ view: HostedView) -> [String] { view.elements.map(\.label) }
+
+  private func languages(_ element: HostedView.Element) -> [String] {
+    element.spokenLanguages.map { String($0.prefix(2)) }
+  }
+
+  // MARK: What is read, in its order
+
+  @Test func theBlocksAreReadInTheirOrder() async throws {
+    let page = Page(
+      explanation: RunningExample.explanation, language: .en, question: .asked)
+    let view = try await HostedView(language: .en, on: Self.tall) { page }
+    let explanation = RunningExample.explanation
+    let read = labels(view)
+    let summary = explanation.summaryEn.components(separatedBy: "\n\n")
+    let quote = "Klagefristen er 6 uker fra datoen på dette brevet."
+    let expected =
+      [
+        "Made by AI. It can be wrong. Compare it with the letter text below.", "Letter text",
+        "Language of the explanation", "Soomaali", "Norsk", "English",
+        "From NAV. This is a decision (vedtak).", "Explanation, made by AI",
+      ] + summary + [
+        "Deadline, 23 January 2027. From the letter: \(quote) The letter's date: Dato: 12.12.2026",
+        "What the letter says",
+      ]
+      + explanation.whatToDo.map { "\($0.textEn) From the letter: \($0.sourceQuote)" } + [
+        "Contact NAV", "Call 12 34 56 78",
+        "From the letter: Har du spørsmål, kan du ringe oss på 12 34 56 78.", "Open nav.no",
+        "Letter text, as we read it",
+      ]
+    #expect(Array(read.prefix(expected.count)) == expected)
+    // All of the letter comes next, and after it the question and the buttons.
+    let letter = read.dropFirst(expected.count).dropLast(7)
+    #expect(letter.first == "NAV")
+    #expect(letter.last == "Med vennlig hilsen\nNAV")
+    #expect(
+      read.suffix(7) == [
+        "Did this help you understand the letter?", "Yes", "Partly", "No", "Not now", "Done",
+        "Keep this letter",
+      ])
+    #expect(view.elements.first?.traits.contains(.button) == true)
+  }
+
+  @Test func onlyWhatIsThereIsShown() async throws {
+    let page = Page(
+      explanation: RunningExample.with {
+        $0.officialLink = OfficialLink(domain: nil, url: nil)
+        $0.contact = Contact(phone: nil, email: nil, sourceQuote: nil)
+        $0.whatToDo = []
+        $0.deadlineSourceQuote = nil
+      }, language: .en, savedOn: Date(timeIntervalSince1970: 1_797_163_200),
+      lastButton: .delete {})
+    let read = labels(try await HostedView(language: .en, on: Self.tall) { page })
+    #expect(read[1] == "Saved on 13 December 2026")
+    #expect(read[2] == "Letter text")
+    #expect(!read.contains { $0.hasPrefix("Open ") || $0.hasPrefix("Call ") })
+    #expect(!read.contains { $0.contains("23 January 2027") })
+    #expect(read.contains("We found no request in this letter."))
+    #expect(
+      read.contains("Deadline. We did not find a deadline in this letter. Check the letter."))
+    #expect(!read.contains("Did this help you understand the letter?"))
+    #expect(read.suffix(2) == ["Done", "Delete this"])
+  }
+
+  /// P149: the number stays, because the letter has it.
+  @Test func anUnprovenSenderHasNoWebsite() async throws {
+    let page = Page(
+      explanation: RunningExample.with {
+        $0.confidence = .medium
+        $0.senderSourceQuote = nil
+        $0.uncertainFields = [.sender]
+      }, language: .en)
+    let read = labels(try await HostedView(language: .en, on: Self.tall) { page })
+    #expect(read.contains("Call 12 34 56 78"))
+    #expect(read.contains("From: NAV. Check this"))
+    #expect(!read.contains { $0.hasPrefix("Open ") })
+  }
+
+  /// The words of the AI in the language of the explanation, a word or a sentence of the letter in
+  /// Norwegian, and the rest in the app's language.
+  @Test func eachPartIsSpokenInItsLanguage() async throws {
+    let page = Page(explanation: RunningExample.mediumExplanation, language: .en)
+    let view = try await HostedView(language: .so, on: Self.tall) { page }
+    let explanation = RunningExample.mediumExplanation
+    func element(_ start: String) throws -> HostedView.Element {
+      try #require(view.elements.first { $0.label.hasPrefix(start) }, "\(labels(view))")
+    }
+    #expect(try languages(element("This letter is from NAV.")) == ["en"])
+    let item = try element(explanation.whatToDo[1].textEn)
+    #expect(languages(item) == ["en", "so", "nb"])
+    #expect(
+      item.label
+        == "\(explanation.whatToDo[1].textEn) Hubi tan. Warqadda waxaa ku qoran: "
+        + explanation.whatToDo[1].sourceQuote)
+    let type = try element("Nooca warqadda: go'aan (vedtak)")
+    #expect(type.label == "Nooca warqadda: go'aan (vedtak). Hubi tan")
+    #expect(languages(type) == ["so", "nb", "so"])
+    #expect(try element("Ka yimid").label == "Ka yimid: NAV. Hubi tan")
+
+    let sure = try await HostedView(language: .so, on: Self.tall) { Page(language: .so) }
+    let line = try sure.element("Waxaa soo diray NAV. Tani waa go'aan (vedtak).")
+    #expect(languages(line) == ["so", "nb", "so"])
+  }
+
+  @Test func controlsAndHeadingsHaveTheirKeys() async throws {
+    let page = Page(explanation: RunningExample.explanation, language: .so, question: .asked)
+    let view = try await HostedView(on: Self.tall) { page }
+    let named = view.elements.filter {
+      $0.traits.contains(.button) || $0.traits.contains(.link) || $0.traits.contains(.header)
+    }
+    #expect(
+      named.map(\.identifier) == [
+        "result.disclosure", "original.pill", "result.lang.so", "result.lang.nb", "result.lang.en",
+        "result.summary_label", "result.asks.label", "contact.label", "contact.call", "link.row",
+        "original.heading", "feedback.question", "feedback.yes", "feedback.partly", "feedback.no",
+        "feedback.skip", "result.done", "result.keep",
+      ])
+    // Nothing of the letter is in one.
+    let names = view.elements.compactMap(\.identifier).filter { !$0.isEmpty }
+    #expect(names.allSatisfy { L10nKey(rawValue: $0) != nil }, "\(names)")
+  }
+
+  @Test func thanksTakeThePlaceOfTheQuestion() async throws {
+    let page = Page(explanation: RunningExample.explanation, language: .en, question: .thanked)
+    let read = labels(try await HostedView(language: .en, on: Self.tall) { page })
+    #expect(read.suffix(3) == ["Thank you.", "Done", "Keep this letter"])
+    #expect(!read.contains("Did this help you understand the letter?"))
+  }
+
+  /// The two buttons call what they are given, and nothing else.
+  @Test func theLastButtonsCallTheirClosures() async throws {
+    var calls: [String] = []
+    for lastButton in [
+      ResultPage.LastButton.keep { calls.append("keep") }, .delete { calls.append("delete") },
+    ] {
+      let page = Page(
+        explanation: RunningExample.explanation, language: .en, lastButton: lastButton,
+        onDone: { calls.append("done") })
+      let view = try await HostedView(language: .en, on: Self.tall) { page }
+      for button in view.elements.suffix(2) { button.activate() }
+    }
+    #expect(calls == ["done", "keep", "done", "delete"])
+  }
+
+  /// VoiceOver reads an item as one label, so only the picture tells that its proof and its
+  /// warning are there for the eye too, under each of the items.
+  @Test(arguments: [[false, false, false], [true, true, true], [false, true, true]])
+  func theProofAndTheWarningOfEachItemAreDrawn(areUncertain: [Bool]) async throws {
+    let asked = RunningExample.explanation.whatToDo
+    try #require(asked.count == areUncertain.count)
+    let items = zip(asked, areUncertain).map {
+      ResultContent.Item(text: $0.textEn, quote: $0.sourceQuote, isUncertain: $1)
+    }
+    let screen = HostedView.Screen(size: CGSize(width: 402, height: 1400), top: 62, bottom: 34)
+    let view = try await HostedView(language: .en, on: screen) {
+      LetterItemsCard(items: items, language: .en)
+    }
+    let picture = try #require(UIImage(data: view.picture)?.cgImage)
+    let read = try await TextRecognizer().recognize([CapturedPage(number: 1, image: picture)])
+      .joinedText
+    // Each item begins with these words, and the card's header with others.
+    let drawn = read.components(separatedBy: "The letter says").dropFirst()
+    try #require(drawn.count == items.count, "\(read)")
+    let warning = LocalizationController(language: .en).text(.badgeCheckThis)
+    for (item, drawn) in zip(items, drawn) {
+      let words = item.quote.split(separator: " ")
+      #expect(words.count > 5)
+      #expect(words.filter { !drawn.contains($0) } == [], "\(read)")
+      #expect(drawn.contains(warning) == item.isUncertain, "\(read)")
+    }
+  }
+
+  // MARK: The letter in work
+
+  /// With a result of `explanation`, on a phone where the AI sheet has been closed once.
+  private func finishedModel(
+    _ explanation: LetterExplanation = RunningExample.explanation, aiSheetSeen: Bool = true
+  ) async throws -> AppModel {
+    let model = driver.readyModel()
+    model.settings.aiSheetSeen = aiSheetSeen
+    try await bringResult(of: explanation, to: model)
+    return model
+  }
+
+  private func bringResult(of explanation: LetterExplanation, to model: AppModel) async throws {
+    model.startScan()
+    try await driver.advance(model, to: .redaction)
+    try await driver.send(model, answer: .success(LetterResult(alreadyGuarded: explanation)))
+    #expect(model.path == [.result])
+  }
+
+  /// Until its result is on the way in, at the pace of a user, who sees each screen before the
+  /// next tap.
+  private func sendALetter(in app: ShownApp) async throws {
+    app.model.startScan()
+    try await app.settled()
+    try await driver.advance(app.model, to: .review)
+    try await app.settled()
+    app.model.session?.confirmText()
+    try await app.settled()
+    try await driver.send(
+      app.model, answer: .success(LetterResult(alreadyGuarded: RunningExample.explanation)))
+    #expect(app.model.path == [.result])
+  }
+
+  private func element(_ key: L10nKey, in view: HostedView) throws -> HostedView.Element {
+    try #require(
+      view.elements.first { $0.identifier == key.rawValue },
+      "\(key.rawValue): \(view.elements.map(\.identifier))")
+  }
+
+  /// Guardrail 4: the letter itself stands under what is said about it, all of it.
+  @Test func theLetterStandsUnderItsExplanation() async throws {
+    let model = try await finishedModel()
+    let view = try await HostedView(on: Self.tall) { ResultView(model: model) }
+    let elements = view.elements
+    let heading = try #require(
+      elements.firstIndex { $0.identifier == L10nKey.originalHeading.rawValue })
+    let end = try #require(
+      elements.firstIndex { $0.identifier == L10nKey.feedbackQuestion.rawValue })
+    let panel = elements[heading..<end].map(\.label).joined(separator: "\n")
+    let lines = ModelDriver.letter.components(separatedBy: "\n")
+    #expect(lines.count == 4)
+    #expect(lines.filter { !panel.contains($0) } == [], "\(panel)")
+  }
+
+  /// "Keep this letter" while nothing is saved, "Delete this" while letters are.
+  @Test(arguments: [false, true])
+  func theLastButtonFollowsTheSetting(savesLetters: Bool) async throws {
+    let model = try await finishedModel()
+    model.settings.historyEnabled = savesLetters
+    var calls: [String] = []
+    let view = try await HostedView(on: Self.tall) {
+      ResultView(
+        model: model, onKeep: { calls.append("keep") }, onDelete: { calls.append("delete") })
+    }
+    let (shown, absent): (L10nKey, L10nKey) =
+      savesLetters ? (.resultDelete, .resultKeep) : (.resultKeep, .resultDelete)
+    #expect(!view.elements.contains { $0.identifier == absent.rawValue })
+    try element(shown, in: view).activate()
+    #expect(calls == [savesLetters ? "delete" : "keep"])
+  }
+
+  /// A test can end before the screen it has opened comes, and the screen asks for the time.
+  @Test func theScreenMayComeAfterItsTest() async throws {
+    var owner: ModelDriver? = try ModelDriver()
+    let suite = try #require(owner).test.suite
+    defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+    let model = try await #require(owner).model(in: .finished)
+    weak let test = owner?.test
+    owner = nil
+    #expect(test == nil)
+    let view = try await HostedView(on: Self.tall) { ResultView(model: model) }
+    try await HostedView.wait(for: "the question") {
+      labels(view).contains(questionLabels[0])
+    }
+  }
+
+  /// It starts at the app's language with each letter, and the choice is kept nowhere.
+  @Test func theExplanationStartsInTheAppsLanguage() async throws {
+    let explanation = RunningExample.explanation
+    let model = try await finishedModel()
+    let view = try await HostedView(on: Self.tall) { ResultView(model: model) }
+    #expect(labels(view).contains(explanation.summarySo.components(separatedBy: "\n\n")[0]))
+    let before = labels(view)
+
+    try element(.resultLangNb, in: view).activate()
+    let first = explanation.summaryNbEasy.components(separatedBy: "\n\n")[0]
+    try await HostedView.wait(for: "the Norwegian text") { labels(view).contains(first) }
+    #expect(try element(.resultLangNb, in: view).traits.contains(.selected))
+    #expect(model.counters.total(.switchedToNb) == 1)
+    #expect(model.settings.language == .so)
+    #expect(model.l10n.language == .so)
+    // The summary and the claims, and nothing else.
+    let changed = zip(before, labels(view)).filter { $0 != $1 }.count
+    #expect(before.count == labels(view).count)
+    #expect(changed == 3 + explanation.whatToDo.count)
+
+    model.endSession()
+    try await bringResult(of: explanation, to: model)
+    let next = try await HostedView(on: Self.tall) { ResultView(model: model) }
+    #expect(try element(.resultLangSo, in: next).traits.contains(.selected))
+    #expect(labels(next) == before.filter { !questionLabels.contains($0) })
+  }
+
+  private var questionLabels: [String] {
+    let l10n = LocalizationController(language: .so)
+    return [.feedbackQuestion, .feedbackYes, .feedbackPartly, .feedbackNo, .feedbackSkip].map {
+      l10n.text($0)
+    }
+  }
+
+  private func isTextShown(in view: HostedView) -> Bool {
+    view.sheet?.isBeingPresented == false
+      && view.elements.contains { $0.identifier == L10nKey.fulltextHeading.rawValue }
+  }
+
+  @Test func thePillOpensTheLettersText() async throws {
+    let model = try await finishedModel()
+    let view = try await HostedView { ResultView(model: model) }
+    #expect(model.counters.total(.letterTextViewed) == 0)
+    for _ in 1...2 {
+      try element(.originalPill, in: view).activate()
+      try await HostedView.wait(for: "the letter's text") { isTextShown(in: view) }
+      // Once for a letter, however often it is opened.
+      #expect(model.counters.total(.letterTextViewed) == 1)
+      try element(.fulltextClose, in: view).activate()
+      try await HostedView.wait(for: "its end") { view.sheet == nil }
+    }
+    #expect(model.session != nil)
+  }
+
+  /// The result over the start screen, which it leaves when its letter ends.
+  private struct Stack: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+      NavigationStack(path: $model.path) {
+        Text(verbatim: "Start").navigationDestination(for: Route.self) { _ in
+          ResultView(model: model)
+        }
+      }
+    }
+  }
+
+  /// Whether anything is on the screen in the sheet, on its way too.
+  private func isDrawn(on sheet: UIViewController) throws -> Bool {
+    let view = try #require(sheet.view)
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.preferredRange = .standard
+    // Without the round corners and the edge that the system draws.
+    let paper = view.bounds.insetBy(dx: 20, dy: 40).integral
+    let image = UIGraphicsImageRenderer(bounds: paper, format: format).image { _ in
+      // After the updates, it would keep UIKit from ever ending the slide.
+      view.drawHierarchy(in: view.bounds, afterScreenUpdates: false)
+    }
+    // Blank paper has one colour, so a handful of different bytes.
+    return Set(try #require(image.cgImage?.dataProvider?.data as Data?)).count > 16
+  }
+
+  /// The letter can end while its text is open. Its screen and the sheet still slide away.
+  @Test func nothingOfTheLetterStaysInItsSheet() async throws {
+    let model = try await finishedModel()
+    #expect(model.path == [.result])
+    let view = try await HostedView { Stack(model: model) }
+    try element(.originalPill, in: view).activate()
+    try await HostedView.wait(for: "the letter's text") { isTextShown(in: view) }
+    let lines = ModelDriver.letter.components(separatedBy: "\n").filter(\.hasWords)
+    func isRead() -> Bool {
+      labels(view).contains { label in lines.contains { label.contains($0) } }
+    }
+    #expect(isRead())
+    #expect(try isDrawn(on: #require(view.sheet)))
+
+    model.endSession()
+    let start = ContinuousClock.now
+    // In one turn of the main queue, and not when the sheet has slid away.
+    try await Task.sleep(for: .milliseconds(1))
+    var (read, drawn) = ([Bool](), [Bool]())
+    while let sheet = view.sheet, ContinuousClock.now < start + .seconds(10) {
+      read.append(isRead())
+      // The screen itself is some frames late, more on a busy Mac.
+      if ContinuousClock.now > start + .milliseconds(120) { drawn.append(try isDrawn(on: sheet)) }
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(view.sheet == nil)
+    #expect(!read.isEmpty && !drawn.isEmpty)
+    #expect(!read.contains(true), "\(read.count { $0 }) of \(read.count)")
+    #expect(!drawn.contains(true), "\(drawn.count { $0 }) of \(drawn.count)")
+    try await HostedView.wait(for: "the start screen") { labels(view) == ["Start"] }
+  }
+
+  @Test func doneEndsTheLetter() async throws {
+    let model = try await finishedModel()
+    let view = try await HostedView(on: Self.tall) { ResultView(model: model) }
+    try element(.resultDone, in: view).activate()
+    #expect(model.session == nil)
+    #expect(model.path == [])
+  }
+
+  /// The model lets go of the letter at once, and the screen still slides out for half a second.
+  @Test func nothingOfTheLetterIsLeftWhileTheScreenSlidesOut() async throws {
+    let model = try await finishedModel()
+    let view = try await HostedView(on: Self.tall) {
+      VStack {
+        ResultView(model: model)
+        Text(verbatim: "under it")
+      }
+    }
+    #expect(view.elements.count > 10)
+    model.endSession()
+    try await HostedView.wait(for: "the empty screen") { labels(view) == ["under it"] }
+
+    // And in the app, with the system's own slide.
+    let app = try ShownApp(driver.readyModel())
+    app.model.settings.aiSheetSeen = true
+    try await sendALetter(in: app)
+    try await app.settled()
+    app.model.endSession()
+    #expect(app.model.session == nil)
+    try await HostedView.wait(for: "the slide") { app.isMoving }
+    try await app.settled()
+  }
+
+  /// An answer the app is unsure of never looks like a sure one, whoever opens this screen.
+  @Test(arguments: [ResultVariant.lowConfidenceA, .lowConfidenceB])
+  func anUnsureAnswerIsNotShownHere(variant: ResultVariant) async throws {
+    let model = try await finishedModel(
+      RunningExample.with {
+        if variant == .lowConfidenceA { $0.confidence = .low } else { $0.deadline = nil }
+      }, aiSheetSeen: false)
+    #expect(model.session?.result?.variant == variant)
+    let view = try await HostedView(on: Self.tall) {
+      VStack {
+        ResultView(model: model)
+        Text(verbatim: "under it")
+      }
+    }
+    #expect(labels(view) == ["under it"])
+    #expect(view.sheet == nil)
+    #expect(model.counters.shouldAskUnderstanding)
+  }
+
+  // MARK: The question
+
+  @Test func theQuestionComesOnceAWeek() async throws {
+    let model = try await finishedModel()
+    #expect(model.counters.shouldAskUnderstanding)
+    let view = try await HostedView(on: Self.tall) { ResultView(model: model) }
+    try await HostedView.wait(for: "the question") {
+      labels(view).contains(questionLabels[0])
+    }
+    #expect(!model.counters.shouldAskUnderstanding)
+    try element(.feedbackPartly, in: view).activate()
+    let thanks = LocalizationController(language: .so).text(.feedbackThanks)
+    try await HostedView.wait(for: "the thanks") { labels(view).contains(thanks) }
+    #expect(!labels(view).contains(questionLabels[0]))
+    #expect(model.counters.total(.understoodPartly) == 1)
+
+    model.endSession()
+    try await bringResult(of: RunningExample.explanation, to: model)
+    let next = try await HostedView(on: Self.tall) { ResultView(model: model) }
+    #expect(!labels(next).contains(questionLabels[0]))
+    #expect(!labels(next).contains(thanks))
+  }
+
+  /// "Not now" is no answer: no thanks, and no count.
+  @Test func notNowTakesTheQuestionAway() async throws {
+    let model = try await finishedModel()
+    let view = try await HostedView(on: Self.tall) { ResultView(model: model) }
+    try await HostedView.wait(for: "the question") {
+      labels(view).contains(questionLabels[0])
+    }
+    try element(.feedbackSkip, in: view).activate()
+    try await HostedView.wait(for: "its end") { !labels(view).contains(questionLabels[0]) }
+    #expect(!labels(view).contains(LocalizationController(language: .so).text(.feedbackThanks)))
+    #expect(
+      [.understoodYes, .understoodPartly, .understoodNo].allSatisfy {
+        model.counters.total($0) == 0
+      })
+    #expect(!model.counters.shouldAskUnderstanding)
+  }
+
+  // MARK: The AI sheet
+
+  @Test func theSheetSaysFourThings() async throws {
+    var closed = 0
+    let view = try await HostedView(language: .en) { AISheetView { closed += 1 } }
+    #expect(
+      labels(view) == [
+        "About the explanation", "Close",
+        "1, The explanation is made by a computer program (AI), not by a person.",
+        "2, It can misread the letter or get something wrong.",
+        """
+        3, It is not legal advice. The letter itself and the sender decide what the letter means.
+        """,
+        "4, Compare the explanation with the letter text. You can open it at any time.",
+        "I understand",
+      ])
+    try view.element("Close").activate()
+    try view.element("I understand").activate()
+    #expect(closed == 2)
+    #expect(try view.element("I understand").identifier == "aisheet.cta")
+  }
+
+  private func isAISheetShown(in view: HostedView) -> Bool {
+    view.sheet?.isBeingPresented == false
+      && view.elements.contains { $0.identifier == "aisheet.cta" }
+  }
+
+  /// With the first result of a phone, before anything is read, and never by itself again. A
+  /// swipe or a scrub closes it as well as its buttons do.
+  @Test func theSheetComesWithTheFirstResultOnly() async throws {
+    let model = try await finishedModel(aiSheetSeen: false)
+    let view = try await HostedView { ResultView(model: model) }
+    try await HostedView.wait(for: "the sheet") { isAISheetShown(in: view) }
+    // Not before it is closed: the app may end while it is there.
+    #expect(!model.settings.aiSheetSeen)
+    #expect(try element(.aisheetHeading, in: view).escape())
+    try await HostedView.wait(for: "its end") { view.sheet == nil }
+    try await HostedView.wait(for: "the note of it") { model.settings.aiSheetSeen }
+
+    let next = try await HostedView { ResultView(model: model) }
+    try await Task.sleep(for: .seconds(1))
+    #expect(next.sheet == nil)
+  }
+
+  /// The system may drop a sheet that comes while a screen slides in.
+  @Test func theSheetComesWhileTheResultSlidesIn() async throws {
+    let app = try ShownApp(driver.readyModel())
+    try await sendALetter(in: app)
+    try await HostedView.wait(for: "the sheet") {
+      !app.isMoving && app.presented?.isBeingPresented == false
+    }
+    try await Task.sleep(for: .seconds(1))
+    #expect(app.presented != nil)
+  }
+
+  @Test func theDisclosureOpensTheSheetAtAnyTime() async throws {
+    let model = try await finishedModel()
+    let view = try await HostedView { ResultView(model: model) }
+    #expect(view.sheet == nil)
+    for _ in 1...2 {
+      try element(.resultDisclosure, in: view).activate()
+      try await HostedView.wait(for: "the sheet") { isAISheetShown(in: view) }
+      try element(.aisheetCta, in: view).activate()
+      try await HostedView.wait(for: "its end") { view.sheet == nil }
+    }
+  }
+
+  // MARK: Every size
+
+  @available(iOS 18, *)
+  private final class ShownLayouts {
+    private(set) var layouts: [Text.Layout] = []
+    func store(_ layouts: [Text.Layout]) { self.layouts = layouts }
+  }
+
+  /// Nothing ends in "…" and nothing is wider than the screen, from the narrowest phone to the
+  /// widest and at every text size.
+  @available(iOS 18, *)
+  @Test(arguments: [375, 402, 440] as [CGFloat], DynamicTypeSize.allCases)
+  func nothingIsCut(width: CGFloat, textSize: DynamicTypeSize) async throws {
+    let screen = HostedView.Screen(size: CGSize(width: width, height: 2000), top: 20, bottom: 0)
+    let unsure = RunningExample.mediumExplanation
+    let empty = RunningExample.with {
+      $0.whatToDo = []
+      $0.contact = Contact(phone: nil, email: nil, sourceQuote: nil)
+      $0.deadline = nil
+    }
+    let states: [(String, AnyView)] = [
+      ("unsure", AnyView(Page(explanation: unsure, language: .so, question: .asked))),
+      ("sure", AnyView(Page(language: .nb, savedOn: .now, lastButton: .delete {}))),
+      ("empty", AnyView(Page(explanation: empty, language: .en, question: .thanked))),
+      ("sheet", AnyView(AISheetView {})),
+    ]
+    for (name, state) in states {
+      let shown = ShownLayouts()
+      let view = try await HostedView(
+        textSize: UIContentSizeCategory(textSize), on: screen
+      ) {
+        state.overlayPreferenceValue(Text.LayoutKey.self) { layouts in
+          let _ = shown.store(layouts.map(\.layout))
+          Color.clear.allowsHitTesting(false)
+        }
+      }
+      #expect(shown.layouts.count > 5, "\(name)")
+      #expect(!shown.layouts.contains { $0.isTruncated }, "\(name)")
+      for element in view.elements {
+        #expect(
+          element.frame.minX >= 0 && element.frame.maxX <= width, "\(name): \(element.label)")
+      }
+    }
+  }
+}

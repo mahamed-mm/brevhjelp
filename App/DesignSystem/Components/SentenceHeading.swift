@@ -23,6 +23,7 @@ struct SentenceHeading: View {
       Text(verbatim: text)
         .typeStyle(.title1)
         .foregroundStyle(Color(.textPrimary))
+        .neverCut()
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityAddTraits(.isHeader)
     }

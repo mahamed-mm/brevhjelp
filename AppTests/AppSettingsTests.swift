@@ -38,6 +38,20 @@ import Testing
     #expect(!AppSettings(defaults: test.defaults).historyEnabled)
   }
 
+  /// A setting that is missing is not "off" (P120).
+  @Test func historyIsTurnedOffOnlyWhenThatIsStored() {
+    let settings = AppSettings(defaults: test.defaults)
+    settings.language = .so
+    settings.promiseSeen = true
+    #expect(!settings.isHistoryTurnedOff)
+    #expect(!AppSettings(defaults: test.defaults).isHistoryTurnedOff)
+    settings.historyEnabled = true
+    #expect(!settings.isHistoryTurnedOff)
+    settings.historyEnabled = false
+    #expect(settings.isHistoryTurnedOff)
+    #expect(AppSettings(defaults: test.defaults).isHistoryTurnedOff)
+  }
+
   /// A language this version does not have is no language: the user is asked.
   @Test func anUnknownLanguageIsNone() {
     test.defaults.set("xx", forKey: "language")

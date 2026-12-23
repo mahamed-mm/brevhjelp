@@ -114,7 +114,7 @@ LINE_KEYS = ("lineLimit", "minimumScaleFactor")
 ENVIRONMENT = r"\.(?:environment|transformEnvironment)\s*\(\s*\\\s*(?:EnvironmentValues\s*)?\."
 LOG_CALLS = ("print", "debugPrint", "NSLog", "os_log")
 LOG_TYPES = ("Logger", "OSLog")
-SAFETY_TYPES = ("RedactionEngine", "QuoteGuard", "AllowlistGuard", "ResultRouting")
+SAFETY_TYPES = ("RedactionEngine", "QuoteGuard", "DateGuard", "AllowlistGuard", "ResultRouting")
 PHONE_LOCALE = ("current", "autoupdatingCurrent", "preferredLanguages")
 SIDE_TYPES = ("TextAlignment", "NSTextAlignment", "UIRectEdge")
 
