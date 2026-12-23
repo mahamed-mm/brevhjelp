@@ -70,9 +70,10 @@ enum SlowSearch {
   static func windows(in text: String) -> [Window] {
     let chars = Array(text)
     let dashes = separatingDashes(chars)
+    let dates = validDates(chars)
     return chars.indices.flatMap { start in
       [false, true].compactMap { window(from: start, inTwoBoxes: $0, in: chars, dashes) }
-    }
+    }.filter { window in !dates.contains { $0.overlaps(window.range) } }
   }
 
   static let digitOf = Dictionary(
@@ -86,9 +87,7 @@ enum SlowSearch {
   private static func window(
     from start: Int, inTwoBoxes: Bool, in chars: [Character], _ dashes: Set<Int>
   ) -> Window? {
-    guard value(start, chars) != nil, !(inTwoBoxes && isInsideAValidDate(start, chars)) else {
-      return nil
-    }
+    guard value(start, chars) != nil else { return nil }
     var digits: [Int] = []
     var positions: [Int] = []
     var separators: [(at: Int, isSpace: Bool)] = []

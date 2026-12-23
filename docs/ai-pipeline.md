@@ -149,11 +149,14 @@ between the first 6 and the last 5 digit-like characters, with or without
 whitespace beside it, counts as a separator that is not whitespace. Nowhere
 else in a number does it separate: a row of amounts between table lines would
 give many false candidates. All other limits hold. Where the character can
-also be read as the digit 1, both readings are tested. A candidate with such a
-line never begins inside a valid date: `05.12.2026 | 12345` is none, although
-`12.2026` holds six digits. A **valid date** is `dd.mm.yyyy` in true digits,
-day 01 to 31, month 01 to 12, year 1900 to 2099, with no true digit directly
-before or after it.
+also be read as the digit 1, both readings are tested.
+
+Dates: a **valid date** is `dd.mm.yyyy` in true digits, day 01 to 31, month 01
+to 12, year 1900 to 2099, with no true digit directly before or after it. A
+candidate never begins in, ends in or contains a valid date. So
+`05.12.2026 12345`, `05.12.2026 | 12345` and `1 500 05.12.2026` hold no
+candidate, although 11 digits stand there in a row: a due date beside an amount
+must stay whole. What a label does beside a date is in 2.4.
 
 A heading between the parts: where "Fødselsdato" and "Personnummer" stand
 above or below two boxes, OCR can return the date part, a heading and the last
@@ -285,6 +288,15 @@ fødselsnummer/d-nummer   fødselsnr/d-nr   id-nummer   idnummer
 fødselsdato og personnummer   fødselsnummeret   personnummeret
 ```
 
+**A misread label counts too, when it is long enough.** A label that is one
+word of twelve letters or more (`personnummer`, `fødselsnummer`,
+`fødselsnummeret`, `personnummeret`) also matches with one character wrong,
+missing or extra: "Personnumme", "rødselsnummer", "Fødse snummer". The match
+begins and ends with a letter and holds no line break, and the character
+before it is judged as above. Shorter labels match exactly: "personer" is one
+letter from `personnr`, and "fødselsår" from `fødselsnr`. This holds wherever
+this section asks for a label.
+
 The rule also removes a number in two boxes (2.2) with a label in the window,
 although the line between its parts is not a digit. A dash with more digits
 beyond it does not hide a number: the run is tested with and without what
@@ -294,13 +306,21 @@ The last five digits alone: next to a date of birth with a four-digit year
 they complete the number, although no run has 11 digits. **Exactly five
 digit-like characters** in a row, at least four of them true digits and with
 no true digit directly before or after them, are removed, whatever the
-checksum, in two cases:
+checksum, in three cases:
 
 - directly after a label that also names the last five digits:
   `personnummer`, `personnummeret`, `personnr`, `pers.nr`, `p.nr`, `pnr`.
   What stands before the label does not matter.
 - directly after a valid date (2.2) with any ID label in the label window of
   the date.
+- above their heading, as OCR returns headings that stand below the boxes: the
+  five stand alone on a line, or directly after a valid date that stands alone
+  with them, and the next line holds a label of the first case. One line, of
+  words or empty, may stand between. There is no true digit on the line with
+  the label or on the line between, so neither is a page marker. When five
+  digits stand directly after that label, it means those, and the five above it
+  stay. "Alone" allows whitespace and one line character on either side, the
+  edges of a box.
 
 "Directly after" means that only separators (2.2) stand between, with at most
 one line break and at most one line character (`|`, `I`, `l`, `!`). The date
@@ -363,25 +383,30 @@ needs nothing more; the count is derivable and so adds nothing.
   account number, which the user still has on paper. Expected rate: well
   below 1 percent of krav letters. Eval letter L08 carries an account number
   that fails the mod-11 so the scorer can confirm it survives.
-- **Dates followed by a 5-digit number.** `010203 12345` and
-  `05.12.26 | 12345` have the form of an ID number, and so has the end of
-  `05.12.2026 12345`: month, year and the five digits are 11 digits. About 8 of
-  1 000 such texts pass the checksum by chance and lose those digits. Same
-  safe direction. Only a date with a four-digit year before a line between
-  boxes is kept whole (`05.12.2026 | 12345`, 2.2).
+- **Short dates beside other figures.** `010203 12345`, `05.12.26 12 345` and
+  `12 345 05.12.26` have the form of an ID number. About 8 of 1 000 such texts
+  pass the checksum by chance and lose those digits, the date with them. Same
+  safe direction. A date with a four-digit year is kept whole (2.2). Only the
+  label rule can still take it: `Fnr 12 05.12.2026` is a run of 10 digits with
+  an ID label in its window, and goes as a whole (2.4).
 - **A date of birth with a four-digit year and the last five digits, without
-  an ID label,** stay: `Født 01.02.1990 12345`. They also stay when the
-  heading "Personnummer" comes after the five digits, as OCR returns it when
-  the headings stand below the boxes: 116 of 120 numbers in test pictures with
-  narrow and 117 of 120 with wide boxes. With the label before the date, a date
-  in another form (`01/02/1990`, `01 02 1990`) stops the rule; with the label
-  directly before the five digits, any form of date works.
-- **A label that OCR misreads** ("Personnumme", "rersonnummer") or does not
-  return cannot help. Where only the label can find the number, it stays: a
-  number with a misread digit, and the last five digits behind a date. In test
-  pictures with a four-digit year and the label printed above or before the
-  boxes, partly in small print, 94 of 720 numbers were left, most of them for
-  this reason.
+  an ID label,** stay: `Født 01.02.1990 12345`. With the label before the date,
+  a date in another form (`01/02/1990`, `01 02 1990`) stops the rule; with the
+  label directly before the five digits, any form of date works.
+- **A label that OCR does not return, or misreads in two places or more,**
+  cannot help ("rersonnumme", "Pasonaumme"), and neither can a short label with
+  one mistake ("Persomnr"). Where only the label can find the number, it stays:
+  a number with a misread digit, and the last five digits beside a date with a
+  four-digit year. In test pictures of that form, with the label partly in
+  small print, 30 of 720 numbers were left with the label above or before the
+  boxes, and 48 of 240 with the headings below them. For 47 of these 78 no
+  label for the five digits came back, and for 21 it was misread in more than
+  one place. In 6 OCR read the date and the five digits as one word
+  (`01.02.199012345`).
+- **Five digits above "Personnummer"** are removed also when they are something
+  else, such as a sum of five digits without a space that stands alone on its
+  line, one or two lines above a sentence with that word. An amount (`12 345`)
+  or a figure with a word beside it stays.
 - **OCR that drops a digit** of an unlabelled number is missed; with a label
   it is caught (10-digit lower bound in 2.4).
 - **A heading between the two parts** is covered for one line without a digit
@@ -410,9 +435,10 @@ needs nothing more; the count is derivable and so adds nothing.
 - **Five digits after "Personnummer" or a short form of it** are removed also
   when they are something else, such as a reference number of five digits. An
   amount (`12 345`) is no row of five and stays.
-- **The count can be higher than the number of ID numbers** in the letter: a
-  number around a heading is two tokens and counts as two, and everything
-  removed by mistake counts too.
+- **The count is the number of marks** that the user sees on Redaction
+  Preview, not the number of ID numbers in the letter: a number around a
+  heading is two marks and counts as two, and everything removed by mistake
+  counts too.
 - **A line read as the digit 1**, inside a number or beside it, is a true
   digit. Without a label the number is missed: it could as well be a longer
   reference number.

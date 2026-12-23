@@ -114,38 +114,69 @@ public enum PageLimits {
     return lines
   }
 
-  /// The first six digits of an ID number can stand at the end of a line, with a heading below
-  /// them and the last five digits under that (pipeline 2.2). The cut may have taken those five,
-  /// and then nothing finds the six. They are removed when the last line has no digit; other
-  /// figures there stay, such as a date.
+  /// Part of an ID number can stand above a heading that the cut has taken, whole or in part, and
+  /// then nothing finds it (pipeline 2.2 and 2.4): the first six digits at the end of a line,
+  /// with the last five under the heading, or the last five alone, with up to two lines of words
+  /// below. They are removed when no line below them has a digit. Other figures stay, such as a
+  /// date.
   private static func droppingPartAboveHeading(_ lines: [TextLine]) -> [TextLine] {
-    guard lines.count >= 2, !lines[lines.count - 1].string.contains(where: isTrueDigit) else {
-      return lines
+    let words = lines.reversed().prefix { !$0.string.contains(where: isTrueDigit) }.count
+    guard words == 1 || words == 2, lines.count > words else { return lines }
+    let index = lines.count - words - 1
+    let above = lines[index]
+    var rest = words == 1 ? textBefore(6, trueDigits: 3, endingLine: above.string) : nil
+    if rest == nil, let text = textBefore(5, trueDigits: 4, endingLine: above.string),
+      isEdgeOrDate(text)
+    {
+      rest = text
     }
-    let above = lines[lines.count - 2]
-    var end = Substring(above.string)
-    func dropWhitespace() { while let c = end.last, c.isWhitespace { end.removeLast() } }
-    func endsInFirstPart() -> Bool {
-      let part = end.suffix(6)
-      return part.count == 6
-        && part.allSatisfy { isTrueDigit($0) || $0 == "D" || OCRConfusables.digitValue($0) != nil }
-        && part.count(where: isTrueDigit) >= 3 && !(end.dropLast(6).last.map(isTrueDigit) ?? false)
-    }
-    dropWhitespace()
-    // The edge of a box may follow the digits.
-    if !endsInFirstPart(), let edge = end.last, OCRConfusables.digitValue(edge) == 1 {
-      end.removeLast()
-      dropWhitespace()
-    }
-    guard endsInFirstPart() else { return lines }
-    end.removeLast(6)
-    dropWhitespace()
+    guard let rest else { return lines }
     var lines = lines
-    lines[lines.count - 2] = TextLine(
-      string: String(end), boundingBox: above.boundingBox, confidence: above.confidence)
-    if end.isEmpty { lines.remove(at: lines.count - 2) }
+    if rest.isEmpty {
+      lines.remove(at: index)
+    } else {
+      lines[index] = TextLine(
+        string: String(rest), boundingBox: above.boundingBox, confidence: above.confidence)
+    }
     return lines
   }
+
+  /// What stands before the last `count` characters of `line`, when these can all be digits and
+  /// no further digit is glued to them. The edge of a box may follow them.
+  private static func textBefore(
+    _ count: Int, trueDigits: Int, endingLine line: String
+  ) -> Substring? {
+    var end = trimmed(line[...])
+    func endsInPart() -> Bool {
+      let part = end.suffix(count)
+      return part.count == count
+        && part.allSatisfy { isTrueDigit($0) || $0 == "D" || OCRConfusables.digitValue($0) != nil }
+        && part.count(where: isTrueDigit) >= trueDigits
+        && !(end.dropLast(count).last.map(isTrueDigit) ?? false)
+    }
+    if !endsInPart(), let edge = end.last, isLineLike(edge) { end = trimmed(end.dropLast()) }
+    return endsInPart() ? trimmed(end.dropLast(count)) : nil
+  }
+
+  /// Nothing but the edge of a box, or that and one `dd.mm.yyyy`.
+  private static func isEdgeOrDate(_ text: Substring) -> Bool {
+    func isEdge(_ text: Substring) -> Bool {
+      text.allSatisfy { $0.isWhitespace || isLineLike($0) } && text.count(where: isLineLike) <= 1
+    }
+    guard let lastDigit = text.lastIndex(where: isTrueDigit) else { return isEdge(text) }
+    let date = text[...lastDigit].suffix(10)
+    return date.count == 10 && date.map { isTrueDigit($0) ? "9" : $0 } == Array("99.99.9999")
+      && isEdge(text[..<date.startIndex])
+      && text[date.endIndex...].allSatisfy { !$0.isLetter || isLineLike($0) }
+  }
+
+  private static func trimmed(_ text: Substring) -> Substring {
+    var text = text
+    while let c = text.last, c.isWhitespace { text.removeLast() }
+    return text
+  }
+
+  private static func isLineLike(_ c: Character) -> Bool { OCRConfusables.digitValue(c) == 1 }
 
   private static func isTrueDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
 }

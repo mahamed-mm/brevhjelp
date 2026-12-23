@@ -50,7 +50,7 @@ struct PageCutRedactionTests {
       ("05.12.2026", "Beløp og annet"), ("12 345,00", "Beløp og annet"),
       ("1234567", "Beløp og annet"), ("12345", "Beløp og annet"),
       // Six letters that can all be digits, and a line below with a digit.
-      ("BolSso", "Beløp og annet"), ("123456", "Innen 14 dager"),
+      ("BolSso", "Beløp og annet"), ("BolS12", "Beløp og annet"), ("123456", "Innen 14 dager"),
     ] {
       let kept = "Frist \(figures)\n\(below)"
       let filler = String(repeating: "x", count: PageLimits.maxCharacters - kept.count - 1)
@@ -61,6 +61,43 @@ struct PageCutRedactionTests {
       #expect(cut.truncated)
       #expect(cut.document.joinedText.hasSuffix(kept), "\(figures)")
     }
+  }
+
+  /// A due date above the last lines of a cut page stays, and so do other figures.
+  @Test(arguments: [
+    ["05.12.2026", "Forfallsdato"], ["05.12.2026", "Forfallsdato", "Beløp"],
+    ["| 05.12.2026 |", "Forfallsdato"], ["12 345,00", "Beløp"], ["12345", "Rad 1", "Beløp"],
+    ["1234", "Beløp"], ["12S4S", "Beløp"], ["123456", "Navn", "Beløp"],
+    ["12345", "Navn", "Adresse", "Beløp"],
+    ["Ref 12345", "Beløp"],
+    ["Frist 05.12.2026 12345", "Beløp"], ["05.12.2026 ref. 12345", "Beløp"],
+    ["05/12/2026 12345", "Beløp"],
+  ])
+  func pageCutKeepsADueDate(_ lines: [String]) throws {
+    let text = try cutText(lines)
+    #expect(text.hasSuffix("x\n" + lines.joined(separator: "\n")))
+  }
+
+  /// Five digits that may belong to a heading behind the cut go, and nothing beside them.
+  @Test(arguments: [
+    ["05.12.2026 12345", "Fødselsdato"], ["05.12.2026 | 12345 |", "Fødselsdato", "Personnu"],
+    ["05.12.2026", "12345", "Fødse"], ["05.12.2026", "|12345|", "Født", "Pers"],
+    ["05.12.2026 1234S", "Personnumm"],
+  ])
+  func pageCutTakesOnlyTheFiveDigits(_ lines: [String]) throws {
+    let text = try cutText(lines)
+    #expect(text.contains("05.12.2026"))
+    let holdsOtherDigits = text.replacing("05.12.2026", with: "").contains { $0.isNumber }
+    #expect(!holdsOtherDigits)
+    #expect(text.hasSuffix(lines.last!))
+  }
+
+  /// The text of a page that is cut right behind `lines`.
+  private func cutText(_ lines: [String]) throws -> String {
+    let length = lines.joined(separator: "\n").count
+    let filler = String(repeating: "x", count: PageLimits.maxCharacters - length - 1)
+    let page = Redact.page(1, [filler] + lines.dropLast() + [lines.last! + "x og mer"])
+    return PageLimits.apply(try RecognizedDocument(pages: [page])).document.joinedText
   }
 
   /// How a number whose last digit is 5 can stand beside look-alikes and other digits. In some,
@@ -85,6 +122,10 @@ struct PageCutRedactionTests {
     ("a heading between, box edges", { "| \($0.prefix(6)) |\n| Født |\n| \($0.suffix(5)) |" }),
     ("a heading between, glued edges", { "|\($0.prefix(6))|\nFødt\n|\($0.suffix(5))|" }),
     ("a heading between, look-alikes", { "\($0.prefix(6))\nIlO\n\($0.suffix(5))" }),
+    ("a heading below", { "01.02.1990\n\($0.suffix(5))\nPersonnummer" }),
+    ("two headings below", { "01.02.1990\n| \($0.suffix(5)) |\nFødselsdato\nPersonnummer" }),
+    ("a heading below, date beside", { "\n01.02.1990 \($0.suffix(5))\nFødselsdato Personnummer" }),
+    ("two below, date beside", { "\n|01.02.1990|\($0.suffix(5))|\nFødselsdato\nPersonnr" }),
     ("a box for each digit", { $0.map(String.init).joined(separator: " ") }),
     ("a box for each digit, |", { $0.map(String.init).joined(separator: " | ") }),
     ("a box for each digit, lines", { $0.map(String.init).joined(separator: "\n") }),
@@ -106,7 +147,10 @@ struct PageCutRedactionTests {
       let lines = "\(filler) \(written) slutt".split(separator: "\n").map(String.init)
       let doc = try RecognizedDocument(pages: [Redact.page(1, lines)])
       let text = Redact.engine.redact(PageLimits.apply(doc).document).text.value
-      if text.contains(where: \.isNumber) { leaked.append(offset) }
+      // A whole date of birth may stay. A part of one does until the cut has passed it.
+      if text.replacing("01.02.1990", with: "").contains(where: \.isNumber) {
+        leaked.append(offset)
+      }
     }
     #expect(leaked.isEmpty, "\(name): digits left at offsets \(leaked)")
   }

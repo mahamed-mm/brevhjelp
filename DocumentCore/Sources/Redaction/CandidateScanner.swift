@@ -160,7 +160,7 @@ enum CandidateScanner {
   }
 }
 
-// MARK: Dates (ruling P101)
+// MARK: Dates (rulings P101, P103)
 
 extension CandidateScanner {
   static let dateLength = 10
@@ -195,20 +195,22 @@ extension CandidateScanner {
   /// with a true digit glued to it is never split off.
   ///
   /// The 2.2 limits hold per window: at most 6 separators, never two non-whitespace separators
-  /// in a row, at least `length − 3` true digits. No window crosses a page marker. From each
-  /// place two readings are tried, without and with a line between two boxes; the second never
-  /// begins inside a date (P101). Windows may overlap; nothing is validated here.
+  /// in a row, at least `length − 3` true digits. No window crosses a page marker, and none shares
+  /// a character with a valid date (P103): a due date beside an amount must stay whole. From each
+  /// place two readings are tried, without and with a line between two boxes. Windows may
+  /// overlap; nothing is validated here.
   static func windows(in text: String, length: Int) -> [Candidate] {
     let (chars, values, indices) = read(text)
     let inDates = Set(dates(in: chars).joined())
     var result: [Candidate] = []
     for start in chars.indices
     where values[start] != nil && (start == 0 || !isTrueDigit(chars[start - 1])) {
-      for inTwoBoxes in [false, true] where !(inTwoBoxes && inDates.contains(start)) {
+      for inTwoBoxes in [false, true] {
         guard
           let window = window(
             from: start, length: length, inTwoBoxes: inTwoBoxes, chars, values),
-          window.end == chars.count || !isTrueDigit(chars[window.end])
+          window.end == chars.count || !isTrueDigit(chars[window.end]),
+          !(start..<window.end).contains(where: inDates.contains)
         else { continue }
         result.append(
           Candidate(

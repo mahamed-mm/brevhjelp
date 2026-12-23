@@ -13,7 +13,7 @@ public protocol RedactionRule: Sendable {
 ///   found, unless another true digit is glued to it.
 /// - Label rule: every 10–12 digit-like run, and every number printed in two
 ///   boxes (P84), with an ID label in its window, whatever its checksum.
-/// - The forms that are not one run of digits (`PrintedForms`, P98 to P100).
+/// - The forms that are not one run of digits (`PrintedForms`, P98 to P104).
 ///
 /// The scanner finds candidates; this type decides which to remove. The
 /// matched digits never leave it.
@@ -78,9 +78,23 @@ enum IDLabel {
   /// Characters before the run that the window spans.
   static let windowLength = 40
 
-  private static let patterns: [[Character]] = labels.map(Array.init)
-  private static let lastFivePatterns: [[Character]] = lastFiveLabels.map(Array.init)
-  private static let longest = patterns.map(\.count).max() ?? 0
+  private struct Label {
+    let letters: [Character]
+    /// One word of twelve letters or more may have one character wrong, missing or extra (P105).
+    /// A shorter one is too near other words: "personer" is one letter from `personnr`.
+    let mayBeMisread: Bool
+
+    init(_ text: String) {
+      letters = Array(text)
+      mayBeMisread = letters.count >= 12 && letters.allSatisfy(\.isLetter)
+    }
+
+    var longest: Int { letters.count + (mayBeMisread ? 1 : 0) }
+  }
+
+  private static let all = labels.map(Label.init)
+  private static let lastFive = lastFiveLabels.map(Label.init)
+  private static let longest = all.map(\.longest).max() ?? 0
   private static let oSlashSpellings: Set<String> = ["ø", "o", "0", "ö"]
   /// Besides whitespace and the start of the text, what may precede a label.
   private static let boundaryPunctuation: Set<Character> = ["(", "/", ".", ",", ";", "!", "?"]
@@ -88,41 +102,52 @@ enum IDLabel {
   /// True when a label's last character is one of the 40 characters before
   /// `start`, and the whole label lies on the run's line or the previous line.
   static func isInWindow(before start: Int, in chars: [Character]) -> Bool {
-    var lineBound = 0
+    let windowStart = max(start - windowLength, 0)
+    var earliest = start
     var newlines = 0
-    var p = start - 1
-    while p >= 0 {
-      if chars[p].isNewline {
-        newlines += 1
-        if newlines == 2 {
-          lineBound = p + 1
-          break
-        }
-      }
-      p -= 1
+    while earliest > max(windowStart - (longest - 1), 0) {
+      if chars[earliest - 1].isNewline { newlines += 1 }
+      if newlines == 2 { break }
+      earliest -= 1
     }
-    let windowStart = max(start - windowLength, lineBound)
-    let earliest = max(lineBound, windowStart - (longest - 1))
-    guard earliest < start else { return false }
-    for labelStart in earliest..<start where isBoundary(before: labelStart, in: chars) {
-      for pattern in patterns {
-        let labelEnd = labelStart + pattern.count
-        if labelEnd > windowStart, labelEnd <= start,
-          matches(pattern, at: labelStart, in: chars)
-        {
-          return true
-        }
-      }
+    return (earliest..<start).contains { labelStart in
+      ends(of: all, from: labelStart, upTo: start, in: chars).contains { $0 > windowStart }
     }
-    return false
   }
 
   /// True when a label that names the last five digits ends right before `end`.
   static func namesLastFiveDigits(endingAt end: Int, in chars: [Character]) -> Bool {
-    lastFivePatterns.contains { pattern in
-      let start = end - pattern.count
-      return start >= 0 && isBoundary(before: start, in: chars)
-        && matches(pattern, at: start, in: chars)
+    (max(end - longest, 0)..<end).contains {
+      ends(of: lastFive, from: $0, upTo: end, in: chars).contains(end)
+    }
+  }
+
+  /// True when `line` holds a label that names the last five digits and that ends at none of the
+  /// places in `followed`.
+  static func namesLastFiveDigits(
+    in line: Range<Int>, notEndingAt followed: Set<Int>, _ chars: [Character]
+  ) -> Bool {
+    line.contains { start in
+      let ends = ends(of: lastFive, from: start, upTo: line.upperBound, in: chars)
+      return !ends.isEmpty && followed.isDisjoint(with: ends)
+    }
+  }
+
+  /// Where a label that begins at `start` can end, at `limit` at the latest. A misread label can
+  /// be read as one with a letter wrong and as one with a letter missing.
+  private static func ends(
+    of labels: [Label], from start: Int, upTo limit: Int, in chars: [Character]
+  ) -> [Int] {
+    guard isBoundary(before: start, in: chars) else { return [] }
+    return labels.flatMap { label -> [Int] in
+      let end = start + label.letters.count
+      let possible = label.mayBeMisread ? [end - 1, end, end + 1] : [end]
+      return possible.filter { end in
+        guard end <= limit else { return false }
+        return label.mayBeMisread
+          ? isNearly(label.letters, start..<end, in: chars)
+          : zip(label.letters, chars[start..<end]).allSatisfy(isSame)
+      }
     }
   }
 
@@ -132,20 +157,26 @@ enum IDLabel {
     return c.isWhitespace || boundaryPunctuation.contains(c)
   }
 
-  private static func matches(_ pattern: [Character], at offset: Int, in chars: [Character])
+  /// `range` is `label`, or `label` with one character wrong, missing or extra. Both ends must be
+  /// letters: a space or a digit there belongs to what stands beside the label.
+  private static func isNearly(_ label: [Character], _ range: Range<Int>, in chars: [Character])
     -> Bool
   {
-    for (k, expected) in pattern.enumerated() {
-      let seen = chars[offset + k]
-      switch expected {
-      case " ":
-        guard seen.isWhitespace else { return false }
-      case "ø":
-        guard oSlashSpellings.contains(seen.lowercased()) else { return false }
-      default:
-        guard seen.lowercased() == String(expected) else { return false }
-      }
+    let seen = chars[range]
+    let same = zip(label, seen).prefix { isSame($0, $1) }.count
+    // Past the first difference both must go on alike.
+    let restOfLabel = label.dropFirst(seen.count > label.count ? same : same + 1)
+    let restOfSeen = seen.dropFirst(seen.count < label.count ? same : same + 1)
+    return zip(restOfLabel, restOfSeen).allSatisfy(isSame)
+      && seen.first?.isLetter == true && seen.last?.isLetter == true
+      && !seen.contains(where: \.isNewline)
+  }
+
+  private static func isSame(_ expected: Character, _ seen: Character) -> Bool {
+    switch expected {
+    case " ": seen.isWhitespace
+    case "ø": oSlashSpellings.contains(seen.lowercased())
+    default: seen.lowercased() == String(expected)
     }
-    return true
   }
 }

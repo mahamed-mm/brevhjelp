@@ -1,3 +1,4 @@
+import DocumentText
 import Foundation
 import Testing
 
@@ -51,6 +52,50 @@ struct LabelRuleTests {
       #expect(removesTrailingNumber(spelling + "\nNeste linje " + number), "\(spelling)")
       #expect(rule.ranges(in: spelling + "\nNeste linje\n" + number).isEmpty, "\(spelling)")
     }
+  }
+
+  /// P105: one character wrong, missing or extra in a label of twelve letters or more.
+  @Test(arguments: ["personnummer", "fødselsnummer", "fødselsnummeret", "personnummeret"])
+  func aLongLabelMayBeMisread(_ label: String) {
+    let letters = Array(label)
+    var missed = 0
+    for i in letters.indices {
+      let before = String(letters[..<i])
+      var misread = [before + String(letters[(i + 1)...])]
+      // At either end only a letter counts.
+      for c in i == 0 || i == letters.count - 1 ? ["x"] : ["x", " ", "7", "."] {
+        misread += [before + c + String(letters[(i + 1)...]), before + c + String(letters[i...])]
+      }
+      for spelling in misread + misread.map({ $0.uppercased() })
+      where !removesTrailingNumber("Ditt \(spelling): \(number)") {
+        missed += 1
+      }
+    }
+    #expect(missed == 0)
+  }
+
+  /// Two errors, a line break inside, another word in front, and words near a short label.
+  @Test(arguments: [
+    "persnumer", "ersonnumme", "7ersonnummer", "pers0nnumme", "person\nnummer", "personn\nmmer",
+    "kundepersonnumme", "KID-personnumme", "personer", "personen", "personn", "fødselsår",
+    "fødselsn", "fødselsdag", "passnummer", "telefonnummer", "personalnummer", "journalnummer",
+    "fødselsnumre", "personvern", "fnn", "d-nummr", "idnumme",
+  ])
+  func otherWordsAreNoLabel(_ word: String) {
+    #expect(rule.ranges(in: "Ditt \(word) \(number)").isEmpty)
+    #expect(rule.ranges(in: "Født 01.02.1990 \(word) 12345").isEmpty)
+    #expect(rule.ranges(in: "\(word) 01.02.1990 12345").isEmpty)
+    #expect(rule.ranges(in: "12345\n\(word)").isEmpty)
+  }
+
+  /// 40,000 characters without whitespace: the time must not grow with the square of that.
+  @Test(arguments: [
+    "personnumme/", "/", "01020312345/", "x", "personnummex", ".12345", "ø", "010203-12345|",
+  ])
+  func aLongWordIsQuick(_ piece: String) {
+    let page = String(repeating: piece, count: PageLimits.maxCharacters / piece.count)
+    let time = ContinuousClock().measure { _ = rule.ranges(in: "\(page) \(number)") }
+    #expect(time < .seconds(20))
   }
 
   @Test func labelListIsComplete() {

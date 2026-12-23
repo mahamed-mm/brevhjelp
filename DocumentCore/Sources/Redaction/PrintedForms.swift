@@ -1,5 +1,5 @@
 /// The printed forms of an ID number that are not one run of 11 digits (docs/ai-pipeline.md 2.2
-/// and 2.4, rulings P98 to P100): the two parts with a heading between them, a box for each
+/// and 2.4, rulings P98 to P104): the two parts with a heading between them, a box for each
 /// digit, and the last five digits alone. `CandidateScanner` cannot see these.
 ///
 /// What is returned is to be removed: the checksum or the label is already checked. Ranges may
@@ -129,25 +129,34 @@ enum PrintedForms {
     }
   }
 
-  // MARK: The last five digits alone (P99, P101)
+  // MARK: The last five digits alone (P99, P101, P104)
 
-  /// Five digit-like characters directly after a label that names them, or directly after a date
-  /// of birth with an ID label before it, whatever the checksum.
+  /// Five digit-like characters directly after a label that names them, directly after a date of
+  /// birth with an ID label before it, or above their heading, whatever the checksum.
   private static func lastFiveAlone(_ chars: [Character], _ values: [Int?]) -> [Range<Int>] {
     let dates = Set(CandidateScanner.dates(in: chars).map(\.upperBound))
-    return chars.indices.map { $0..<$0 + 5 }.filter { five in
-      guard isPart(five, values), five.filter({ isTrueDigit($0, chars) }).count >= 4,
-        !isTrueDigit(five.lowerBound - 1, chars), !isTrueDigit(five.upperBound, chars),
-        let end = endOfWhatStands(before: five.lowerBound, chars)
-      else { return false }
-      return IDLabel.namesLastFiveDigits(endingAt: end, in: chars)
-        || dates.contains(end)
-          && IDLabel.isInWindow(before: end - CandidateScanner.dateLength, in: chars)
+    let fives = chars.indices.map { $0..<$0 + 5 }.filter { five in
+      isPart(five, values) && five.count(where: { isTrueDigit($0, chars) }) >= 4
+        && !isTrueDigit(five.lowerBound - 1, chars) && !isTrueDigit(five.upperBound, chars)
     }
+    let ends = fives.map { endsOfWhatStands(before: $0.lowerBound, chars) }
+    let followed = Set(ends.joined())
+    return zip(fives, ends).filter { five, ends in
+      ends.contains {
+        IDLabel.namesLastFiveDigits(endingAt: $0, in: chars)
+          || dates.contains($0)
+            && IDLabel.isInWindow(before: $0 - CandidateScanner.dateLength, in: chars)
+      }
+        || isAlone(five, after: ends.filter(dates.contains), chars)
+          && isAboveItsHeading(five, followed, chars)
+    }.map(\.0)
   }
 
-  /// Steps back over separators, one line break and one line at most. Nil when there are more.
-  private static func endOfWhatStands(before start: Int, _ chars: [Character]) -> Int? {
+  /// Where the text ends that `start` stands directly after: back over separators, one line break
+  /// and one line at most. That line can also be the last letter of a misread label, so there
+  /// can be more places than one.
+  private static func endsOfWhatStands(before start: Int, _ chars: [Character]) -> [Int] {
+    var ends: [Int] = []
     var end = start
     var lineBreaks = 0
     var lines = 0
@@ -156,13 +165,60 @@ enum PrintedForms {
       if isLineBreak(c) {
         lineBreaks += 1
       } else if CandidateScanner.isLineLike(c) {
+        ends.append(end)
         lines += 1
       } else if !CandidateScanner.isSeparator(c) {
         break
       }
-      guard lineBreaks <= 1, lines <= 1 else { return nil }
+      guard lineBreaks <= 1, lines <= 1 else { return ends }
       end -= 1
     }
-    return end
+    return ends + [end]
+  }
+
+  /// Nothing else stands on the line of `five` but the edges of a box, and a date before it that
+  /// ends at one of `dates`.
+  private static func isAlone(_ five: Range<Int>, after dates: [Int], _ chars: [Character]) -> Bool
+  {
+    let starts =
+      dates.filter { !chars[$0..<five.lowerBound].contains(where: isLineBreak) }
+      .map { $0 - CandidateScanner.dateLength } + [five.lowerBound]
+    return isEdge(from: five.upperBound, by: 1, chars)
+      && starts.contains { isEdge(from: $0 - 1, by: -1, chars) }
+  }
+
+  /// Only whitespace, and one line at most, stand between `start` and the end of its line.
+  private static func isEdge(from start: Int, by step: Int, _ chars: [Character]) -> Bool {
+    var i = start
+    var lines = 0
+    while chars.indices.contains(i), !isLineBreak(chars[i]) {
+      if CandidateScanner.isLineLike(chars[i]), lines == 0 {
+        lines = 1
+      } else if !isWhitespace(chars[i]) {
+        return false
+      }
+      i += step
+    }
+    return true
+  }
+
+  /// The next line, or the one after it, holds a label for `five`. No line down to there holds a
+  /// true digit, so none is a page marker. A label that ends in `followed` has five digits
+  /// directly after it and means those.
+  private static func isAboveItsHeading(
+    _ five: Range<Int>, _ followed: Set<Int>, _ chars: [Character]
+  ) -> Bool {
+    var end = five.upperBound
+    while end < chars.count, !isLineBreak(chars[end]) { end += 1 }
+    for _ in 1...2 where end < chars.count {
+      let start = end + 1
+      end = start
+      while end < chars.count, !isLineBreak(chars[end]) {
+        if isTrueDigit(end, chars) { return false }
+        end += 1
+      }
+      if IDLabel.namesLastFiveDigits(in: start..<end, notEndingAt: followed, chars) { return true }
+    }
+    return false
   }
 }

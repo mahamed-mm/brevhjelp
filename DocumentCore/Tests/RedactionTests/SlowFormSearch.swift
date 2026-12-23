@@ -86,50 +86,113 @@ extension SlowSearch {
   // MARK: 2.2, a valid date
 
   private static let validDate =
-    "(?<![0-9])(?:0[1-9]|[12][0-9]|3[01])\\.(?:0[1-9]|1[0-2])\\.(?:19|20)[0-9]{2}"
+    "(?<![0-9])(?:0[1-9]|[12][0-9]|3[01])\\.(?:0[1-9]|1[0-2])\\.(?:19|20)[0-9]{2}(?![0-9])"
 
-  static func isInsideAValidDate(_ i: Int, _ chars: [Character]) -> Bool {
-    let from = max(0, i - 12)
-    return String(chars[from..<min(chars.count, i + 12)]).offsets(of: validDate + "(?![0-9])")
-      .contains { $0.contains(i - from) }
+  /// Character offsets of every valid date.
+  static func validDates(_ chars: [Character]) -> [Range<Int>] {
+    String(chars).offsets(of: validDate)
   }
 
   // MARK: 2.4, the last five digits alone
 
   private static func lastFiveAlone(_ chars: [Character]) -> [Range<Int>] {
-    let between = "(\(separator)*\(lineCharacter)?\(separator)*)\\z"
-    let label = "(?:\\A|[\\s(/.,;!?])(?i:personnummer|personnummeret|personnr|pers\\.nr|p\\.nr|pnr)"
-    return rows(of: 5, chars).filter { five in
-      guard five.filter({ isTrue($0, chars) }).count >= 4, !isTrue(five.lowerBound - 1, chars),
-        !isTrue(five.upperBound, chars)
-      else { return false }
-      let before = String(chars[..<five.lowerBound])
-      func hasOneBreakAtMost(_ range: Range<Int>) -> Bool {
-        let end = String(chars[range])
-        let gap = end.offsets(of: between).first.map { Array(end)[$0] } ?? []
-        return gap.filter(\.isNewline).count <= 1
-      }
-      if let end = before.offsets(of: label + between).first { return hasOneBreakAtMost(end) }
-      if let end = before.offsets(of: validDate + between).first {
-        return hasOneBreakAtMost(end) && hasLabel(before: end.lowerBound, chars)
-      }
-      return false
+    let fives = rows(of: 5, chars).filter { five in
+      five.filter { isTrue($0, chars) }.count >= 4 && !isTrue(five.lowerBound - 1, chars)
+        && !isTrue(five.upperBound, chars)
     }
+    let labels = labels(lastFiveLabels, in: chars)
+    let dates = validDates(chars)
+
+    /// `five` stands directly after what ends at `end`.
+    func isDirectlyAfter(_ end: Int, _ five: Range<Int>) -> Bool {
+      guard end <= five.lowerBound else { return false }
+      let gap = chars[end..<five.lowerBound]
+      return gap.filter(\.isNewline).count <= 1
+        && String(gap).matches("\\A\(separator)*\(lineCharacter)?\(separator)*\\z")
+    }
+    let labelled = fives.filter { five in labels.contains { isDirectlyAfter($0.upperBound, five) } }
+    let dated = fives.filter { five in
+      dates.contains {
+        isDirectlyAfter($0.upperBound, five) && hasLabel(before: $0.lowerBound, chars)
+      }
+    }
+
+    // Above their heading.
+    let breaks = chars.indices.filter { chars[$0].isNewline }
+    let lines = zip([-1] + breaks, breaks + [chars.count]).map { $0 + 1..<$1 }
+    let edge = "\(space)*\(lineCharacter)?\(space)*"
+    let above = fives.filter { five in
+      let own = lines.firstIndex {
+        $0.lowerBound <= five.lowerBound && five.upperBound <= $0.upperBound
+      }!
+      let before = String(chars[lines[own].lowerBound..<five.lowerBound])
+      let after = String(chars[five.upperBound..<lines[own].upperBound])
+      let gap = "\(separator)*\(lineCharacter)?\(separator)*"
+      guard before.matches("\\A\(edge)(?:\(validDate)\(gap))?\\z"), after.matches("\\A\(edge)\\z")
+      else { return false }
+      let words = lines.dropFirst(own + 1).prefix(2).prefix { line in
+        !line.contains { isTrue($0, chars) }
+      }
+      return words.contains { line in
+        let readings = labels.filter {
+          line.lowerBound <= $0.lowerBound && $0.upperBound <= line.upperBound
+        }
+        // Readings that begin at one place are one label.
+        return Dictionary(grouping: readings, by: \.lowerBound).values.contains { label in
+          !label.contains { reading in
+            fives.contains { isDirectlyAfter(reading.upperBound, $0) }
+          }
+        }
+      }
+    }
+    return labelled + dated + above
   }
 
-  // MARK: 2.4, the label window
+  // MARK: 2.4, labels
+
+  private static let lastFiveLabels = [
+    "personnummer", "personnummeret", "personnr", "pers.nr", "p.nr", "pnr",
+  ]
 
   /// An ID label ends in the 40 characters before `start`, on the same or the previous line.
   static func hasLabel(before start: Int, _ chars: [Character]) -> Bool {
     let breaks = chars[..<start].indices.filter { chars[$0].isNewline }
     let from = breaks.count < 2 ? 0 : breaks[breaks.count - 2] + 1
-    let text = String(chars[from..<start])
-    return pipelineLabels.contains { label in
-      let spelling = NSRegularExpression.escapedPattern(for: label)
-        .replacingOccurrences(of: "ø", with: "[øo0ö]").replacingOccurrences(of: " ", with: "\\s")
-      return text.offsets(of: "(?:\\A|(?<=[\\s(/.,;!?]))(?i:\(spelling))")
-        .contains { $0.upperBound > start - from - 40 }
+    return labels(pipelineLabels, in: chars).contains {
+      $0.lowerBound >= from && $0.upperBound <= start && $0.upperBound > start - 40
     }
+  }
+
+  /// Every place where one of `labels` stands as a word, exact or misread. The same place can be
+  /// read in more ways than one.
+  static func labels(_ labels: [String], in chars: [Character]) -> [Range<Int>] {
+    let starts = chars.indices.filter {
+      $0 == 0 || chars[$0 - 1].isWhitespace || "(/.,;!?".contains(chars[$0 - 1])
+    }
+    return labels.flatMap { label in
+      let isLong = label.count >= 12 && label.allSatisfy(\.isLetter)
+      let spelling = "\\A(?i:\(isLong ? misread(label) : pattern(label)))\\z"
+      return starts.flatMap { start in
+        (isLong ? [-1, 0, 1] : [0]).map { start..<start + label.count + $0 }
+          .filter { $0.upperBound <= chars.count && String(chars[$0]).matches(spelling) }
+      }
+    }
+  }
+
+  private static func pattern(_ label: some StringProtocol) -> String {
+    NSRegularExpression.escapedPattern(for: String(label))
+      .replacingOccurrences(of: "ø", with: "[øo0ö]").replacingOccurrences(of: " ", with: "\\s")
+  }
+
+  /// One character wrong, missing or extra, at every place in turn. It begins and ends with a
+  /// letter.
+  private static func misread(_ label: String) -> String {
+    let forms = (0...label.count).flatMap { i -> [String] in
+      let (before, after) = (pattern(label.prefix(i)), label.dropFirst(i))
+      let next = pattern(after.dropFirst())
+      return [before + "." + next, before + next, before + "." + pattern(after)]
+    }
+    return "(?=\\p{L})(?:\(forms.joined(separator: "|")))(?<=\\p{L})"
   }
 }
 

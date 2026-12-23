@@ -61,7 +61,7 @@ struct EngineInvariantTests {
     #expect(modeVHeld == modeVRuns)
 
     // Shapes that a search for whole runs of 11 digits misses (rulings R16, R18, R21, P81, P84,
-    // P98 to P100), so a regression of the rule to that fails the oracle here.
+    // P98 to P105), so a regression of the rule to that fails the oracle here.
     var shapesHeld = 0
     var shapeRuns = 0
     for _ in 0..<5 {
@@ -73,6 +73,8 @@ struct EngineInvariantTests {
         "Rad 7|\(spaced)", "Rad \(n)|3", "2024S\(n)",
         "Rad \(n.prefix(6)) | \(n.suffix(5))", "3|\(n.prefix(6))|\(n.suffix(5))|4",
         "\(n.prefix(6))\nFødt\n\(n.suffix(5))", "\(n.prefix(6)) |\nPersonnr\n| \(n.suffix(5))",
+        "01.02.1990\n\(n.suffix(5))\nFødselsdato\nPersonnumme", "\(n) 05.12.2026",
+        "01.02.1990 \(n.suffix(5))\nFødselsdato Personnummer",
         "Født 01.02.1990 Personnr \(n.suffix(5))", "Fnr 01.02.1990 | \(n.suffix(5))",
         "Rad 3 \(n.map(String.init).joined(separator: " | "))",
       ]
