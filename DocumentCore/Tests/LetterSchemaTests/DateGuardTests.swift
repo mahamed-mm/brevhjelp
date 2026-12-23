@@ -128,6 +128,49 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     ("Klagefristen er 23. januar 2027.", true),
     ("Møtet er fredag 5. februar 2027.", true),
     ("Du får penger til 5. februar.", true),
+    // A comma after a weekday or a time
+    ("Send the documents by Friday, February 5, 2027.", false),
+    ("The deadline is Friday, 5 February.", false),
+    ("Send papirene innen fredag, 5. februar.", false),
+    ("Send the documents by 3 pm, 5 February.", false),
+    ("Send papirene senest kl. 12.00, 5. februar 2027.", false),
+    ("Send papirene senest kl. 12, 5. februar 2027.", false),
+    ("Send the documents by 12 noon on 5 February.", false),
+    ("Send the documents by Saturday, January 23, 2027.", true),
+    // The second fact of a sentence
+    ("Send papirer innen 23. januar, og 5. februar skal du møte.", true),
+    ("Send papirer innen 23. januar, og den 5. februar skal du møte.", true),
+    ("Send the documents by 23 January, and on 5 February come to the meeting.", true),
+    ("Send the documents by 23 January and on 5 February come to the meeting.", true),
+    ("The deadlines are 23 January, 23 January, and 5 February.", false),
+    // More verbs, and a dash
+    ("The deadlines are 23 January and 5 February.", false),
+    ("The deadline will be 5 February 2027.", false),
+    ("The deadline falls on 5 February 2027.", false),
+    ("The deadline for papers to be sent is 5 February.", false),
+    ("Fristen ble 5. februar.", false),
+    ("Fristen vil være 5. februar.", false),
+    ("Frist – 5. februar", false),
+    ("Frist for papirer – fredag 5. februar", false),
+    ("Frist – 23. januar", true),
+    // P139
+    ("You have until 5 February 2027 to send the documents.", false),
+    ("You have until Friday, 5 February, to send the documents.", false),
+    ("The office has until 5 February.", false),
+    ("You have until 23 January 2027.", true),
+    ("Du har til 5. februar med å svare.", false),
+    ("Du har til og med fredag 5. februar.", false),
+    ("Du har tid til 5. februar.", false),
+    ("Du har tid til 23. januar.", true),
+    ("The time limit is 5 February 2027.", false),
+    ("The time limit expires on 5 February.", false),
+    ("5 February is the time limit.", false),
+    ("You can call until 5 February.", true),
+    ("Du får hjelp til 5. februar.", true),
+    // P140
+    ("Pengene kommer ikke før 5. februar.", true),
+    ("Pengane kjem ikkje før fredag 5. februar.", true),
+    ("The money comes not before 5 February.", true),
     ("Du må svara innan 5. februar.", false),
     ("Du må svara seinast 5. februar.", false),
     ("Du må svara innan 23. januar.", true),
@@ -147,6 +190,10 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     "Send det seinast 23.01.2027.", "Du må svare før 23.01.2027.", "Forfall: 23.01.2027",
     "Første del forfaller 23. januar 2027.", "Please reply by 23 January 2027.",
     "Betal innen 20. desember 2026 og 23. januar 2027.", "Forfallsdato\n23.01.2027",
+    "Forfallsdato:\n23.01.2027", "Frist:\nLørdag 23. januar 2027", "Frist – 23.01.2027",
+    "Du har til 23.01.2027 med å svare.", "Du har tid til 23. januar 2027.",
+    "You have until 23 January 2027.", "The time limit is 23 January 2027.",
+    "Fristen for å sende\npapirene er 23. januar 2027.",
   ])
   func aLimitInTheLetterIsProof(letter: String) throws {
     #expect(try isKept("You must answer by 23 January 2027.", letter: letter))
@@ -155,12 +202,28 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
   @Test(arguments: [
     "Dato: 23.01.2027", "Møtet er 23. januar 2027.", "Vedtaket gjelder fra 23.01.2027.",
     "Fristen er ute. Møtet er 23. januar 2027.", "Du får penger til 23. januar 2027.",
+    "Forfallsdato\nFakturadato: 23.01.2027", "Frist\nDato: 23.01.2027",
+    "Viktige frister og datoer\nMøtet er 23. januar 2027", "Pengene kommer ikke før 23.01.2027.",
+    // More than ten words between the noun and the date
+    "Etter fristen vil saken bli behandlet av kontoret vårt og det nye møtet ditt blir 23.01.2027.",
   ])
   func anotherDateInTheLetterIsNoLimit(letter: String) throws {
     #expect(try !isKept("You must answer by 23 January 2027.", letter: letter))
     #expect(try isKept("The letter names 23 January 2027.", letter: letter))
     #expect(
       try isKept("You must answer by 23 January 2027.", letter: letter, deadline: "2027-01-23"))
+  }
+
+  /// "Due" behind a date belongs to the date after it.
+  @Test(arguments: [
+    "The invoice from 1 March 2027 was due on 15 March 2027.",
+    "The invoice of 1 March 2027 is due 15 March 2027.",
+    "Fakturaen av 1. mars 2027 var forfalt 15. mars 2027.",
+  ])
+  func dueBehindADateIsNoLimit(text: String) throws {
+    let letter = "Fakturadato: 01.03.2027 Forfall: 15.03.2027"
+    #expect(try isKept(text, letter: letter))
+    #expect(try !isKept("Pay by 1 March 2027.", letter: letter))
   }
 
   @Test(arguments: cases.indices)

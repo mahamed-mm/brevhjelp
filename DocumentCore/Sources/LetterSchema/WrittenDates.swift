@@ -291,7 +291,7 @@ private struct AtomReader {
       if a.digits == 4, b.digits <= 2, c.digits <= 2, isJoinedOn, first == second,
         Vocabulary.years.contains(a.value)
       {
-        let isReference = isTail(i, after: first) || hasBefore(i, Vocabulary.sections)
+        let isReference = isTail(i, after: first) || hasLabel(i)
         return date(
           c.value, b.value, WrittenDates.Year(value: a.value),
           isReference ? .possible : .certain, i + 5)
@@ -300,7 +300,7 @@ private struct AtomReader {
         isJoinedOn || Vocabulary.years.contains(c.value)
       {
         let isReference =
-          followsNumber || isTail(i, after: first) || hasBefore(i, Vocabulary.sections)
+          followsNumber || isTail(i, after: first) || hasLabel(i)
         return date(
           a.value, b.value, WrittenDates.Year(value: c.value),
           isReference ? .possible : .certain, i + 5)
@@ -309,7 +309,7 @@ private struct AtomReader {
         !continuesNumber(after: i + 4), first == second || (second == "-" && isJoinedOn),
         isJoinedOn || first == ".", (1...31).contains(a.value), (1...12).contains(b.value)
       {
-        let isReference = isTail(i, after: first) || hasBefore(i, Vocabulary.sections)
+        let isReference = isTail(i, after: first) || hasLabel(i)
         return date(
           a.value, b.value, WrittenDates.Year(value: c.value, isShort: true),
           isReference ? .possible : .certain, i + 5)
@@ -403,6 +403,11 @@ private struct AtomReader {
       return tokens.word(i - 2).map(words.contains) ?? false
     }
     return tokens.word(i - 1).map(words.contains) ?? false
+  }
+
+  /// "Saksnr. 10.12.2026". A label at the end of the line above belongs to something else on it.
+  private func hasLabel(_ i: Int) -> Bool {
+    !tokens[i].startsLine && hasBefore(i, Vocabulary.sections)
   }
 
   private func date(
@@ -823,8 +828,19 @@ private struct Finder {
   // MARK: Time limits
 
   private mutating func markTimeLimits() {
+    // The date before was reached over a comma, as the last but one of "5, 12, and 19 February".
+    var isInList = false
     for n in found.indices {
-      let isListed = n > 0 && found[n - 1].date.isTimeLimit && isJoinedToNext[n - 1]
+      var isListed = false
+      if n > 0, found[n - 1].date.isTimeLimit, isJoinedToNext[n - 1] {
+        let between = found[n - 1].range.upperBound..<found[n].range.lowerBound
+        let startsNewPart = between.contains { sign($0) == "," && word($0 + 1) != nil }
+        // "…, and 5 February is the meeting", "… and on 5 February come to the meeting"
+        isListed = !between.contains { word($0) == "on" } && (!startsNewPart || isInList)
+        isInList = isListed && between.contains { sign($0) == "," }
+      } else {
+        isInList = false
+      }
       found[n].date.isTimeLimit =
         isListed || isLimit(before: found[n].range.lowerBound)
         || isLimit(behind: found[n].range.upperBound)
@@ -838,34 +854,35 @@ private struct Finder {
       switch atoms[j].kind {
       case .word(let word):
         if TimeLimit.before.contains(word) {
-          // "1 måned før 30. juni" counts from the date.
-          return self.word(j - 1).map(TimeLimit.periods.contains) != true
+          // "1 måned før 30. juni" counts from the date; "ikke før 23. januar" is its beginning.
+          return self.word(j - 1).map {
+            TimeLimit.periods.contains($0)
+              || (TimeLimit.negatable.contains(word) && TimeLimit.negations.contains($0))
+          } != true
         }
-        if TimeLimit.isNoun(word) { return true }
+        if isLimitNoun(j) || isTimeLeft(j) { return true }
         if word == "than" || word == "enn" {
           return self.word(j - 1).map(TimeLimit.later.contains) ?? false
         }
         if TimeLimit.verbs.contains(word) { return hasLimitNoun(before: j) }
+        let isWeekday = Vocabulary.weekdays.contains(word)
         guard
-          TimeLimit.between.contains(word) || Vocabulary.weekdays.contains(word)
-            || Vocabulary.clockBefore.contains(word) || Vocabulary.clockAfter.contains(word)
+          isWeekday || TimeLimit.between.contains(word) || Vocabulary.clockBefore.contains(word)
+            || Vocabulary.clockAfter.contains(word)
         else { return false }
+        if startsLabel(j) && !isWeekday { return false }
       case .sign(":"):
         if hasLimitNoun(before: j) { return true }
+      case .sign("-") where atoms[j].isApart:
+        return hasLimitNoun(before: j)
+      case .sign(",") where endsDayOrTime(j - 1):
+        break
       case .sign(let sign) where ["*", "_", "\"", "(", ")", "[", "]"].contains(sign):
         break
       case .sign(".") where word(j - 1).map(Vocabulary.clockBefore.contains) == true:
         break
-      case .clock, .numeric(_, .otherNotation):
-        break
-      case .day, .number:
-        // The hour of "kl. 12" or "5pm".
-        guard
-          isPreceded(j, by: Vocabulary.clockBefore)
-            || word(j + 1).map(Vocabulary.clockAfter.contains) == true
-        else { return false }
-      case .numeric(let date, _) where date.standing == .notADate:
-        break
+      case .day, .number, .clock, .numeric:
+        guard isTime(j) else { return false }
       default:
         return false
       }
@@ -874,16 +891,55 @@ private struct Finder {
     return false
   }
 
+  /// "12.00", the hour of "kl. 12" and "5pm", or digits that are no date.
+  private func isTime(_ j: Int) -> Bool {
+    switch atom(j)?.kind {
+    case .clock, .numeric(_, .otherNotation): return true
+    case .numeric(let date, _): return date.standing == .notADate
+    case .day, .number:
+      return isPreceded(j, by: Vocabulary.clockBefore)
+        || word(j + 1).map {
+          Vocabulary.clockAfter.contains($0) || TimeLimit.middays.contains($0)
+        } == true
+    default: return false
+    }
+  }
+
+  /// Before a comma: "by Friday, 5 February", "senest kl. 12.00, 5. februar".
+  private func endsDayOrTime(_ j: Int) -> Bool {
+    guard let word = word(j) else { return isTime(j) }
+    return Vocabulary.weekdays.contains(word) || Vocabulary.clockAfter.contains(word)
+      || TimeLimit.middays.contains(word)
+  }
+
+  /// "Frist", "deadline", or the end of "time limit".
+  private func isLimitNoun(_ j: Int) -> Bool {
+    guard let word = word(j) else { return false }
+    return TimeLimit.isNoun(word)
+      || (["limit", "limits"].contains(word) && self.word(j - 1) == "time")
+  }
+
+  /// "You have until", "du har til", "du har tid til": without "have" it is no time limit.
+  private func isTimeLeft(_ j: Int) -> Bool {
+    guard let word = word(j), ["until", "til"].contains(word), let before = self.word(j - 1)
+    else { return false }
+    return TimeLimit.having.contains(before)
+      || (before == "tid" && self.word(j - 2).map(TimeLimit.having.contains) == true)
+  }
+
+  /// A word with a capital letter that begins a line: a label or a sentence of its own.
+  private func startsLabel(_ j: Int) -> Bool { atoms[j].startsLine && atoms[j].isCapital }
+
   /// "Fristen for å sende papirene [er]": the noun in the same part of the sentence.
   private func hasLimitNoun(before end: Int) -> Bool {
     var j = end - 1
-    while let word = word(j), TimeLimit.verbs.contains(word) { j -= 1 }
+    while let word = word(j), TimeLimit.verbs.contains(word), !startsLabel(j) { j -= 1 }
     let first = j
     while j >= 0, first - j < 10 {
       switch atoms[j].kind {
       case .word(let word):
-        if TimeLimit.isNoun(word) { return true }
-        if TimeLimit.verbs.contains(word) || word == "men" || word == "but" { return false }
+        if isLimitNoun(j) { return true }
+        if TimeLimit.endings.contains(word) || startsLabel(j) { return false }
       case .sign(let sign) where [".", ",", ";", ":", "!", "?"].contains(sign): return false
       case .month, .numeric: return false
       default: break
@@ -893,7 +949,8 @@ private struct Finder {
     return false
   }
 
-  /// "23 January at the latest", "23. januar er siste frist".
+  /// "23 January at the latest", "23. januar er siste frist". Not "… was due": what is due
+  /// has its date after the word.
   private func isLimit(behind end: Int) -> Bool {
     if TimeLimit.behind.contains(where: { phrase in
       phrase.indices.allSatisfy { word(end + $0) == phrase[$0] }
@@ -903,7 +960,8 @@ private struct Finder {
     guard let verb = word(end), TimeLimit.verbs.contains(verb) else { return false }
     var j = end + 1
     while let word = word(j), j <= end + 3, TimeLimit.articles.contains(word) { j += 1 }
-    return word(j).map(TimeLimit.isNoun) ?? false
+    if word(j) == "time" { j += 1 }
+    return isLimitNoun(j) && !["due", "forfalt"].contains(word(j) ?? "")
   }
 
   // MARK: Links
@@ -1189,6 +1247,12 @@ private enum TimeLimit {
   static let before: Set<String> = [
     "innen", "innan", "senest", "seinast", "før", "by", "before", "latest",
   ]
+  /// "Ikke før 23. januar"
+  static let negatable: Set<String> = ["før", "before"]
+  static let negations: Set<String> = ["ikke", "ikkje", "not"]
+  /// "You have until", "du har til"
+  static let having: Set<String> = ["have", "has", "har"]
+  static let middays: Set<String> = ["noon", "midnight", "midnatt"]
   static let periods: Set<String> = [
     "dag", "dager", "dagar", "uke", "uker", "veke", "veker", "måned", "måneder", "månad", "månader",
     "time", "timer", "timar", "minutter", "day", "days", "week", "weeks", "month", "months", "hour",
@@ -1216,8 +1280,13 @@ private enum TimeLimit {
     "slutten", "start", "starten", "beginning", "begynnelsen", "early", "late", "mid", "noon",
     "midnight", "midnatt", "dato", "date", "betaling",
   ]
-  /// Join the noun and the date: "fristen går ut 23. januar", "the deadline is moved to …".
-  static let verbs = Vocabulary.verbs.union([
+  /// Join the noun and the date: "fristen går ut 23. januar", "the deadline will be …".
+  static let verbs = endings.union([
+    "are", "will", "be", "falls", "ble", "blei", "vart", "vil", "være", "vere", "faller",
+  ]).subtracting(["men", "but"])
+  /// End the search for the noun. Not the verbs added above: "the deadline for papers to be sent is".
+  static let endings = Vocabulary.verbs.union([
+    "men", "but",
     "går", "gikk", "gjekk", "ut", "utløper", "utløp", "expires", "expired", "ends", "ended",
     "moved", "extended", "forlenget", "forlengt", "forlenga", "utsatt", "utsett", "flyttet",
     "flytta", "nå", "no", "now",

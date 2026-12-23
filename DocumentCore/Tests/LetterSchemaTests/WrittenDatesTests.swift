@@ -168,6 +168,10 @@ private let sentences: [(String, [String])] = [
     #expect(dates("Sak 12/2026") == ["?-.12.2026"])
     #expect(dates("Saksnummer 23.01.2027") == ["?23.1.2027"])
     #expect(dates("Saksnr. 2027-01-23") == ["?23.1.2027"])
+    // A label weakens only what stands on its own line.
+    #expect(dates("Dato: Saksnummer:\n10.12.2026 SAK-2026-TEST-01") == ["10.12.2026"])
+    #expect(dates("Vår ref.\n2026-12-10") == ["10.12.2026"])
+    #expect(dates("Vår ref.\n10.12.26") == ["10.12.26"])
     #expect(dates("Rom 3\nJanuar 2027") == ["-.1.2027"])
     #expect(dates("Antall 3\njanuar 2027") == ["?3.1.2027"])
   }
