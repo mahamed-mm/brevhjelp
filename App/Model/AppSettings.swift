@@ -10,6 +10,12 @@ import Observation
   /// The explanation of the AI comes by itself once, with the first result.
   var aiSheetSeen: Bool { didSet { store(aiSheetSeen, .aiSheetSeen) } }
 
+  /// The user has turned history off, and that is stored. Without a stored answer it is false: the
+  /// settings can be lost, or look empty before the phone was first unlocked.
+  var isHistoryTurnedOff: Bool {
+    !historyEnabled && defaults.object(forKey: Key.historyEnabled.rawValue) != nil
+  }
+
   private enum Key: String {
     case language, historyEnabled, promiseSeen, aiSheetSeen, settingsVersion
   }

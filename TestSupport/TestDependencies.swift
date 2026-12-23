@@ -16,8 +16,12 @@ import os
   let folder = FileManager.default.temporaryDirectory
     .appending(path: "BrevhjelpTests-\(UUID().uuidString)")
   let camera: TestCamera
+  private let clock = TestClock()
   /// What the app takes for the time.
-  var now = Date(timeIntervalSince1970: 1_800_000_000)
+  var now: Date {
+    get { clock.now }
+    set { clock.now = newValue }
+  }
 
   init(camera: CameraStatus = .granted) throws {
     self.camera = TestCamera(camera)
@@ -43,8 +47,13 @@ import os
     Dependencies(
       defaults: defaults, recognizer: recognizer, explainer: explainer, camera: camera,
       historyDirectory: history, scratchDirectories: [scratch], quality: { _ in .sharp },
-      now: { [unowned self] in now })
+      now: { [clock] in clock.now })
   }
+}
+
+/// The app holds it, not the test: a screen can still ask for the time when its test is over.
+@MainActor private final class TestClock {
+  var now = Date(timeIntervalSince1970: 1_800_000_000)
 }
 
 /// A camera permission that the test sets, also while the app runs.

@@ -1,3 +1,4 @@
+import DocumentText
 import Foundation
 import Testing
 
@@ -10,6 +11,8 @@ let pipelineLabels = [
   "d-nummer", "dnummer", "d-nr", "d.nr", "dnr",
   "fødselsnummer/d-nummer", "fødselsnr/d-nr", "id-nummer", "idnummer",
   "fødselsdato og personnummer", "fødselsnummeret", "personnummeret",
+  "fødsels nr", "f. nr", "pers. nr", "pers nr", "person nr", "p. nr", "d. nr", "d nummer",
+  "id nummer",
 ]
 
 /// Each label as listed, with `ø` also as `o`, `0` and `ö`, in lower and upper case.
@@ -53,9 +56,66 @@ struct LabelRuleTests {
     }
   }
 
+  /// P119: a label with a space stands on one line. Two lines are two texts.
+  @Test func aLabelWithASpaceStandsOnOneLine() {
+    for label in pipelineLabels + ["person nummer", "fødsels nummer"] where label.contains(" ") {
+      for space in ["\u{00A0}", "\u{2009}", "\t"] {
+        let spelling = label.replacing(" ", with: space)
+        #expect(removesTrailingNumber("Ditt \(spelling): \(number)"), "\(label)")
+      }
+      guard !label.hasSuffix("og personnummer") else { continue }
+      let broken = label.replacing(" ", with: "\n")
+      #expect(rule.ranges(in: "Ditt \(broken): \(number)").isEmpty, "\(label)")
+    }
+  }
+
+  /// P105: one character wrong, missing or extra in a label of twelve letters or more.
+  @Test(arguments: ["personnummer", "fødselsnummer", "fødselsnummeret", "personnummeret"])
+  func aLongLabelMayBeMisread(_ label: String) {
+    let letters = Array(label)
+    var missed = 0
+    for i in letters.indices {
+      let before = String(letters[..<i])
+      var misread = [before + String(letters[(i + 1)...])]
+      // At either end only a letter counts.
+      for c in i == 0 || i == letters.count - 1 ? ["x"] : ["x", " ", "7", "."] {
+        misread += [before + c + String(letters[(i + 1)...]), before + c + String(letters[i...])]
+      }
+      for spelling in misread + misread.map({ $0.uppercased() })
+      where !removesTrailingNumber("Ditt \(spelling): \(number)") {
+        missed += 1
+      }
+    }
+    #expect(missed == 0)
+  }
+
+  /// Two errors, a line break inside, another word in front, and words near a short label.
+  @Test(arguments: [
+    "persnumer", "ersonnumme", "7ersonnummer", "pers0nnumme", "person\nnummer", "personn\nmmer",
+    "kundepersonnumme", "KID-personnumme", "personer", "personen", "personn", "fødselsår",
+    "fødselsn", "fødselsdag", "passnummer", "telefonnummer", "personalnummer", "journalnummer",
+    "fødselsnumre", "personvern", "fnn", "d-nummr", "idnumme",
+  ])
+  func otherWordsAreNoLabel(_ word: String) {
+    #expect(rule.ranges(in: "Ditt \(word) \(number)").isEmpty)
+    #expect(rule.ranges(in: "Født 01.02.1990 \(word) 12345").isEmpty)
+    #expect(rule.ranges(in: "\(word) 01.02.1990 12345").isEmpty)
+    #expect(rule.ranges(in: "12345\n\(word)").isEmpty)
+  }
+
+  /// 40,000 characters without whitespace: the time must not grow with the square of that.
+  @Test(arguments: [
+    "personnumme/", "/", "01020312345/", "x", "personnummex", ".12345", "ø", "010203-12345|",
+  ])
+  func aLongWordIsQuick(_ piece: String) {
+    let page = String(repeating: piece, count: PageLimits.maxCharacters / piece.count)
+    let time = ContinuousClock().measure { _ = rule.ranges(in: "\(page) \(number)") }
+    #expect(time < .seconds(20))
+  }
+
   @Test func labelListIsComplete() {
-    #expect(pipelineLabels.count == 26)
-    #expect(Set(pipelineLabels).count == 26)
+    #expect(pipelineLabels.count == 35)
+    #expect(Set(pipelineLabels).count == 35)
   }
 
   @Test(arguments: [" ", "\n", "(", "/", ".", ",", ";", "!", "?", "\t"])

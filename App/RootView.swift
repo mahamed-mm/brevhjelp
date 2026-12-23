@@ -55,7 +55,7 @@ struct RootView: View {
     case .review: Color(.bg)
     case .redaction: Color(.bg)
     case .processing: Color(.bg)
-    case .result: Color(.bg)
+    case .result: ResultView(model: model)
     case .history: Color(.bg)
     case .saved: Color(.bg)
     case .settings: Color(.bg)
