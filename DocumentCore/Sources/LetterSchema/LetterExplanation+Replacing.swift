@@ -28,7 +28,8 @@ extension LetterExplanation {
     officialLink: FieldChange<OfficialLink> = .keep,
     confidence: FieldChange<Confidence> = .keep,
     confidenceReasons: FieldChange<[ConfidenceReason]> = .keep,
-    uncertainFields: FieldChange<[UncertainField]> = .keep
+    uncertainFields: FieldChange<[UncertainField]> = .keep,
+    needsHumanHelp: FieldChange<Bool> = .keep
   ) -> LetterExplanation {
     LetterExplanation(
       schemaVersion: schemaVersion,
@@ -51,7 +52,7 @@ extension LetterExplanation {
       confidence: confidence.applied(to: self.confidence),
       confidenceReasons: confidenceReasons.applied(to: self.confidenceReasons),
       uncertainFields: uncertainFields.applied(to: self.uncertainFields),
-      needsHumanHelp: needsHumanHelp,
+      needsHumanHelp: needsHumanHelp.applied(to: self.needsHumanHelp),
       originalLanguageDetected: originalLanguageDetected)
   }
 }
