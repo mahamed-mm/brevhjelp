@@ -74,6 +74,42 @@ import Testing
     #expect(lost.isEmpty, "\(lost.count): \(lost.prefix(5))")
   }
 
+  /// Ruling P132: the letter's own date is printed in it and is no time limit. The deadline is one.
+  @Test(arguments: ids)
+  func aTimeLimitIsTheDeadlineAndNotTheDateOfTheLetter(id: String) throws {
+    let letter = try Letter(id)
+    let prepared = LetterPipeline.prepare(letter.document)
+    let answer = try letter.answer()
+    let own = try #require(answer.letterDate.flatMap(PrintedDate.init(iso:)))
+    let deadline = answer.deadline.flatMap(PrintedDate.init(iso:))
+    for (key, phrases, months) in [
+      (
+        "nb_easy", ["Svar innen %.", "Svar senest fredag %.", "Svar før %.", "Fristen er %."],
+        Self.nb
+      ),
+      (
+        "nb_easy", ["Svar innan %.", "Svar seinast %.", "Klagefristen for vedtaket er %."], Self.nb
+      ),
+      (
+        "en", ["Reply by %.", "Reply before %.", "Reply no later than %.", "Deadline: %."], Self.en
+      ),
+    ] {
+      let place = Place(key: "summary_\(key)", item: nil)
+      for phrase in phrases {
+        func variant(_ date: PrintedDate) throws -> ResultVariant {
+          let dot = key == "en" ? "" : "."
+          let written = "\(date.day)\(dot) \(months[date.month - 1]) \(date.year)"
+          let changed = try place.setting(phrase.replacing("%", with: written), in: answer)
+          return LetterPipeline.conclude(.valid(changed), for: prepared).variant
+        }
+        #expect(try variant(own) == .lowConfidenceA, "\(phrase)")
+        if let deadline {
+          #expect(try variant(deadline) == LetterPipeline.variant(of: answer), "\(phrase)")
+        }
+      }
+    }
+  }
+
   /// What the reviewer saw: the deadline falls because its quote does not prove it, and the
   /// texts still name it.
   @Test func aFallenDeadlineIsNotNamedInTheTexts() throws {

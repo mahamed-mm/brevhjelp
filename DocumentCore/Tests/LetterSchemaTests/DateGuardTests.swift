@@ -43,6 +43,13 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     ("Frist: 23.01.2027", "Reply by 23 January 2028.", false),
     ("Frist: 23.01.27", "Reply by 23 January 2027.", true),
     ("Frist: 23.01.27", "Reply by 23 January 2028.", false),
+    ("Frist: 23.01.2027", "Reply by 23.01.27.", true),
+    ("Frist: 23.01.2027", "Reply by 23.01.28.", false),
+    ("Møter 1. januar 2026 og 15. januar 2027", "Meetings on 1 and 15 January 2027.", false),
+    ("Frist: 23. febr. 2027", "Reply by 23 February 2027.", true),
+    ("Frist: 23. febr. 2027", "Reply by 24 febr. 2027.", false),
+    ("Renter for mars 12,50", "The meeting is on 12 March.", false),
+    ("Saksnummer 23.01.2027", "Reply by 23 January 2027.", false),
     // The year is not in the letter, so it is a guess.
     ("Frist: 23. januar", "Reply by 23 January.", true),
     ("Frist: 23. januar", "Reply by 23 January 2027.", false),
@@ -76,6 +83,85 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     // No date at all.
     ("Svar innen 6 uker.", "Reply today or within 6 weeks, before the end of the month.", true),
   ]
+
+  /// Ruling P132: a real date of the letter with the wrong meaning. (AI text, kept)
+  static let limits: [(String, Bool)] = [
+    ("You must answer by 23 January 2027.", true),
+    ("You must answer by 5 February 2027.", false),
+    ("You must answer by Friday the 5th of February.", false),
+    ("You must answer before 5 February.", false),
+    ("You must answer before the end of February.", false),
+    ("You must answer by 12:00 on 5 February.", false),
+    ("You must answer by 5pm on 5 February.", false),
+    ("You must answer no later than 5 February 2027.", false),
+    ("You must answer not later than February 5.", false),
+    ("You must answer on 5 February at the latest.", false),
+    ("You must answer by 23 January and 5 February.", false),
+    ("The deadline is 5 February.", false),
+    ("The deadline is 23 January.", true),
+    ("Deadline: **5 February 2027**.", false),
+    ("The deadline for sending the papers is Friday 5 February 2027.", false),
+    ("The deadline for sending the papers is 23 January 2027.", true),
+    ("The meeting is on 5 February 2027.", true),
+    ("The deadline is close, and the meeting is on 5 February.", true),
+    ("Answer by 23 January 2027, the meeting is on 5 February 2027.", true),
+    ("You get money until 5 February.", true),
+    ("Du må svare innen 5. februar 2027.", false),
+    ("Du må svare innen fredag den 5. februar.", false),
+    ("Du må svare innen kl. 12 den 5. februar.", false),
+    ("Du må svare senest 05.02.2027.", false),
+    ("Du må svare senest 14 dager før 5. februar.", true),
+    ("5 February is the deadline.", false),
+    ("Fristen går ut fredag 5. februar.", false),
+    ("Fristen er forlenget til 5. februar.", false),
+    ("The deadline expires on 5 February.", false),
+    ("The deadline to complain is 6 weeks from 5 February.", true),
+    ("Du må svare innen 3 uker fra 5. februar.", true),
+    ("5. februar er siste frist.", false),
+    ("23. januar er siste frist.", true),
+    ("Du må svare før 5/2.", false),
+    ("Du må svare ikke senere enn 5. februar.", false),
+    ("Fristen er 5. februar.", false),
+    ("Klagefristen er satt til 5. februar 2027.", false),
+    ("Du har frist til og med 5. februar.", false),
+    ("Du må svare innen utgangen av februar.", false),
+    ("Klagefristen er 23. januar 2027.", true),
+    ("Møtet er fredag 5. februar 2027.", true),
+    ("Du får penger til 5. februar.", true),
+    ("Du må svara innan 5. februar.", false),
+    ("Du må svara seinast 5. februar.", false),
+    ("Du må svara innan 23. januar.", true),
+  ]
+
+  @Test(arguments: limits.indices)
+  func aTimeLimitNamesOnlyAProvenLimit(_ index: Int) throws {
+    let letter = "Svar innen 23.01.2027. Møtet er fredag 5. februar 2027 kl. 10.00."
+    let (text, expected) = Self.limits[index]
+    #expect(try isKept(text, letter: letter) == expected, "\(text)")
+  }
+
+  /// The ways a letter says that a date is a time limit.
+  @Test(arguments: [
+    "Svarfrist: 23.01.2027", "Svarfrist for å takke ja: 23.01.2027", "Frist 23. januar 2027",
+    "Søknadsfristen er 23. januar 2027.", "Frist for å klage er lørdag 23. januar 2027.",
+    "Send det seinast 23.01.2027.", "Du må svare før 23.01.2027.", "Forfall: 23.01.2027",
+    "Første del forfaller 23. januar 2027.", "Please reply by 23 January 2027.",
+    "Betal innen 20. desember 2026 og 23. januar 2027.", "Forfallsdato\n23.01.2027",
+  ])
+  func aLimitInTheLetterIsProof(letter: String) throws {
+    #expect(try isKept("You must answer by 23 January 2027.", letter: letter))
+  }
+
+  @Test(arguments: [
+    "Dato: 23.01.2027", "Møtet er 23. januar 2027.", "Vedtaket gjelder fra 23.01.2027.",
+    "Fristen er ute. Møtet er 23. januar 2027.", "Du får penger til 23. januar 2027.",
+  ])
+  func anotherDateInTheLetterIsNoLimit(letter: String) throws {
+    #expect(try !isKept("You must answer by 23 January 2027.", letter: letter))
+    #expect(try isKept("The letter names 23 January 2027.", letter: letter))
+    #expect(
+      try isKept("You must answer by 23 January 2027.", letter: letter, deadline: "2027-01-23"))
+  }
 
   @Test(arguments: cases.indices)
   func ruling(_ index: Int) throws {

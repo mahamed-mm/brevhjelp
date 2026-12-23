@@ -32,6 +32,8 @@ enum WrittenDates {
     var month: Int
     var year: Year?
     var standing: Standing
+    /// Named as a time limit: "innen 23. januar", "the deadline is 23 January".
+    var isTimeLimit = false
   }
 
   static func find(in text: String) -> [Found] {
@@ -54,6 +56,7 @@ private struct Token {
   var isApart: Bool
   /// A line break stands before it.
   var startsLine: Bool
+  var isCapital = false
 
   private static let longestWord = 40
 
@@ -61,6 +64,7 @@ private struct Token {
     var tokens: [Token] = []
     var word = String.UnicodeScalarView()
     var letters = 0
+    var isCapital = false
     var number: (value: Int, digits: Int)?
     var isApart = true
     var startsLine = false
@@ -75,7 +79,8 @@ private struct Token {
       } else if !word.isEmpty {
         tokens.append(
           Token(
-            kind: .word(String(word)), isApart: pending.isApart, startsLine: pending.startsLine))
+            kind: .word(String(word)), isApart: pending.isApart, startsLine: pending.startsLine,
+            isCapital: isCapital))
       }
       number = nil
       word = String.UnicodeScalarView()
@@ -112,7 +117,10 @@ private struct Token {
       case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
         .nonspacingMark, .spacingMark, .enclosingMark:
         if number != nil { close() }
-        if letters == 0 { open() }
+        if letters == 0 {
+          open()
+          isCapital = properties.isUppercase
+        }
         letters += 1
         // Far longer than any word looked for; growing one without end is not linear.
         if letters <= longestWord {
@@ -166,6 +174,7 @@ private struct Atom {
   var kind: Kind
   var isApart: Bool
   var startsLine: Bool
+  var isCapital: Bool
 
   static func read(_ tokens: [Token]) -> [Atom] {
     var reader = AtomReader(tokens: tokens)
@@ -186,7 +195,9 @@ private struct AtomReader {
     while i < tokens.count {
       let (kind, next) = atom(at: i)
       atoms.append(
-        Atom(kind: kind, isApart: tokens[i].isApart, startsLine: tokens[i].startsLine))
+        Atom(
+          kind: kind, isApart: tokens[i].isApart, startsLine: tokens[i].startsLine,
+          isCapital: tokens[i].isCapital))
       i = next
     }
     return atoms
@@ -280,7 +291,7 @@ private struct AtomReader {
       if a.digits == 4, b.digits <= 2, c.digits <= 2, isJoinedOn, first == second,
         Vocabulary.years.contains(a.value)
       {
-        let isReference = isTail(i, after: first)
+        let isReference = isTail(i, after: first) || hasBefore(i, Vocabulary.sections)
         return date(
           c.value, b.value, WrittenDates.Year(value: a.value),
           isReference ? .possible : .certain, i + 5)
@@ -288,7 +299,8 @@ private struct AtomReader {
       if a.digits <= 2, b.digits <= 2, c.digits == 4,
         isJoinedOn || Vocabulary.years.contains(c.value)
       {
-        let isReference = followsNumber || isTail(i, after: first)
+        let isReference =
+          followsNumber || isTail(i, after: first) || hasBefore(i, Vocabulary.sections)
         return date(
           a.value, b.value, WrittenDates.Year(value: c.value),
           isReference ? .possible : .certain, i + 5)
@@ -304,6 +316,7 @@ private struct AtomReader {
       }
     }
 
+    if let spaced = spacedDayAndMonth(at: i, a, first, b) { return spaced }
     guard isJoined, !followsNumber, !continuesNumber(after: i + 2) else { return nil }
     if first == "-", a.digits == 4, b.digits == 2, (1...12).contains(b.value),
       Vocabulary.years.contains(a.value)
@@ -335,6 +348,28 @@ private struct AtomReader {
     return (.numeric(found, year != nil ? .complete : .dayAndMonth), next)
   }
 
+  /// "24. 01." and "24/ 1" behind a date word. Elsewhere "24. 10" begins with a day of its own.
+  private func spacedDayAndMonth(
+    at i: Int, _ a: (value: Int, digits: Int), _ sign: Unicode.Scalar,
+    _ b: (value: Int, digits: Int)
+  ) -> (Atom.Kind, Int)? {
+    guard !tokens[i + 1].isApart, tokens[i + 2].isApart, sign != "-", a.digits <= 2,
+      b.digits == 2 || (b.digits == 1 && sign == "/"), (1...31).contains(a.value),
+      (1...12).contains(b.value), isAfterDateWord(i), !continuesNumber(after: i + 2)
+    else { return nil }
+    if let word = tokens.word(i + 3), !Vocabulary.clockBefore.contains(word) { return nil }
+    if tokens.number(i + 3) != nil { return nil }
+    let found = WrittenDates.Found(day: a.value, month: b.value, year: nil, standing: .certain)
+    return (.numeric(found, .dayAndMonth), i + 3)
+  }
+
+  /// "frist 23.01", "fristen er 23.01"
+  private func isAfterDateWord(_ i: Int) -> Bool {
+    if hasBefore(i, Vocabulary.dateBefore) { return true }
+    guard let word = tokens.word(i - 1), Vocabulary.verbs.contains(word) else { return false }
+    return tokens.word(i - 2).map(Vocabulary.dateBefore.contains) ?? false
+  }
+
   /// "23.01" is only a date for certain when a word beside it says so, or when no clock shows it.
   private func standing(of i: Int, end: Int) -> WrittenDates.Standing {
     let isFraction = tokens.sign(i + 1) == "/"
@@ -346,7 +381,7 @@ private struct AtomReader {
     }
     guard let a = tokens.number(i), let b = tokens.number(i + 2) else { return .possible }
     if isFraction && a.value == 24 && b.value == 7 { return .notADate }
-    if hasBefore(i, Vocabulary.dateBefore) { return .certain }
+    if isAfterDateWord(i) { return .certain }
     if let word = tokens.word(end), Vocabulary.clockBefore.contains(word) { return .certain }
     return !isFraction && a.value > 24 && b.digits == 2 ? .certain : .possible
   }
@@ -436,6 +471,8 @@ private struct Finder {
   private(set) var found: [Placed] = []
   /// Atoms before this belong to a date that was found.
   private var used = 0
+  /// For each date found: the next one belongs to the same list or range.
+  private var isJoinedToNext: [Bool] = []
 
   init(atoms: [Atom]) { self.atoms = atoms }
 
@@ -448,6 +485,7 @@ private struct Finder {
       }
     }
     shareYears()
+    markTimeLimits()
   }
 
   // MARK: Numeric
@@ -540,14 +578,19 @@ private struct Finder {
       return
     }
     let (year, end) = yearAfter(k, isShortened: name.isShortened)
-    guard
-      year != nil || name.standsAlone || word(k - 1).map(Vocabulary.monthBefore.contains) == true
-    else { return }
+    guard year != nil || name.standsAlone || isMonthByItsPlace(k) else { return }
     found.append(
       Placed(
         date: WrittenDates.Found(day: nil, month: name.month, year: year, standing: .certain),
         range: k..<end))
     used = end
+  }
+
+  /// "in May", "rent for May", but not "what it is for may be unclear".
+  private func isMonthByItsPlace(_ k: Int) -> Bool {
+    guard let word = word(k - 1) else { return false }
+    return Vocabulary.monthBefore.contains(word)
+      || (atoms[k].isCapital && Vocabulary.capitalMonthBefore.contains(word))
   }
 
   private typealias Day = (day: Int, index: Int, standing: WrittenDates.Standing)
@@ -557,6 +600,7 @@ private struct Finder {
     var j = k - 1
     var isLoose = false
     var needsMark = false
+    var isInMonth = false
     var startsLine = atoms[k].startsLine
     while j >= used, k - j <= 5 {
       switch atoms[j].kind {
@@ -564,6 +608,9 @@ private struct Finder {
         if needsMark && !isMarked { return nil }
         // "The first may be paid later."
         if isSpelled, j == k - 1, isAlsoAWord(k) { return nil }
+        // "Betal den første i august", "qaybta labaad Sebtembar 24": part payments.
+        if isSpelled, day <= 2, isInMonth { return nil }
+        if isSpelled, word(j - 1).map(Vocabulary.parts.contains) == true { return nil }
         // "uke 3 januar", "page 2 — January"
         if !isMarked, isPreceded(j, by: Vocabulary.sections) { return nil }
         if startsLine && !isMarked { isLoose = true }
@@ -575,6 +622,7 @@ private struct Finder {
         needsMark = false
       case .word(let word) where ["i", "in"].contains(word):
         needsMark = !["day", "dag", "dagen"].contains(self.word(j - 1) ?? "")
+        isInMonth = needsMark
       case .word(let word) where Vocabulary.betweenDayAndMonth.contains(word):
         break
       default:
@@ -644,21 +692,42 @@ private struct Finder {
     }
   }
 
+  /// "12,50" and "9.120": atom `j` is joined to another number that is no year.
+  private func isDecimal(_ j: Int) -> Bool {
+    // The full stop of "9." is part of a day.
+    let isDivided = sign(j + 1) == "," || sign(j + 1) == "."
+    let next = isDivided ? j + 2 : j + 1
+    guard atoms.indices.contains(next), !(j + 1...next).contains(where: { atoms[$0].isApart })
+    else { return false }
+    switch atoms[next].kind {
+    case .number, .day(_, isMarked: _, isSpelled: false): return true
+    default: return false
+    }
+  }
+
+  private func isSpelled(_ j: Int) -> Bool {
+    if case .day(_, isMarked: _, isSpelled: true)? = atom(j)?.kind { return true }
+    return false
+  }
+
   /// Not the start of an amount, a duration or a longer number.
   private func isDay(_ j: Int) -> Bool {
     if let word = word(j + 1), Vocabulary.units.contains(word) { return false }
     if sign(j + 1) == "%" { return false }
     if case .number(_, 3)? = atom(j + 1)?.kind { return false }
-    return true
+    return !isDecimal(j)
   }
 
-  /// The days before `k` that share its month: "1., 8. og 15. januar". Nearest last.
+  /// The days listed before `k`, a day or a numeric date, that share its month: "1., 8. og 15.
+  /// januar". Nearest last.
   private func daysListed(before k: Int) -> [Day] {
     var days: [Day] = []
     var current = k
     while let (index, isComma) = linked(before: current), index >= used,
       case .day(let day, let isMarked, _) = atoms[index].kind, isDay(index),
       !isPartOfNumber(index),
+      // "is due August 20 and the second is due": a number and a word are no list.
+      isSpelled(index) == isSpelled(current),
       !isPreceded(index, by: Vocabulary.sections),
       !isPreceded(index, by: Vocabulary.clockBefore), !isPreceded(index, by: Vocabulary.money)
     {
@@ -671,7 +740,7 @@ private struct Finder {
   /// "January 1 and 15".
   private func dayListed(after k: Int) -> Day? {
     guard let (index, _) = linked(after: k), case .day(let day, _, _) = atoms[index].kind,
-      isDay(index)
+      isDay(index), isSpelled(index) == isSpelled(k)
     else { return nil }
     return monthAfter(index) == nil ? (day, index, .certain) : nil
   }
@@ -697,6 +766,7 @@ private struct Finder {
       case .number(let value, 2),
         .day(let value, isMarked: _, isSpelled: false) where value > 9:
         // "23-Jan-27", "January '27", and "23 jan 27" where no hour is that high.
+        guard !isDecimal(j) else { return (nil, k + 1) }
         let isLast = atom(j + 1).map { !isWordOrNumber($0) } ?? true
         guard isJoined ? monthAfter(j) == nil : value > 24 && isLast else { return (nil, k + 1) }
         return (WrittenDates.Year(value: value, isShort: true), j + 1)
@@ -730,12 +800,14 @@ private struct Finder {
   /// second, or the one before it when it would otherwise come after.
   private mutating func shareYears() {
     guard found.count > 1 else { return }
+    isJoinedToNext = Array(repeating: false, count: found.count)
     var follows = false
     for n in (0..<found.count - 1).reversed() {
       let next = found[n + 1]
       let link = linkKind(from: found[n].range.upperBound, to: next.range.lowerBound)
       let isLinked = link == .real || (link == .comma && follows)
       follows = isLinked
+      isJoinedToNext[n] = isLinked
       guard isLinked, found[n].date.year == nil, found[n].date.standing > .notADate,
         next.date.standing > .notADate, var year = next.date.year
       else { continue }
@@ -746,6 +818,92 @@ private struct Finder {
       found[n].date.year = year
       if next.date.standing == .certain { found[n].date.standing = .certain }
     }
+  }
+
+  // MARK: Time limits
+
+  private mutating func markTimeLimits() {
+    for n in found.indices {
+      let isListed = n > 0 && found[n - 1].date.isTimeLimit && isJoinedToNext[n - 1]
+      found[n].date.isTimeLimit =
+        isListed || isLimit(before: found[n].range.lowerBound)
+        || isLimit(behind: found[n].range.upperBound)
+    }
+  }
+
+  /// "innen fredag den 23. januar", "by 5pm on 23 January", "fristen for å svare er 23. januar".
+  private func isLimit(before start: Int) -> Bool {
+    var j = start - 1
+    while j >= 0, start - j <= 8 {
+      switch atoms[j].kind {
+      case .word(let word):
+        if TimeLimit.before.contains(word) {
+          // "1 måned før 30. juni" counts from the date.
+          return self.word(j - 1).map(TimeLimit.periods.contains) != true
+        }
+        if TimeLimit.isNoun(word) { return true }
+        if word == "than" || word == "enn" {
+          return self.word(j - 1).map(TimeLimit.later.contains) ?? false
+        }
+        if TimeLimit.verbs.contains(word) { return hasLimitNoun(before: j) }
+        guard
+          TimeLimit.between.contains(word) || Vocabulary.weekdays.contains(word)
+            || Vocabulary.clockBefore.contains(word) || Vocabulary.clockAfter.contains(word)
+        else { return false }
+      case .sign(":"):
+        if hasLimitNoun(before: j) { return true }
+      case .sign(let sign) where ["*", "_", "\"", "(", ")", "[", "]"].contains(sign):
+        break
+      case .sign(".") where word(j - 1).map(Vocabulary.clockBefore.contains) == true:
+        break
+      case .clock, .numeric(_, .otherNotation):
+        break
+      case .day, .number:
+        // The hour of "kl. 12" or "5pm".
+        guard
+          isPreceded(j, by: Vocabulary.clockBefore)
+            || word(j + 1).map(Vocabulary.clockAfter.contains) == true
+        else { return false }
+      case .numeric(let date, _) where date.standing == .notADate:
+        break
+      default:
+        return false
+      }
+      j -= 1
+    }
+    return false
+  }
+
+  /// "Fristen for å sende papirene [er]": the noun in the same part of the sentence.
+  private func hasLimitNoun(before end: Int) -> Bool {
+    var j = end - 1
+    while let word = word(j), TimeLimit.verbs.contains(word) { j -= 1 }
+    let first = j
+    while j >= 0, first - j < 10 {
+      switch atoms[j].kind {
+      case .word(let word):
+        if TimeLimit.isNoun(word) { return true }
+        if TimeLimit.verbs.contains(word) || word == "men" || word == "but" { return false }
+      case .sign(let sign) where [".", ",", ";", ":", "!", "?"].contains(sign): return false
+      case .month, .numeric: return false
+      default: break
+      }
+      j -= 1
+    }
+    return false
+  }
+
+  /// "23 January at the latest", "23. januar er siste frist".
+  private func isLimit(behind end: Int) -> Bool {
+    if TimeLimit.behind.contains(where: { phrase in
+      phrase.indices.allSatisfy { word(end + $0) == phrase[$0] }
+    }) {
+      return true
+    }
+    guard let verb = word(end), TimeLimit.verbs.contains(verb) else { return false }
+    var j = end + 1
+    while let word = word(j), j <= end + 3, TimeLimit.articles.contains(word) { j += 1 }
+    return word(j).map(TimeLimit.isNoun) ?? false
   }
 
   // MARK: Links
@@ -864,7 +1022,7 @@ private struct MonthName {
     ["desember", "december", "disembar", "disember", "desembar", "dicembar"],
   ]
   private static let short: [[String]] = [
-    ["jan"], ["feb"], ["mar"], ["apr", "abr"], [], ["jun"], ["jul", "lul"], ["aug", "ogs"],
+    ["jan"], ["feb", "febr"], ["mar"], ["apr", "abr"], [], ["jun"], ["jul", "lul"], ["aug", "ogs"],
     ["sep", "sept", "seb"], ["okt", "oct"], ["nov", "nof"], ["des", "dec", "dis"],
   ]
   private static let ambiguous: Set<String> = ["may", "maayo", "mey"]
@@ -967,8 +1125,16 @@ private enum SpelledDay {
       days["tjue" + unit] = index + 21
     }
     days["trettiførste"] = 31
+    for (word, day) in nynorsk { days[word] = day }
     return days
   }()
+
+  private static let nynorsk = [
+    "fyrste": 1, "sjuande": 7, "åttande": 8, "niande": 9, "tiande": 10, "trettande": 13,
+    "fjortande": 14, "femtande": 15, "sekstande": 16, "syttande": 17, "attande": 18,
+    "nittande": 19, "tjuande": 20, "tjuefyrste": 21, "tjuesjuande": 27, "tjueåttande": 28,
+    "tjueniande": 29, "trettiande": 30, "trettifyrste": 31,
+  ]
 
   private static let english = [
     "first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7,
@@ -1015,6 +1181,50 @@ private enum SpelledDay {
   }
 }
 
+/// The words that make a date a time limit (ruling P132): the one place to add a word. "Til" and
+/// "until" are left out. Somali has none yet; the founder decides them. "Ka hor" stands before or
+/// behind the date, so it would go into `before` (as "hor") and `behind`.
+private enum TimeLimit {
+  /// Straight before the date.
+  static let before: Set<String> = [
+    "innen", "innan", "senest", "seinast", "før", "by", "before", "latest",
+  ]
+  static let periods: Set<String> = [
+    "dag", "dager", "dagar", "uke", "uker", "veke", "veker", "måned", "måneder", "månad", "månader",
+    "time", "timer", "timar", "minutter", "day", "days", "week", "weeks", "month", "months", "hour",
+    "hours", "minutes",
+  ]
+  /// "no later than", "ikke senere enn"
+  static let later: Set<String> = ["later", "senere", "seinare"]
+  /// Straight behind the date.
+  static let behind = [["at", "the", "latest"]]
+
+  /// "Frist", "svarfristen", "deadline"; a payment that falls due has a time limit too.
+  static func isNoun(_ word: String) -> Bool {
+    if nouns.contains(word) { return true }
+    return ["frist", "fristen", "frister", "fristene", "fristar", "fristane"]
+      .contains { word.hasSuffix($0) }
+  }
+  private static let nouns: Set<String> = [
+    "deadline", "deadlines", "due", "forfall", "forfallsdato", "forfallsdatoen", "forfaller",
+    "forfell", "forfalt",
+  ]
+
+  /// May stand between the word and the date.
+  static let between: Set<String> = [
+    "den", "the", "on", "på", "til", "to", "og", "med", "for", "of", "av", "end", "utgangen",
+    "slutten", "start", "starten", "beginning", "begynnelsen", "early", "late", "mid", "noon",
+    "midnight", "midnatt", "dato", "date", "betaling",
+  ]
+  /// Join the noun and the date: "fristen går ut 23. januar", "the deadline is moved to …".
+  static let verbs = Vocabulary.verbs.union([
+    "går", "gikk", "gjekk", "ut", "utløper", "utløp", "expires", "expired", "ends", "ended",
+    "moved", "extended", "forlenget", "forlengt", "forlenga", "utsatt", "utsett", "flyttet",
+    "flytta", "nå", "no", "now",
+  ])
+  static let articles: Set<String> = ["the", "den", "siste", "last", "final", "din", "your"]
+}
+
 private enum Vocabulary {
   static let years = 1900...2100
 
@@ -1042,8 +1252,9 @@ private enum Vocabulary {
   /// Before a month that is also another word: "in May", never "you may".
   static let monthBefore: Set<String> = [
     "in", "by", "before", "until", "till", "from", "since", "of", "after", "during", "end",
-    "early", "late", "mid", "bisha", "bishii",
+    "early", "late", "mid", "than", "is", "bisha", "bishii",
   ]
+  static let capitalMonthBefore: Set<String> = ["for", "next"]
 
   static let links: Set<String> = [
     "og", "and", "or", "eller", "to", "til", "through", "until", "till", "iyo", "ama", "ilaa",
@@ -1053,6 +1264,9 @@ private enum Vocabulary {
     "the", "den", "med", "fram", "frem", "up", "fra", "from", "frå", "on", "på", "o", "m", "laga",
     "taariikhda",
   ]
+
+  /// "The first part" and "the second amount" in Somali.
+  static let parts: Set<String> = ["qaybta", "lacagta"]
 
   static let clockBefore: Set<String> = [
     "kl", "klokken", "klokka", "clock", "saacadda", "saacada", "saacad", "saacaddu",
@@ -1081,7 +1295,10 @@ private enum Vocabulary {
     "case", "ref", "referanse", "reference", "del", "part", "qaybta", "qodobka",
   ]
 
-  private static let weekdays: Set<String> = [
+  static let verbs: Set<String> = [
+    "er", "is", "var", "was", "blir", "vert", "waa", "satt", "sett", "set",
+  ]
+  static let weekdays: Set<String> = [
     "mandag", "måndag", "tirsdag", "tysdag", "onsdag", "torsdag", "fredag", "lørdag", "laurdag",
     "søndag", "sundag", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
     "sunday", "isniin", "isniinta", "talaado", "talaadada", "arbaco", "arbacada", "khamiis",

@@ -53,6 +53,17 @@ private let sentences: [(String, [String])] = [
   ("Betal innen 15. januar 2027 kr 500.", ["15.1.2027"]),
   ("Betal innen 23.01 kr 500.", ["23.1.-"]),
   ("Fristen er 31. februar 2027.", ["31.2.2027"]),
+  ("Møtet er 6. febr. 2027 eller 7. febr.", ["6.2.2027", "7.2.-"]),
+  ("Fristen er 24. 01.", ["24.1.-"]),
+  ("Svar innen 24/ 1.", ["24.1.-"]),
+  ("Fristen er 11.01.", ["11.1.-"]),
+  ("Fristen er den sjuande januar.", ["7.1.-"]),
+  ("Fristen er fyrste februar, tiande mars eller tjuefyrste mai.", ["1.2.-", "10.3.-", "21.5.-"]),
+  ("Fristen er femtande, attande eller tjuande juni.", ["15.6.-", "18.6.-", "20.6.-"]),
+  ("Fristen er åttande juli.", ["8.7.-"]),
+  ("Betal den første i august og den andre i september.", ["-.8.-", "-.9.-"]),
+  ("Fristen er den første august.", ["1.8.-"]),
+  ("Fristen er den femte i januar.", ["5.1.-"]),
   // English
   ("Reply by 23 January 2027.", ["23.1.2027"]),
   ("Reply by January 23, 2027.", ["23.1.2027"]),
@@ -74,6 +85,20 @@ private let sentences: [(String, [String])] = [
   ("Come from 1 January-15 February.", ["1.1.-", "15.2.-"]),
   ("Case TEST-01, 15 January. Call 12 34 56 78, 16 January.", ["15.1.-", "16.1.-"]),
   ("It covers December 2026.", ["-.12.2026"]),
+  ("The first is due August 20 and the second is due September 24.", ["20.8.-", "24.9.-"]),
+  ("Pay by August 20, and the second by September 24.", ["20.8.-", "24.9.-"]),
+  ("You pay the first in August and the second in September.", ["-.8.-", "-.9.-"]),
+  ("Reply by the first of August.", ["1.8.-"]),
+  ("Pay the first now, or the second and 15 January.", ["15.1.-"]),
+  ("Pay on the first and 15.01.2027.", ["15.1.2027"]),
+  ("Reply by the first day in August.", ["1.8.-"]),
+  ("The first and second of August.", ["1.8.-", "2.8.-"]),
+  ("Reply no later than May.", ["-.5.-"]),
+  ("The deadline is May.", ["-.5.-"]),
+  ("Rent for May comes next May.", ["-.5.-", "-.5.-"]),
+  ("Item 3 January 23, 2027 is due.", ["3.1.-", "?23.1.2027"]),
+  ("Reply by 15, January 2027.", ["?15.1.2027"]),
+  ("Reply by 5, 15 January.", ["?5.1.-", "15.1.-"]),
   // Somali
   ("Jawaab ka hor Janaayo 23, 2027.", ["23.1.2027"]),
   ("Jawaab ka hor 23 Janaayo 2027.", ["23.1.2027"]),
@@ -90,6 +115,9 @@ private let sentences: [(String, [String])] = [
   ("Jawaab ka hor 5-ta bisha laba iyo tobnaad.", ["5.12.-"]),
   ("Laba iyo labaatanka Juun iyo soddonka Abriil.", ["22.6.-", "30.4.-"]),
   ("Laga bilaabo 5 Nofeembar ilaa 3 Diseembar 2026.", ["5.11.2026~", "3.12.2026"]),
+  ("Qaybta koowaad Agoosto 20, qaybta labaad Sebtembar 24.", ["20.8.-", "24.9.-"]),
+  ("Bixi lacagta labaad bisha Sebtembar.", ["-.9.-"]),
+  ("Lacagtu waxay imaanaysaa Oktoobarta.", ["-.10.-"]),
   // Spelling and hidden characters
   ("Svar innen 23. janaur 2027.", ["23.1.2027"]),
   ("Svar innen 23. januari 2027.", ["23.1.2027"]),
@@ -98,6 +126,12 @@ private let sentences: [(String, [String])] = [
   ("SVAR INNEN 23. JANUAR 2027", ["23.1.2027"]),
   ("Svar innen 23.\u{00A0}januar\n2027", ["23.1.2027"]),
   ("Reply by 2027\u{2011}01\u{2011}23.", ["23.1.2027"]),
+  // Amounts after a month
+  ("Renter for mars 12,50 kroner.", ["-.3.-"]),
+  ("Renter for mars 28.50 kroner.", ["-.3.-"]),
+  ("In March 35,00 kroner was added.", ["-.3.-"]),
+  ("In January 9,120 kroner, in February 9.340 kroner.", ["-.1.-", "-.2.-"]),
+  ("Reply by January 9,2027.", ["9.1.2027"]),
   // Not dates
   ("Svar i dag eller innen 6 uker.", []),
   ("Send meldekort hver 14. dag.", []),
@@ -115,6 +149,7 @@ private let sentences: [(String, [String])] = [
   ("Saksnummer SAK-2026-TEST-01 for 2025.", []),
   ("Kundeservice er åpen 24/7.", []),
   ("You may call. The first may be paid later.", []),
+  ("This may take time. What it is for may be unclear.", []),
   ("Ma bixin maayo.", []),
   ("Lacagtu waa 1 180 karoon bishii labaad, 20-ka bil kasta.", []),
   ("From 3 to 5 days, 2 children and 4 people.", []),
@@ -131,6 +166,8 @@ private let sentences: [(String, [String])] = [
   @Test func aReferenceIsOnlyPossiblyADate() {
     #expect(dates("SAK-2027-01-23") == ["?23.1.2027"])
     #expect(dates("Sak 12/2026") == ["?-.12.2026"])
+    #expect(dates("Saksnummer 23.01.2027") == ["?23.1.2027"])
+    #expect(dates("Saksnr. 2027-01-23") == ["?23.1.2027"])
     #expect(dates("Rom 3\nJanuar 2027") == ["-.1.2027"])
     #expect(dates("Antall 3\njanuar 2027") == ["?3.1.2027"])
   }
@@ -159,6 +196,15 @@ private let sentences: [(String, [String])] = [
     }
     #expect(count == 5 * 3 * 365)
     #expect(missed == 0)
+  }
+
+  /// A word that never ends must not take more than linear time.
+  @Test func oneEndlessWord() {
+    func time(_ length: Int) -> Double {
+      let text = String(repeating: "x", count: length)
+      return (0..<3).map { _ in processorSeconds { _ = WrittenDates.find(in: text) } }.min() ?? 0
+    }
+    #expect(time(400_000) < time(50_000) * 16 + 0.02)
   }
 
   @Test func linearOnALongLetter() {
