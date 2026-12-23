@@ -18,6 +18,8 @@ struct RootViewTests {
     driver = try ModelDriver()
     app = try ShownApp(driver.readyModel())
     model.settings.historyEnabled = true
+    // The sheet that comes with the first result is not part of the path.
+    model.settings.aiSheetSeen = true
   }
 
   private func settled() async throws { try await app.settled() }
