@@ -52,12 +52,21 @@ private struct PrivacyCover: UIViewRepresentable {
 
 private struct PrivacyCoverModifier: ViewModifier {
   let style: PrivacyCoverStyle?
+  let whileInactive: Bool
 
   @Environment(\.scenePhase) private var scenePhase
 
+  private var isNeeded: Bool {
+    switch scenePhase {
+    case .active: false
+    case .inactive: whileInactive
+    default: true
+    }
+  }
+
   func body(content: Content) -> some View {
     content.overlay {
-      if scenePhase != .active {
+      if isNeeded {
         PrivacyCover(style: style)
           .ignoresSafeArea()
           .accessibilityHidden(true)
@@ -69,7 +78,12 @@ private struct PrivacyCoverModifier: ViewModifier {
 extension View {
   /// Covers the view whenever the scene is not active, so the app switcher snapshot shows no
   /// letter content. Without a style the cover is a neutral fill.
-  public func privacyCover(style: PrivacyCoverStyle? = nil) -> some View {
-    modifier(PrivacyCoverModifier(style: style))
+  ///
+  /// `whileInactive` is false where the view may be seen in a scene that is only inactive, as
+  /// behind a question of the system. In the background it is always covered.
+  public func privacyCover(
+    style: PrivacyCoverStyle? = nil, whileInactive: Bool = true
+  ) -> some View {
+    modifier(PrivacyCoverModifier(style: style, whileInactive: whileInactive))
   }
 }

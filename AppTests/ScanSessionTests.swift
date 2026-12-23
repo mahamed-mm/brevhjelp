@@ -151,6 +151,9 @@ struct ScanSessionTests {
     session.backToReview()
     #expect(session.step == .review)
     #expect(session.mayHaveBeenSent)
+    session.backToPages()
+    #expect(session.mayHaveBeenSent)
+    try await read(session, [Self.letter])
     session.confirmText()
     _ = try await send(session, answer: .success(Self.result))
     #expect(session.mayHaveBeenSent)
@@ -761,6 +764,21 @@ struct ScanSessionTests {
     #expect(session.readBack != nil)
   }
 
+  /// Back from the review: the pages stay, and can be read, taken again or added to.
+  @Test func backToPagesKeepsThePages() async throws {
+    let session = try await session(in: .review, pages: 2)
+    session.backToPages()
+    #expect(session.step == .pages)
+    #expect(session.pages.map(\.image.width) == [1, 2])
+    #expect(session.document == nil)
+    #expect(session.readBack == nil)
+    #expect(session.letter == nil)
+    session.scanned([page(3)])
+    try await read(session, [Self.letter, Self.secondPage, Self.secondPage])
+    #expect(session.step == .review)
+    #expect(session.document?.pageCount == 3)
+  }
+
   /// The owner calls `startOver()` and lets go. The stopped request may take its time to end.
   @Test func nothingHoldsTheSessionAfterwards() async throws {
     var session: ScanSession? = try await session(in: .redaction)
@@ -815,7 +833,7 @@ struct ScanSessionTests {
     ],
     .reading: [:],
     .unreadable: [.retryUnreadable: .scanning],
-    .review: [.confirmText: .redaction],
+    .review: [.confirmText: .redaction, .backToPages: .pages],
     .redaction: [.backToReview: .review, .send: .sending],
     .sending: [.stop: .redaction],
     .failed: [.send: .sending, .backToLetter: .redaction],
@@ -874,7 +892,7 @@ struct ScanSessionTests {
 
   enum Method: CaseIterable {
     case scanned, scannerFailed, retake, remove, startOver, read, retryUnreadable, confirmText,
-      backToReview, send, stop, backToLetter
+      backToPages, backToReview, send, stop, backToLetter
 
     /// Runs up to the first wait. Gives the task of a method that waits.
     @available(iOS 26, *) @MainActor
@@ -888,6 +906,7 @@ struct ScanSessionTests {
       case .read: return Task.immediate { await session.read() }
       case .retryUnreadable: session.retryUnreadable()
       case .confirmText: session.confirmText()
+      case .backToPages: session.backToPages()
       case .backToReview: session.backToReview()
       case .send: return Task.immediate { await session.send() }
       case .stop: session.stop()

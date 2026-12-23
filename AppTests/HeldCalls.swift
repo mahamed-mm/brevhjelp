@@ -100,3 +100,13 @@ struct HeldExplainer: LetterExplaining {
     try await calls.answer(to: Input(letter: letter, onBodySent: onBodySent)).get()
   }
 }
+
+/// The system's question stays on the screen until the test answers it.
+struct HeldCamera: CameraPermission {
+  let calls: HeldCalls<Void, Bool>
+
+  @MainActor init() { calls = HeldCalls() }
+
+  var status: CameraStatus { .notDetermined }
+  func request() async -> Bool { await calls.answer(to: ()) }
+}
