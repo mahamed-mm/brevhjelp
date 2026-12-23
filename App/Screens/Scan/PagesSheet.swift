@@ -53,8 +53,7 @@ struct PagesPrompt: View {
   }
 
   @Environment(LocalizationController.self) private var l10n
-  /// The number of the page that was tapped.
-  @State private var chosenPage: Int?
+  @State private var choice = PageChoice()
   @State private var photosHeight: CGFloat = 0
 
   var body: some View {
@@ -67,7 +66,7 @@ struct PagesPrompt: View {
       line(.multipageCount, l10n.text(.multipageCount, count), .textPrimary)
       photos
         .disabled(isReading)
-        .modifier(PageActions(page: $chosenPage, onRetake: retake, onRemove: session.remove))
+        .modifier(PageActions(choice: choice, onRetake: retake, onRemove: session.remove))
       line(.multipageInstruction, l10n.text(.multipageInstruction), .textSecondary)
       if count > PageLimits.softCap {
         line(.multipageSoftcap, l10n.text(.multipageSoftcap), .textPrimary)
@@ -83,7 +82,7 @@ struct PagesPrompt: View {
     let pages = session.pages
     return VStack(spacing: 0) {
       if !pages.isEmpty {
-        ThumbnailStrip(pages: pages) { chosenPage = $0 }
+        ThumbnailStrip(pages: pages) { choice.open($0) }
           .onGeometryChange(for: CGFloat.self) {
             $0.size.height
           } action: {
@@ -128,32 +127,89 @@ struct PagesPrompt: View {
   private func retake(_ page: Int) { model.retake(page: page) }
 }
 
-/// The system's dialog for one page. Its Cancel closes the dialog and nothing else.
-private struct PageActions: ViewModifier {
-  @Binding var page: Int?
+/// The page whose dialog is open.
+///
+/// There are two dialogs, which take turns. SwiftUI tells that a dialog has closed when it is gone
+/// from the screen already, and once more later. If one dialog had to open again in between, that
+/// late word would close it, or SwiftUI would not see that it had been closed, and it would never
+/// open again.
+///
+/// It is not final because a test listens to `close`.
+@MainActor @Observable class PageChoice {
+  private(set) var page: Int?
+  /// 0 or 1: the dialog that is open, or was the last to be.
+  private(set) var dialog = 1
+  /// The page that was tapped while a dialog was still going away.
+  @ObservationIgnored private var waiting: Int?
+
+  func open(_ page: Int) {
+    if self.page == nil {
+      dialog = 1 - dialog
+      self.page = page
+    } else {
+      waiting = page
+    }
+  }
+
+  func close(_ dialog: Int) {
+    guard dialog == self.dialog else { return }
+    page = nil
+    if let next = waiting {
+      waiting = nil
+      open(next)
+    }
+  }
+
+  /// Something is done to a page. What was tapped before that may have another number now.
+  func forgetWaiting() { waiting = nil }
+}
+
+/// What can be done to one page of the strip.
+struct PageActions: ViewModifier {
+  let choice: PageChoice
   let onRetake: (Int) -> Void
   let onRemove: (Int) -> Void
 
+  func body(content: Content) -> some View {
+    content
+      .modifier(PageDialog(number: 0, actions: self))
+      .modifier(PageDialog(number: 1, actions: self))
+  }
+}
+
+/// The system's dialog for one page. Its Cancel closes the dialog and nothing else.
+private struct PageDialog: ViewModifier {
+  let number: Int
+  let actions: PageActions
+
   @Environment(LocalizationController.self) private var l10n
 
+  private var page: Int? {
+    actions.choice.dialog == number ? actions.choice.page : nil
+  }
+
   func body(content: Content) -> some View {
+    let choice = actions.choice
+    let page = page
     content.confirmationDialog(
       Text(verbatim: page.map { l10n.text(.pageMarker, String($0)) } ?? ""),
       isPresented: Binding {
-        page != nil
+        self.page != nil
       } set: {
-        if !$0 { page = nil }
+        if !$0 { choice.close(number) }
       },
       titleVisibility: .visible, presenting: page
     ) { page in
       Button(role: nil) {
-        onRetake(page)
+        choice.forgetWaiting()
+        actions.onRetake(page)
       } label: {
         Text(verbatim: l10n.text(.pageactionsRetake))
       }
       .identified(by: .pageactionsRetake)
       Button(role: .destructive) {
-        onRemove(page)
+        choice.forgetWaiting()
+        actions.onRemove(page)
       } label: {
         Text(verbatim: l10n.text(.pageactionsRemove))
       }
