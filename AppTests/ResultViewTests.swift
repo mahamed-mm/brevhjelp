@@ -101,6 +101,20 @@ struct ResultViewTests {
     #expect(read.suffix(2) == ["Done", "Delete this"])
   }
 
+  /// P149: the number stays, because the letter has it.
+  @Test func anUnprovenSenderHasNoWebsite() async throws {
+    let page = Page(
+      explanation: RunningExample.with {
+        $0.confidence = .medium
+        $0.senderSourceQuote = nil
+        $0.uncertainFields = [.sender]
+      }, language: .en)
+    let read = labels(try await HostedView(language: .en, on: Self.tall) { page })
+    #expect(read.contains("Call 12 34 56 78"))
+    #expect(read.contains("From: NAV. Check this"))
+    #expect(!read.contains { $0.hasPrefix("Open ") })
+  }
+
   /// The words of the AI in the language of the explanation, a word or a sentence of the letter in
   /// Norwegian, and the rest in the app's language.
   @Test func eachPartIsSpokenInItsLanguage() async throws {
@@ -168,25 +182,31 @@ struct ResultViewTests {
   }
 
   /// VoiceOver reads an item as one label, so only the picture tells that its proof and its
-  /// warning are there for the eye too.
-  @Test(arguments: [true, false])
-  func theProofAndTheWarningOfAnItemAreDrawn(isUncertain: Bool) async throws {
-    let explanation = isUncertain ? RunningExample.mediumExplanation : RunningExample.explanation
-    let asked = explanation.whatToDo[1]
-    let item = ResultContent.Item(
-      text: asked.textEn, quote: asked.sourceQuote, isUncertain: isUncertain)
-    let view = try await HostedView(language: .en) {
-      LetterItemsCard(items: [item], language: .en)
+  /// warning are there for the eye too, under each of the items.
+  @Test(arguments: [[false, false, false], [true, true, true], [false, true, true]])
+  func theProofAndTheWarningOfEachItemAreDrawn(areUncertain: [Bool]) async throws {
+    let asked = RunningExample.explanation.whatToDo
+    try #require(asked.count == areUncertain.count)
+    let items = zip(asked, areUncertain).map {
+      ResultContent.Item(text: $0.textEn, quote: $0.sourceQuote, isUncertain: $1)
+    }
+    let screen = HostedView.Screen(size: CGSize(width: 402, height: 1400), top: 62, bottom: 34)
+    let view = try await HostedView(language: .en, on: screen) {
+      LetterItemsCard(items: items, language: .en)
     }
     let picture = try #require(UIImage(data: view.picture)?.cgImage)
     let read = try await TextRecognizer().recognize([CapturedPage(number: 1, image: picture)])
       .joinedText
-    #expect(read.contains("The letter says"))
-    let words = asked.sourceQuote.split(separator: " ")
-    #expect(words.count > 5)
-    #expect(words.filter { !read.contains($0) } == [], "\(read)")
+    // Each item begins with these words, and the card's header with others.
+    let drawn = read.components(separatedBy: "The letter says").dropFirst()
+    try #require(drawn.count == items.count, "\(read)")
     let warning = LocalizationController(language: .en).text(.badgeCheckThis)
-    #expect(read.contains(warning) == isUncertain, "\(read)")
+    for (item, drawn) in zip(items, drawn) {
+      let words = item.quote.split(separator: " ")
+      #expect(words.count > 5)
+      #expect(words.filter { !drawn.contains($0) } == [], "\(read)")
+      #expect(drawn.contains(warning) == item.isUncertain, "\(read)")
+    }
   }
 
   // MARK: The letter in work

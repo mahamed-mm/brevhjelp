@@ -169,12 +169,14 @@ struct ResultTop: View {
       .sheet(isPresented: $isAISheetShown, onDismiss: aiSheetClosed) {
         AISheetView { isAISheetShown = false }
       }
+      .readEarly(.disclosure)
     if let savedOn {
       Text(verbatim: localization.text(.resultSavedOn, localization.date(savedOn)))
         .typeStyle(.body)
         .foregroundStyle(Color(.textSecondary))
+        .readEarly(.disclosure)
     }
-    LetterTextPill(action: onLetterText)
+    LetterTextPill(action: onLetterText).readEarly(.letterPill)
   }
 
   private func arrive() {

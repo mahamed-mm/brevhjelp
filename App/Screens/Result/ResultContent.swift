@@ -34,6 +34,7 @@ struct ResultContent: Equatable {
   let banner: DeadlineBanner.State
   let items: [Item]
   let contact: ContactBlock.State
+  /// Only of a proven sender: a website names an office as well as a name does (P143, P149).
   let link: DomainKey?
 
   /// The summary as VoiceOver reads it, one after the other.
@@ -66,7 +67,7 @@ struct ResultContent: Equatable {
           }
         } : [],
       contact: contact(of: explanation, sender: sender),
-      link: explanation.officialLink.domain)
+      link: sender == nil ? nil : explanation.officialLink.domain)
   }
 
   // MARK: The parts

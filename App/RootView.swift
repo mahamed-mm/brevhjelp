@@ -1,3 +1,4 @@
+import LetterSchema
 import PrivacyUI
 import SwiftUI
 
@@ -55,7 +56,12 @@ struct RootView: View {
     case .review: Color(.bg)
     case .redaction: Color(.bg)
     case .processing: Color(.bg)
-    case .result: ResultView(model: model)
+    case .result:
+      switch model.session?.result?.variant {
+      case .lowConfidenceA, .lowConfidenceB: LowConfidenceView(model: model)
+      // Without a letter it is the plain background, while the screen still slides out.
+      case .result, nil: ResultView(model: model)
+      }
     case .history: Color(.bg)
     case .saved: Color(.bg)
     case .settings: Color(.bg)
