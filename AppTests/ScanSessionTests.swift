@@ -384,9 +384,8 @@ struct ScanSessionTests {
     #expect(session.pages.map(\.image.width) == expected + [5])
   }
 
-  /// The page to retake is still a good one.
-  @Test(arguments: [([9], [9, 2, 3]), ([], [1, 2, 3])])
-  func aFailedScannerLeavesThePageToRetake(new: [Int], expected: [Int]) {
+  /// Every page is a good one, so "Try again" shows them and not a camera that may keep failing.
+  @Test func aFailedScannerForgetsThePageToRetake() {
     let session = session()
     session.scanned([page(1), page(2), page(3)])
     session.retake(page: 1)
@@ -394,10 +393,15 @@ struct ScanSessionTests {
     #expect(session.step == .unreadable)
     #expect(session.unreadablePages.isEmpty)
     session.retryUnreadable()
-    #expect(session.step == .scanning)
-    session.scanned(new.map { page($0) })
     #expect(session.step == .pages)
-    #expect(session.pages.map(\.image.width) == expected)
+    #expect(session.pages.map(\.image.width) == [1, 2, 3])
+    // The next photo is one more page, and takes the place of none.
+    session.scanned([page(9)])
+    #expect(session.step == .pages)
+    #expect(session.pages.map(\.image.width) == [1, 2, 3, 9])
+    session.retake(page: 1)
+    session.scanned([page(8)])
+    #expect(session.pages.map(\.image.width) == [8, 2, 3, 9])
   }
 
   @Test func startOverForgetsThePageToRetake() {
@@ -590,6 +594,29 @@ struct ScanSessionTests {
     session.scanned(new.map { page($0) })
     #expect(session.step == .pages)
     #expect(session.pages.map(\.image.width) == new)
+  }
+
+  /// A new photo of a blank page is blank again. Only a letter of nothing else asks for it.
+  @Test(arguments: [
+    (["NAV", ""], [2], [1]), (["", "NAV", "", "Side to"], [1, 3], [2, 4]),
+    (["", ""], [1, 2], [1, 2]), ([""], [1], [1]),
+  ])
+  func aBlankPageIsNotAskedForAgain(
+    texts: [String], blank: [Int], expected: [Int]
+  ) async throws {
+    let session = session(blank: Set(blank))
+    session.scanned(texts.indices.map { page($0 + 1) })
+    try await read(session, texts)
+    #expect(session.step == .unreadable)
+    #expect(session.unreadablePages == expected)
+    #expect(session.pages.count == texts.count)
+    session.retryUnreadable()
+    #expect(session.step == .scanning)
+    session.scanned(expected.map { page($0 + 10) })
+    #expect(session.step == .pages)
+    #expect(
+      session.pages.map(\.image.width)
+        == texts.indices.map { expected.contains($0 + 1) ? $0 + 11 : $0 + 1 })
   }
 
   @Test func secondFailureCounts() async throws {
