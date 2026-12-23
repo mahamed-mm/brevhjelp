@@ -320,7 +320,7 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
 
         Du har ikke levert mva-meldingen som hadde frist 10. desember 2026.
         Du må levere innen 11.01.2027 for å unngå tvangsmulkt.
-        """, sentence: "Du må levere innen 11.01.2027 for å unngå tvangsmulkt.", isSure: true),
+        """, sentence: "Du må levere innen 11.01.2027 for å unngå tvangsmulkt."),
     Short(
       testDescription: "an old date of a limit that still runs",
       page: """
@@ -329,6 +329,93 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
         Du får svar 1. februar 2027.
         Du kan klage på vedtaket av 1. desember 2026 innen 3 uker.
         """, sentence: "Du kan klage på vedtaket av 1. desember 2026 innen 3 uker.", isSure: true),
+    Short(
+      testDescription: "a promise in place of an old limit is not sure",
+      page: "NAV\nDato: 14.12.2026\nFristen var 7. desember 2026.\nDu får svar innen 3 uker.",
+      sentence: "Du får svar innen 3 uker."),
+    Short(
+      testDescription: "a misread year of the letter hides no limit",
+      page: """
+        NAV
+        Dato: 16.12.2028
+        Vedtak
+        Klagefristen er 12. januar 2027. Du får svar innen 3 uker.
+        """, sentence: "Klagefristen er 12. januar 2027.", isSure: true),
+    Short(
+      testDescription: "a misread year and a later date: the user must check",
+      page: """
+        Prøve AS
+        Dato: 16.12.2027
+        Prisen øker fra 1. februar 2028.
+        Betal innen 4. januar 2027. Du får svar innen 3 uker.
+        """, sentence: "Du får svar innen 3 uker."),
+    Short(
+      testDescription: "the appointment in a field Dato, under the letter's date",
+      page: """
+        Prøvestad kommune
+        Prøvestad 16.12.2026
+        Time til kontroll
+        Dato: 12.01.2027
+        Klokkeslett: 09.15
+        Gi beskjed innen 5. januar 2027. Vi svarer på spørsmål innen 3 dager.
+        """, sentence: "Gi beskjed innen 5. januar 2027.", isSure: true),
+    Short(
+      testDescription: "a field Dato with another date than Vår dato",
+      page: "NAV\nVår dato: 16.12.2026\nInnkalling til møte\nDato: 12.01.2027\nSted: Kirkegata 2",
+      sentence: "Dato: 12.01.2027"),
+    Short(
+      testDescription: "Deres dato and Fakturadato are no appointments",
+      page: """
+        NAV
+        Vår dato: 16.12.2026
+        Deres dato: 20.12.2026
+        Fakturadato: 21.12.2026
+        Vi har fått brevet ditt.
+        """, sentence: nil),
+    Short(
+      testDescription: "opening hours are no appointment",
+      page: """
+        NAV
+        Dato: 16.12.2026
+        Kontoret er åpent mandag 21. desember 2026 fra kl. 10.
+        Vi holder til i Kirkegata 4. januar 2027 kl. 09.00–15.00.
+        Betal husleien innen 4. januar 2027.
+        """, sentence: "Betal husleien innen 4. januar 2027.", isSure: true),
+    Short(
+      testDescription: "a day with a time comes after a limit",
+      page: """
+        Prøvevik kommune
+        Dato: 16.12.2026
+        De nye gruppene startar 23. august 2027 kl. 16.00.
+        Fristen for å søkje er 1. mars 2027.
+        """, sentence: "Fristen for å søkje er 1. mars 2027.", isSure: true),
+    Short(
+      testDescription: "what happened on the day of the letter is old",
+      page: """
+        Prøvestad kommune
+        Dato: 16.12.2026
+        Bilen ble kontrollert 16.12.2026 kl. 11.42. Du må betale innen 6. januar 2027.
+        """, sentence: "Du må betale innen 6. januar 2027.", isSure: true),
+    Short(
+      testDescription: "the time a letter was printed is no appointment",
+      page: "NAV\nDato: 16.12.2026 kl. 10.22\nVi har fått søknaden din.", sentence: nil),
+    Short(
+      testDescription: "a field about the day of the letter is no old limit",
+      page: """
+        Prøvestad kommune
+        Dato: 16.12.2026
+        Bilen sto feil i Storgata.
+        Tidspunkt: 16.12.2026 kl. 11.42
+        Betalingsfrist: 06.01.2027
+        """, sentence: "Betalingsfrist: 06.01.2027", isSure: true),
+    Short(
+      testDescription: "a limit on the day of the letter is not old",
+      page: "NAV\nDato: 16.12.2026\nSvar innen 16.12.2026. Du får svar innen 3 uker.",
+      sentence: "Svar innen 16.12.2026.", isSure: true),
+    Short(
+      testDescription: "a due date on the day of the letter is not old",
+      page: "Prøve AS\nDato: 16.12.2026\nForfallsdato: 16.12.2026\nDu får svar innen 3 uker.",
+      sentence: "Forfallsdato: 16.12.2026"),
     Short(
       testDescription: "an old date alone",
       page: "NAV\nDato: 14.12.2026\nFristen var 7. desember 2026.",
@@ -513,11 +600,13 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
     }
   }
 
-  /// A number, a sum and a word that are no dates, in a sentence about a limit.
+  /// A number, a sum and a word that are no dates, in a sentence about a limit, and a date that
+  /// cannot be read in a sentence about something else.
   @Test(arguments: [
     "Betal innen fristen til konto 4506 07 10133 med KID 31129912477.",
     "Betal 12 500 kr innen fristen.", "Fristen for 1. termin 2027 står på giroen.",
-    "Ring 55 00 20 27 om fristen.",
+    "Ring 55 00 20 27 om fristen.", "Klagefristen følger av § 21-12 og 12 2026/14.",
+    "Fristen er mellom april og mai.", "Vi viser til brevet ditt av 15.O1.2027.",
   ])
   func aNumberIsNoBrokenDate(line: String) throws {
     #expect(try sentence([[line]]) == nil)
@@ -527,6 +616,9 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
   @Test func onlyTheFirstPageHasALetterhead() throws {
     let page = ["Oppstart: 01.02.2027", "Saksnummer: 26/12"]
     #expect(try sentence([["NAV"], page])?.value == "Oppstart: 01.02.2027")
+    // As many lines as the first page's letterhead has.
+    let first = ["NAV", "Dato: 14.12.2026", "Saksnummer: 26/12", "Vi har fått søknaden din."]
+    #expect(try sentence([first, page])?.value == "Oppstart: 01.02.2027")
   }
 
   @Test func theLetterheadStopsAtATimeLimit() throws {
@@ -572,5 +664,21 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
       long = min(long, try time(40_000))
     }
     #expect(long < short * 9)
+  }
+
+  /// The row for the letter's date shows the date that the sentences are compared with.
+  @Test(arguments: [
+    ("Prøvestad 16.12.2026", "Dato: 12.01.2027", 16, false),
+    ("Dato: 16.12.2026", "Referanse: 12", 16, true),
+    ("Fakturadato: 15.12.2026", "Dato: 16.12.2026", 15, false),
+    ("Deres dato: 01.12.2026", "Vår dato: 16.12.2026", 16, false),
+  ])
+  func theLettersDateIsTheEarliestOwnOne(
+    first: String, second: String, day: Int, isSure: Bool
+  ) throws {
+    let read = LetterReader.readBack(
+      try document([["NAV", first, second, "Vi har fått brevet ditt."]], hasPositions: false))
+    #expect(read.letterDate?.value == DateComponents(year: 2026, month: 12, day: day))
+    #expect(read.letterDate?.isSure == isSure)
   }
 }

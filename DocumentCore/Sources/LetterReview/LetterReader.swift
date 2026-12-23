@@ -84,10 +84,11 @@ public enum LetterReader {
       page.lines.map(\.string.precomposedStringWithCanonicalMapping)
     }
     let firstPage = pages[0]
-    let letterDate = letterDate(in: Array(firstPage.prefix(dateLines)))
     let letterhead = letterheadEnd(in: firstPage)
-    let ownDate =
-      letterDate.flatMap { $0.isSure ? $0.value : nil } ?? ownDate(in: firstPage.prefix(letterhead))
+    let letterDate = letterDate(
+      in: Array(firstPage.prefix(dateLines)), letterhead: firstPage.prefix(letterhead))
+    // An unlabelled date below the letterhead is not known to be the letter's own.
+    let ownDate = letterDate.flatMap { $0.isOwn ? $0.found.value : nil }
     let passages = zip(document.pages, pages).enumerated().flatMap { index, page in
       passages(
         in: page.1, gaps: Set(ParagraphGaps.lineIndices(in: page.0)),
@@ -95,7 +96,7 @@ public enum LetterReader {
     }
     return ReadBack(
       sender: sender(in: Array(firstPage.prefix(letterheadLines))),
-      letterDate: letterDate, dateSentence: dateSentence(in: passages, after: ownDate))
+      letterDate: letterDate?.found, dateSentence: dateSentence(in: passages, after: ownDate))
   }
 
   // MARK: Sender
@@ -146,14 +147,17 @@ public enum LetterReader {
     "^\\s*(" + monthAlternatives + "|sept|" + shortMonths.joined(separator: "|") + ")(?!\\p{L})")
   private static let datoLabel = regex(#"^\s*dato\s*:"#)
 
-  private static func letterDate(in lines: [String]) -> Found<DateComponents>? {
-    for line in lines where matches(datoLabel, in: line) {
-      if let date = firstValidDate(in: line) { return Found(value: date, isSure: true) }
+  /// The earliest of the letter's own dates: a later one can be an appointment, or misread. Without
+  /// one, the first date there is.
+  private static func letterDate(
+    in lines: [String], letterhead: ArraySlice<String>
+  ) -> (found: Found<DateComponents>, isOwn: Bool)? {
+    let labelled = lines.lazy.filter { matches(datoLabel, in: $0) }.compactMap(firstValidDate).first
+    let own = ([labelled] + letterhead.map(ownDate)).compactMap { $0 }.min(by: isBefore)
+    if let own { return (Found(value: own, isSure: own == labelled), true) }
+    return lines.lazy.compactMap(firstValidDate).first.map {
+      (Found(value: $0, isSure: false), false)
     }
-    for line in lines {
-      if let date = firstValidDate(in: line) { return Found(value: date, isSure: false) }
-    }
-    return nil
   }
 
   private static func firstValidDate(in text: String) -> DateComponents? {
@@ -203,11 +207,12 @@ public enum LetterReader {
   /// "15.O1.2027", "15.012027", "15 01.2027": the shape of a date. With other marks than two full
   /// stops the year must look like one, so that an amount or an account number does not count.
   private static let brokenNumericDate = regex(
-    #"(?<![\p{L}\d])(?:D{1,2}\.D{1,2}\.D{2,4}|D{1,2}\s?[.,/ ]\s?D{1,2}\s?[.,/ ]?\s?[2z]\s?[0oq]DD)(?![\p{L}\d])"#
+    #"(?<![\p{L}\d])(?:D{1,2}\.D{1,2}\.D{2,4}|(?=D?\d)D{1,2}\s?[.,/ ]\s?D{1,2}\s?[.,/ ]?\s?[2z]\s?[0oq]DD)(?![\p{L}\d])"#
       .replacing("D", with: digitLike))
-  /// "l5. januar", "8, januar", "8. ianuar": a day and a word.
+  /// "l5. januar", "8, januar", "8. ianuar": a day and a word. One digit at least must be a digit:
+  /// "og mai" is no date.
   private static let brokenNamedDate = regex(
-    #"(?<![\p{L}\d])D{1,2}(?:[.,]\s?|\s)([\p{L}\d]{3,9})(?![\p{L}\d])"#
+    #"(?<![\p{L}\d])(?=D?\d)D{1,2}(?:[.,]\s?|\s)([\p{L}\d]{3,9})(?![\p{L}\d])"#
       .replacing("D", with: digitLike))
 
   /// Whether something in the text has the shape of a date.
@@ -252,6 +257,10 @@ public enum LetterReader {
   private static let within = regex(wholeWord("(?:innen|innan|senest)"))
   /// "kl. 09.30", "klokken 12".
   private static let timeOfDay = regex(#"(?<!\p{L})(?:kl|klokken|klokka)\.?\s*\d{1,2}(?!\d)"#)
+  /// "åpent", "stengt" and "09.00–15.00".
+  private static let openingHours = regex(
+    #"(?<!\p{L})(?:åp[en]|open|steng)|\d{1,2}[.:]\d{2}\s?[-–]\s?(?:kl\.?\s?)?\d{1,2}[.:]\d{2}"#)
+  private static let due = regex("forfall")
   /// "født 01.02.2022": a date of birth is never what the letter is about.
   private static let birthDate = regex(
     #"(?<!\p{L})(?:født|fødd|fødselsdato)\s*:?\s*(?:den\s+)?(?:\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{1,2}\.\s*\p{L}+\s+\d{4})"#
@@ -262,8 +271,10 @@ public enum LetterReader {
     /// A time limit, due date or appointment with a day that does not exist or cannot be read. The
     /// user is shown it, as not sure.
     case misreadLimit
-    /// The reader's own time limit, a labelled due date or appointment, or a day with a time.
+    /// The reader's own time limit, or a labelled due date or appointment.
     case limit
+    /// A day with a time.
+    case appointment
     /// Only "innen" or "senest": often what the office promises to do.
     case within
     case other
@@ -274,17 +285,44 @@ public enum LetterReader {
   private static func dateSentence(
     in passages: [String], after ownDate: DateComponents?
   ) -> Found<String>? {
+    let sentences = passages.flatMap(sentences)
+    let trusted = ownDate.flatMap { isPlausible($0, beside: sentences) ? $0 : nil }
     var best: (rank: Rank, found: Found<String>)?
-    for sentence in passages.flatMap(sentences) {
-      guard let (rank, isSure) = judge(sentence, after: ownDate) else { continue }
+    var hasOldLimit = false
+    for sentence in sentences where !isOwnDateLine(sentence, ownDate) {
+      guard let (rank, isSure) = judge(sentence, after: trusted) else { continue }
+      if rank == .past, isWordedAsLimit(sentence) || hasLimitLabel(sentence),
+        !dates(in: sentence).contains(where: { $0 == ownDate })
+      {
+        hasOldLimit = true
+      }
       if best.map({ rank.rawValue < $0.rank.rawValue }) ?? true {
         best = (rank, Found(value: sentence, isSure: isSure))
       }
     }
+    // The letter's own date can be misread, and then the old limit is the real one.
+    if let best, hasOldLimit, best.rank != .past {
+      return Found(value: best.found.value, isSure: false)
+    }
     return best?.found
   }
 
-  /// nil when the sentence has no date and no period, or is the letter's own date.
+  /// False when every other date is more than half a year before it: it is misread then.
+  private static func isPlausible(_ ownDate: DateComponents, beside sentences: [String]) -> Bool {
+    let others = sentences.flatMap { dates(in: withoutBirthDates($0)) }
+      .filter { $0.year != nil && $0 != ownDate && isRealDate($0) }
+      .compactMap { utc.date(from: $0) }
+    guard let newest = others.max(), let own = utc.date(from: ownDate) else { return true }
+    return own.timeIntervalSince(newest) <= 180 * 24 * 60 * 60
+  }
+
+  /// "Oslo, 14. desember 2026" once more, below a sentence.
+  private static func isOwnDateLine(_ sentence: String, _ ownDate: DateComponents?) -> Bool {
+    !isWordedAsLimit(sentence) && dates(in: sentence) == [ownDate]
+      && matches(placeAndDate, in: sentence)
+  }
+
+  /// nil when the sentence has no date and no period.
   private static func judge(
     _ sentence: String, after ownDate: DateComponents?
   ) -> (rank: Rank, isSure: Bool)? {
@@ -293,26 +331,24 @@ public enum LetterReader {
     let hasPeriod = matches(period, in: text)
     let isWorded = isWordedAsLimit(text)
     let isLimit = hasFrist(text) || hasLimitLabel(text)
-    let hasTime = matches(timeOfDay, in: text)
+    let hasTime = hasTimeOfDay(text)
     let mustBeRead = isWorded || isLimit || hasTime
     if written.isEmpty && !hasPeriod {
       return mustBeRead && hasBrokenDate(text) ? (.misreadLimit, false) : nil
     }
-    // "Oslo, 14. desember 2026" once more, below a sentence.
-    if !isWorded && written == [ownDate] && matches(placeAndDate, in: text) { return nil }
     let isReal = written.allSatisfy(isRealDate)
     if mustBeRead && !isReal { return (.misreadLimit, false) }
     let isSure = isWorded && isReal
     // "Du kan klage på vedtaket av 1. desember innen 3 uker" is a limit that still runs.
     let isRunning = isWorded && hasPeriod
+    let canBeDueToday = isWorded || matches(due, in: text)
     if let ownDate, isReal, !isRunning, !written.isEmpty,
-      written.allSatisfy({ isBefore($0, ownDate) })
+      written.allSatisfy({ isBefore($0, ownDate) || $0 == ownDate && !canBeDueToday })
     {
       return (.past, isSure)
     }
-    if isLimit || (hasTime && !written.isEmpty) {
-      return (.limit, isSure)
-    }
+    if isLimit { return (.limit, isSure) }
+    if hasTime && !written.isEmpty { return (.appointment, isSure) }
     return (isWorded ? .within : .other, isSure)
   }
 
@@ -322,6 +358,11 @@ public enum LetterReader {
       let otherYear = other.year, let otherMonth = other.month, let otherDay = other.day
     else { return false }
     return (year, month, day) < (otherYear, otherMonth, otherDay)
+  }
+
+  /// A time that somebody is to come at, not one of opening hours.
+  private static func hasTimeOfDay(_ text: String) -> Bool {
+    matches(timeOfDay, in: text) && !matches(openingHours, in: text)
   }
 
   private static func withoutBirthDates(_ text: String) -> String {
@@ -356,6 +397,7 @@ public enum LetterReader {
     #"dato|date|nummer|(?<!\p{L})\p{L}*nr|ref|sak|telefon|tlf|kid"#)
   private static let ownDateLabel = regex(
     #"^(?:(?:vår|deres|brevets|brev|faktura|utskrifts)[ -]?)?dato(?:\s*/.*)?$"#)
+  private static let plainDateLabel = regex(#"^dato(?:\s*/.*)?$"#)
   /// A due date or an appointment. It counts in the letterhead too, where an invoice can have it.
   private static let limitLabel = regex(
     #"forfall|møte|^(?:tid|time|tidspunkt|når)(?!\p{L})"#)
@@ -416,18 +458,15 @@ public enum LetterReader {
     return end
   }
 
-  /// The letter's own date in the letterhead, where no "Dato:" gives it.
-  private static func ownDate(in letterhead: ArraySlice<String>) -> DateComponents? {
-    for line in letterhead {
-      let isOwn =
-        if let label = label(of: line)?.label {
-          matches(ownDateLabel, in: label) && !label.lowercased().hasPrefix("deres")
-        } else {
-          matches(placeAndDate, in: line)
-        }
-      if isOwn, let date = firstValidDate(in: line) { return date }
-    }
-    return nil
+  /// The date in a line of the letterhead that gives the letter's own.
+  private static func ownDate(in line: String) -> DateComponents? {
+    let isOwn =
+      if let label = label(of: line)?.label {
+        matches(ownDateLabel, in: label) && !label.lowercased().hasPrefix("deres")
+      } else {
+        matches(placeAndDate, in: line)
+      }
+    return isOwn ? firstValidDate(in: line) : nil
   }
 
   /// The parts of a page that no sentence goes beyond, without the letter's own date and what the
@@ -452,9 +491,10 @@ public enum LetterReader {
       // Two fields can be read as one line.
       if hasOtherDate && matches(limitFieldInside, in: text) { return text }
       if matches(ownDateLabel, in: label) {
-        // An appointment can have the same label, with another date or with a time.
-        let isAppointment = hasOtherDate || matches(timeOfDay, in: text)
-        return isInLetterhead || ownDate == nil || !isAppointment ? nil : text
+        // An appointment can have the label "Dato" too, with another date or with a time.
+        let isAppointment = hasOtherDate || !isInLetterhead && hasTimeOfDay(text)
+        let canBeAppointment = !isInLetterhead || matches(plainDateLabel, in: label)
+        return ownDate == nil || !isAppointment || !canBeAppointment ? nil : text
       }
       return isInLetterhead && !matches(limitLabel, in: label) ? nil : text
     }
