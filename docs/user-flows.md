@@ -226,8 +226,9 @@ Steps:
       the AI explanation.
    6. **Deadline card**, its own visual treatment: the date in large
       type, then the exact letter sentence in a quoted block directly
-      beneath it: "Du kan klage på vedtaket innen 6 uker." If no deadline:
-      "We did not find a deadline in this letter. Check the letter."
+      beneath it: "Klagefristen er 6 uker fra datoen på dette brevet." If no
+      deadline: "We did not find a deadline in this letter. Check the
+      letter."
    7. **What the letter asks**: vertical list, one item per row, each a
       restatement of something the letter itself says, never a
       recommendation. Example: "The letter says you can complain within

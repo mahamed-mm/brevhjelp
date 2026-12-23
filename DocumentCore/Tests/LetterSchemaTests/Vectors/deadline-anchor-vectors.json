@@ -1,0 +1,814 @@
+[
+  {
+    "id": "this-letter",
+    "text": "Du kan klage innen 6 uker fra datoen på dette brevet. Hilsen NAV",
+    "quote": "Du kan klage innen 6 uker fra datoen på dette brevet.",
+    "expected": "pass",
+    "reason": "start is the letter's own date"
+  },
+  {
+    "id": "letters-date",
+    "text": "Beløpet må betales innen 14 dager fra brevets dato til konto 12.",
+    "quote": "Beløpet må betales innen 14 dager fra brevets dato",
+    "expected": "pass",
+    "reason": "more words may follow"
+  },
+  {
+    "id": "from-date-end",
+    "text": "Klagefristen er 6 uker fra dato. Ring oss.",
+    "quote": "Klagefristen er 6 uker fra dato.",
+    "expected": "pass",
+    "reason": "'fra dato' that ends the sentence"
+  },
+  {
+    "id": "reckoned-from-date",
+    "text": "Svar innen 14 dager, regnet fra dato.",
+    "quote": "Svar innen 14 dager, regnet fra dato.",
+    "expected": "pass",
+    "reason": "prompt example"
+  },
+  {
+    "id": "from-today",
+    "text": "Du må svare innen 14 dager fra i dag.",
+    "quote": "Du må svare innen 14 dager fra i dag.",
+    "expected": "pass",
+    "reason": "prompt example"
+  },
+  {
+    "id": "nynorsk",
+    "text": "Du kan klage innan 3 veker frå datoen på dette brevet.",
+    "quote": "Du kan klage innan 3 veker frå datoen på dette brevet.",
+    "expected": "pass",
+    "reason": "nynorsk"
+  },
+  {
+    "id": "case-and-line-break",
+    "text": "Svar INNEN 3 UKER\nFRA BREVETS\nDATO.",
+    "quote": "innen 3 uker fra brevets dato",
+    "expected": "pass",
+    "reason": "normalised before matching"
+  },
+  {
+    "id": "quote-cut-before-start",
+    "text": "Klagefristen er 6 uker fra brevets dato.",
+    "quote": "Klagefristen er 6 uker",
+    "expected": "pass",
+    "reason": "the letter's sentence is read past the end of the quote"
+  },
+  {
+    "id": "next-sentence",
+    "text": "Du må svare innen 3 uker. Fristen regnes fra datoen på dette brevet. Hilsen NAV",
+    "quote": "Du må svare innen 3 uker.",
+    "expected": "fail",
+    "reason": "the start is in another sentence, which may be about another time limit"
+  },
+  {
+    "id": "previous-sentence",
+    "text": "Fristen løper fra brevets dato. Du må svare innen 3 uker.",
+    "quote": "Du må svare innen 3 uker.",
+    "expected": "fail",
+    "reason": "the start is in another sentence, which may be about another time limit"
+  },
+  {
+    "id": "bare-period",
+    "text": "Du kan klage på vedtaket innen 6 uker. Hilsen NAV",
+    "quote": "Du kan klage på vedtaket innen 6 uker.",
+    "expected": "fail",
+    "reason": "no start stated"
+  },
+  {
+    "id": "receipt-decision",
+    "text": "Du kan klage innen 6 uker fra du mottok dette vedtaket.",
+    "quote": "Du kan klage innen 6 uker fra du mottok dette vedtaket.",
+    "expected": "fail",
+    "reason": "runs from receipt"
+  },
+  {
+    "id": "receipt-after",
+    "text": "Du kan klage innen 6 uker etter at du fikk dette brevet.",
+    "quote": "Du kan klage innen 6 uker etter at du fikk dette brevet.",
+    "expected": "fail",
+    "reason": "runs from receipt"
+  },
+  {
+    "id": "notified",
+    "text": "Du kan klage innen tre uker fra du ble underrettet.",
+    "quote": "Du kan klage innen tre uker fra du ble underrettet.",
+    "expected": "fail",
+    "reason": "runs from notification"
+  },
+  {
+    "id": "quote-hides-receipt",
+    "text": "Du kan klage innen 6 uker fra du mottok vedtaket.",
+    "quote": "Du kan klage innen 6 uker",
+    "expected": "fail",
+    "reason": "the cut-off part of the sentence says receipt"
+  },
+  {
+    "id": "date-of-receipt",
+    "text": "Klagefristen er 6 uker fra dato for mottak av vedtaket.",
+    "quote": "Klagefristen er 6 uker fra dato for mottak av vedtaket.",
+    "expected": "fail",
+    "reason": "'fra dato' of something else"
+  },
+  {
+    "id": "quote-hides-date-of-receipt",
+    "text": "Klagefristen er 6 uker fra dato for mottak.",
+    "quote": "Klagefristen er 6 uker fra dato",
+    "expected": "fail",
+    "reason": "the cut-off part names another date"
+  },
+  {
+    "id": "other-letter",
+    "text": "Svar innen 3 uker fra datoen på brevet du fikk fra politiet.",
+    "quote": "Svar innen 3 uker fra datoen på brevet du fikk fra politiet.",
+    "expected": "fail",
+    "reason": "another letter's date"
+  },
+  {
+    "id": "decision-date",
+    "text": "Du kan klage innen 6 uker fra vedtaksdatoen.",
+    "quote": "Du kan klage innen 6 uker fra vedtaksdatoen.",
+    "expected": "fail",
+    "reason": "the decision date is not the letter date"
+  },
+  {
+    "id": "neighbour-interest",
+    "text": "Du kan klage innen 6 uker fra du mottok vedtaket. Renter regnes fra brevets dato.",
+    "quote": "Du kan klage innen 6 uker fra du mottok vedtaket.",
+    "expected": "fail",
+    "reason": "the letter date belongs to the interest"
+  },
+  {
+    "id": "receipt-beats-neighbour",
+    "text": "Du kan klage innen 6 uker fra du mottok vedtaket. Fristen regnes fra brevets dato.",
+    "quote": "Du kan klage innen 6 uker fra du mottok vedtaket.",
+    "expected": "fail",
+    "reason": "the letter contradicts itself"
+  },
+  {
+    "id": "bare-neighbour-interest",
+    "text": "Du må betale innen 3 uker. Renter regnes fra brevets dato.",
+    "quote": "Du må betale innen 3 uker.",
+    "expected": "fail",
+    "reason": "the neighbour is not about the time limit"
+  },
+  {
+    "id": "bare-neighbour-other-period",
+    "text": "Du må svare innen 3 uker. Pengene kommer innen 14 dager fra brevets dato.",
+    "quote": "Du må svare innen 3 uker.",
+    "expected": "fail",
+    "reason": "the neighbour has its own period"
+  },
+  {
+    "id": "two-sentences-away",
+    "text": "Fristen regnes fra brevets dato. Hilsen NAV. Du må svare innen 3 uker.",
+    "quote": "Du må svare innen 3 uker.",
+    "expected": "fail",
+    "reason": "only the sentence directly before or after counts"
+  },
+  {
+    "id": "neighbour-receipt",
+    "text": "Du må svare innen 3 uker. Fristen regnes fra du mottok brevet.",
+    "quote": "Du må svare innen 3 uker.",
+    "expected": "fail",
+    "reason": "the time limit starts at receipt"
+  },
+  {
+    "id": "neighbours-disagree",
+    "text": "Fristen regnes fra brevets dato. Du må svare innen 3 uker. Fristen regnes fra du mottok brevet.",
+    "quote": "Du må svare innen 3 uker.",
+    "expected": "fail",
+    "reason": "neighbours contradict each other"
+  },
+  {
+    "id": "neighbour-other-limit",
+    "text": "Du må svare innen 3 uker. Betalingsfristen regnes fra brevets dato.",
+    "quote": "Du må svare innen 3 uker.",
+    "expected": "fail",
+    "reason": "another time limit"
+  },
+  {
+    "id": "second-period",
+    "text": "Svar innen 14 dager og betal innen 3 uker fra brevets dato.",
+    "quote": "Svar innen 14 dager og betal innen 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the start belongs to the second period"
+  },
+  {
+    "id": "later-start-word",
+    "text": "Du må betale innen 3 uker og renter regnes fra brevets dato.",
+    "quote": "Du må betale innen 3 uker og renter regnes fra brevets dato.",
+    "expected": "fail",
+    "reason": "the start does not follow the period"
+  },
+  {
+    "id": "quote-twice",
+    "text": "Svar innen 3 uker fra brevets dato. Klag innen 3 uker fra du mottok det.",
+    "quote": "innen 3 uker",
+    "expected": "fail",
+    "reason": "every place the quote occurs must pass"
+  },
+  {
+    "id": "quote-starts-mid-number",
+    "text": "Svar innen 14 dager fra brevets dato.",
+    "quote": "4 dager fra brevets dato",
+    "expected": "fail",
+    "reason": "14 days must never be read as 4"
+  },
+  {
+    "id": "letter-date-or-receipt",
+    "text": "Svar innen 14 dager fra brevets dato eller fra du mottok det.",
+    "quote": "Svar innen 14 dager fra brevets dato",
+    "expected": "fail",
+    "reason": "two possible starts"
+  },
+  {
+    "id": "no-period",
+    "text": "Du må betale innen 20.12.2026 fra brevets dato.",
+    "quote": "Du må betale innen 20.12.2026 fra brevets dato.",
+    "expected": "fail",
+    "reason": "no period in the quote"
+  },
+  {
+    "id": "comma-or-receipt",
+    "text": "Klagefristen er 6 uker fra brevets dato, eller fra du mottok vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "a second start after a comma"
+  },
+  {
+    "id": "comma-but-earliest",
+    "text": "Klagefristen er 6 uker fra brevets dato, men tidligst fra du mottok vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "receipt can move the start"
+  },
+  {
+    "id": "page-break-or-receipt",
+    "text": "Klagefristen er 6 uker fra brevets dato\n— Page 2 —\neller fra du mottok vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "the sentence goes on over the page"
+  },
+  {
+    "id": "date-that-is-when-received",
+    "text": "Klagefristen er 6 uker fra dato, det vil si når du mottok vedtaket.",
+    "quote": "Klagefristen er 6 uker fra dato",
+    "expected": "fail",
+    "reason": "the date is explained as receipt"
+  },
+  {
+    "id": "date-ie-receipt",
+    "text": "Klagefristen er 6 uker fra dato, dvs. mottaksdato.",
+    "quote": "Klagefristen er 6 uker fra dato",
+    "expected": "fail",
+    "reason": "abbreviation, then receipt"
+  },
+  {
+    "id": "date-and-receipt",
+    "text": "Klagefristen er 6 uker fra brevets dato og mottak av vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "two starts"
+  },
+  {
+    "id": "date-slash-receipt",
+    "text": "Klagefristen er 6 uker fra brevets dato/mottak.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "two starts"
+  },
+  {
+    "id": "another-letter-dated",
+    "text": "Svar innen 3 uker fra datoen på brevet av 3. november 2026.",
+    "quote": "Svar innen 3 uker fra datoen på brevet av 3. november 2026.",
+    "expected": "fail",
+    "reason": "'brevet' is another letter"
+  },
+  {
+    "id": "another-letter-sent",
+    "text": "Svar innen 3 uker fra datoen på brevet sendt 3. november.",
+    "quote": "Svar innen 3 uker fra datoen på brevet sendt 3. november.",
+    "expected": "fail",
+    "reason": "'brevet' is another letter"
+  },
+  {
+    "id": "another-letter-with-decision",
+    "text": "Svar innen 3 uker fra datoen på brevet med vedtaket.",
+    "quote": "Svar innen 3 uker fra datoen på brevet med vedtaket.",
+    "expected": "fail",
+    "reason": "'brevet' is another letter"
+  },
+  {
+    "id": "another-letter-about",
+    "text": "Svar innen 3 uker fra datoen på brevet om forhåndsvarsel.",
+    "quote": "Svar innen 3 uker fra datoen på brevet om forhåndsvarsel.",
+    "expected": "fail",
+    "reason": "'brevet' is another letter"
+  },
+  {
+    "id": "another-letter-sender",
+    "text": "Svar innen 3 uker fra datoen på brevet politiet sendte deg.",
+    "quote": "Svar innen 3 uker fra datoen på brevet politiet sendte deg.",
+    "expected": "fail",
+    "reason": "'brevet' is another letter"
+  },
+  {
+    "id": "the-letter-end",
+    "text": "Svar innen 3 uker fra datoen på brevet. Hilsen NAV",
+    "quote": "Svar innen 3 uker fra datoen på brevet.",
+    "expected": "pass",
+    "reason": "'brevet' with nothing after it"
+  },
+  {
+    "id": "previous-limit-is-payment",
+    "text": "Beløpet må betales innen 14 dager. Fristen løper fra brevets dato.\nKlage\nDu kan klage på vedtaket innen 6 uker.",
+    "quote": "Du kan klage på vedtaket innen 6 uker.",
+    "expected": "fail",
+    "reason": "the start belongs to the payment"
+  },
+  {
+    "id": "next-sentence-contradicts",
+    "text": "Klagefristen er 6 uker fra brevets dato. Fristen regnes fra du mottok vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the letter contradicts itself"
+  },
+  {
+    "id": "next-compound-contradicts",
+    "text": "Klagefristen er 6 uker fra brevets dato. Klagefristen løper likevel ikke før du er underrettet.",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "a compound limit word contradicts"
+  },
+  {
+    "id": "previous-sentence-contradicts",
+    "text": "Fristen regnes fra du mottok vedtaket. Klagefristen er 6 uker fra brevets dato.",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the letter contradicts itself"
+  },
+  {
+    "id": "abbreviation-hides-receipt",
+    "text": "Du kan klage innen 6 uker fra brevets dato (jf. fvl. § 29), men ikke før du mottok vedtaket.",
+    "quote": "Du kan klage innen 6 uker fra brevets dato (jf.",
+    "expected": "fail",
+    "reason": "abbreviations do not end the sentence"
+  },
+  {
+    "id": "latest-limit-after-receipt",
+    "text": "Fristen er 6 uker fra du mottok vedtaket, men senest 8 uker fra brevets dato.",
+    "quote": "senest 8 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the first limit runs from receipt"
+  },
+  {
+    "id": "abbreviation-receipt-first",
+    "text": "Fra du mottok vedtaket, jf. fvl. § 29, kan du klage innen 6 uker. Fristen regnes fra brevets dato.",
+    "quote": "kan du klage innen 6 uker.",
+    "expected": "fail",
+    "reason": "receipt before an abbreviation"
+  },
+  {
+    "id": "received-letter",
+    "text": "Fristen regnes fra brevets dato. Du må svare innen 3 uker av mottatt brev.",
+    "quote": "Du må svare innen 3 uker av mottatt brev.",
+    "expected": "fail",
+    "reason": "receipt without a start word"
+  },
+  {
+    "id": "number-decimal",
+    "text": "Svar innen 1,5 måneder fra brevets dato.",
+    "quote": "Svar innen 1,5 måneder fra brevets dato.",
+    "expected": "fail",
+    "reason": "part of a number is not the number"
+  },
+  {
+    "id": "number-cut-decimal",
+    "text": "Svar innen 1,5 måneder fra brevets dato.",
+    "quote": "5 måneder fra brevets dato.",
+    "expected": "fail",
+    "reason": "the quote cuts the number"
+  },
+  {
+    "id": "number-range",
+    "text": "Svar innen 2-3 uker fra brevets dato.",
+    "quote": "Svar innen 2-3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "part of a number is not the number"
+  },
+  {
+    "id": "number-cut-range",
+    "text": "Svar innen 2-3 uker fra brevets dato.",
+    "quote": "3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the quote cuts the number"
+  },
+  {
+    "id": "number-tens-word",
+    "text": "Svar innen tjue en dager fra brevets dato.",
+    "quote": "Svar innen tjue en dager fra brevets dato.",
+    "expected": "fail",
+    "reason": "part of a number is not the number"
+  },
+  {
+    "id": "number-cut-tens-word",
+    "text": "Svar innen tjue en dager fra brevets dato.",
+    "quote": "en dager fra brevets dato.",
+    "expected": "fail",
+    "reason": "the quote cuts the number"
+  },
+  {
+    "id": "number-tens-hyphen",
+    "text": "Svar innen førti-fem dager fra brevets dato.",
+    "quote": "Svar innen førti-fem dager fra brevets dato.",
+    "expected": "fail",
+    "reason": "part of a number is not the number"
+  },
+  {
+    "id": "number-cut-tens-hyphen",
+    "text": "Svar innen førti-fem dager fra brevets dato.",
+    "quote": "fem dager fra brevets dato.",
+    "expected": "fail",
+    "reason": "the quote cuts the number"
+  },
+  {
+    "id": "number-fraction",
+    "text": "Svar innen 1 1/2 måned fra brevets dato.",
+    "quote": "Svar innen 1 1/2 måned fra brevets dato.",
+    "expected": "fail",
+    "reason": "part of a number is not the number"
+  },
+  {
+    "id": "number-cut-fraction",
+    "text": "Svar innen 1 1/2 måned fra brevets dato.",
+    "quote": "2 måned fra brevets dato.",
+    "expected": "fail",
+    "reason": "the quote cuts the number"
+  },
+  {
+    "id": "number-hundred",
+    "text": "Svar innen hundre og ti dager fra brevets dato.",
+    "quote": "Svar innen hundre og ti dager fra brevets dato.",
+    "expected": "fail",
+    "reason": "part of a number is not the number"
+  },
+  {
+    "id": "number-cut-hundred",
+    "text": "Svar innen hundre og ti dager fra brevets dato.",
+    "quote": "ti dager fra brevets dato.",
+    "expected": "fail",
+    "reason": "the quote cuts the number"
+  },
+  {
+    "id": "number-thousand",
+    "text": "Svar innen 1 000 dager fra brevets dato.",
+    "quote": "Svar innen 1 000 dager fra brevets dato.",
+    "expected": "fail",
+    "reason": "part of a number is not the number"
+  },
+  {
+    "id": "number-cut-thousand",
+    "text": "Svar innen 1 000 dager fra brevets dato.",
+    "quote": "000 dager fra brevets dato.",
+    "expected": "fail",
+    "reason": "the quote cuts the number"
+  },
+  {
+    "id": "nynorsk-days",
+    "text": "Du må svare innan 14 dagar frå brevdatoen.",
+    "quote": "Du må svare innan 14 dagar frå brevdatoen.",
+    "expected": "pass",
+    "reason": "nynorsk plural of day"
+  },
+  {
+    "id": "after-the-date",
+    "text": "Svar innen 14 dager etter datoen på dette brevet.",
+    "quote": "Svar innen 14 dager etter datoen på dette brevet.",
+    "expected": "pass",
+    "reason": "'etter' the letter's date"
+  },
+  {
+    "id": "brackets",
+    "text": "Klagefristen er 6 uker (regnet fra brevets dato).",
+    "quote": "Klagefristen er 6 uker (regnet fra brevets dato).",
+    "expected": "pass",
+    "reason": "start in brackets"
+  },
+  {
+    "id": "todays-date",
+    "text": "Svar innen 14 dager fra dagens dato.",
+    "quote": "Svar innen 14 dager fra dagens dato.",
+    "expected": "pass",
+    "reason": "today's date"
+  },
+  {
+    "id": "dato-for-this-letter",
+    "text": "Svar innen 14 dager fra dato for dette brevet.",
+    "quote": "Svar innen 14 dager fra dato for dette brevet.",
+    "expected": "pass",
+    "reason": "'dato for dette brevet'"
+  },
+  {
+    "id": "earlier-receipt-sentence",
+    "text": "Vi mottok søknaden din 03.11.2026. Du må svare innen 3 uker fra datoen på dette brevet.",
+    "quote": "Du må svare innen 3 uker fra datoen på dette brevet.",
+    "expected": "pass",
+    "reason": "another sentence about something received"
+  },
+  {
+    "id": "interest-follows",
+    "text": "Betal innen 14 dager fra brevets dato, ellers påløper renter etter forsinkelsesrenteloven.",
+    "quote": "Betal innen 14 dager fra brevets dato",
+    "expected": "pass",
+    "reason": "a law is not a start"
+  },
+  {
+    "id": "emoji-before-quote",
+    "text": "📌Klagefristen er 6 uker fra brevets dato.",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "pass",
+    "reason": "offsets and characters outside the basic plane"
+  },
+  {
+    "id": "second-start-evt",
+    "text": "Klagefristen er 6 uker fra brevets dato, evt. fra du mottok vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "a second start in the same sentence"
+  },
+  {
+    "id": "second-start-ev",
+    "text": "Klagefristen er 6 uker fra brevets dato, ev. fra mottak av vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "a second start in the same sentence"
+  },
+  {
+    "id": "second-start-jfr",
+    "text": "Klagefristen er 6 uker fra brevets dato, jfr. fvl. § 29, men ikke før du mottok vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "a second start in the same sentence"
+  },
+  {
+    "id": "second-start-not-before",
+    "text": "Klagefristen er 6 uker fra brevets dato, men ikke før du får vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "a second start in the same sentence"
+  },
+  {
+    "id": "second-start-service",
+    "text": "Klagefristen er 6 uker fra brevets dato, eller etter forkynnelsen.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "a second start in the same sentence"
+  },
+  {
+    "id": "second-start-service-period",
+    "text": "Klagefristen er 6 uker fra brevets dato, eller 3 uker etter forkynnelse.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "a second start in the same sentence"
+  },
+  {
+    "id": "second-start-arrived",
+    "text": "Klagefristen er 6 uker fra brevets dato, eller den dagen vedtaket kom fram til deg.",
+    "quote": "Klagefristen er 6 uker fra brevets dato",
+    "expected": "fail",
+    "reason": "a second start in the same sentence"
+  },
+  {
+    "id": "next-start-notice",
+    "text": "Klagefristen er 6 uker fra brevets dato. Klagefristen regnes fra underretning om vedtaket er kommet fram.",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the next sentence names another start"
+  },
+  {
+    "id": "next-start-time",
+    "text": "Klagefristen er 6 uker fra brevets dato. Fristen løper fra det tidspunktet vedtaket er kommet frem til deg.",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the next sentence names another start"
+  },
+  {
+    "id": "next-start-day",
+    "text": "Klagefristen er 6 uker fra brevets dato. Fristen regnes fra den dagen brevet kom fram til deg.",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the next sentence names another start"
+  },
+  {
+    "id": "next-start-service",
+    "text": "Klagefristen er 6 uker fra brevets dato. Fristen løper likevel fra forkynnelsen.",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the next sentence names another start"
+  },
+  {
+    "id": "next-start-when",
+    "text": "Klagefristen er 6 uker fra brevets dato. Fristen begynner å løpe når du får vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the next sentence names another start"
+  },
+  {
+    "id": "next-start-same-period",
+    "text": "Klagefristen er 6 uker fra brevets dato. Fristen på 6 uker regnes fra du mottok vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the next sentence names another start"
+  },
+  {
+    "id": "earlier-letter-sentence",
+    "text": "Vi sendte deg et brev 3. november 2026. Du måtte svare innen 14 dager fra brevets dato. Vi har ikke hørt fra deg.",
+    "quote": "Du måtte svare innen 14 dager fra brevets dato.",
+    "expected": "fail",
+    "reason": "'brevet' is the letter named before"
+  },
+  {
+    "id": "earlier-letter-same-sentence",
+    "text": "I vårt brev av 3. november 2026 ba vi deg svare innen 14 dager fra brevets dato.",
+    "quote": "svare innen 14 dager fra brevets dato.",
+    "expected": "fail",
+    "reason": "'brevet' is the letter named before"
+  },
+  {
+    "id": "earlier-letter-today",
+    "text": "I brevet av 3. november 2026 skrev vi at du måtte betale innen 14 dager fra dags dato.",
+    "quote": "innen 14 dager fra dags dato.",
+    "expected": "fail",
+    "reason": "'today' was the earlier letter's day"
+  },
+  {
+    "id": "earlier-letter-numeric",
+    "text": "Vi viser til vårt brev av 03.11.2026. Fristen var 3 uker fra brevets dato.",
+    "quote": "Fristen var 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "'brevet' is the letter named before"
+  },
+  {
+    "id": "earlier-letter-no-year",
+    "text": "Vi viser til varselet datert 3. november. Svar innen 3 uker fra brevets dato.",
+    "quote": "Svar innen 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "a date without a year"
+  },
+  {
+    "id": "earlier-letter-date-first",
+    "text": "3. november 2026 sendte vi deg et brev. Fristen var 3 uker fra brevets dato.",
+    "quote": "Fristen var 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the date stands before the letter"
+  },
+  {
+    "id": "earlier-letter-but-this",
+    "text": "Vi viser til vårt brev av 3. november 2026. Svar innen 3 uker fra datoen på dette brevet.",
+    "quote": "Svar innen 3 uker fra datoen på dette brevet.",
+    "expected": "pass",
+    "reason": "'dette brevet' is this letter"
+  },
+  {
+    "id": "number-range-dash",
+    "text": "Svar innen 2 – 3 uker fra brevets dato.",
+    "quote": "Svar innen 2 – 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "a range is not one period"
+  },
+  {
+    "id": "number-range-to",
+    "text": "Svar innen 6 til 8 uker fra brevets dato.",
+    "quote": "Svar innen 6 til 8 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "a range is not one period"
+  },
+  {
+    "id": "number-range-words",
+    "text": "Svar innen to og tre uker fra brevets dato.",
+    "quote": "Svar innen to og tre uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "a range is not one period"
+  },
+  {
+    "id": "correct-next-no-answer",
+    "text": "Du må svare innen 14 dager fra datoen på dette brevet. Hvis vi ikke har mottatt svar innen fristen, avgjør vi saken.",
+    "quote": "Du må svare innen 14 dager fra datoen på dette brevet.",
+    "expected": "pass",
+    "reason": "the next sentence says nothing against the start"
+  },
+  {
+    "id": "correct-next-must-have",
+    "text": "Du må svare innen 14 dager fra datoen på dette brevet. Vi må ha mottatt svaret ditt innen fristen.",
+    "quote": "Du må svare innen 14 dager fra datoen på dette brevet.",
+    "expected": "pass",
+    "reason": "the next sentence says nothing against the start"
+  },
+  {
+    "id": "correct-next-other-limit",
+    "text": "Du må svare innen 14 dager fra datoen på dette brevet. Klagefristen er 6 uker fra du mottok vedtaket.",
+    "quote": "Du må svare innen 14 dager fra datoen på dette brevet.",
+    "expected": "pass",
+    "reason": "the next sentence says nothing against the start"
+  },
+  {
+    "id": "correct-debt",
+    "text": "Beløpet må betales innen 14 dager fra brevets dato. Er betalingen ikke mottatt innen fristen, sendes kravet til inkasso.",
+    "quote": "Beløpet må betales innen 14 dager fra brevets dato.",
+    "expected": "pass",
+    "reason": "the sender receives the payment"
+  },
+  {
+    "id": "correct-received-by-us",
+    "text": "Klagen må være mottatt av oss innen 3 uker fra brevets dato.",
+    "quote": "Klagen må være mottatt av oss innen 3 uker fra brevets dato.",
+    "expected": "pass",
+    "reason": "the sender receives the complaint"
+  },
+  {
+    "id": "correct-we-received",
+    "text": "Vi må ha mottatt svaret ditt innen 3 uker fra datoen på dette brevet.",
+    "quote": "Vi må ha mottatt svaret ditt innen 3 uker fra datoen på dette brevet.",
+    "expected": "pass",
+    "reason": "the sender receives the answer"
+  },
+  {
+    "id": "correct-out-from",
+    "text": "Svar innen 14 dager fra datoen på dette brevet, ellers avgjør vi saken ut fra opplysningene vi har.",
+    "quote": "Svar innen 14 dager fra datoen på dette brevet",
+    "expected": "pass",
+    "reason": "'ut fra' is not a start"
+  },
+  {
+    "id": "correct-short-year",
+    "text": "Vi mottok søknaden din 03.11.26. Du må svare innen 14 dager fra datoen på dette brevet.",
+    "quote": "Du må svare innen 14 dager fra datoen på dette brevet.",
+    "expected": "pass",
+    "reason": "a full stop after a two-digit year ends the sentence"
+  },
+  {
+    "id": "earlier-letter-prenotice",
+    "text": "Vi viser til forhåndsvarsel datert 3. november 2026. Fristen for å uttale deg var 3 uker fra brevets dato.",
+    "quote": "Fristen for å uttale deg var 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "'brevet' is the letter named before"
+  },
+  {
+    "id": "earlier-letter-notice-about",
+    "text": "Vi viser til varsel om stans av dagpenger datert 3. november 2026. Fristen for å uttale deg var 3 uker fra brevets dato.",
+    "quote": "Fristen for å uttale deg var 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "'brevet' is the letter named before"
+  },
+  {
+    "id": "earlier-letter-debt-notice",
+    "text": "Vi sendte deg et inkassovarsel 3. november 2026. Fristen for å uttale deg var 3 uker fra brevets dato.",
+    "quote": "Fristen for å uttale deg var 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "'brevet' is the letter named before"
+  },
+  {
+    "id": "earlier-letter-prenotice-date-first",
+    "text": "Den 3. november 2026 sendte vi deg et forhåndsvarsel. Fristen for å uttale deg var 3 uker fra brevets dato.",
+    "quote": "Fristen for å uttale deg var 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "'brevet' is the letter named before"
+  },
+  {
+    "id": "earlier-letter-invoice",
+    "text": "Vi viser til faktura av 3. november 2026. Fristen for å uttale deg var 3 uker fra brevets dato.",
+    "quote": "Fristen for å uttale deg var 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "'brevet' is the letter named before"
+  },
+  {
+    "id": "earlier-letter-prenotice-same-sentence",
+    "text": "I forhåndsvarselet av 3. november 2026 ba vi deg svare innen 3 uker fra brevets dato.",
+    "quote": "I forhåndsvarselet av 3. november 2026 ba vi deg svare innen 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "'brevet' is the letter named before"
+  },
+  {
+    "id": "earlier-letter-notice-about-same-sentence",
+    "text": "I varselet om tilbakebetaling av 3. november 2026 ba vi deg svare innen 3 uker fra brevets dato.",
+    "quote": "I varselet om tilbakebetaling av 3. november 2026 ba vi deg svare innen 3 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "'brevet' is the letter named before"
+  },
+  {
+    "id": "next-start-same-period-in-words",
+    "text": "Klagefristen er 6 uker fra brevets dato. Fristen på seks uker regnes fra du mottok vedtaket.",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "fail",
+    "reason": "the same period written as a word"
+  },
+  {
+    "id": "many-repeats",
+    "text": "Klagefristen er 6 uker fra brevets dato. Klagefristen er 6 uker fra brevets dato. Klagefristen er 6 uker fra brevets dato. ",
+    "quote": "Klagefristen er 6 uker fra brevets dato.",
+    "expected": "pass",
+    "reason": "every occurrence agrees"
+  }
+]

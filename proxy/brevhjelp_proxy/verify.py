@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 from datetime import date
 
+from brevhjelp_proxy.anchor import starts_at_letter_date
 from brevhjelp_proxy.contract.normalise import check_quote, normalise
 from brevhjelp_proxy.dates import add_period, parse_dates, parse_iso, parse_period
 
@@ -102,7 +103,7 @@ def verify(expl: dict, text: str) -> tuple[dict, int]:
         if basis == "absolute":
             ok, cap = verified and states(quote, target), True
         elif basis == "relative_anchored":
-            ok, cap = verified and _anchored_ok(out, quote, target), True
+            ok, cap = verified and _anchored_ok(out, quote, target, text), True
         elif basis == "relative_unanchored":
             ok, cap = verified and out["deadline"] is None, False
         else:
@@ -133,9 +134,9 @@ def verify(expl: dict, text: str) -> tuple[dict, int]:
     return out, failures
 
 
-def _anchored_ok(out: dict, quote: str, target: date | None) -> bool:
+def _anchored_ok(out: dict, quote: str, target: date | None, text: str) -> bool:
     """deadline == letter_date + the period in the deadline quote, with the letter date
-    stated by its own (already verified) quote."""
+    stated by its own (already verified) quote and named by the letter as the start."""
     anchor_quote = out["letter_date_source_quote"]
     anchor = parse_iso(out["letter_date"])
     if target is None or anchor_quote is None or anchor is None:
@@ -143,7 +144,7 @@ def _anchored_ok(out: dict, quote: str, target: date | None) -> bool:
     if anchor not in parse_dates(anchor_quote):
         return False
     period = parse_period(quote)
-    if period is None:
+    if period is None or not starts_at_letter_date(quote, text):
         return False
     try:
         return add_period(anchor, *period) == target

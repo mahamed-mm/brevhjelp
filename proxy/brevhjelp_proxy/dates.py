@@ -26,8 +26,8 @@ _NUMBER_WORDS = (
 _NUMBER_VALUES = dict(_NUMBER_WORDS)
 
 # Longest alternative first, so that "dager" is not read as "dag".
-_UNITS = ("dager", "dag", "uker", "uke", "veker", "veke", "måneder", "måned", "månader", "månad")
-_DAY_UNITS = frozenset({"dag", "dager"})
+_UNITS = ("dager", "dagar", "dag", "uker", "uke", "veker", "veke", "måneder", "måned", "månader", "månad")
+_DAY_UNITS = frozenset({"dag", "dager", "dagar"})
 _WEEK_UNITS = frozenset({"uke", "uker", "veke", "veker"})
 _MONTH_UNITS = frozenset({"måned", "måneder", "månad", "månader"})
 
@@ -100,7 +100,12 @@ def parse_period(s: str) -> tuple[int, str] | None:
 
     A number directly after a letter or digit does not count ("en" in "innen").
     """
-    n = normalise(s)
+    found = find_period(normalise(s))
+    return None if found is None else found[:2]
+
+
+def find_period(n: str) -> tuple[int, str, int, int] | None:
+    """The first period in the normalised string ``n``: (count, unit word, start, end)."""
     pos = 0
     while pos < len(n):
         if pos > 0 and _letter_or_digit(n[pos - 1]):
@@ -115,10 +120,17 @@ def parse_period(s: str) -> tuple[int, str] | None:
         if count is None:
             count = _ascii_int(word)
         if count is not None:
-            return count, unit
+            return count, unit, m.start(), m.end()
         # Like NSRegularExpression's match list: the next match starts after this one.
         pos = m.end()
     return None
+
+
+def period_length(n: int, unit: str) -> tuple[str, int]:
+    """The length of a period, so that "14 dager" equals "to uker"; months stay months."""
+    if unit in _MONTH_UNITS:
+        return "months", n
+    return "days", n if unit in _DAY_UNITS else 7 * n
 
 
 def add_period(d: date, n: int, unit: str) -> date:

@@ -159,6 +159,18 @@ class AnchoredDeadline(VerifyCase):
         self.assert_deadline_gone(r)
         self.assertEqual(r["confidence"], "medium")
 
+    def test_start_not_the_letter_date(self):
+        # The arithmetic is right, but the letter never says the period starts at its date.
+        for sentence in ("Klagefristen er 6 uker.", "Klagefristen er 6 uker fra du mottok vedtaket."):
+            with self.subTest(sentence):
+                r, n = verify(self.anchored(quote=sentence),
+                              LETTER.replace(ANCHORED_QUOTE, sentence))
+                self.assertEqual(validate(r), [])
+                self.assert_deadline_gone(r)
+                self.assertEqual(r["confidence_reasons"], ["quote_not_found"])
+                self.assertEqual(r["confidence"], "medium")
+                self.assertEqual(n, 1)
+
     def test_letter_date_mismatch_cascades(self):
         # The letter-date quote verifies but states 10.12, not 11.12; 11.12 + 6 weeks would
         # be 2027-01-22, so the deadline is only right if the letter date were.

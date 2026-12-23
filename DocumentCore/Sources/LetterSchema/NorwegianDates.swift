@@ -16,7 +16,7 @@ enum NorwegianDates {
 
   // Longest alternative first, so that "dager" is not read as "dag".
   private static let units = [
-    "dager", "dag", "uker", "uke", "veker", "veke", "måneder", "måned", "månader", "månad",
+    "dager", "dagar", "dag", "uker", "uke", "veker", "veke", "måneder", "måned", "månader", "månad",
   ]
 
   private static let numeric = regex(#"(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)"#)
@@ -60,8 +60,15 @@ enum NorwegianDates {
 
   /// The first period in the quote: weeks are 7 days, months are calendar months.
   static func period(in quote: String) -> DateComponents? {
-    let s = QuoteNormaliser.normalise(quote)
+    firstPeriod(in: QuoteNormaliser.normalise(quote))?.period
+  }
+
+  /// Where that first period stands (UTF-16), for a string that is already normalised.
+  static func periodRange(inNormalised s: String) -> NSRange? { firstPeriod(in: s)?.range }
+
+  private static func firstPeriod(in s: String) -> (period: DateComponents, range: NSRange)? {
     for match in matches(period, in: s) {
+      let range = NSRange(location: match.0, length: match.2)
       let count: Int
       if let n = Int(match.1[0]) {
         count = n
@@ -71,9 +78,9 @@ enum NorwegianDates {
         continue
       }
       switch match.1[1] {
-      case "dag", "dager": return DateComponents(day: count)
-      case "uke", "uker", "veke", "veker": return DateComponents(day: count * 7)
-      default: return DateComponents(month: count)
+      case "dag", "dager", "dagar": return (DateComponents(day: count), range)
+      case "uke", "uker", "veke", "veker": return (DateComponents(day: count &* 7), range)
+      default: return (DateComponents(month: count), range)
       }
     }
     return nil
@@ -117,12 +124,13 @@ enum NorwegianDates {
     return back.year == year && back.month == month && back.day == day ? c : nil
   }
 
-  private static func matches(_ re: NSRegularExpression, in s: String) -> [(Int, [String])] {
+  private static func matches(_ re: NSRegularExpression, in s: String) -> [(Int, [String], Int)] {
     let ns = s as NSString
     return re.matches(in: s, range: NSRange(location: 0, length: ns.length)).map { m in
       (
         m.range.location,
-        (1..<m.numberOfRanges).map { ns.substring(with: m.range(at: $0)) }
+        (1..<m.numberOfRanges).map { ns.substring(with: m.range(at: $0)) },
+        m.range.length
       )
     }
   }

@@ -178,14 +178,13 @@ as the writer expects the model to set them, before verification>
 - Any 11-digit string and its mod-11 result.
 ```
 
-Worked example of an expected output, using the running example from
-`design/screens.md` (a NAV decision dated 12 December 2026 with the
+Worked example of an expected output for a period without a start (a NAV decision dated 12 December 2026 with the
 sentences "Du kan klage på vedtaket innen 6 uker." and "Har du spørsmål,
 kan du ringe oss på 12 34 56 78."). Note that the bare "innen 6 uker" has
-no stated start, so under the prompt's deadline rule it is
-`relative_unanchored` and the date is null; `design/screens.md` shows
-"23 January 2027" for the same sentence. Founder Q3 in `docs/ai-pipeline.md`
-resolves which is right; the eval records both readings until then.
+no stated start, so it is `relative_unanchored` and the date is null; the
+check in `docs/ai-pipeline.md` 7.2 removes a date computed from it. The
+running example in `design/screens.md` shows "23 January 2027" because its
+sentence says "fra datoen på dette brevet".
 
 ```json
 {

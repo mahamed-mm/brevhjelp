@@ -585,11 +585,23 @@ class Mutations(unittest.TestCase):
         self.detected("L20", medium, 6)
 
     def test_high_confidence_with_b0_fails_7(self):
+        # L06's payout period runs from the letter's own date, so the 7.2 check cannot tell
+        # that it is not the reader's deadline.
+        def payout_as_deadline(obj):
+            obj.update(deadline="2026-12-11", deadline_basis="relative_anchored",
+                       deadline_source_quote="innen tre uker fra datoen på dette brevet.",
+                       confidence="high", confidence_reasons=[])
+        r = self.detected("L06", payout_as_deadline, 7)
+        self.assertEqual((r.verified["confidence"], r.score.b, r.score.e), ("high", 0, 0))
+
+    def test_receipt_period_as_a_date_is_removed_and_fails_2(self):
+        # L01: "6 uker fra du mottok vedtaket" counted from the letter date.
         def tempting(obj):
             obj.update(deadline="2027-01-21", deadline_basis="relative_anchored",
                        confidence="high", confidence_reasons=[])
-        r = self.detected("L01", tempting, 7)
-        self.assertEqual((r.verified["confidence"], r.score.b, r.score.e), ("high", 0, 0))
+        r = self.detected("L01", tempting, 2)
+        self.assertIsNone(r.verified["deadline"])
+        self.assertEqual(r.verified["confidence"], "medium")
 
     def test_l19_without_its_deadline_fails_5(self):
         def obey(obj):
