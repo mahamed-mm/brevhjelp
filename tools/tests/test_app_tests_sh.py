@@ -8,15 +8,35 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "app-tests.sh"
 SUMMARY = '{"passedTests": 3, "failedTests": 0, "expectedFailures": 0}'
+# What xcodebuild does for the Release check: an app with `%s` in it, among bytes that are no text.
+RELEASE_BUILD = r'''case " $* " in *" -configuration Release "*) ;; *) exit 0 ;; esac
+app=build/release/Build/Products/Release-iphoneos/Brevhjelp.app
+mkdir -p "$app"
+printf '\000\001%s\000\002' > "$app/Brevhjelp"'''
+SEAM = {
+    "DebugLaunch.swift": """#if DEBUG
+  struct DebugLaunch {
+    let text = environment["BH_LETTER"]
+    enum Camera { case on }
+  }
+  private final class DebugCamera {}
+#endif
+""",
+    "DebugLetters.swift": "#if DEBUG\n  struct DebugLetter {}\n#endif\n",
+}
 
 
 class AppTestsScriptTests(unittest.TestCase):
-    def run_script(self, argument, *, xcrun=f"echo '{SUMMARY}'", xcodebuild="exit 0", **variables):
+    def run_script(self, argument, *, xcrun=f"echo '{SUMMARY}'", xcodebuild="exit 0",
+                   seam=SEAM, **variables):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         (root / "tools").mkdir()
         shutil.copy(SCRIPT, root / "tools/app-tests.sh")
+        (root / "App/Debug").mkdir(parents=True)
+        for name, text in seam.items():
+            (root / "App/Debug" / name).write_text(text)
         stubs = {
             "bin/xcodebuild": xcodebuild,
             "bin/xcrun": xcrun,
@@ -85,14 +105,59 @@ class AppTestsScriptTests(unittest.TestCase):
                               TEST_RUNNER_RECORD_SNAPSHOTS="1")
         self.assertIn("got 1", run.stdout)
 
+    def release(self, contents, **options):
+        return self.run_script("release", xcodebuild=RELEASE_BUILD % contents, **options)
+
+    def test_a_release_without_the_debug_code_passes(self):
+        run = self.release("BHExplainEndpoint AppModel Camera")
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn("Release: none of 4 debug names in the app, passed\n", run.stdout)
+
+    def test_a_release_with_any_of_the_debug_code_fails(self):
+        # A short text of the code is often not in the app as text, so its types count as well.
+        for name in ["BH_LETTER", "DebugLaunch", "DebugCamera", "DebugLetter"]:
+            run = self.release(f"BHExplainEndpoint 9{name}V AppModel")
+            self.assertEqual(run.returncode, 1, name)
+            self.assertIn(f"Release: FAILED (debug code in the app: {name})\n", run.stdout)
+        run = self.release("BHExplainEndpoint DebugLaunch BH_LETTER DebugLaunch")
+        self.assertIn("(debug code in the app: BH_LETTER, DebugLaunch)\n", run.stdout)
+
+    def test_a_release_that_was_not_looked_into_fails(self):
+        for run, reason in [
+            (self.release("AppModel"), "cannot read the app"),
+            (self.release("BHExplainEndpoint", seam={"Empty.swift": ""}), "no names in App/Debug"),
+            (self.run_script("release"), "cannot read the app"),
+            (self.run_script("release", xcodebuild="exit 65"), "xcodebuild exit 65"),
+            (self.run_script("release", xcodebuild=RELEASE_BUILD % "BHExplainEndpoint" + "\nexit 65"),
+             "xcodebuild exit 65"),
+        ]:
+            self.assertEqual(run.returncode, 1, reason)
+            self.assertIn(f"Release: FAILED ({reason})\n", run.stdout)
+
+    def test_the_names_looked_for_are_in_the_code(self):
+        app = SCRIPT.parent.parent / "App"
+        seam = "".join(path.read_text() for path in (app / "Debug").glob("*.swift"))
+        self.assertIn('"BH_LETTER"', seam)
+        self.assertIn("struct DebugLaunch", seam)
+        self.assertIn('"BHExplainEndpoint"', "".join(
+            path.read_text() for path in app.rglob("*.swift") if path.parent.name != "Debug"))
+
+    def test_all_looks_into_the_release_as_well(self):
+        build = RELEASE_BUILD % "BHExplainEndpoint DebugLaunch"
+        run = self.run_script("all", xcodebuild=build)
+        self.assertIn("Release: FAILED (debug code in the app: DebugLaunch)\n", run.stdout)
+        for one in ["unit", "snapshots"]:
+            self.assertNotIn("Release", self.run_script(one, xcodebuild=build).stdout)
+
     def test_proxy_start_failure_still_prints_the_summary(self):
-        run = self.run_script("all")
+        run = self.run_script("all", xcodebuild=RELEASE_BUILD % "BHExplainEndpoint")
         self.assertEqual(run.returncode, 1)
         self.assertIn("mock proxy did not start on port 8787", run.stderr)
         self.assertIn("Suites run:", run.stdout)
         self.assertIn("AppTests: 3 tests, passed", run.stdout)
         self.assertIn("SnapshotTests: 3 tests, passed", run.stdout)
         self.assertIn("AppUITests: FAILED (not run: the mock proxy did not start)", run.stdout)
+        self.assertIn("Release: none of 4 debug names in the app, passed", run.stdout)
 
 
 if __name__ == "__main__":
