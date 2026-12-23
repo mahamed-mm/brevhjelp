@@ -1,6 +1,8 @@
+import Capture
 import Foundation
 import LetterPipeline
 import LetterSchema
+import Recognition
 import SwiftUI
 import Testing
 import UIKit
@@ -165,6 +167,28 @@ struct ResultViewTests {
     #expect(calls == ["done", "keep", "done", "delete"])
   }
 
+  /// VoiceOver reads an item as one label, so only the picture tells that its proof and its
+  /// warning are there for the eye too.
+  @Test(arguments: [true, false])
+  func theProofAndTheWarningOfAnItemAreDrawn(isUncertain: Bool) async throws {
+    let explanation = isUncertain ? RunningExample.mediumExplanation : RunningExample.explanation
+    let asked = explanation.whatToDo[1]
+    let item = ResultContent.Item(
+      text: asked.textEn, quote: asked.sourceQuote, isUncertain: isUncertain)
+    let view = try await HostedView(language: .en) {
+      LetterItemsCard(items: [item], language: .en)
+    }
+    let picture = try #require(UIImage(data: view.picture)?.cgImage)
+    let read = try await TextRecognizer().recognize([CapturedPage(number: 1, image: picture)])
+      .joinedText
+    #expect(read.contains("The letter says"))
+    let words = asked.sourceQuote.split(separator: " ")
+    #expect(words.count > 5)
+    #expect(words.filter { !read.contains($0) } == [], "\(read)")
+    let warning = LocalizationController(language: .en).text(.badgeCheckThis)
+    #expect(read.contains(warning) == isUncertain, "\(read)")
+  }
+
   // MARK: The letter in work
 
   /// With a result of `explanation`, on a phone where the AI sheet has been closed once.
@@ -202,6 +226,53 @@ struct ResultViewTests {
     try #require(
       view.elements.first { $0.identifier == key.rawValue },
       "\(key.rawValue): \(view.elements.map(\.identifier))")
+  }
+
+  /// Guardrail 4: the letter itself stands under what is said about it, all of it.
+  @Test func theLetterStandsUnderItsExplanation() async throws {
+    let model = try await finishedModel()
+    let view = try await HostedView(on: Self.tall) { ResultView(model: model) }
+    let elements = view.elements
+    let heading = try #require(
+      elements.firstIndex { $0.identifier == L10nKey.originalHeading.rawValue })
+    let end = try #require(
+      elements.firstIndex { $0.identifier == L10nKey.feedbackQuestion.rawValue })
+    let panel = elements[heading..<end].map(\.label).joined(separator: "\n")
+    let lines = ModelDriver.letter.components(separatedBy: "\n")
+    #expect(lines.count == 4)
+    #expect(lines.filter { !panel.contains($0) } == [], "\(panel)")
+  }
+
+  /// "Keep this letter" while nothing is saved, "Delete this" while letters are.
+  @Test(arguments: [false, true])
+  func theLastButtonFollowsTheSetting(savesLetters: Bool) async throws {
+    let model = try await finishedModel()
+    model.settings.historyEnabled = savesLetters
+    var calls: [String] = []
+    let view = try await HostedView(on: Self.tall) {
+      ResultView(
+        model: model, onKeep: { calls.append("keep") }, onDelete: { calls.append("delete") })
+    }
+    let (shown, absent): (L10nKey, L10nKey) =
+      savesLetters ? (.resultDelete, .resultKeep) : (.resultKeep, .resultDelete)
+    #expect(!view.elements.contains { $0.identifier == absent.rawValue })
+    try element(shown, in: view).activate()
+    #expect(calls == [savesLetters ? "delete" : "keep"])
+  }
+
+  /// A test can end before the screen it has opened comes, and the screen asks for the time.
+  @Test func theScreenMayComeAfterItsTest() async throws {
+    var owner: ModelDriver? = try ModelDriver()
+    let suite = try #require(owner).test.suite
+    defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+    let model = try await #require(owner).model(in: .finished)
+    weak let test = owner?.test
+    owner = nil
+    #expect(test == nil)
+    let view = try await HostedView(on: Self.tall) { ResultView(model: model) }
+    try await HostedView.wait(for: "the question") {
+      labels(view).contains(questionLabels[0])
+    }
   }
 
   /// It starts at the app's language with each letter, and the choice is kept nowhere.
