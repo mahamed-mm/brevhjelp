@@ -334,6 +334,28 @@ struct ScanCoverTests {
     #expect(model.session == nil)
   }
 
+  /// Close the dialog, tap another page, tap Done, before the dialog is gone.
+  @Test func noDialogOpensOverTheWait() async throws {
+    let host = try await app()
+    scanner.calls?.onFinish([page(), page()])
+    try await shows(host, .prompt)
+    try await openActions(host, page: 1)
+    let dialog = sheet(host)?.presentedViewController
+    #expect(try host.element(text(.pageactionsRemove)).escape())
+    try host.element(text(.pageA11yThumb, "2", "2")).activate()
+    try tap(host, .multipageDone)
+    #expect(sheet(host)?.presentedViewController === dialog)
+    try await driver.recognizer.calls.arrived()
+    try await HostedView.wait(for: "the end of the dialog") {
+      sheet(host)?.presentedViewController !== dialog
+    }
+    try await later()
+    #expect(sheet(host) != nil && sheet(host)?.presentedViewController == nil)
+    #expect(labels(host).contains(text(.ocrReading)))
+    #expect(try session.step == .reading)
+    driver.answerAll()
+  }
+
   @Test func removingTheLastPageOpensTheScanner() async throws {
     let host = try await app()
     scanner.calls?.onFinish([page()])
