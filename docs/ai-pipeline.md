@@ -443,6 +443,11 @@ needs nothing more; the count is derivable and so adds nothing.
   or a figure with a word beside it stays.
 - **OCR that drops a digit** of an unlabelled number is missed; with a label
   a number of 11 digits is caught (10-digit lower bound in 2.4).
+- **A misread number directly beside other figures.** The label rule takes runs
+  of 10 to 12 digits. With a time beside it, `Fnr kl. 12:00 010203 12345` is a
+  run of 15, so a number there that fails the checksum stays, with a label too.
+  A date with a four-digit year beside it does no harm, and a valid number is
+  found in any case.
 - **A part that is read as letters only.** A look-alike counts only in a word
   that holds a true digit (2.2), so `01.IO.03 12345` stays, with a label too.
 - **A heading between the two parts** is covered for one line without a digit
