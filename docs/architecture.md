@@ -881,7 +881,8 @@ a quote shorter than 8 normalised characters fails; a quote that differs
 by one character fails; a quote spanning a redaction token fails; a word
 hyphenated across a line break fails (safe side); an absolute-deadline
 quote whose parsed date does not equal `deadline` is nulled; an anchored
-relative deadline recomputes from `letter_date`; contact digits must
+relative deadline recomputes from `letter_date` and is nulled unless the
+letter names its own date as the start (`evals/deadline-anchor-vectors.json`); contact digits must
 appear in the contact quote. The same vectors serve every `*_source_quote`
 field.
 
