@@ -144,7 +144,7 @@ def _anchored_ok(out: dict, quote: str, target: date | None, text: str) -> bool:
     if anchor not in parse_dates(anchor_quote):
         return False
     period = parse_period(quote)
-    if period is None or not starts_at_letter_date(quote, text):
+    if period is None or not starts_at_letter_date(quote, text, anchor):
         return False
     try:
         return add_period(anchor, *period) == target

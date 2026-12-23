@@ -85,7 +85,10 @@ private func guarded(_ e: LetterExplanation) throws -> LetterExplanation {
   }
 
   /// The arithmetic is right, but the letter never says the period starts at its date.
-  @Test(arguments: ["Klagefristen er 6 uker.", "Klagefristen er 6 uker fra du mottok vedtaket."])
+  @Test(arguments: [
+    "Klagefristen er 6 uker.", "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "Vedtaket ble fattet 3. november 2026. Klagefristen er 6 uker fra dato.",
+  ])
   func anchoredWithoutLetterDateStartNulled(sentence: String) throws {
     let e = base(deadline: "2027-01-21", deadlineQuote: sentence, basis: .relativeAnchored)
     let text = letter.replacingOccurrences(of: "Klagefristen er 6 uker fra dato.", with: sentence)

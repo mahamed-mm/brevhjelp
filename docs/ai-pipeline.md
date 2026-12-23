@@ -1146,19 +1146,24 @@ occurs, all of these must hold:
   Start, directly after the period: "fra", "frå" or "etter" (optionally
   "regnet" or "rekna" first) and the letter's own date: "dato(en) på/i/for
   (dette) brevet", "(dette) brevets dato", "brevdato(en)", "dagens dato", "dags
-  dato", "i dag" or "dato". End: the sentence ends there, or goes on only with
-  payment details ("til konto ... med KID ...") or with ", ellers ...".
-- Before the period the sentence has no "ikke", no receipt or notification and no
-  past tense that retells a letter ("ga", "fikk", "hadde", "ble", "kunne" ...);
-  after "ellers" it has no word that could name another start.
+  dato", "i dag" or "dato". End: a full stop there (the end of the
+  text alone may be a cut photo), or the sentence goes on only with payment
+  details ("til konto ... med KID ...") or with ", ellers ...".
+- Before the period the sentence has no denial ("ikke", "ingen"), no receipt or
+  notification and no past tense that retells a letter ("ga", "fikk", "hadde",
+  "ble", "kunne" ...); after "ellers" it has no word that could name another start.
 - Unless the wording says "dette brevet", neither the start of the sentence nor
   the sentence before it retells or dates an earlier letter ("viser til",
-  "forrige", "sendte", "skulle", "vårt brev av 3. ..."): "brevets dato" may then
-  be that letter's.
+  "forrige", "sendte", "skulle", "vårt brev av 3. ...") or holds a full date
+  earlier than `letter_date`: "brevets dato" may then be that letter's. Nor does
+  the start of the sentence cite one ("ifølge", "i henhold til", "varselet").
 - None of the two sentences before and the two after starts the limit elsewhere:
-  a word such as "frist(en)", "klagetid(en)", "begynner", "løper" or "regnes"
-  together with "fra", "etter", "når", "før" or receipt. "Klagefristen er 3 uker
-  fra ..." with a period of another length is another limit.
+  a word such as "frist(en)", "klagetid(en)", "begynner", "løper", "regnes" or
+  "den gjelder" together with "fra", "etter", "når", "før" or receipt. A
+  neighbour with a period of another length is another limit, unless it names
+  this one ("For din sak er klagefristen 3 uker") or either only says "fristen":
+  then there is no date. A neighbour that moves the limit ("ny frist er") also
+  removes it.
 
 A sentence of more than 1,500 characters, here or in those neighbours, also gives
 no date. The words before the lead and around the sentence can only be checked
@@ -1171,14 +1176,29 @@ than prompt rule 3). The patterns are in `proxy/brevhjelp_proxy/anchor.py` and
 both run `evals/deadline-anchor-vectors.json`. Add a new shape to the vectors
 first.
 
-Known limits where a wrong date can still pass: an earlier letter named without
-the listed words, or further back ("Vedtaket ble fattet 3. november. Klagefristen
-er 6 uker fra dato."); a limit that holds for one group only ("Bor du i utlandet
-..."); another start named further away or in words
-that are not listed; a `letter_date` taken from another letter's date in the
-text; and a period from the letter's date that is not the reader's deadline
-(letter L06, which the evals measure). Many correct letters get no date, for
-example "..., på nav.no eller i posten" or "Fristen kan forlenges ... før".
+Known limits where a wrong date can still pass:
+
+- an earlier letter named without a full date (2026-11-03, 3/11-2026,
+  03-11-2026, "03. 11. 2026", "3. nov. 2026" and "i november" are not read as
+  one) or the listed words, cited as "brevet" or "vedtaket" ("Fristen i
+  brevet er ..."), more than one sentence back, or with a short date inside a
+  sentence ("vårt brev 3.11. og kravet"), where the full stop ends the sentence;
+- a limit moved in other words than "er utsatt", "blir utsatt" and "ny frist er"
+  ("er forlenget til", "er endret til", "Ny frist: ...", "Den nye fristen er
+  ..."), or given as a date beside the period ("Klagefristen er 20.12.2026.");
+- another length for the reader without a word for the limit ("For deg gjelder 3
+  uker."), with another word for it ("Søknadsfristen er 3 uker.", "Du må klage
+  innen 3 uker."), or for one group only ("Bor du i utlandet ...");
+- two limits in one sentence, quoted from the second ("Svar innen 3 uker, senest
+  4 uker fra brevets dato.");
+- another start named further away or in words that are not listed;
+- a `letter_date` taken from another letter's date in the text;
+- a period from the letter's date that is not the reader's deadline (letter L06,
+  which the evals measure).
+
+Many correct letters get no date, for example "..., på nav.no eller i posten",
+"Fristen kan forlenges ... før", or an older date in the sentence before ("Vi
+mottok søknaden din 03.11.2026.") without "dette brevet".
 
 "Confidence capped at medium" means `high` becomes `medium`; `medium` and
 `low` are unchanged. A deadline failure alone never forces `low`, because

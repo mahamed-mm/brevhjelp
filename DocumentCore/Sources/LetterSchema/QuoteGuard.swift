@@ -73,7 +73,7 @@ public enum QuoteGuard {
           let anchor = letterDate.flatMap(NorwegianDates.components(iso:)),
           NorwegianDates.contains(NorwegianDates.dates(in: anchorQuote), anchor),
           let period = NorwegianDates.period(in: quote),
-          DeadlineAnchor.startsAtLetterDate(quote, in: text)
+          DeadlineAnchor.startsAtLetterDate(quote, in: text, letterDate: anchor)
         {
           ok = NorwegianDates.sameDay(NorwegianDates.adding(period, to: anchor), target)
         }

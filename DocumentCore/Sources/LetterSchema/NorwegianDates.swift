@@ -104,6 +104,14 @@ enum NorwegianDates {
     return b.year == year && b.month == month && b.day == day
   }
 
+  /// True when `a` is an earlier day than `b`. Missing fields never match.
+  static func isBefore(_ a: DateComponents, _ b: DateComponents) -> Bool {
+    guard let y = a.year, let m = a.month, let d = a.day,
+      let year = b.year, let month = b.month, let day = b.day
+    else { return false }
+    return (y, m, d) < (year, month, day)
+  }
+
   /// True when `dates` holds a date on the same day as `date` (see `sameDay`).
   static func contains(_ dates: [DateComponents], _ date: DateComponents) -> Bool {
     dates.contains { sameDay($0, date) }

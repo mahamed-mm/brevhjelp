@@ -161,7 +161,8 @@ class AnchoredDeadline(VerifyCase):
 
     def test_start_not_the_letter_date(self):
         # The arithmetic is right, but the letter never says the period starts at its date.
-        for sentence in ("Klagefristen er 6 uker.", "Klagefristen er 6 uker fra du mottok vedtaket."):
+        for sentence in ("Klagefristen er 6 uker.", "Klagefristen er 6 uker fra du mottok vedtaket.",
+                         "Vedtaket ble fattet 3. november 2026. Klagefristen er 6 uker fra dato."):
             with self.subTest(sentence):
                 r, n = verify(self.anchored(quote=sentence),
                               LETTER.replace(ANCHORED_QUOTE, sentence))

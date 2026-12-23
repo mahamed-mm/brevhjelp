@@ -20,6 +20,19 @@ private struct MatchVector: Decodable {
   let reason: String
 }
 
+private struct AnchorVector: Decodable {
+  let id: String
+  let text: String
+  let quote: String
+  let expected: String
+  let letterDate: String?
+
+  enum CodingKeys: String, CodingKey {
+    case id, text, quote, expected
+    case letterDate = "letter_date"
+  }
+}
+
 private func loadVectors<T: Decodable>(_ name: String, as type: T.Type) throws -> [T] {
   let url = try #require(
     Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Vectors"))
@@ -58,10 +71,13 @@ func redacted(_ text: String) throws -> RedactedText {
 
   /// The start of a counted deadline, shared with the proxy (pipeline 7.2).
   @Test func deadlineAnchorVectors() throws {
-    let vectors = try loadVectors("deadline-anchor-vectors", as: MatchVector.self)
-    #expect(vectors.count == 168)
+    let vectors = try loadVectors("deadline-anchor-vectors", as: AnchorVector.self)
+    #expect(vectors.count == 230)
     for v in vectors {
-      let ok = DeadlineAnchor.startsAtLetterDate(v.quote, in: try redacted(v.text))
+      // The same default as in proxy/tests/test_anchor.py.
+      let date = try #require(NorwegianDates.components(iso: v.letterDate ?? "2026-11-24"))
+      let ok = DeadlineAnchor.startsAtLetterDate(
+        v.quote, in: try redacted(v.text), letterDate: date)
       #expect(ok == (v.expected == "pass"), "anchor vector \(v.id)")
     }
   }

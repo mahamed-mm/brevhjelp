@@ -36,9 +36,7 @@ enum DeadlineAnchor {
       + number
       + ")?)?(?:[.!](?= |"
       + textEnd
-      + ")|"
-      + textEnd
-      + "|, (?:ellers|elles) )")
+      + ")|, (?:ellers|elles) )")
 
   /// "Etter ...loven" is a law and "ut fra" is no start.
   private static let startWord =
@@ -51,7 +49,7 @@ enum DeadlineAnchor {
   /// tense of a retold letter), and after "ellers".
   private static let before = regex(
     wordStart
-      + "(?:ikke|ikkje|ga|gav|gitt|gjeve|fikk|fekk|fått|hadde|ble|blei|vart|kunne|krevde"
+      + "(?:ikke|ikkje|ingen|feil|ga|gav|gitt|gjeve|fikk|fekk|fått|hadde|ble|blei|vart|kunne|krevde"
       + "|satte|saksbehandlingstid(?:en|a)?|"
       + receipt
       + ")"
@@ -69,18 +67,34 @@ enum DeadlineAnchor {
   /// date. "Dette brevet" is always this one.
   private static let retold = regex(
     wordStart
-      + "(?:viser til|viste til|kopi av|vedtaksdato|fakturadato|forrige|førre|tidligere|tidlegare|sendte|sendt|skrev"
+      + "(?:viser til|viste til|vises til|syner til|henvisning til|minner om|nevnt i|heter det"
+      + "|står det|varslet|opprinnelige?|kopi av|vedtaksdato|fakturadato|forrige|førre|tidligere|tidlegare|sendte|sendt|skrev"
       + #"|skreiv|ba|bad|bedt|sto|stod|var|skulle|måtte|purr[\p{L}\p{N}]{0,30}|påminn[\p{L}\p{N}]{0,30})"#
       + wordEnd)
+  /// The same, only before the period: this letter may itself be "varselet" of the sentence
+  /// before.
+  private static let cited = regex(
+    wordStart
+      + #"(?:ifølge|i følge|i henhold til|[\p{L}\p{N}]{0,30}varselet)"#
+      + wordEnd)
+  /// Full dates are compared with the letter's own; here a date after "av" or without its year.
   private static let datedLetter = regex(
     #"(?:brev|varsel|vedtak|krav|faktura)[\p{L}\p{N}]{0,30}(?: [\p{L}\p{N}]{1,30}){0,6}"#
-      + " (?:av|datert|den) [0-9]")
+      + #" (?:(?:av|datert|den) [0-9]|[0-9]{1,2}\. ?(?:(?:0?[1-9]|1[0-2])(?!\.?[0-9])"#
+      + #"|(?:jan|feb|mars|apr|mai|jun|jul|aug|sep|okt|nov|des)[\p{L}\p{N}]{0,6}"#
+      + wordEnd
+      + "(?! ?[0-9]{4})))")
 
   /// A sentence nearby that starts the same limit elsewhere.
   private static let limit = regex(
     wordStart
       + #"(?:[\p{L}\p{N}]{0,30}frist[\p{L}\p{N}]{0,5}|klagetid[\p{L}\p{N}]{0,5}|begynner|starter|startar|byrjar|løper"#
-      + "|regnes|reknast)"
+      + "|regnes|reknast|(?:den|denne|tiden|tida) (?:beregnes|bereknast|telles|teljast|gjelder|gjeld|går))"
+      + wordEnd)
+  /// The word before "frist" tells which limit it is; "klagetid" is "klagefrist".
+  private static let limitName = regex(
+    wordStart
+      + #"(?:([\p{L}\p{N}]{0,30})frist[\p{L}\p{N}]{0,5}|klagetid[\p{L}\p{N}]{0,5})"#
       + wordEnd)
   private static let starts = regex(
     wordStart
@@ -88,7 +102,7 @@ enum DeadlineAnchor {
       + startWord
       + "|"
       + receipt
-      + ")"
+      + #"|(?:er|blir) utsatt|ny [\p{L}\p{N}]{0,30}frist er)"#
       + wordEnd)
 
   /// A full stop after an abbreviation or a day number ("3. november") ends no sentence.
@@ -109,8 +123,10 @@ enum DeadlineAnchor {
 
   /// True when the letter says the first period in `quote` runs from its own date. Every
   /// place where the quote occurs must have an accepted shape, and nothing beside it may
-  /// name another start or another letter.
-  static func startsAtLetterDate(_ quote: String, in text: RedactedText) -> Bool {
+  /// name another start, another length or a letter older than `letterDate`.
+  static func startsAtLetterDate(
+    _ quote: String, in text: RedactedText, letterDate: DateComponents
+  ) -> Bool {
     let nq = QuoteNormaliser.normalise(quote)
     let nt = QuoteNormaliser.normalise(text.value) as NSString
     var found = nt.range(of: nq, options: .literal)
@@ -119,7 +135,7 @@ enum DeadlineAnchor {
     let sentences = sentences(in: nt)
     while found.location != NSNotFound {
       let here = NSRange(location: found.location + period.location, length: period.length)
-      guard startsHere(nt, sentences, here) else { return false }
+      guard startsHere(nt, sentences, here, letterDate) else { return false }
       let next = found.location + 1
       found = nt.range(
         of: nq, options: .literal, range: NSRange(location: next, length: nt.length - next))
@@ -128,8 +144,9 @@ enum DeadlineAnchor {
   }
 
   /// The same question for one period in the letter.
-  private static func startsHere(_ nt: NSString, _ sentences: [NSRange], _ period: NSRange) -> Bool
-  {
+  private static func startsHere(
+    _ nt: NSString, _ sentences: [NSRange], _ period: NSRange, _ letterDate: DateComponents
+  ) -> Bool {
     let end = NSMaxRange(period)
     guard let own = sentences.firstIndex(where: { end <= NSMaxRange($0) }) else { return false }
     let near = max(0, own - 2)..<min(sentences.count, own + 3)
@@ -147,25 +164,60 @@ enum DeadlineAnchor {
       return false
     }
     if !part(nt, ownDate).contains(" dette ") {
+      if has(cited, before) { return false }
       let previous = own > 0 ? part(nt, sentences[own - 1]) : ""
-      for s in [previous, before] where has(retold, s) || has(datedLetter, s) { return false }
+      for s in [previous, before] {
+        if has(retold, s) || has(datedLetter, s) { return false }
+        if NorwegianDates.dates(in: s).contains(where: { NorwegianDates.isBefore($0, letterDate) })
+        {
+          return false
+        }
+      }
     }
     let length = NorwegianDates.period(in: part(nt, period))
-    return !near.contains { $0 != own && startsElsewhere(part(nt, sentences[$0]), length) }
+    let ownSentence = part(nt, sentences[own])
+    return !near.contains {
+      $0 != own && startsElsewhere(part(nt, sentences[$0]), length, ownSentence)
+    }
   }
 
-  /// True when `sentence` starts this limit elsewhere. "Klagefristen er 3 uker fra ..." with
-  /// a period of another length is another limit.
-  private static func startsElsewhere(_ sentence: String, _ period: DateComponents?) -> Bool {
+  /// True when `sentence` starts the limit of the sentence `own` elsewhere or gives it another
+  /// length. Another limit with a period of its own does neither.
+  private static func startsElsewhere(
+    _ sentence: String, _ period: DateComponents?, _ own: String
+  ) -> Bool {
     guard has(limit, sentence) else { return false }
     let s = sentence as NSString
     if let found = NorwegianDates.periodRange(inNormalised: sentence),
-      has(lead, s.substring(to: found.location)), NorwegianDates.period(in: sentence) != period
+      NorwegianDates.period(in: sentence) != period
     {
-      return false
+      let names = limitName.matches(in: sentence, range: NSRange(location: 0, length: s.length))
+      if names.contains(where: { isNamed($0.range(at: 1), s, own) }) { return true }
+      let head = s.substring(to: found.location)
+      if has(lead, head), !has(starts, head),
+        !has(limit, s.substring(from: NSMaxRange(found)))
+      {
+        return false
+      }
     }
     return starts.matches(in: sentence, range: NSRange(location: 0, length: s.length))
       .contains { first(atOwnDate, s, from: $0.range.location) == nil }
+  }
+
+  /// True when `own` is about this limit: "klagefrist" and "klage". A bare "frist", in
+  /// either sentence, may be any limit.
+  private static func isNamed(_ kind: NSRange, _ sentence: NSString, _ own: String) -> Bool {
+    let o = own as NSString
+    let limits = limitName.matches(in: own, range: NSRange(location: 0, length: o.length))
+    if limits.contains(where: {
+      $0.range(at: 1).location != NSNotFound && $0.range(at: 1).length == 0
+    }) {
+      return true
+    }
+    let name =
+      kind.location == NSNotFound
+      ? "klage" : String(String.UnicodeScalarView(part(sentence, kind).unicodeScalars.prefix(5)))
+    return name.isEmpty || o.range(of: name, options: .literal).location != NSNotFound
   }
 
   private static func sentences(in nt: NSString) -> [NSRange] {
