@@ -37,6 +37,7 @@ struct RedactionPreviewPage: View {
 
   @AccessibilityFocusState private var isSendFocused: Bool
   @Environment(\.accessibilityReduceMotion) private var reducesMotion
+  @Environment(\.moveVoiceOver) private var moveVoiceOver
 
   var body: some View {
     ScrollViewReader { page in
@@ -56,7 +57,7 @@ struct RedactionPreviewPage: View {
     withAnimation(reducesMotion ? nil : .default) {
       page.scrollTo(RedactionPreviewContent.sendID, anchor: .center)
     }
-    isSendFocused = true
+    moveVoiceOver($isSendFocused)
   }
 }
 

@@ -245,6 +245,28 @@ struct ProcessingTests {
     #expect(spoken.words.last == Self.stopped)
   }
 
+  /// Not even while the screen slides out: nothing is being sent any more.
+  @Test(arguments: [true, false])
+  func afterStopNothingSaysThatItIsSent(isSent: Bool) async throws {
+    let letter = try await preview()
+    let call = try await press(letter)
+    if isSent {
+      call.input.onBodySent()
+      try await HostedView.wait(for: "the reassurance") { spoken.words.last == Self.noID }
+    }
+    try await letter.tap(.processingStop)
+    try await Task.sleep(for: .milliseconds(1))
+    var seen: Set<String> = []
+    while try letter.host.navigation?.transitionCoordinator != nil {
+      seen.formUnion(try letter.labels)
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    try await letter.settled()
+    #expect(seen.isDisjoint(with: [Self.bar, Self.sending, Self.noID, Self.stop]), "\(seen)")
+    #expect(try letter.isShown(.redactCta))
+    letter.end()
+  }
+
   /// The swipe would leave without saying that the request was cancelled.
   @Test func thereIsNoOtherWayBack() async throws {
     let letter = try await preview()
@@ -372,6 +394,49 @@ struct ProcessingTests {
     try await HostedView.wait(for: "the lock") { (try? isTouched()) == false }
     #expect(try letter.labels == Self.failure)
     try await HostedView.wait(for: "taps again") { (try? isTouched()) == true }
+  }
+
+  /// The lock of the screen does not reach a sheet, so the sheet has its own: when it comes, and when
+  /// "Try again" fails before anything is drawn and the sheet stays under the finger.
+  @Test func aCardInASheetTakesNoTapAtOnce() async throws {
+    let explainer = FailingAtOnce()
+    let letter = try await preview(explainer: explainer, textSize: .accessibilityMedium)
+    let host = try letter.host
+    let clock = ContinuousClock()
+    /// Whether a finger there reaches the page of the sheet. While it is locked the system gives
+    /// what is around the page.
+    func isTouched(_ button: CGRect) -> Bool {
+      var view = host.touched(x: button.midX, y: button.midY)
+      while let current = view {
+        if current is UIScrollView { return current.isDescendant(of: host.sheet?.view ?? UIView()) }
+        view = current.superview
+      }
+      return false
+    }
+    func expectLock(from start: ContinuousClock.Instant, _ button: CGRect) async throws {
+      while clock.now - start < .milliseconds(480) {
+        #expect(!isTouched(button))
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      try await HostedView.wait(for: "taps") { isTouched(button) }
+    }
+
+    try await letter.tap(.redactCta)
+    try await HostedView.wait(for: "the sheet") { host.sheet != nil }
+    let came = clock.now
+    var again = try await letter.element(.processingErrorRetry)
+    try await expectLock(from: came, again.frame)
+    try await isShown(Self.failure, letter)
+    let sheet = host.sheet
+    again = try await letter.element(.processingErrorRetry)
+    let pressed = clock.now
+    again.activate()
+    try await HostedView.wait(for: "the send") { explainer.bodies.withLock { $0.count } == 2 }
+    try await HostedView.wait(for: "the lock") { !isTouched(again.frame) }
+    #expect(clock.now - pressed < .milliseconds(100))
+    try await expectLock(from: pressed, again.frame)
+    #expect(host.sheet === sheet)
+    #expect(explainer.bodies.withLock { $0.count } == 2)
   }
 
   @Test(arguments: [UIContentSizeCategory.large, .accessibilityMedium], ["button", "scrub"])

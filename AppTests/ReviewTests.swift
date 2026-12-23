@@ -572,6 +572,22 @@ struct RedactionPreviewTests {
     #expect(back.frame.maxY > room.maxY - 120)
   }
 
+  @MainActor private final class Moves { var count = 0 }
+
+  /// VoiceOver goes there too, or it would read on from Jump.
+  @Test func jumpTakesVoiceOverToSend() async throws {
+    let letter = try await LetterOnScreen()
+    try letter.session.confirmText()
+    let moves = Moves()
+    try await letter.show {
+      RootView(model: $0).environment(\.moveVoiceOver) { [moves] _ in moves.count += 1 }
+    }
+    #expect(moves.count == 0)
+    try await letter.tap(.redactJump)
+    #expect(moves.count == 1)
+    #expect(letter.calls.count == 0)
+  }
+
   /// P33, with the sizes iOS itself has at AX5.
   @Test(arguments: AppLanguage.allCases)
   func jumpIsOnTheFirstScreenAtTheLargestSize(language: AppLanguage) async throws {
@@ -602,6 +618,28 @@ struct RedactionPreviewTests {
     try await Task.sleep(for: .milliseconds(100))
     #expect(letter.calls.count == 1)
     letter.end()
+  }
+
+  /// Send is grey while the letter is anywhere else than here, as VoiceOver says too.
+  @Test func sendIsOnlyThereForALetterThatWaits() async throws {
+    let letter = try await LetterOnScreen()
+    try letter.session.confirmText()
+    // Without the other screens, so that nothing slides over it.
+    let preview = try await HostedView { RedactionPreviewView(model: letter.model) }
+    func isEnabled() -> Bool? {
+      preview.elements.first { $0.identifier == "redact.cta" }
+        .map { !$0.traits.contains(.notEnabled) }
+    }
+    #expect(isEnabled() == true)
+    try preview.element(letter.text(.redactCta)).activate()
+    let call = try await letter.calls.next()
+    try await HostedView.wait(for: "a grey button") { isEnabled() == false }
+    call.answer(.failure(.service))
+    try await letter.wait(for: .failed)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(isEnabled() == false)
+    try letter.session.backToLetter()
+    try await HostedView.wait(for: "the button") { isEnabled() == true }
   }
 
   /// The failure is there before anything is drawn, and `send()` would take a second call for

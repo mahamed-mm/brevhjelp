@@ -13,8 +13,6 @@ struct ProcessingView: View {
 
   @Environment(LocalizationController.self) private var l10n
   @State private var press = SendPress()
-  /// The latest send has failed. Stays true while the screen slides out after that.
-  @State private var hasFailed = false
   /// How often one thing took the place of another here.
   @State private var changes = 0
 
@@ -23,7 +21,8 @@ struct ProcessingView: View {
       if let session = model.session, let letter = session.letter {
         if session.step == .failed {
           card
-        } else if session.step == .sending || !hasFailed {
+        } else if session.step == .sending {
+          // Only while it is true: the screen is empty when it slides out.
           Sending(
             session: session, removedCount: letter.removedCount, clock: clock, say: say,
             onStop: stop
@@ -35,8 +34,6 @@ struct ProcessingView: View {
     }
     .tapLock(on: changes)
     .onChange(of: model.session?.step, initial: true) { before, step in
-      if step == .failed { hasFailed = true }
-      if step == .sending { hasFailed = false }
       if step != before { changes += 1 }
     }
   }
@@ -117,7 +114,7 @@ private struct Sending: View {
 
   @State private var isSlow = false
 
-  /// Not any more when the screen slides out.
+  /// Not any more after Stop, also before this view has gone.
   private var isUnderWay: Bool { session.step == .sending }
 
   var body: some View {
