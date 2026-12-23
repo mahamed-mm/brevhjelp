@@ -25,6 +25,7 @@
 		178C70A040E3F52B0259299D /* TokenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F62EEA7ED334DBF3A9475D7 /* TokenTests.swift */; };
 		188DB8BBCBD3F4AAE4E2D76D /* SheetPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBC8FE5E489D45D8FB2204E2 /* SheetPage.swift */; };
 		19180D3CABF3B59C134854DB /* SpikePlurals.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E148A601F807C85C9609F9F8 /* SpikePlurals.xcstrings */; };
+		19DA8FC9A4DF752C9942194F /* QuickTapUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE816106494498C13213854B /* QuickTapUITests.swift */; };
 		19FCE845F6F1DA4D988CA2C8 /* AITextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FD7FF1447ADFF7C6DC0C01F /* AITextTests.swift */; };
 		1D948B9D06C7C37E9434DDF5 /* TestDependencies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B7AF8BB3E9E983FD0765CB4 /* TestDependencies.swift */; };
 		22521367CC42962B292C1413 /* ModelDriver.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABA238102E8B39F69C65F2CB /* ModelDriver.swift */; };
@@ -68,6 +69,7 @@
 		5CD0F0C52617CF0FE0A8EABD /* CaptureSpike.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F0241827F7829D7E684374 /* CaptureSpike.swift */; };
 		60C8624DCE75E12B52FDBA89 /* ThumbnailStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2513B03AF64FEA5FB7FA01D /* ThumbnailStrip.swift */; };
 		60D6300A1F50817D5B75C558 /* SenderPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA1B02F4DC7CACA7572F2FA3 /* SenderPickerView.swift */; };
+		61830E116AC51804AE7A8E6D /* ScreenLockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F13FF1474F19AFE00B0AE50 /* ScreenLockTests.swift */; };
 		62FA6D5308DFF0FD4CDA8B5E /* OCRSpike.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BB0BD631D17BB1C57B188E /* OCRSpike.swift */; };
 		6531425569FD2BB02CCA435C /* HeldClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 855342BE3F727F8BF344B35E /* HeldClock.swift */; };
 		6580F568EBCD6721725B967F /* PrivacyUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0A5C89DFAB0E15ED6AEC75F2 /* PrivacyUI */; };
@@ -280,6 +282,7 @@
 		8A1C87EFA5BA6A7A96EB908F /* L10nKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = L10nKey.swift; sourceTree = "<group>"; };
 		8D233399753677A20BD4E69F /* FakeSceneState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeSceneState.swift; sourceTree = "<group>"; };
 		8D5304C449D863491723D31B /* SnapshotHelperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotHelperTests.swift; sourceTree = "<group>"; };
+		8F13FF1474F19AFE00B0AE50 /* ScreenLockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenLockTests.swift; sourceTree = "<group>"; };
 		902E4EF084EFC401F39D5D84 /* BytesSentSpike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BytesSentSpike.swift; sourceTree = "<group>"; };
 		96B2D1708A3E1ABE9B8465FE /* Brevhjelp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Brevhjelp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		96BB0BD631D17BB1C57B188E /* OCRSpike.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OCRSpike.swift; sourceTree = "<group>"; };
@@ -330,6 +333,7 @@
 		DABA6BB14908102B656C8F55 /* DocumentCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DocumentCore; path = DocumentCore; sourceTree = SOURCE_ROOT; };
 		DB7469066D1B82592005B1F9 /* ScanSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanSessionTests.swift; sourceTree = "<group>"; };
 		DC75D230592608CAF98B0F2A /* ComponentSnapshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComponentSnapshots.swift; sourceTree = "<group>"; };
+		DE816106494498C13213854B /* QuickTapUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickTapUITests.swift; sourceTree = "<group>"; };
 		DF3035720D80D464761BDBD3 /* RuledPaper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuledPaper.swift; sourceTree = "<group>"; };
 		DFCA0D21E68A98ADB7A4C370 /* TypeStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypeStyle.swift; sourceTree = "<group>"; };
 		E148A601F807C85C9609F9F8 /* SpikePlurals.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = SpikePlurals.xcstrings; sourceTree = "<group>"; };
@@ -486,6 +490,7 @@
 		7462C52D9D39EF79AE4C263F /* AppUITests */ = {
 			isa = PBXGroup;
 			children = (
+				DE816106494498C13213854B /* QuickTapUITests.swift */,
 				AEE3AC71B34F504C5FA70E4D /* SmokeUITests.swift */,
 			);
 			path = AppUITests;
@@ -570,6 +575,7 @@
 				C570A1000D246C575CF93BA4 /* ScanCoverTests.swift */,
 				EB059BA3B84E439E0E828A70 /* ScanFlowTests.swift */,
 				DB7469066D1B82592005B1F9 /* ScanSessionTests.swift */,
+				8F13FF1474F19AFE00B0AE50 /* ScreenLockTests.swift */,
 				EB6C3928BB092F8AC634331B /* ShownApp.swift */,
 				AAFF6524374953BDA10BA30D /* TestScanner.swift */,
 				1F62EEA7ED334DBF3A9475D7 /* TokenTests.swift */,
@@ -961,6 +967,7 @@
 				744F156A8F49F61823760183 /* ScanCoverTests.swift in Sources */,
 				DA8FDE70FF9931DBE0EEAA6D /* ScanFlowTests.swift in Sources */,
 				E3D17650F8DF245201D852B8 /* ScanSessionTests.swift in Sources */,
+				61830E116AC51804AE7A8E6D /* ScreenLockTests.swift in Sources */,
 				6FD08D00A47F706369CFC1C0 /* ShownApp.swift in Sources */,
 				1D948B9D06C7C37E9434DDF5 /* TestDependencies.swift in Sources */,
 				77081297DB9D26FBE73C90B3 /* TestScanner.swift in Sources */,
@@ -1076,6 +1083,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F41C0F38FB0C89B67D845FDC /* LetterFixtures.swift in Sources */,
+				19DA8FC9A4DF752C9942194F /* QuickTapUITests.swift in Sources */,
 				8DCFB0957D689AC809197DDA /* SmokeUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

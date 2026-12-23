@@ -33,7 +33,7 @@ struct ProcessingView: View {
     } buttons: {
       // Stop never moves, so it stands in the page and not in a bar.
     }
-    .tapLock(changes: changes)
+    .tapLock(on: changes)
     .onChange(of: model.session?.step, initial: true) { before, step in
       if step == .failed { hasFailed = true }
       if step == .sending { hasFailed = false }
@@ -79,15 +79,16 @@ struct ProcessingView: View {
   private func backToLetter() { model.session?.backToLetter() }
 
   /// A failed send never tells why, and so the card never says that nothing has left the phone.
-  /// `lock` goes up when the buttons must not take the second tap of a double tap. The lock of the
-  /// screen does not reach them from AX1, where the card is a sheet.
+  /// `lock` goes up when the buttons must not take the second tap of a double tap. From AX1 the card
+  /// is a sheet, which the lock of the screen does not reach.
   static func failureCard(
     in l10n: LocalizationController, lock: Int, onRetry: @escaping () -> Void,
     onBack: @escaping () -> Void, onSwipeAway: @escaping () -> Void
   ) -> ErrorCard<some View, some View> {
     ErrorCard(
       title: l10n.text(.processingErrorServerTitle), titleKey: .processingErrorServerTitle,
-      symbol: .exclamationmarkTriangle, message: [l10n.text(.processingErrorServerBody)]
+      symbol: .exclamationmarkTriangle, message: [l10n.text(.processingErrorServerBody)],
+      lock: lock
     ) {
       Text(verbatim: l10n.text(.processingErrorRetryNote))
         .typeStyle(.paragraph)
@@ -100,7 +101,6 @@ struct ProcessingView: View {
         SecondaryButton(l10n.text(.processingErrorBack), symbol: .chevronBackward, action: onBack)
           .identified(by: .processingErrorBack)
       }
-      .tapLock(changes: lock)
     } onSwipeAway: {
       onSwipeAway()
     }

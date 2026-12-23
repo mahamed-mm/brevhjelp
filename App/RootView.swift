@@ -9,6 +9,12 @@ struct RootView: View {
   /// The path when it has not changed for a second, so that no other screen still slides out.
   @State private var restingPath: [Route]?
 
+  /// What stands on the screen, without the sheets over it.
+  private struct Place: Equatable {
+    let stageChanges: Int
+    let path: [Route]
+  }
+
   /// The system's camera question stands over Camera Primer and nothing else. The word to tap is on
   /// that screen, so the user has to see it.
   private var showsCameraQuestion: Bool { model.isAskingForCamera && restingPath == [] }
@@ -18,7 +24,9 @@ struct RootView: View {
     NavigationStack(path: $model.path) {
       start.navigationDestination(for: Route.self, destination: screen)
     }
-    .tapLock(changes: model.stageChanges)
+    // Every screen that slides in, comes back or takes the place of another (P91, P127). On the
+    // stack itself, so that no screen can forget it.
+    .tapLock(on: Place(stageChanges: model.stageChanges, path: model.path))
     // Only the letter's step opens and closes it, so that the two cannot disagree.
     .fullScreenCover(isPresented: .constant(model.showsScanner)) { scan }
     // A sheet or a cover stands above this one. The window that `SceneCover` brings is above them.
