@@ -72,7 +72,7 @@ enum CandidateScanner {
     return result
   }
 
-  private static func isTrueDigit(_ c: Character) -> Bool {
+  static func isTrueDigit(_ c: Character) -> Bool {
     c.isASCII && c.isNumber
   }
 
@@ -124,13 +124,13 @@ enum CandidateScanner {
   /// True for the separators of pipeline 2.2 that may sit between digit-like characters.
   static func isSeparator(_ c: Character) -> Bool { separatorKind(c) != nil }
 
-  private enum SeparatorKind {
+  enum SeparatorKind {
     case whitespace, other
     /// Counts like the hyphen (ruling P84).
     case dash
   }
 
-  private static func separatorKind(_ c: Character) -> SeparatorKind? {
+  static func separatorKind(_ c: Character) -> SeparatorKind? {
     switch c {
     case " ", "\u{00A0}", "\u{202F}", "\t", "\n", "\r", "\r\n": return .whitespace
     case ".", "-", "\u{2013}", "/", ":": return .other
@@ -145,6 +145,44 @@ enum CandidateScanner {
     let marker = /(\u{2014} Page [0-9]+ )\u{2014}/
     return Array(text.replacing(marker) { "\($0.output.1)#" })
   }
+
+  /// The characters of `text`, the digit each is read as where it is digit-like, and the index of
+  /// each and of the end.
+  static func read(_ text: String) -> (
+    chars: [Character], values: [Int?], indices: [String.Index]
+  ) {
+    let chars = characters(of: text)
+    let inDigitToken = digitTokens(chars)
+    return (
+      chars, chars.indices.map { digitValue(chars, inDigitToken, $0) },
+      Array(text.indices) + [text.endIndex]
+    )
+  }
+}
+
+// MARK: Dates (ruling P101)
+
+extension CandidateScanner {
+  static let dateLength = 10
+
+  /// Every valid `dd.mm.yyyy` in true digits, with no true digit directly before or after it.
+  static func dates(in chars: [Character]) -> [Range<Int>] {
+    chars.indices.dropLast(dateLength - 1).map { $0..<$0 + dateLength }.filter { range in
+      let start = range.lowerBound
+      guard chars[start + 2] == ".", chars[start + 5] == ".",
+        start == 0 || !isTrueDigit(chars[start - 1]),
+        range.upperBound == chars.count || !isTrueDigit(chars[range.upperBound])
+      else { return false }
+      return isDate(chars[range].filter(isTrueDigit).compactMap(\.wholeNumberValue))
+    }
+  }
+
+  /// True for the digits of ddmmyyyy: day 01 to 31, month 01 to 12, year 1900 to 2099.
+  static func isDate(_ digits: [Int]) -> Bool {
+    digits.count == 8 && (1...31).contains(digits[0] * 10 + digits[1])
+      && (1...12).contains(digits[2] * 10 + digits[3])
+      && (19...20).contains(digits[4] * 10 + digits[5])
+  }
 }
 
 // MARK: Window mode (rulings R16, R18, R21, P81, P84)
@@ -158,17 +196,15 @@ extension CandidateScanner {
   ///
   /// The 2.2 limits hold per window: at most 6 separators, never two non-whitespace separators
   /// in a row, at least `length − 3` true digits. No window crosses a page marker. From each
-  /// place two readings are tried, without and with a line between two boxes. Windows may
-  /// overlap; nothing is validated here.
+  /// place two readings are tried, without and with a line between two boxes; the second never
+  /// begins inside a date (P101). Windows may overlap; nothing is validated here.
   static func windows(in text: String, length: Int) -> [Candidate] {
-    let chars = characters(of: text)
-    let indices = Array(text.indices) + [text.endIndex]
-    let inDigitToken = digitTokens(chars)
-    let values = chars.indices.map { digitValue(chars, inDigitToken, $0) }
+    let (chars, values, indices) = read(text)
+    let inDates = Set(dates(in: chars).joined())
     var result: [Candidate] = []
     for start in chars.indices
     where values[start] != nil && (start == 0 || !isTrueDigit(chars[start - 1])) {
-      for inTwoBoxes in [false, true] {
+      for inTwoBoxes in [false, true] where !(inTwoBoxes && inDates.contains(start)) {
         guard
           let window = window(
             from: start, length: length, inTwoBoxes: inTwoBoxes, chars, values),
@@ -222,7 +258,7 @@ extension CandidateScanner {
   }
 
   /// What a line between two boxes is read as.
-  private static func isLineLike(_ c: Character) -> Bool {
+  static func isLineLike(_ c: Character) -> Bool {
     c == "|" || c == "I" || c == "l" || c == "!"
   }
 }

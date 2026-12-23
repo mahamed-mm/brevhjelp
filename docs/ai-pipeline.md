@@ -149,7 +149,37 @@ between the first 6 and the last 5 digit-like characters, with or without
 whitespace beside it, counts as a separator that is not whitespace. Nowhere
 else in a number does it separate: a row of amounts between table lines would
 give many false candidates. All other limits hold. Where the character can
-also be read as the digit 1, both readings are tested.
+also be read as the digit 1, both readings are tested. A candidate with such a
+line never begins inside a valid date: `05.12.2026 | 12345` is none, although
+`12.2026` holds six digits. A **valid date** is `dd.mm.yyyy` in true digits,
+day 01 to 31, month 01 to 12, year 1900 to 2099, with no true digit directly
+before or after it.
+
+A heading between the parts: where "Fødselsdato" and "Personnummer" stand
+above or below two boxes, OCR can return the date part, a heading and the last
+five digits on three lines. These are a candidate too: six digit-like
+characters in a row at the end of a line, exactly one line without a true
+digit, and five digit-like characters in a row at the start of the next line.
+At least 8 of the 11 are true digits, and no true digit stands directly before
+the six or after the five. Beside the parts, at that line end and line start,
+there may be whitespace and one of the four line characters, the edge of a
+box. A page marker holds a digit, so it is never the line between the parts.
+If the checksum holds, both parts are removed and the heading stays. Without a
+valid checksum such a candidate stays (but see the labels for the last five
+digits in 2.4).
+
+One box for each digit: nine or more single digits in a row are removed as a
+whole, **whatever the checksum**, because OCR often leaves some of them out. A
+single digit is a true digit with no true digit directly before or after it.
+Between two of them there is whitespace, or one of the four line characters
+with or without whitespace beside it, and nothing else. `/` is not a line
+here: `1/2 8/2 5/3 2/4 9/4` is a row of dates. Nine, because a date has at
+most eight digits, and a deadline printed in boxes must stay readable. For the
+same reason, eight digits at the start or the end of the row that form a valid
+date (ddmmyyyy, limits as above) stay, also several dates one after the other,
+and the others are removed only if nine or more are left. A date is not spared
+when it is the start or the end of 11 digits that pass the checksum, and
+nothing is spared when an ID label (2.4) stands in the label window of the row.
 
 Candidate boundaries: the character directly before the first digit-like
 character and directly after the last must not be a true digit (`0`–`9`). So
@@ -260,6 +290,23 @@ although the line between its parts is not a digit. A dash with more digits
 beyond it does not hide a number: the run is tested with and without what
 stands on the other side of a U+2010, U+2011, U+2012, U+2014 or U+2212.
 
+The last five digits alone: next to a date of birth with a four-digit year
+they complete the number, although no run has 11 digits. **Exactly five
+digit-like characters** in a row, at least four of them true digits and with
+no true digit directly before or after them, are removed, whatever the
+checksum, in two cases:
+
+- directly after a label that also names the last five digits:
+  `personnummer`, `personnummeret`, `personnr`, `pers.nr`, `p.nr`, `pnr`.
+  What stands before the label does not matter.
+- directly after a valid date (2.2) with any ID label in the label window of
+  the date.
+
+"Directly after" means that only separators (2.2) stand between, with at most
+one line break and at most one line character (`|`, `I`, `l`, `!`). The date
+itself stays: `Fødselsdato 01.02.1990 Personnummer 12345` loses `12345` only.
+With neither label, a date and five digits stay as they are.
+
 Three outcomes exist for every candidate:
 
 | Checksum | Label in window | Action |
@@ -316,22 +363,56 @@ needs nothing more; the count is derivable and so adds nothing.
   account number, which the user still has on paper. Expected rate: well
   below 1 percent of krav letters. Eval letter L08 carries an account number
   that fails the mod-11 so the scorer can confirm it survives.
-- **Dates followed by a 5-digit number** on the same line ("01.02.2003
-  12345" is not a candidate because 2003 is four digits; "010203 12345" is).
-  A printed date in DDMMYY form directly followed by a postcode or a 5-digit
-  reference could form a candidate and, if it passes the checksum, be
-  removed. Same safe direction.
+- **Dates followed by a 5-digit number.** `010203 12345` and
+  `05.12.26 | 12345` have the form of an ID number, and so has the end of
+  `05.12.2026 12345`: month, year and the five digits are 11 digits. About 8 of
+  1 000 such texts pass the checksum by chance and lose those digits. Same
+  safe direction. Only a date with a four-digit year before a line between
+  boxes is kept whole (`05.12.2026 | 12345`, 2.2).
+- **A date of birth with a four-digit year and the last five digits, without
+  an ID label,** stay: `Født 01.02.1990 12345`. They also stay when the
+  heading "Personnummer" comes after the five digits, as OCR returns it when
+  the headings stand below the boxes: 116 of 120 numbers in test pictures with
+  narrow and 117 of 120 with wide boxes. With the label before the date, a date
+  in another form (`01/02/1990`, `01 02 1990`) stops the rule; with the label
+  directly before the five digits, any form of date works.
+- **A label that OCR misreads** ("Personnumme", "rersonnummer") or does not
+  return cannot help. Where only the label can find the number, it stays: a
+  number with a misread digit, and the last five digits behind a date. In test
+  pictures with a four-digit year and the label printed above or before the
+  boxes, partly in small print, 94 of 720 numbers were left, most of them for
+  this reason.
 - **OCR that drops a digit** of an unlabelled number is missed; with a label
   it is caught (10-digit lower bound in 2.4).
-- **A heading between the two parts.** Where a form prints "Fødselsdato" and
-  "Personnummer" above or below two boxes, OCR often returns the date part,
-  a heading and the last five digits on three lines. The number is missed,
-  also with a label: no candidate crosses a word. Seen in more than half of
-  the test pictures drawn with these two headings.
-- **One box for each digit.** OCR often returns each digit on a line of its
-  own, leaves digits out, or reads the lines between them as `/`, `|` or `1`.
-  Then there are more than 6 separators, or not 11 digits, and the number is
-  missed. Seen in about half of the test pictures with wide boxes.
+- **A heading between the two parts** is covered for one line without a digit
+  (2.2). The number is missed when two lines stand between the parts, when the
+  line holds a digit ("Personnr. (5 siffer)"), when the last five digits come
+  first, or when a digit is misread and no label stands directly before the
+  five. In test pictures with these headings 2 of 600 numbers were left.
+- **One box for each digit.** Missed when OCR returns fewer than nine digits
+  one by one, returns some of them in groups (`12 3 4`), reads a digit near
+  the middle as a letter such as `O`, or reads the line between them as `/`.
+  In test pictures 46 of 360 numbers were left with narrow boxes and 136 of
+  360 with wide ones. `/` is not accepted as a line because rows of dates look
+  the same.
+- **Dates in boxes.** A deadline of eight digits stays readable. Its price: a
+  boxed ID number with digits missing stays when its year of birth is written
+  19 or 20, about 2 of 100 years (with one digit missing, in about half of
+  these). A complete number stays when other boxed digits beside it happen to
+  form a date with its first or last digits, about 1 or 2 of 1 000 such rows.
+  A date of six digits (`0 5 1 2 2 6`) stays alone, but beside three or more
+  other boxed digits it cannot be told from an ID number and is removed. With
+  three other boxed digits beside it, a date of eight digits is removed when
+  the 11 pass the checksum by chance, about 1 in 121.
+- **Other rows of single digits**, nine or more, are removed as well: a KID
+  printed in boxes, or a column that numbers the lines 1 to 9. Same safe
+  direction.
+- **Five digits after "Personnummer" or a short form of it** are removed also
+  when they are something else, such as a reference number of five digits. An
+  amount (`12 345`) is no row of five and stays.
+- **The count can be higher than the number of ID numbers** in the letter: a
+  number around a heading is two tokens and counts as two, and everything
+  removed by mistake counts too.
 - **A line read as the digit 1**, inside a number or beside it, is a true
   digit. Without a label the number is missed: it could as well be a longer
   reference number.
@@ -346,7 +427,9 @@ needs nothing more; the count is derivable and so adds nothing.
 - **Amounts between table lines** can form a candidate: a line glued to an
   amount may be read as 1, and `123 456 | 12 345` has the form of a number in
   two boxes. About 1 in 121 candidates passes the checksum by chance and is
-  removed. Same safe direction.
+  removed. A row of amounts glued to its lines (`|12 345|23 456|34 567|`) with
+  an ID label in the window always loses a part. Accepted: OCR mostly does not
+  return the lines, and the direction is the safe one.
 - Names, addresses, KID and account numbers are sent (PRD A6). Redaction
   Preview exists so the user sees that.
 

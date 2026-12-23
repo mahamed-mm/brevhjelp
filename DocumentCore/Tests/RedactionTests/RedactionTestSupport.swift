@@ -21,11 +21,12 @@ enum Redact {
     engine.redact(try RecognizedDocument(pages: [page(1, [text])]))
   }
 
-  /// True when the output has no valid number, except one with a true digit glued to it.
-  /// Uses `SlowSearch` and the checksum, never `NorwegianIDRule` or `CandidateScanner`, so a
-  /// number that one of them misses is seen here.
+  /// True when the output has no valid number, except one with a true digit glued to it, and
+  /// none of the printed forms of a number that 2.2 and 2.4 remove. Uses `SlowSearch` and the
+  /// checksum, never `NorwegianIDRule` or `CandidateScanner`, so a number that one of them
+  /// misses is seen here.
   static func noValidRun(in text: String) -> Bool {
-    SlowSearch.validNumbers(in: text).isEmpty
+    SlowSearch.validNumbers(in: text).isEmpty && SlowSearch.printedForms(in: text).isEmpty
   }
 
   /// True when the report is consistent and every span is exactly the token.
@@ -74,7 +75,7 @@ enum SlowSearch {
     }
   }
 
-  private static let digitOf = Dictionary(
+  static let digitOf = Dictionary(
     uniqueKeysWithValues: lookAlikes.map { ($0.seen, $0.digit) })
   private static let whitespace: Set<Character> = [
     " ", "\u{00A0}", "\u{202F}", "\t", "\n", "\r", "\r\n",
@@ -85,7 +86,9 @@ enum SlowSearch {
   private static func window(
     from start: Int, inTwoBoxes: Bool, in chars: [Character], _ dashes: Set<Int>
   ) -> Window? {
-    guard value(start, chars) != nil else { return nil }
+    guard value(start, chars) != nil, !(inTwoBoxes && isInsideAValidDate(start, chars)) else {
+      return nil
+    }
     var digits: [Int] = []
     var positions: [Int] = []
     var separators: [(at: Int, isSpace: Bool)] = []
@@ -132,7 +135,7 @@ enum SlowSearch {
       })
   }
 
-  private static func value(_ i: Int, _ chars: [Character]) -> Int? {
+  static func value(_ i: Int, _ chars: [Character]) -> Int? {
     if isTrueDigit(chars[i]) { return chars[i].wholeNumberValue }
     guard let digit = digitOf[chars[i]] else { return nil }
     // A look-alike is a digit only in a word that holds a true digit (R15).
@@ -153,7 +156,7 @@ enum SlowSearch {
     whitespace.contains(c) || marks.contains(c)
   }
 
-  private static func isTrueDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
+  static func isTrueDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
 }
 
 /// Mode V (evals/README.md 6.1): generated valid numbers substituted into a

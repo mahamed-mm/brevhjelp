@@ -13,6 +13,7 @@ public protocol RedactionRule: Sendable {
 ///   found, unless another true digit is glued to it.
 /// - Label rule: every 10–12 digit-like run, and every number printed in two
 ///   boxes (P84), with an ID label in its window, whatever its checksum.
+/// - The forms that are not one run of digits (`PrintedForms`, P98 to P100).
 ///
 /// The scanner finds candidates; this type decides which to remove. The
 /// matched digits never leave it.
@@ -25,6 +26,7 @@ public struct NorwegianIDRule: RedactionRule {
     for window in windows where NorwegianIDChecksum.isValid(window.digits) {
       found.insert(window.range)
     }
+    found.formUnion(PrintedForms.ranges(in: text))
     // Runs that end at a dash as well: with a dash and more digits behind it, a number is part
     // of a longer run.
     let runs =
@@ -60,18 +62,24 @@ enum IDLabel {
   /// Verbatim from docs/ai-pipeline.md 2.4. Matched case-insensitively; `ø`
   /// also matches `o`, `0` or `ö`; a space matches any whitespace. A trailing
   /// `:`, `.` or whitespace is optional, so no trailing boundary is required.
-  static let labels = [
-    "fødselsnummer", "fodselsnummer", "fødselsnr", "fødselsnr.", "f.nr.", "f.nr", "fnr",
-    "fnr.", "f-nr", "personnummer", "pers.nr", "personnr", "p.nr", "pnr",
-    "d-nummer", "dnummer", "d-nr", "d.nr", "dnr",
-    "fødselsnummer/d-nummer", "fødselsnr/d-nr", "id-nummer", "idnummer",
-    "fødselsdato og personnummer", "fødselsnummeret", "personnummeret",
+  static let labels =
+    lastFiveLabels + [
+      "fødselsnummer", "fodselsnummer", "fødselsnr", "fødselsnr.", "f.nr.", "f.nr", "fnr",
+      "fnr.", "f-nr", "d-nummer", "dnummer", "d-nr", "d.nr", "dnr",
+      "fødselsnummer/d-nummer", "fødselsnr/d-nr", "id-nummer", "idnummer",
+      "fødselsdato og personnummer", "fødselsnummeret",
+    ]
+
+  /// The labels that name the last five digits as well as the whole number (P99).
+  private static let lastFiveLabels = [
+    "personnummer", "pers.nr", "personnr", "p.nr", "pnr", "personnummeret",
   ]
 
   /// Characters before the run that the window spans.
   static let windowLength = 40
 
   private static let patterns: [[Character]] = labels.map(Array.init)
+  private static let lastFivePatterns: [[Character]] = lastFiveLabels.map(Array.init)
   private static let longest = patterns.map(\.count).max() ?? 0
   private static let oSlashSpellings: Set<String> = ["ø", "o", "0", "ö"]
   /// Besides whitespace and the start of the text, what may precede a label.
@@ -107,6 +115,15 @@ enum IDLabel {
       }
     }
     return false
+  }
+
+  /// True when a label that names the last five digits ends right before `end`.
+  static func namesLastFiveDigits(endingAt end: Int, in chars: [Character]) -> Bool {
+    lastFivePatterns.contains { pattern in
+      let start = end - pattern.count
+      return start >= 0 && isBoundary(before: start, in: chars)
+        && matches(pattern, at: start, in: chars)
+    }
   }
 
   private static func isBoundary(before offset: Int, in chars: [Character]) -> Bool {

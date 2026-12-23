@@ -44,6 +44,25 @@ struct PageCutRedactionTests {
     #expect(leaked.isEmpty, "digit prefix survived at offsets \(leaked)")
   }
 
+  /// The part above a heading goes only when it can be the first part of a number.
+  @Test func pageCutBelowAHeadingKeepsOtherFigures() throws {
+    for (figures, below) in [
+      ("05.12.2026", "Beløp og annet"), ("12 345,00", "Beløp og annet"),
+      ("1234567", "Beløp og annet"), ("12345", "Beløp og annet"),
+      // Six letters that can all be digits, and a line below with a digit.
+      ("BolSso", "Beløp og annet"), ("123456", "Innen 14 dager"),
+    ] {
+      let kept = "Frist \(figures)\n\(below)"
+      let filler = String(repeating: "x", count: PageLimits.maxCharacters - kept.count - 1)
+      let doc = try RecognizedDocument(pages: [
+        Redact.page(1, [filler, "Frist \(figures)", "\(below) som står her"])
+      ])
+      let cut = PageLimits.apply(doc)
+      #expect(cut.truncated)
+      #expect(cut.document.joinedText.hasSuffix(kept), "\(figures)")
+    }
+  }
+
   /// How a number whose last digit is 5 can stand beside look-alikes and other digits. In some,
   /// the words that end it hold no true digit once the cut has taken their last character.
   private static let surroundings: [(name: String, write: @Sendable (String) -> String)] = [
@@ -61,6 +80,14 @@ struct PageCutRedactionTests {
     ("two boxes in a table", { "3 | \($0.prefix(6)) | \($0.suffix(5)) | 05.12.2026" }),
     ("two boxes, | on a line of its own", { "\($0.prefix(6))\n|\n\($0.suffix(5))" }),
     ("em dash", { "\($0.prefix(6)) \u{2014} \($0.suffix(5))" }),
+    ("a heading between", { "\($0.prefix(6))\nPersonnummer\n\($0.suffix(5))" }),
+    ("a heading between, words", { "Født \($0.prefix(6))\nFødt i Oslo\n\($0.suffix(5))" }),
+    ("a heading between, box edges", { "| \($0.prefix(6)) |\n| Født |\n| \($0.suffix(5)) |" }),
+    ("a heading between, glued edges", { "|\($0.prefix(6))|\nFødt\n|\($0.suffix(5))|" }),
+    ("a heading between, look-alikes", { "\($0.prefix(6))\nIlO\n\($0.suffix(5))" }),
+    ("a box for each digit", { $0.map(String.init).joined(separator: " ") }),
+    ("a box for each digit, |", { $0.map(String.init).joined(separator: " | ") }),
+    ("a box for each digit, lines", { $0.map(String.init).joined(separator: "\n") }),
   ]
 
   @Test(arguments: surroundings.indices)
@@ -70,15 +97,14 @@ struct PageCutRedactionTests {
     let number = ModeV.digitString(
       try #require(GeneratedIDNumbers.make(.fodselsnummer, matching: [10: 5], using: &rng)))
     let written = write(number)
-    #expect(!SlowSearch.validNumbers(in: written).isEmpty, "\(name)")
+    #expect(!Redact.noValidRun(in: written), "\(name)")
     #expect(!NorwegianIDRule().ranges(in: written).isEmpty, "\(name)")
 
     var leaked: [Int] = []
     for offset in 0...written.count {
       let filler = String(repeating: "x", count: PageLimits.maxCharacters - offset - 1)
-      let doc = try RecognizedDocument(pages: [
-        Redact.page(1, [filler + " " + written + " slutt"])
-      ])
+      let lines = "\(filler) \(written) slutt".split(separator: "\n").map(String.init)
+      let doc = try RecognizedDocument(pages: [Redact.page(1, lines)])
       let text = Redact.engine.redact(PageLimits.apply(doc).document).text.value
       if text.contains(where: \.isNumber) { leaked.append(offset) }
     }

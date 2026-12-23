@@ -64,7 +64,8 @@ public enum PageLimits {
         break
       }
     }
-    return RecognizedPage(number: page.number, lines: droppingCutNumber(kept))
+    return RecognizedPage(
+      number: page.number, lines: droppingPartAboveHeading(droppingCutNumber(kept)))
   }
 
   /// The longest prefix of whole characters with at most `limit` scalars.
@@ -112,4 +113,39 @@ public enum PageLimits {
     }
     return lines
   }
+
+  /// The first six digits of an ID number can stand at the end of a line, with a heading below
+  /// them and the last five digits under that (pipeline 2.2). The cut may have taken those five,
+  /// and then nothing finds the six. They are removed when the last line has no digit; other
+  /// figures there stay, such as a date.
+  private static func droppingPartAboveHeading(_ lines: [TextLine]) -> [TextLine] {
+    guard lines.count >= 2, !lines[lines.count - 1].string.contains(where: isTrueDigit) else {
+      return lines
+    }
+    let above = lines[lines.count - 2]
+    var end = Substring(above.string)
+    func dropWhitespace() { while let c = end.last, c.isWhitespace { end.removeLast() } }
+    func endsInFirstPart() -> Bool {
+      let part = end.suffix(6)
+      return part.count == 6
+        && part.allSatisfy { isTrueDigit($0) || $0 == "D" || OCRConfusables.digitValue($0) != nil }
+        && part.count(where: isTrueDigit) >= 3 && !(end.dropLast(6).last.map(isTrueDigit) ?? false)
+    }
+    dropWhitespace()
+    // The edge of a box may follow the digits.
+    if !endsInFirstPart(), let edge = end.last, OCRConfusables.digitValue(edge) == 1 {
+      end.removeLast()
+      dropWhitespace()
+    }
+    guard endsInFirstPart() else { return lines }
+    end.removeLast(6)
+    dropWhitespace()
+    var lines = lines
+    lines[lines.count - 2] = TextLine(
+      string: String(end), boundingBox: above.boundingBox, confidence: above.confidence)
+    if end.isEmpty { lines.remove(at: lines.count - 2) }
+    return lines
+  }
+
+  private static func isTrueDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
 }
