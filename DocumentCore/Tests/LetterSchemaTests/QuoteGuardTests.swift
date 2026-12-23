@@ -84,6 +84,22 @@ private func guarded(_ e: LetterExplanation) throws -> LetterExplanation {
     #expect(r.confidence == .medium)
   }
 
+  /// The arithmetic is right, but the letter never says the period starts at its date.
+  @Test(arguments: [
+    "Klagefristen er 6 uker.", "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "Vedtaket ble fattet 3. november 2026. Klagefristen er 6 uker fra dato.",
+  ])
+  func anchoredWithoutLetterDateStartNulled(sentence: String) throws {
+    let e = base(deadline: "2027-01-21", deadlineQuote: sentence, basis: .relativeAnchored)
+    let text = letter.replacingOccurrences(of: "Klagefristen er 6 uker fra dato.", with: sentence)
+    let r = QuoteGuard.apply(to: e, text: try redacted(text))
+    #expect(r.deadline == nil)
+    #expect(r.deadlineSourceQuote == nil)
+    #expect(r.deadlineBasis == nil)
+    #expect(r.confidenceReasons == [.quoteNotFound])
+    #expect(r.confidence == .medium)
+  }
+
   @Test func anchoredWithoutPeriodNulled() throws {
     let r = try guarded(
       base(
