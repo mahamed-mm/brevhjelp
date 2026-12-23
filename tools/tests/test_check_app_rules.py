@@ -302,7 +302,7 @@ NAMES = {
     ],
     "safety-internals": [
         f"let t: {name}.Type" for name in (
-            "RedactionEngine QuoteGuard AllowlistGuard ResultRouting").split()
+            "RedactionEngine QuoteGuard DateGuard AllowlistGuard ResultRouting").split()
     ],
     "web-view": ["import WebKit", "let v: WKWebView"],
     "phone-locale": [
