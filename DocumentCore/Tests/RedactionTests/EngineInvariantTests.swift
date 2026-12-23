@@ -135,3 +135,26 @@ struct EngineInvariantTests {
     #expect(!dumped.contains("spans"))
   }
 }
+
+/// A character that nobody sees between the digits of a number does not hide it (P128).
+@Test(arguments: ["\u{200B}", "\u{AD}", "\u{2060}", "\u{202E}", "\u{E0031}", "\u{FE0F}", "\u{1}"])
+func anIDNumberCannotHideBehindAnUnseenCharacter(unseen: String) throws {
+  var rng = SystemRandomNumberGenerator()
+  for kind in GeneratedIDNumbers.Kind.allCases {
+    let number = GeneratedIDNumbers.make(kind, using: &rng).map(String.init)
+      .joined(separator: unseen)
+    let result = try Redact.text("Ref \(number) i saken")
+    // Bools only, so a failure can never print the number.
+    let isRemoved = result.text.value == "Ref \(RedactedText.token) i saken"
+    #expect(isRemoved)
+    #expect(result.report.count == 1)
+  }
+}
+
+/// The same for the label of a number that is removed because of it, and for a rare line break.
+@Test(arguments: ["Fødsels\u{AD}nummer: 010203 12345", "Fødselsnummer:\u{2028}010203\u{85}12345"])
+func anUnseenCharacterDoesNotHideALabel(text: String) throws {
+  let result = try Redact.text(text)
+  #expect(result.report.count == 1)
+  #expect(!result.text.value.contains("010203"))
+}

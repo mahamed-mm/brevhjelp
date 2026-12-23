@@ -418,6 +418,49 @@ struct RedactionPreviewTests {
     #expect(server.received.count == 1)
   }
 
+  private nonisolated static let sentence =
+    "Vi har behandlet søknaden din om dagpenger og sender deg vedtaket i dette brevet."
+
+  /// The system draws nothing of a text that is too high, and Send works all the same (P128). So
+  /// each part of the letter is looked at, on the screen.
+  @Test(
+    .timeLimit(.minutes(5)),
+    arguments: [
+      Array(repeating: sentence, count: 480).joined(separator: "\n"),
+      Array(repeating: sentence, count: 480).joined(separator: " "),
+      Array(repeating: "Sak 7", count: 3_000).joined(separator: "\n"),
+      "Fødselsnummer: 010203 12345\n"
+        + Array(repeating: sentence, count: 300).joined(separator: "\n"),
+    ])
+  func allOfAVeryLongParagraphIsDrawn(page: String) async throws {
+    let letter = try await preview([page], textSize: .accessibilityExtraExtraExtraLarge)
+    let host = try letter.host
+    // One element, whatever number of texts it is drawn in.
+    let labels = try letter.labels
+    let start = try #require(labels.firstIndex(of: Self.panel))
+    #expect(labels[start + 2] == letter.text(.redactCta))
+    #expect(
+      scalars([labels[start + 1]]) == scalars([page.replacing("010203 12345", with: Self.chip)]))
+    let text = try #require(try letter.elements.first { $0.label == labels[start + 1] }).frame
+    #expect(text.height > 87_000)
+
+    let scroll = try #require(host.page)
+    let room = HostedView.Screen.iPhone17.room
+    let top = scroll.contentOffset.y + text.minY - room.minY
+    var gap = 0
+    var widest = (rows: 0, at: 0)
+    for step in 0..<Int(text.height / room.height) {
+      scroll.contentOffset.y = top + CGFloat(step) * room.height
+      for isInked in host.inkedRows(in: room.insetBy(dx: 40, dy: 0)) {
+        gap = isInked ? 0 : gap + 1
+        if gap > widest.rows { widest = (gap, step) }
+      }
+    }
+    // Between two lines at this size there are fewer.
+    #expect(widest.rows < 80, "\(widest) of \(text.height)")
+    letter.end()
+  }
+
   /// P23: the reader is told, right above the letter, and sees where it ends.
   @Test(arguments: [
     (1...11).map { "Side nummer \($0) i vedtaket om dagpenger til deg" },
