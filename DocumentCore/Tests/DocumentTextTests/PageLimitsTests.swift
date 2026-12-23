@@ -95,10 +95,11 @@ func cutNeverKeepsPartOfANumber(offset: Int) throws {
 private func hasDigit(_ text: String) -> Bool { text.contains(where: \.isNumber) }
 
 // R45: a trailing token made only of OCR confusables (`lO`, `S`, `|!`) is digits misread as
-// letters. It stopped the old loop, so the true digits before it survived the cut.
+// letters. It stopped the old loop, so the true digits before it survived the cut. The same
+// holds with a `D`, which was a 0 while a digit followed it, and with separators (`-S`).
 // The fake number uses a committed never-valid prefix (010203 123).
 
-@Test(arguments: ["S", "lO", "OI", "Z", "|!"])
+@Test(arguments: ["S", "lO", "OI", "Z", "|!", "SD", "lDS", "-S", "-lD", "S."])
 func cutDropsTrailingConfusableToken(tail: String) throws {
   let number = "010203 123 "
   let filler = String(
@@ -110,6 +111,13 @@ func cutDropsTrailingConfusableToken(tail: String) throws {
   #expect(!lastToken.allSatisfy { OCRConfusables.digitValue($0) != nil })
   #expect(!text.contains("010203"))
   #expect(longestDigitRun(text) < 9)
+}
+
+@Test func cutKeepsAWordThatOnlyBeginsWithConfusables() throws {
+  let words = " 2026 Sola"
+  let filler = String(repeating: "x", count: PageLimits.maxCharacters - words.count)
+  let doc = try RecognizedDocument(pages: [page(1, filler + words + " slutt")])
+  #expect(PageLimits.apply(doc).document.joinedText.hasSuffix(words))
 }
 
 private func longestDigitRun(_ text: String) -> Int {

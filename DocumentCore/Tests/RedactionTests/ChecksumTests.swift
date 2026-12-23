@@ -69,6 +69,30 @@ struct ChecksumTests {
     #expect(wrong == 0)
   }
 
+  /// The two rows of weights of pipeline 2.3, written out here and not read from the code.
+  @Test func bothCheckDigitsAreCheckedWithTheirOwnWeights() {
+    let first = [3, 7, 6, 1, 8, 9, 4, 5, 2]
+    let second = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2]
+    func checkDigit(_ digits: [Int], _ weights: [Int]) -> Int {
+      (11 - zip(digits, weights).reduce(0) { $0 + $1.0 * $1.1 } % 11) % 11
+    }
+    var rng = SystemRandomNumberGenerator()
+    var wrong = 0
+    var valid = 0
+    for _ in 0..<2_000 {
+      let nine = (0..<9).map { _ in Int.random(in: 0...9, using: &rng) }
+      let ten = nine + [checkDigit(nine, first)]
+      for last in 0...9 {
+        // A check digit of 10 does not exist.
+        let isValid = ten[9] < 10 && checkDigit(ten, second) == last
+        if NorwegianIDChecksum.isValid(ten + [last]) != isValid { wrong += 1 }
+        if isValid { valid += 1 }
+      }
+    }
+    #expect(wrong == 0)
+    #expect(valid > 1_000)
+  }
+
   @Test func noRangeCheck() {
     var rng = SystemRandomNumberGenerator()
     var dOK = true

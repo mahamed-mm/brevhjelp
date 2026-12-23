@@ -21,13 +21,12 @@ enum Redact {
     engine.redact(try RecognizedDocument(pages: [page(1, [text])]))
   }
 
-  /// True when the output has no 11-digit-like window that passes mod-11.
-  /// Uses the scanner's window search (whole groups, per-window limits, edge
-  /// trimming: rulings R16, R18, R21) and the checksum directly, never
-  /// `NorwegianIDRule`, so a regression in the rule's decision is caught here.
+  /// True when the output has no valid number, except one with a true digit glued to it, and
+  /// none of the printed forms of a number that 2.2 and 2.4 remove. Uses `SlowSearch` and the
+  /// checksum, never `NorwegianIDRule` or `CandidateScanner`, so a number that one of them
+  /// misses is seen here.
   static func noValidRun(in text: String) -> Bool {
-    !CandidateScanner.windows(in: text, length: 11)
-      .contains { NorwegianIDChecksum.isValid($0.digits) }
+    SlowSearch.validNumbers(in: text).isEmpty && SlowSearch.printedForms(in: text).isEmpty
   }
 
   /// True when the report is consistent and every span is exactly the token.
@@ -35,6 +34,125 @@ enum Redact {
     result.report.count == result.report.spans.count
       && result.report.spans.allSatisfy { result.text.value[$0] == RedactedText.token }
   }
+}
+
+/// Pipeline 2.2 written from its text, without `CandidateScanner`: every place is tried.
+/// Holds generated numbers: assert on booleans and counts only.
+enum SlowSearch {
+  /// The look-alike characters of pipeline 2.2 and the digits they are read as.
+  static let lookAlikes: [(seen: Character, digit: Int)] = [
+    ("O", 0), ("o", 0), ("Q", 0), ("D", 0), ("I", 1), ("l", 1), ("|", 1), ("!", 1), ("í", 1),
+    ("ì", 1), ("S", 5), ("s", 5), ("B", 8), ("Z", 2), ("z", 2), ("G", 6),
+  ]
+
+  /// What a line between two boxes is read as (P84).
+  static let lines: [Character] = ["|", "I", "l", "!"]
+  /// Read like the hyphen (P84).
+  static let dashes: [Character] = ["\u{2010}", "\u{2011}", "\u{2012}", "\u{2014}", "\u{2212}"]
+
+  struct Window {
+    /// Character offsets.
+    let range: Range<Int>
+    let digits: [Int]
+    /// A true digit stands directly before or after it.
+    let isGlued: Bool
+    /// Whole groups but for look-alikes at their outer ends (R18, R21), with no line or dash as a
+    /// separator (P81, P84).
+    let isWholeGroups: Bool
+  }
+
+  /// The valid numbers that must be removed: all but the glued ones.
+  static func validNumbers(in text: String) -> [Window] {
+    windows(in: text).filter { !$0.isGlued && NorwegianIDChecksum.isValid($0.digits) }
+  }
+
+  /// All runs of 11 digit-like characters within the limits of 2.2, glued ones included.
+  static func windows(in text: String) -> [Window] {
+    let chars = Array(text)
+    let dashes = separatingDashes(chars)
+    let dates = validDates(chars)
+    return chars.indices.flatMap { start in
+      [false, true].compactMap { window(from: start, inTwoBoxes: $0, in: chars, dashes) }
+    }.filter { window in !dates.contains { $0.overlaps(window.range) } }
+  }
+
+  static let digitOf = Dictionary(
+    uniqueKeysWithValues: lookAlikes.map { ($0.seen, $0.digit) })
+  private static let marks: Set<Character> = [".", "-", "\u{2013}", "/", ":"]
+
+  /// `inTwoBoxes`: with a line as a separator between the first 6 and the last 5.
+  private static func window(
+    from start: Int, inTwoBoxes: Bool, in chars: [Character], _ dashes: Set<Int>
+  ) -> Window? {
+    guard value(start, chars) != nil else { return nil }
+    var digits: [Int] = []
+    var positions: [Int] = []
+    var separators: [(at: Int, isSpace: Bool)] = []
+    var line: Int?
+    for i in start..<chars.count {
+      if inTwoBoxes, line == nil, digits.count == 6, lines.contains(chars[i]) {
+        line = i
+        separators.append((i, false))
+      } else if let value = value(i, chars) {
+        digits.append(value)
+        positions.append(i)
+        if digits.count == 11 { break }
+      } else if isSeparator(chars[i]) || dashes.contains(i) {
+        separators.append((i, chars[i].isWhitespace))
+      } else {
+        return nil
+      }
+    }
+    let hasTwoMarksInARow = zip(separators, separators.dropFirst()).contains {
+      $0.at + 1 == $1.at && !$0.isSpace && !$1.isSpace
+    }
+    guard digits.count == 11, separators.count <= 6, !hasTwoMarksInARow,
+      (line != nil) == inTwoBoxes,
+      positions.filter({ isTrueDigit(chars[$0]) }).count >= 8, let last = positions.last
+    else { return nil }
+    let before = chars.indices.prefix(start).reversed().prefix { value($0, chars) != nil }
+    let after = chars.indices.dropFirst(last + 1).prefix { value($0, chars) != nil }
+    let neighbours = [before.first, after.first].compactMap { $0 }
+    return Window(
+      range: start..<last + 1, digits: digits,
+      isGlued: neighbours.contains { isTrueDigit(chars[$0]) },
+      isWholeGroups: line == nil && !separators.contains { dashes.contains($0.at) }
+        && (Array(before) + after).allSatisfy { !isTrueDigit(chars[$0]) })
+  }
+
+  /// The dash that ends a page marker separates nothing: no number crosses a marker.
+  private static func separatingDashes(_ chars: [Character]) -> Set<Int> {
+    Set(
+      chars.indices.filter { i in
+        guard dashes.contains(chars[i]) else { return false }
+        let before = String(chars[..<i].suffix(20))
+        return chars[i] != "\u{2014}"
+          || before.range(of: "\u{2014} Page [0-9]+ $", options: .regularExpression) == nil
+      })
+  }
+
+  static func value(_ i: Int, _ chars: [Character]) -> Int? {
+    if isTrueDigit(chars[i]) { return chars[i].wholeNumberValue }
+    guard let digit = digitOf[chars[i]] else { return nil }
+    // A look-alike is a digit only in a word that holds a true digit (R15).
+    let word =
+      chars[..<i].reversed().prefix { !isSeparator($0) } + chars[i...].prefix { !isSeparator($0) }
+    guard word.contains(where: isTrueDigit) else { return nil }
+    if chars[i] == "D" {
+      let isBetweenDigits = [i - 1, i + 1].allSatisfy {
+        chars.indices.contains($0) && chars[$0] != "D"
+          && (isTrueDigit(chars[$0]) || digitOf[chars[$0]] != nil)
+      }
+      guard isBetweenDigits else { return nil }
+    }
+    return digit
+  }
+
+  private static func isSeparator(_ c: Character) -> Bool {
+    c.isWhitespace || marks.contains(c)
+  }
+
+  static func isTrueDigit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
 }
 
 /// Mode V (evals/README.md 6.1): generated valid numbers substituted into a

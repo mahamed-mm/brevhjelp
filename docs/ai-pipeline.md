@@ -131,20 +131,79 @@ Digit-like characters, mapped before the checksum (DPIA R-17):
 
 A confusable letter counts as digit-like only when at least 8 of the 11
 characters in the candidate are true digits. This keeps words such as
-"SOSIALHJELP" from becoming candidates.
+"SOSIALHJELP" from becoming candidates. It must also stand in a word that
+holds a true digit (R15): `01.O2.03 12345` is a candidate, `01.IO.03 12345` is
+not.
 
 Separators allowed **between** digit-like characters inside a candidate:
-space, non-breaking space (U+00A0), narrow no-break space (U+202F), tab,
-`.`, `-`, `–`, `/`, `:`, and a line break (`\n`, `\r\n`), optionally
-followed by leading whitespace on the next line. At most 6 separator
+whitespace, `.`, `-`, `–`, `/`, `:`, and the other dashes OCR returns for a
+hyphen (U+2010, U+2011, U+2012, U+2014, U+2212). **Whitespace** is every
+Unicode space (such as U+00A0, U+202F and the thin space U+2009), the tab, and
+every line break (`\r\n` is one character). At most 6 separator
 characters in total per candidate, and never two separators that are not
 whitespace in a row (so `01.02.03.12345` is a candidate, `01..02` is not).
-A page marker `— Page n —` is never crossed.
+A page marker `— Page n —` is never crossed, and its page number and dashes
+are never part of a candidate.
 
-Candidate boundaries: the character before the first digit-like character
-and after the last must not be digit-like. This stops a 12-digit run from
-yielding two overlapping 11-digit candidates; a 12-digit run is handled only
-by the label rule (2.4).
+Numbers in two boxes: forms print the number as `ddmmyy|nnnnn`, and the line
+between the boxes may be recognised as a character. One `|`, `I`, `l` or `!`
+between the first 6 and the last 5 digit-like characters, with or without
+whitespace beside it, counts as a separator that is not whitespace. Nowhere
+else in a number does it separate: a row of amounts between table lines would
+give many false candidates. All other limits hold. Where the character can
+also be read as the digit 1, both readings are tested.
+
+Dates: a **valid date** is `dd.mm.yyyy` in true digits, day 01 to 31, month 01
+to 12, year 1900 to 2099, with no true digit directly before or after it. A
+candidate never begins in, ends in or contains a valid date. So
+`05.12.2026 12345`, `05.12.2026 | 12345` and `1 500 05.12.2026` hold no
+candidate, although 11 digits stand there in a row: a due date beside an amount
+must stay whole. No rule removes any part of a valid date, with or without a
+label (2.4).
+
+A heading between the parts: where "Fødselsdato" and "Personnummer" stand
+above or below two boxes, OCR can return the date part, a heading and the last
+five digits on three lines. These are a candidate too: six digit-like
+characters in a row at the end of a line, exactly one line without a true
+digit (but see the note in brackets below), and five digit-like characters in a
+row at the start of the next line.
+At least 8 of the 11 are true digits, and no true digit stands directly before
+the six or after the five. Beside the parts, at that line end and line start,
+there may be whitespace and one of the four line characters, the edge of a
+box. A page marker holds a digit, so it is never the line between the parts.
+If the checksum holds, both parts are removed and the heading stays. Without a
+valid checksum such a candidate stays (but see the labels for the last five
+digits in 2.4).
+
+A note in brackets: forms write "Personnummer (5 siffer)", "(siste 5 siffer)",
+"(de 5 siste sifrene)" or "(11 siffer)". `(`, at most 20 characters that are no
+bracket and no line break, and `)` count as if they were not there, digits
+included, on the line between the two parts of a number, beside the labels for
+the last five digits, and between an ID label and a date of birth (2.4).
+Everywhere else they are ordinary text.
+
+One box for each digit: nine or more single digits in a row are removed as a
+whole, **whatever the checksum**, because OCR often leaves some of them out. A
+single digit is a true digit with no true digit directly before or after it.
+Between two of them there is whitespace, or one of the four line characters
+with or without whitespace beside it, and nothing else. `/` is not a line
+here: `1/2 8/2 5/3 2/4 9/4` is a row of dates. Nine, because a date has at
+most eight digits, and a deadline printed in boxes must stay readable. For the
+same reason, eight digits at the start or the end of the row that form a valid
+date (ddmmyyyy, limits as above) stay, also several dates one after the other,
+and the others are removed only if nine or more are left. A date is not spared
+when it is the start or the end of 11 digits that pass the checksum, and
+nothing is spared when an ID label (2.4) stands in the label window of the row.
+
+Candidate boundaries: the character directly before the first digit-like
+character and directly after the last must not be a true digit (`0`–`9`). So
+a candidate begins where a group of digit-like characters begins or directly
+after a look-alike letter, and ends where a group ends or directly before a
+look-alike letter. A table border is often read as such a letter: in
+`7|010203 12345` the last 11 digits are a candidate. Every candidate is
+tested (2.3), also when it is part of a longer run or overlaps another one.
+12 or more true digits in a row are never split: only the label rule (2.4),
+which looks at whole runs, can remove a number with a true digit glued to it.
 
 Common printed forms this must catch (all with invalid test numbers; see
 `evals/README.md` section 6 for the full 30-string recall set):
@@ -157,6 +216,7 @@ Common printed forms this must catch (all with invalid test numbers; see
 01 02 03 12345
 010203
 12345                         (line break after the date part)
+010203 | 12345                (the line between two boxes)
 Fødselsnr: 010203 12345
 f.nr. 010203 12345
 fnr 01020312345
@@ -220,7 +280,12 @@ confirm (open question 1):**
 > Any run of 10 to 12 digit-like characters (with separators as in 2.2) is
 > removed, whether or not it passes the checksum, when an **ID label**
 > appears in the **label window**: the 40 characters before the run on the
-> same line or the previous line.
+> same line or the previous line. A valid date (2.2) is never part of a run.
+
+So a valid date is a border, like a page marker: what stands before it and what
+stands after it are judged alone. `Fødselsnummer: …` with
+`Time: 05.12.2026 12:00` on the next line keeps the date and the time, and in
+`Fødselsnummer 05.12.2026 010203 12345` only the number goes.
 
 ID labels (case-insensitive, with or without a trailing `:`, `.` or
 whitespace; `ø` may appear as `o`, `0` or `ö` after OCR). **Labels are
@@ -237,7 +302,74 @@ fnr.   f-nr   personnummer   pers.nr   personnr   p.nr   pnr
 d-nummer   dnummer   d-nr   d.nr   dnr
 fødselsnummer/d-nummer   fødselsnr/d-nr   id-nummer   idnummer
 fødselsdato og personnummer   fødselsnummeret   personnummeret
+fødsels nr   f. nr   pers. nr   pers nr   person nr   p. nr   d. nr
+d nummer   id nummer
 ```
+
+A space in a label is any whitespace but a line break: "Kontaktperson" at the
+end of a line and "nr. 12345" on the next are two texts.
+
+**A misread label counts too, when it is long enough.** A label that is one
+word of twelve letters or more (`personnummer`, `fødselsnummer`,
+`fødselsnummeret`, `personnummeret`) also matches with one character wrong,
+missing or extra: "Personnumme", "rødselsnummer", "Fødse snummer". The match
+begins and ends with a letter and holds no line break, and the character
+before it is judged as above. Shorter labels match exactly: "personer" is one
+letter from `personnr`, and "fødselsår" from `fødselsnr`. This holds wherever
+this section asks for a label.
+
+The rule also removes a number in two boxes (2.2) with a label in the window,
+although the line between its parts is not a digit. A dash with more digits
+beyond it does not hide a number: the run is tested with and without what
+stands on the other side of a U+2010, U+2011, U+2012, U+2014 or U+2212.
+
+The last five digits alone: next to a date of birth with a four-digit year
+they complete the number, although no run has 11 digits. **Exactly five
+digit-like characters** in a row, at least four of them true digits and with
+no true digit directly before or after them, are removed, whatever the
+checksum, in three cases. A `|` as the first or the last of the five is the edge
+of a box and no digit: `|2027` is no row of five.
+
+- directly after a label that also names the last five digits:
+  `personnummer`, `personnummeret`, `personnr`, `person nr`, `pers.nr`,
+  `pers. nr`, `pers nr`, `p.nr`, `p. nr`, `pnr`.
+  What stands before the label does not matter. Here the five may also be
+  split: between two of them there may be whitespace, or one line character
+  with or without whitespace beside it, as between boxes for single digits
+  (2.2). So `1 2 3 4 5`, `1|2|3|4|5` and `123 45` go. Two digits, whitespace and
+  three digits (`12 345`) are an amount and stay. Split digits are not the five
+  when one more single digit follows them in the same way: `0 5 1 2 2 0 2 7` is
+  a deadline in boxes. If the five stand on one line, a line break ends their
+  row, and a digit below it does not count. The five may also stand in a row
+  and alone in brackets, `Personnummer (12345)`; the brackets stay.
+- directly after a valid date (2.2) with any ID label in the label window of the
+  date. Here the date may also be eight true digits in a row, `ddmmyyyy`, within
+  the same limits and with no true digit directly before or after them: OCR
+  returns boxes for single digits that way. The eight digits stay. When an ID
+  label stands directly before the date, on the same line, the five may be split
+  as in the first case: `Fødselsnummer: 01.02.1990 1 2 3 4 5`. The label may
+  also end the line above the date, when the lines of the date and the five hold
+  nothing else but whitespace and one line character at either end and between
+  the two, the edges of boxes. The five then stand on one line, or are single
+  digits on more lines than one. In a sentence they stay, and so do `1200` and a
+  `1` below it. A run of the label rule with 12 digits, the eight of the date
+  and the first of these five, does not take the date with it. A shorter run
+  does: 11 digits can be a whole number.
+- above their heading, as OCR returns headings that stand below the boxes: the
+  five stand alone on a line, or directly after a valid date that stands alone
+  with them, and the next line holds a label of the first case. One line, of
+  words or empty, may stand between. There is no true digit on the line with
+  the label or on the line between, notes in brackets (2.2) left out, so
+  neither is a page marker. When five digits in a row stand directly after that
+  label, it means those, and the five above it stay. "Alone" allows whitespace
+  and one line character on either side, the edges of a box.
+
+"Directly after" means that only separators (2.2) stand between, with at most
+one line break and at most one line character (`|`, `I`, `l`, `!`). Between a
+label and the five or the date, notes in brackets (2.2) may stand as well, on
+the line of the label: `Personnummer (5 siffer): 12345`. The date
+itself stays: `Fødselsdato 01.02.1990 Personnummer 12345` loses `12345` only.
+With neither label, a date and five digits stay as they are.
 
 Three outcomes exist for every candidate:
 
@@ -295,13 +427,139 @@ needs nothing more; the count is derivable and so adds nothing.
   account number, which the user still has on paper. Expected rate: well
   below 1 percent of krav letters. Eval letter L08 carries an account number
   that fails the mod-11 so the scorer can confirm it survives.
-- **Dates followed by a 5-digit number** on the same line ("01.02.2003
-  12345" is not a candidate because 2003 is four digits; "010203 12345" is).
-  A printed date in DDMMYY form directly followed by a postcode or a 5-digit
-  reference could form a candidate and, if it passes the checksum, be
-  removed. Same safe direction.
+- **Short dates beside other figures.** `010203 12345`, `05.12.26 12 345` and
+  `12 500 05.12.26` have the form of an ID number. About 8 of 1 000 such texts
+  pass the checksum by chance and lose those digits, the date with them. Same
+  safe direction. A date with a four-digit year always stays (2.2, 2.4).
+- **A date with a two-digit year near an ID label** goes when a time or an
+  amount stands directly beside it: `05.12.26 12:00`, `05.12.26 1 500` and
+  `05.12.26 12 345` are runs of 10 or 11 digits, and the label rule removed all
+  of 50 000 such texts each. The date stays beside a word (`05.12.26 kl. 12:00`)
+  or an amount of three digits. It cannot be spared, because an ID number
+  begins with the same six digits.
+- **A date of birth with a four-digit year hides that digits are missing.** With
+  an ID label before it, exactly five digits behind it go (2.4). When OCR drops
+  one of them (`Fnr 01.02.1990 1234`), the four stay: they are more often a
+  time, a year or a postcode. Split digits (`123 45`) go only directly after
+  "Personnummer", or with the label directly before the date: on its line, or on
+  the line above when nothing else stands with the date and the digits. In test
+  pictures with the label above and boxes for the last five digits 128 of 720
+  numbers were left, and 33 of 120 with `123 45` in type: OCR misread the label
+  in two places or more, returned four digits, or read the line between two
+  boxes as `/`.
+- **A date of birth with a four-digit year and the last five digits, without
+  an ID label,** stay: `Født 01.02.1990 12345`. With the label before the date,
+  a date in another form than `01.02.1990` or `01021990` stops the rule
+  (`01/02/1990`, `01 02 1990`); with the label directly before the five digits,
+  any form of date works.
+- **A label that OCR does not return, or misreads in two places or more,**
+  cannot help ("rersonnumme", "Pasonaumme"), and neither can a short label with
+  one mistake ("Persomnr"). Where only the label can find the number, it stays:
+  a number with a misread digit, and the last five digits beside a date with a
+  four-digit year. In test pictures of two boxes with such a date, 8 of 360
+  numbers were left with the headings above the boxes and 48 of 360 with the
+  headings below them. For 47 of these 56 no label for the five digits came
+  back. Now and then OCR reads the date and the five digits as one word
+  (`01.02.199012345`), and these stay as well.
+- **Five digits above "Personnummer"** are removed also when they are something
+  else, such as a sum of five digits without a space that stands alone on its
+  line, one or two lines above a sentence with that word. An amount (`12 345`)
+  or a figure with a word beside it stays.
 - **OCR that drops a digit** of an unlabelled number is missed; with a label
-  it is caught (10-digit lower bound in 2.4).
+  a number of 11 digits is caught (10-digit lower bound in 2.4).
+- **A misread number directly beside other figures.** The label rule takes runs
+  of 10 to 12 digits. With a time beside it, `Fnr kl. 12:00 010203 12345` is a
+  run of 15, so a number there that fails the checksum stays, with a label too.
+  A date with a four-digit year beside it does no harm, and a valid number is
+  found in any case.
+- **A part that is read as letters only.** A look-alike counts only in a word
+  that holds a true digit (2.2), so `01.IO.03 12345` stays, with a label too.
+- **A heading between the two parts** is covered for one line without a digit
+  outside brackets (2.2). The number is missed when two lines stand between the
+  parts, when the line holds another digit ("Maks. 5 siffer"), when a note is
+  longer than 20 characters or one of its brackets is misread, when the last
+  five digits come first, or when a digit is misread and no label stands
+  directly before the five. In test pictures with these headings 5 of 720
+  numbers were left.
+- **Brackets behind "Personnummer".** The last five digits stay beside a date
+  with a four-digit year when they are split inside brackets
+  (`Personnummer (1 2 3 4 5)`), or when a note begins the line below the label
+  and the digits follow it.
+- **A figure directly behind split digits.** `Personnummer 1 2 3 4 5 2 barn` on
+  one line looks like a longer row of boxes, and all of it stays, and so does
+  `Personnummer 123 45 1`.
+- **One box for each digit.** Missed when OCR returns fewer than nine digits
+  one by one, returns some of them in groups (`12 3 4`), reads a digit near
+  the middle as a letter such as `O`, or reads the line between them as `/`.
+  In test pictures 46 of 360 numbers were left with narrow boxes and 136 of
+  360 with wide ones. With "Fødselsdato" and "Personnummer" above their boxes
+  it was 29 of 240 and 39 of 240, mostly because OCR returned no label or only
+  four of the last five digits. Single digits above their heading stay beside a
+  date with a four-digit year, and so do the last five when OCR returns them as
+  `12 345`, which is how an amount is written (5 of 480 pictures). `/` is not
+  accepted as a line because rows of dates look the same.
+- **Dates in boxes.** A deadline of eight digits stays readable. Its price: a
+  boxed ID number with digits missing stays when its year of birth is written
+  19 or 20, about 2 of 100 years (with one digit missing, in about half of
+  these). A complete number stays when other boxed digits beside it happen to
+  form a date with its first or last digits, about 1 or 2 of 1 000 such rows.
+  A date of six digits (`0 5 1 2 2 6`) stays alone, but beside three or more
+  other boxed digits it cannot be told from an ID number and is removed. With
+  three other boxed digits beside it, a date of eight digits is removed when
+  the 11 pass the checksum by chance, about 1 in 121.
+- **Other rows of single digits**, nine or more, are removed as well: a KID
+  printed in boxes, or a column that numbers the lines 1 to 9. Same safe
+  direction.
+- **Two people below each other, with the headings below their boxes.** The
+  last five digits of the upper one stay beside a date with a four-digit year:
+  five digits stand directly after their heading too, and it is taken to mean
+  those (2.4).
+- **Five digits after "Personnummer" or a short form of it** are removed also
+  when they are something else and stand directly after the word, for example on
+  the next line: a reference number of five digits, the first five of a mobile
+  number (`412 34 567`), or `2026 1` of a year and an amount (`2026 1 500`). All
+  of 50 000 such texts each lost them. So do a date with single digits
+  (`5 12 26`), an amount with a figure behind it, also on the next line (`1 500`
+  and `2 stk`), and `2 2027` in "Person nr. 2 2027" or `1 5 400` in "Person nr.
+  1 5 400 kr". The same holds behind a date that stands directly after an ID
+  label. A deadline in boxes stays. Amounts (`12 345`, `1 500`), a phone number
+  of eight digits, and four digits with a town stay, also behind a line
+  (`|0150 Oslo`). The price of the last one: when OCR reads a first or last 1 as
+  `|`, the other four digits stay.
+- **A page cut below a short date and five digits.** When a page is cut off
+  below `Forfall 05.12.26`, `12345` and one or two lines of words, the date and
+  the five digits go: `12345` can belong to a heading that was cut off, and
+  `05.12.26` can be the first six digits of the number.
+- **A customer number called an ID number.** "Kunde ID nummer" with 10 to 12
+  digits behind it loses them: `id nummer` is a label.
+- **The edge of a box read as a letter that touches the date** (`01.02.1990ł`,
+  22 of 144 test pictures). What stands behind the letter is not directly after
+  the date, so the last five digits stay.
+- **Five digits after an eight-digit number** go when an ID label stands before
+  it and the eight are a valid date (`Fnr oppgis. Sak 05122026 12345`), 50 000
+  of 50 000. About 1 in 1 400 of all eight-digit numbers is one.
+- **The count is the number of marks** that the user sees on Redaction
+  Preview, not the number of ID numbers in the letter: a number around a
+  heading is two marks and counts as two, and everything removed by mistake
+  counts too.
+- **A line read as the digit 1**, inside a number or beside it, is a true
+  digit. Without a label the number is missed: it could as well be a longer
+  reference number.
+- **Two numbers with nothing between them** are 22 digits in a row, and both
+  are missed. If the last digit of the first is read as a look-alike letter,
+  only the second is removed.
+- **A first or last 0 read as `D`** without a label is missed: `D` counts as
+  0 only between digit-like characters.
+- **A comma between the parts**, or another sign that 2.2 does not list, is
+  no separator, and the number is missed. In rare cases OCR reads the line
+  between two boxes as `(` or `•`. Two lines between the parts are too many
+  as well (`| 010203 | | 12345 |`).
+- **Amounts between table lines** can form a candidate: a line glued to an
+  amount may be read as 1, and `123 456 | 12 345` has the form of a number in
+  two boxes. About 1 in 121 candidates passes the checksum by chance and is
+  removed. A row of amounts glued to its lines (`|12 345|23 456|34 567|`) with
+  an ID label in the window always loses a part. Accepted: OCR mostly does not
+  return the lines, and the direction is the safe one.
 - Names, addresses, KID and account numbers are sent (PRD A6). Redaction
   Preview exists so the user sees that.
 
@@ -1128,13 +1386,77 @@ Additional checks per field:
 | Field | Extra check | On failure |
 |---|---|---|
 | `deadline_source_quote`, basis `absolute` | Parse every date in the quote (dd.mm.yyyy, dd.mm.yy, d. månedsnavn yyyy, månedsnavn as bokmål or nynorsk). At least one must parse and one of the parsed dates must equal `deadline`. If none parses, the sentence does not state the date and the basis was wrong | `deadline` → null, `deadline_basis` → null, `deadline_source_quote` → null, add `quote_not_found`, confidence capped at medium |
-| `deadline_source_quote`, basis `relative_anchored` | `letter_date_source_quote` must verify and contain a date equal to `letter_date`. The deadline quote must contain a period (`\d+\s*(dag|dager|uke|uker|veke|veker|måned|måneder|månad|månader)` or the number words en/ett/to/tre/fire/fem/seks/sju/syv/åtte/ni/ti/fjorten/tretti). `deadline` must equal `letter_date` + period. Weeks = 7 days; months = calendar months, clamped to the last day | Same as above |
+| `deadline_source_quote`, basis `relative_anchored` | `letter_date_source_quote` must verify and contain a date equal to `letter_date`. The deadline quote must contain a period (`\d+\s*(dag|dager|dagar|uke|uker|veke|veker|måned|måneder|månad|månader)` or the number words en/ett/to/tre/fire/fem/seks/sju/syv/åtte/ni/ti/fjorten/tretti). `deadline` must equal `letter_date` + period. Weeks = 7 days; months = calendar months, clamped to the last day. The letter must also say that the period starts at its own date (rule below the table) | Same as above |
 | `deadline_source_quote`, basis `relative_unanchored` | Quote verifies; `deadline` is null | Quote → null, basis → null, add `quote_not_found` |
 | `contact.source_quote` | The digits of `contact.phone` (after removing spaces, `+47`, parentheses, hyphens) must appear as a digit sequence in the normalised quote with any separators removed; `contact.email` must appear case-insensitively | `phone`/`email` → null, `source_quote` → null, add `quote_not_found`, add `no_contact`, confidence capped at medium |
 | `what_to_do[].source_quote` | Substring only | Remove that item; if any item is removed add `quote_not_found`; if all items are removed the client shows `result.asks.none` |
 | `sender_source_quote` | Substring; if `sender` is non-null, normalised `sender` should appear in the normalised quote (warn only; letterheads abbreviate) | Quote → null, add `sender` to `uncertain_fields`, add `quote_not_found`, confidence capped at medium |
 | `letter_type_source_quote` | Substring | Quote → null, add `letter_type` to `uncertain_fields`, add `quote_not_found`, confidence capped at medium |
 | `letter_date_source_quote` | Substring; a parsed date must equal `letter_date` | `letter_date` → null, quote → null, add `letter_date` to `uncertain_fields`; if the deadline was `relative_anchored` it falls too |
+
+**Where a counted period starts.** The check accepts a short list of sentence
+shapes and nothing else. The quote is looked up in the letter, so a quote that
+stops early does not hide the rest of its sentence. At every place the quote
+occurs, all of these must hold:
+
+- The sentence has the shape *lead, period, start, end*. Lead: "innen",
+  "innan", "senest", "seinast", "er", "på" or "har" directly before the number.
+  Start, directly after the period: "fra", "frå" or "etter" (optionally
+  "regnet" or "rekna" first) and the letter's own date: "dato(en) på/i/for
+  (dette) brevet", "(dette) brevets dato", "brevdato(en)", "dagens dato", "dags
+  dato", "i dag" or "dato". End: a full stop there (the end of the
+  text alone may be a cut photo), or the sentence goes on only with payment
+  details ("til konto ... med KID ...") or with ", ellers ...".
+- Before the period the sentence has no denial ("ikke", "ingen"), no receipt or
+  notification and no past tense that retells a letter ("ga", "fikk", "hadde",
+  "ble", "kunne" ...); after "ellers" it has no word that could name another start.
+- Unless the wording says "dette brevet", neither the start of the sentence nor
+  the sentence before it retells or dates an earlier letter ("viser til",
+  "forrige", "sendte", "skulle", "vårt brev av 3. ...") or holds a full date
+  earlier than `letter_date`: "brevets dato" may then be that letter's. Nor does
+  the start of the sentence cite one ("ifølge", "i henhold til", "varselet").
+- None of the two sentences before and the two after starts the limit elsewhere:
+  a word such as "frist(en)", "klagetid(en)", "begynner", "løper", "regnes" or
+  "den gjelder" together with "fra", "etter", "når", "før" or receipt. A
+  neighbour with a period of another length is another limit, unless it names
+  this one ("For din sak er klagefristen 3 uker") or either only says "fristen":
+  then there is no date. A neighbour that moves the limit ("ny frist er") also
+  removes it.
+
+A sentence of more than 1,500 characters, here or in those neighbours, also gives
+no date. The words before the lead and around the sentence can only be checked
+against lists, so that part stays a list of what is refused.
+
+Everything else gives no date, including a bare "innen 6 uker", "fra du mottok
+vedtaket", ranges and a start named only in a neighbouring sentence (stricter
+than prompt rule 3). The patterns are in `proxy/brevhjelp_proxy/anchor.py` and
+`DeadlineAnchor.swift`; `tools/tests/test_anchor_parity.py` keeps them equal and
+both run `evals/deadline-anchor-vectors.json`. Add a new shape to the vectors
+first.
+
+Known limits where a wrong date can still pass:
+
+- an earlier letter named without a full date (2026-11-03, 3/11-2026,
+  03-11-2026, "03. 11. 2026", "3. nov. 2026" and "i november" are not read as
+  one) or the listed words, cited as "brevet" or "vedtaket" ("Fristen i
+  brevet er ..."), more than one sentence back, or with a short date inside a
+  sentence ("vårt brev 3.11. og kravet"), where the full stop ends the sentence;
+- a limit moved in other words than "er utsatt", "blir utsatt" and "ny frist er"
+  ("er forlenget til", "er endret til", "Ny frist: ...", "Den nye fristen er
+  ..."), or given as a date beside the period ("Klagefristen er 20.12.2026.");
+- another length for the reader without a word for the limit ("For deg gjelder 3
+  uker."), with another word for it ("Søknadsfristen er 3 uker.", "Du må klage
+  innen 3 uker."), or for one group only ("Bor du i utlandet ...");
+- two limits in one sentence, quoted from the second ("Svar innen 3 uker, senest
+  4 uker fra brevets dato.");
+- another start named further away or in words that are not listed;
+- a `letter_date` taken from another letter's date in the text;
+- a period from the letter's date that is not the reader's deadline (letter L06,
+  which the evals measure).
+
+Many correct letters get no date, for example "..., på nav.no eller i posten",
+"Fristen kan forlenges ... før", or an older date in the sentence before ("Vi
+mottok søknaden din 03.11.2026.") without "dette brevet".
 
 "Confidence capped at medium" means `high` becomes `medium`; `medium` and
 `low` are unchanged. A deadline failure alone never forces `low`, because
