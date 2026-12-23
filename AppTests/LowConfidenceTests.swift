@@ -81,12 +81,29 @@ struct LowConfidenceContentTests {
         #expect(
           content.letterDate?.sentence
             == date.flatMap(l10n.date(iso:)).map { l10n.text(.lowDate, $0) }, "\(id)")
-        #expect(content.ways.link == answer.officialLink.domain, "\(id)")
+        #expect(content.ways.link == (sender == nil ? nil : answer.officialLink.domain), "\(id)")
         if case .found(_, let phone, _, _, _) = content.ways.contact {
           #expect(phone == answer.contact.phone, "\(id)")
         }
       }
     }
+  }
+
+  /// P143: a website names an office as well as a name does. No answer key has a website and no
+  /// sender, so the letters above cannot show this.
+  @Test func aWebsiteNeedsAProvenSender() throws {
+    func link(_ change: (inout RunningExample.Draft) -> Void) throws -> DomainKey? {
+      let explanation = RunningExample.with {
+        $0.confidence = .low
+        change(&$0)
+      }
+      #expect(explanation.officialLink.domain == .navNo)
+      return try unsure(explanation).ways.link
+    }
+    #expect(try link { _ in } == .navNo)
+    #expect(try link { $0.uncertainFields = [.sender] } == .navNo)
+    #expect(try link { $0.sender = nil } == nil)
+    #expect(try link { $0.senderSourceQuote = nil } == nil)
   }
 
   @Test(arguments: [nil, "", " \n"] as [String?])
@@ -100,6 +117,7 @@ struct LowConfidenceContentTests {
     #expect(content.sender == nil)
     #expect(content.letterDate == nil)
     #expect(content.subline == "Contact the sender to be sure.")
+    #expect(content.ways.link == nil)
     guard case .found(nil, _, _, _, _) = content.ways.contact else {
       Issue.record("the contact block names a sender")
       return
@@ -152,10 +170,14 @@ struct LowConfidenceContentTests {
     phone: "*21*12345678#", email: nil, sourceQuote: "Ring *21*12345678#.")
 
   @Test func variantAPrimary() throws {
-    func primary(_ contact: Contact?, _ domain: DomainKey?) throws -> WaysToSender.Primary {
+    func primary(
+      _ contact: Contact?, _ domain: DomainKey?,
+      _ sender: (inout RunningExample.Draft) -> Void = { _ in }
+    ) throws -> WaysToSender.Primary {
       try unsure(
         RunningExample.with {
           $0.confidence = .low
+          sender(&$0)
           if let contact { $0.contact = contact }
           $0.officialLink = OfficialLink(domain: domain, url: nil)
         }
@@ -167,6 +189,15 @@ struct LowConfidenceContentTests {
     for contact in [Self.noPhone, Self.deadPhone] {
       #expect(try primary(contact, .navNo) == .link)
       #expect(try primary(contact, nil) == .done)
+    }
+    // Without a proven sender there is no website to open (P143).
+    for unproven in [
+      { $0.sender = nil }, { $0.senderSourceQuote = nil },
+    ] as [(inout RunningExample.Draft) -> Void] {
+      #expect(try primary(nil, .navNo, unproven) == .call)
+      for contact in [Self.noPhone, Self.deadPhone] {
+        #expect(try primary(contact, .navNo, unproven) == .done)
+      }
     }
     #expect(try unsure(nil).ways.primary == .done)
   }
@@ -223,6 +254,7 @@ struct LowConfidenceContentTests {
     let content = try unsure(explanation)
     #expect(content.sender == nil)
     #expect(content.subline == "Contact the sender to be sure.")
+    #expect(content.ways.link == nil)
   }
 
   /// Nothing about the letter in a log, a crash report or a dump.
@@ -494,6 +526,7 @@ struct LowConfidenceViewTests {
     let description: String
     let explanation: LetterExplanation?
     let expected: L10nKey
+    var hasWebsite = false
   }
 
   /// Every variant with every kind of number, e-mail address, link and sender.
@@ -504,18 +537,22 @@ struct LowConfidenceViewTests {
       ("number without its line", "12 34 56 78", nil),
       ("no number", nil, "Skriv til post@example.com."),
     ]
-    let senders: [(String, (inout RunningExample.Draft) -> Void)] = [
-      ("sender", { _ in }),
-      ("unsure sender", { $0.uncertainFields = [.sender, .letterType, .contact, .letterDate] }),
-      ("sender without its line", { $0.senderSourceQuote = nil }),
-      ("no sender", { $0.sender = nil }),
+    let senders: [(String, isProven: Bool, (inout RunningExample.Draft) -> Void)] = [
+      ("sender", true, { _ in }),
+      (
+        "unsure sender", true,
+        { $0.uncertainFields = [.sender, .letterType, .contact, .letterDate] }
+      ),
+      ("sender without its line", false, { $0.senderSourceQuote = nil }),
+      ("no sender", false, { $0.sender = nil }),
     ]
     var all = [Combination(description: "no answer", explanation: nil, expected: .resultDone)]
     for isPartial in [false, true] {
       for (phoneName, phone, quote) in phones {
         for email in [nil, "post@example.com"] {
           for domain in [DomainKey.navNo, nil] {
-            for (senderName, change) in senders {
+            for (senderName, isProven, change) in senders {
+              let hasWebsite = domain != nil && isProven
               let explanation = RunningExample.with {
                 $0.deadline = nil
                 if !isPartial { $0.confidence = .low }
@@ -532,7 +569,8 @@ struct LowConfidenceViewTests {
                   ].joined(separator: ", "),
                   explanation: explanation,
                   expected: phoneName == "number"
-                    ? .contactCall : domain != nil ? .linkRow : .resultDone))
+                    ? .contactCall : hasWebsite ? .linkRow : .resultDone,
+                  hasWebsite: hasWebsite))
             }
           }
         }
@@ -552,6 +590,10 @@ struct LowConfidenceViewTests {
       }
       #expect(
         filled(view) == [combination.expected.rawValue],
+        "\(combination.description)")
+      // P143: also beside a number, where it is not the filled button.
+      #expect(
+        names(view).contains(L10nKey.linkRow.rawValue) == combination.hasWebsite,
         "\(combination.description)")
       // Somebody without a number and a link is asked who sent the letter, and nobody else is.
       let asks = names(view).contains(L10nKey.lowPickSender.rawValue)
@@ -895,6 +937,48 @@ struct LowConfidenceViewTests {
     try await HostedView.wait(for: "its end") { view.sheet == nil }
     try await Task.sleep(for: .milliseconds(300))
     #expect(view.sheet == nil)
+  }
+
+  /// VoiceOver and code can press a button that a sheet covers. The picker that is closed after
+  /// that stays closed.
+  @Test func aTapUnderThePickerIsForgotten() async throws {
+    let model = try await finishedModel(nil)
+    let view = try await app(model)
+    let button = try element(.lowPickSender, in: view)
+    button.activate()
+    try await HostedView.wait(for: "the picker") { isPickerShown(view) }
+    button.activate()
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(isPickerShown(view))
+    try element(.sheetClose, in: view).activate()
+    try await HostedView.wait(for: "its end") { view.sheet == nil }
+    try await Task.sleep(for: .milliseconds(1200))
+    #expect(view.sheet == nil)
+    // And it opens again on a tap.
+    button.activate()
+    try await staysOpenAndCloses(view)
+  }
+
+  @Test func aSheetIsAwaitedOnlyUntilItIsClosed() {
+    var sheet = SheetOpening()
+    sheet.open()
+    sheet.hasCome = true
+    sheet.open()
+    sheet.close()
+    sheet.hasGone()
+    #expect(!sheet.isOpen)
+    // Closed by the system, and pressed on its way out.
+    sheet.open()
+    sheet.hasCome = true
+    sheet.open()
+    sheet.isOpen = false
+    sheet.hasGone()
+    #expect(sheet.isOpen)
+    // Closed by its button, and pressed on its way out.
+    sheet.close()
+    sheet.open()
+    sheet.hasGone()
+    #expect(sheet.isOpen)
   }
 
   /// Also while the sheet still slides in.

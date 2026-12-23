@@ -367,6 +367,20 @@ struct ResultContentTests {
     #expect(content { $0.officialLink = OfficialLink(domain: nil, url: nil) }.link == nil)
   }
 
+  /// P149: a website names an office, so it needs what a name needs, in every variant.
+  @Test(arguments: [ResultVariant.result, .lowConfidenceA, .lowConfidenceB])
+  func theLinkNeedsAProvenSender(variant: ResultVariant) {
+    func link(_ change: (inout RunningExample.Draft) -> Void) -> DomainKey? {
+      content(RunningExample.with(change), variant).link
+    }
+    #expect(link { _ in } == .navNo)
+    #expect(link { $0.uncertainFields = [.sender] } == .navNo)
+    for blank in Self.blanks as [String?] + [nil] {
+      #expect(link { $0.sender = blank } == nil)
+      #expect(link { $0.senderSourceQuote = blank } == nil)
+    }
+  }
+
   // MARK: Quotes
 
   /// As the lines of the letter break it: on the screen it has lines of its own.

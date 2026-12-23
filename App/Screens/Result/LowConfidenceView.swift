@@ -211,7 +211,7 @@ private struct WaysToSenderView: View {
       }
       .identified(by: .lowPickSender)
       .sheet(isPresented: $picker.isOpen, onDismiss: pickerHasGone) {
-        SenderPickerView(onContact: onContact) { picker.isOpen = false }
+        SenderPickerView(onContact: onContact) { picker.close() }
           .onAppear { picker.hasCome = true }
       }
     }
@@ -233,6 +233,12 @@ struct SheetOpening {
 
   mutating func open() {
     if isOpen { isAwaited = hasCome } else { isOpen = true }
+  }
+
+  /// For the sheet's own button. A tap from while the sheet was up is forgotten.
+  mutating func close() {
+    isOpen = false
+    isAwaited = false
   }
 
   mutating func hasGone() {

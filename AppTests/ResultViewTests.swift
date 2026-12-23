@@ -101,6 +101,20 @@ struct ResultViewTests {
     #expect(read.suffix(2) == ["Done", "Delete this"])
   }
 
+  /// P149: the number stays, because the letter has it.
+  @Test func anUnprovenSenderHasNoWebsite() async throws {
+    let page = Page(
+      explanation: RunningExample.with {
+        $0.confidence = .medium
+        $0.senderSourceQuote = nil
+        $0.uncertainFields = [.sender]
+      }, language: .en)
+    let read = labels(try await HostedView(language: .en, on: Self.tall) { page })
+    #expect(read.contains("Call 12 34 56 78"))
+    #expect(read.contains("From: NAV. Check this"))
+    #expect(!read.contains { $0.hasPrefix("Open ") })
+  }
+
   /// The words of the AI in the language of the explanation, a word or a sentence of the letter in
   /// Norwegian, and the rest in the app's language.
   @Test func eachPartIsSpokenInItsLanguage() async throws {
