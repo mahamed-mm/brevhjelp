@@ -13,7 +13,7 @@ public protocol RedactionRule: Sendable {
 ///   found, unless another true digit is glued to it.
 /// - Label rule: every 10–12 digit-like run, and every number printed in two
 ///   boxes (P84), with an ID label in its window, whatever its checksum.
-/// - The forms that are not one run of digits (`PrintedForms`, P98 to P104, P113, P116).
+/// - The forms that are not one run of digits (`PrintedForms`, P98 to P104, P113, P116, P119).
 ///
 /// None of them removes any part of a valid `dd.mm.yyyy` (P103, P114).
 ///
@@ -28,7 +28,8 @@ public struct NorwegianIDRule: RedactionRule {
     for window in windows where NorwegianIDChecksum.isValid(window.digits) {
       found.insert(window.range)
     }
-    found.formUnion(PrintedForms.ranges(in: text))
+    let printed = PrintedForms.ranges(in: text)
+    found.formUnion(printed)
     // Runs that end at a dash as well: with a dash and more digits behind it, a number is part
     // of a longer run.
     let runs =
@@ -39,12 +40,33 @@ public struct NorwegianIDRule: RedactionRule {
     if !labelled.isEmpty {
       let chars = Array(text)
       let indices = Array(text.indices) + [text.endIndex]
-      for range in labelled
-      where IDLabel.isInWindow(before: offset(of: range.lowerBound, in: indices), in: chars) {
+      let printed = printed.map { offsets(of: $0, in: indices) }
+      let births = CandidateScanner.datesInEightDigits(in: chars)
+      for range in labelled {
+        let run = offsets(of: range, in: indices)
+        guard IDLabel.isInWindow(before: run.lowerBound, in: chars),
+          !births.contains(where: { isRest(of: run, behind: $0, in: printed) })
+        else { continue }
         found.insert(range)
       }
     }
     return found.sorted { ($0.lowerBound, $0.upperBound) < ($1.lowerBound, $1.upperBound) }
+  }
+
+  /// True when `run` is the date of birth `birth` and the first of the five digits behind it, which
+  /// `printed` removes: six separators in a row of boxes end a run too early. The date stays (P119).
+  /// Before it the run can hold the edge of a box, never a digit: a label stands there.
+  private func isRest(
+    of run: Range<Int>, behind birth: Range<Int>, in printed: [Range<Int>]
+  ) -> Bool {
+    run.contains(birth.lowerBound)
+      && printed.contains { five in
+        birth.upperBound <= five.lowerBound && five.contains(run.upperBound - 1)
+      }
+  }
+
+  private func offsets(of range: Range<String.Index>, in indices: [String.Index]) -> Range<Int> {
+    offset(of: range.lowerBound, in: indices)..<offset(of: range.upperBound, in: indices)
   }
 
   /// Character offset of `index`, found by binary search in the text's indices.
@@ -62,7 +84,7 @@ public struct NorwegianIDRule: RedactionRule {
 /// The ID labels of pipeline 2.4 and the label window.
 enum IDLabel {
   /// Verbatim from docs/ai-pipeline.md 2.4. Matched case-insensitively; `ø`
-  /// also matches `o`, `0` or `ö`; a space matches any whitespace. A trailing
+  /// also matches `o`, `0` or `ö`; a space matches any whitespace but a line break. A trailing
   /// `:`, `.` or whitespace is optional, so no trailing boundary is required.
   static let labels =
     lastFiveLabels + [
@@ -70,11 +92,13 @@ enum IDLabel {
       "fnr.", "f-nr", "d-nummer", "dnummer", "d-nr", "d.nr", "dnr",
       "fødselsnummer/d-nummer", "fødselsnr/d-nr", "id-nummer", "idnummer",
       "fødselsdato og personnummer", "fødselsnummeret",
+      "fødsels nr", "f. nr", "d. nr", "d nummer", "id nummer",
     ]
 
   /// The labels that name the last five digits as well as the whole number (P99).
   private static let lastFiveLabels = [
     "personnummer", "pers.nr", "personnr", "p.nr", "pnr", "personnummeret",
+    "pers. nr", "pers nr", "person nr", "p. nr",
   ]
 
   /// Characters before the run that the window spans.
@@ -117,10 +141,21 @@ enum IDLabel {
     }
   }
 
+  /// True when a label ends right before `end`.
+  static func stands(endingAt end: Int, in chars: [Character]) -> Bool {
+    stands(oneOf: all, endingAt: end, in: chars)
+  }
+
   /// True when a label that names the last five digits ends right before `end`.
   static func namesLastFiveDigits(endingAt end: Int, in chars: [Character]) -> Bool {
+    stands(oneOf: lastFive, endingAt: end, in: chars)
+  }
+
+  private static func stands(oneOf labels: [Label], endingAt end: Int, in chars: [Character])
+    -> Bool
+  {
     (max(end - longest, 0)..<end).contains {
-      ends(of: lastFive, from: $0, upTo: end, in: chars).contains(end)
+      ends(of: labels, from: $0, upTo: end, in: chars).contains(end)
     }
   }
 
@@ -179,7 +214,7 @@ enum IDLabel {
 
   private static func isSame(_ expected: Character, _ seen: Character) -> Bool {
     switch expected {
-    case " ": seen.isWhitespace
+    case " ": seen.isWhitespace && !seen.isNewline
     case "ø": oSlashSpellings.contains(seen.lowercased())
     default: seen.lowercased() == String(expected)
     }

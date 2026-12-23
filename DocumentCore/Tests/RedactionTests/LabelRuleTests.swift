@@ -11,6 +11,8 @@ let pipelineLabels = [
   "d-nummer", "dnummer", "d-nr", "d.nr", "dnr",
   "fødselsnummer/d-nummer", "fødselsnr/d-nr", "id-nummer", "idnummer",
   "fødselsdato og personnummer", "fødselsnummeret", "personnummeret",
+  "fødsels nr", "f. nr", "pers. nr", "pers nr", "person nr", "p. nr", "d. nr", "d nummer",
+  "id nummer",
 ]
 
 /// Each label as listed, with `ø` also as `o`, `0` and `ö`, in lower and upper case.
@@ -51,6 +53,19 @@ struct LabelRuleTests {
       #expect(removesTrailingNumber(spelling + ":\n" + number), "\(spelling)")
       #expect(removesTrailingNumber(spelling + "\nNeste linje " + number), "\(spelling)")
       #expect(rule.ranges(in: spelling + "\nNeste linje\n" + number).isEmpty, "\(spelling)")
+    }
+  }
+
+  /// P119: a label with a space stands on one line. Two lines are two texts.
+  @Test func aLabelWithASpaceStandsOnOneLine() {
+    for label in pipelineLabels + ["person nummer", "fødsels nummer"] where label.contains(" ") {
+      for space in ["\u{00A0}", "\u{2009}", "\t"] {
+        let spelling = label.replacing(" ", with: space)
+        #expect(removesTrailingNumber("Ditt \(spelling): \(number)"), "\(label)")
+      }
+      guard !label.hasSuffix("og personnummer") else { continue }
+      let broken = label.replacing(" ", with: "\n")
+      #expect(rule.ranges(in: "Ditt \(broken): \(number)").isEmpty, "\(label)")
     }
   }
 
@@ -99,8 +114,8 @@ struct LabelRuleTests {
   }
 
   @Test func labelListIsComplete() {
-    #expect(pipelineLabels.count == 26)
-    #expect(Set(pipelineLabels).count == 26)
+    #expect(pipelineLabels.count == 35)
+    #expect(Set(pipelineLabels).count == 35)
   }
 
   @Test(arguments: [" ", "\n", "(", "/", ".", ",", ";", "!", "?", "\t"])

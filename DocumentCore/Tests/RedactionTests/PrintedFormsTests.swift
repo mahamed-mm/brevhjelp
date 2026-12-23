@@ -6,7 +6,7 @@ import Testing
 /// Forms print a number in more pieces than one: with a heading between the parts, with a box for
 /// each digit, or with the date of birth and the last five digits apart.
 /// Privacy: generated numbers stay in memory. Booleans and counts only.
-@Suite("ID number under two headings, in digit boxes or beside a date (P98 to P116)")
+@Suite("ID number under two headings, in digit boxes or beside a date (P98 to P119)")
 struct PrintedFormsTests {
   private let token = RedactedText.token
   /// Never valid together, so the checksum cannot remove them.
@@ -115,7 +115,10 @@ struct PrintedFormsTests {
     #expect(try becomes("\(label) \(token) Oslo", "\(label) \(last) Oslo"))
   }
 
-  @Test(arguments: ["personnummer", "pers.nr", "personnr", "p.nr", "pnr", "personnummeret"])
+  @Test(arguments: [
+    "personnummer", "pers.nr", "personnr", "p.nr", "pnr", "personnummeret", "pers. nr", "pers nr",
+    "person nr", "p. nr", "person nummer",
+  ])
   func aLabelRemovesTheLastFiveDigits(_ label: String) throws {
     for spelling in labelVariants(label) + [label.capitalized] {
       for gap in [" ", ": ", ". ", ":\n", "\n", "\r\n  ", " | ", "\n|", " ..... ", "\u{00A0}"] {
@@ -149,7 +152,7 @@ struct PrintedFormsTests {
     "Personnummer (123456789012345678901) 12345", "Personnummer (5 siffer) er 12345",
     "Personnummer (5 (siffer)) 12345", "Personnummer (5 siffer)\n\n12345",
     "Personnummer | (5 siffer) | 12345", "Fødselsdato (5 siffer) 12345",
-    "Fnr 01.02.1990 (5 siffer) 12345", "Personnummer (12345)",
+    "Fnr 01.02.1990 (5 siffer) 12345",
   ])
   func aNoteElsewhereIsOrdinaryText(_ text: String) throws {
     #expect(try stays(text))
@@ -182,7 +185,7 @@ struct PrintedFormsTests {
     "Personnummer 1 2 || 3 4 5", "Personnummer 1, 2, 3, 4, 5", "Personnummer 1.2.3.4.5",
     "Personnummer 1 2 3 4 S", "Personnummer 1 2 S3 S4", "Personnummer 1-2345",
     "Personnummer 1 2 x 3 4 5", "Fødselsnummer 1 2 3 4 5", "Fødselsnummer 123 45",
-    "Født 123 45", "Fnr 01.02.1990 123 45", "Personnummer er 1 2 3 4 5",
+    "Født 123 45", "Personnummer er 1 2 3 4 5",
     "123 45\nPersonnummer", "1 2 3 4 5\nPersonnummer", "Personnummer\n14 dager",
   ])
   func otherSplitDigitsStay(_ text: String) throws {
@@ -203,7 +206,8 @@ struct PrintedFormsTests {
     "Personnummer 1234", "Personnummer 123456", "Personnummer 1234567", "Personnummer 12S4S",
     "Personnummer er 12345", "Personnummer\n\n12345", "Personnummer || 12345",
     "Personnummer, 12345", "Personnummer 2 12345", "Kundepersonnr 12345", "Fødselsdato 12345",
-    "Fødselsnummer 12345", "D-nummer 12345", "Du har et personnummer. Ring oss på 12 34 56 78",
+    "Fødselsnummer 12345", "D-nummer 12345", "Fødsels nr. 12345", "Kontaktperson nr. 12345",
+    "Kontakt person\nnr. 12345", "Du har et personnummer. Ring oss på 12 34 56 78",
     "Oppgi personnummer når du ringer. Postboks 12345",
   ])
   func otherFiguresAfterALabelStay(_ text: String) throws {
@@ -374,11 +378,103 @@ struct PrintedFormsTests {
       "Fnr 01021990\(gap)123456 Oslo", "Fnr 01021990\(gap)12S4S Oslo",
       "Fnr 32021990\(gap)\(last) Oslo", "Fnr 01131990\(gap)\(last) Oslo",
       "Fnr 01022100\(gap)\(last) Oslo", "Fnr 701021990\(gap)\(last) Oslo",
-      "Fnr 01021990\(gap)123 45 Oslo", "Fnr 01O21990\(gap)\(last) Oslo",
+      "Fnr 01O21990\(gap)\(last) Oslo",
       "01021990\(gap)\(last)\nFødselsdato", "Fnr 01021990\(gap)12 345 Oslo",
     ] {
       #expect(try stays(text))
     }
+  }
+
+  /// P119: with an ID label directly before the date, the five may be split as in boxes.
+  @Test(arguments: [" ", " | ", "\n", "|", " - ", "\n| ", "\r\n"])
+  func splitDigitsBehindALabelledDateAreRemoved(_ gap: String) throws {
+    for label in [
+      "Fødselsnummer", "Fnr.:", "Fødselsnummer (11 siffer): |", "ID nummer", "Pers. nr.",
+    ] {
+      for date in ["01.02.1990", "01021990"] {
+        for five in [
+          "1 2 3 4 5", "123 45", "1|2|3|4|5", "1 | 2 | 3 | 4 | 5", "1\n2\n3\n4\n5", last,
+        ] {
+          let before = "\(label) \(date)\(gap)"
+          #expect(try becomes("\(before)\(token) Oslo", "\(before)\(five) Oslo"), "\(five)")
+        }
+        // Eight digits and two to four more are a run for the label rule.
+        for other in date.count == 8
+          ? ["12 345"] : ["12 345", "1200", "20 27", "|2027", "0150 Oslo", "1 2 3 4", "123 456"]
+        {
+          #expect(try stays("\(label) \(date)\(gap)\(other) kr"), "\(other)")
+        }
+      }
+    }
+    // With the edge read as 1, six separators end the run after its 12th digit.
+    let glued = "Fnr |01021990  - "
+    #expect(try becomes("\(glued)\(token) Oslo", "\(glued)1 2 3 4 5 Oslo"))
+    // A run that is more than the date and those five goes whole.
+    for run in ["12 01021990", "01021990 12", "01021990\n123"] {
+      let expected = "Fnr \(token) og Personnummer \(token)"
+      #expect(try becomes(expected, "Fnr \(run) og Personnummer \(last)", count: 2), "\(run)")
+    }
+    for before in [
+      "Født 01.02.1990", "Fødselsnummer\n01.02.1990", "Fødselsnummer (11 siffer)\n01.02.1990",
+      "Fnr oppgis innen 01.02.1990", "Fnr Navn 01.02.1990", "Fnr (oppgis (nå)) 01.02.1990",
+      "Fnr | | 01.02.1990", "Fnr 01.02.1990 (5 siffer)",
+    ] {
+      for five in ["1 2 3 4 5", "123 45"] {
+        #expect(try stays("\(before)\(gap)\(five) Oslo"), "\(before)")
+      }
+    }
+  }
+
+  /// A deadline in boxes has more digits than five.
+  @Test(arguments: [" ", "|", " | ", "\n"])
+  func splitDigitsBeforeOneMoreAreNoFive(_ gap: String) throws {
+    for before in ["Oppgi personnummer.\n", "Personnummer (5 siffer) ", "Fnr 01.02.1990 "] {
+      for date in ["05122027", "051227", "0512202"] {
+        let boxes = boxed(date, gap)
+        #expect(try stays("\(before)\(boxes)"), "\(date)")
+        #expect(try stays("\(before)\(boxes) Oslo"), "\(date)")
+      }
+      #expect(try stays("\(before)123\(gap)45\(gap)6 Oslo"))
+      for after in [" 67", " 6789", " kr", " S", "||6", ", 6"] {
+        let five = boxed(last, gap)
+        #expect(try becomes("\(before)\(token)\(after)", "\(before)\(five)\(after)"), "\(after)")
+      }
+      // Five in a row are the five, whatever follows, and a line break ends a row of boxes.
+      #expect(try becomes("\(before)\(token)\(gap)6 Oslo", "\(before)\(last)\(gap)6 Oslo"))
+      if gap != "\n" {
+        let five = boxed(last, gap)
+        #expect(try becomes("\(before)\(token)\n2 stk", "\(before)\(five)\n2 stk"))
+      }
+    }
+  }
+
+  /// P119: the five may be printed in brackets.
+  @Test(arguments: [" ", "", ": ", "\n", " | ", " (5 siffer) ", "\r\n"])
+  func fiveDigitsInBracketsBehindTheLabelAreRemoved(_ gap: String) throws {
+    for label in ["Personnummer", "Fødselsdato 01.02.1990 Personnr.", "Pers. nr", "Personnumme"] {
+      for (open, five, close) in [
+        ("(", last, ")"), ("( ", last, " )"), ("(", "1234S", ")"), ("(", "l2345", "),"),
+      ] {
+        let before = "\(label)\(gap)\(open)"
+        #expect(
+          try becomes("\(before)\(token)\(close) Oslo", "\(before)\(five)\(close) Oslo"), "\(five)")
+      }
+      for other in [
+        "(11 siffer)", "(skjema 12345)", "(1234)", "(12 345)", "(123456)", "(12345 kr)", "(12345",
+        "(1 2 3 4 5)", "(12345\n)", "(\n12345)", "[12345]", "#12345)", "(|2345)", "((12345))",
+        "(nr. 12345)",
+      ] {
+        #expect(try stays("\(label)\(gap)\(other) Oslo"), "\(other)")
+      }
+    }
+    // Digits in brackets are no five that the heading means, so the five above it go too.
+    if !gap.contains(where: \.isNewline) {
+      let heading = "\nPersonnummer\(gap)("
+      #expect(try becomes("\(token)\(heading)\(token))", "54321\(heading)\(last))", count: 2))
+    }
+    #expect(try stays("Fødselsnummer\(gap)(12345)"))
+    #expect(try stays("Personnummer er\(gap)(12345)"))
+    #expect(try stays("Fnr 01.02.1990\(gap)(12345)"))
   }
 
   /// Two rules that find the same five digits remove them once.
@@ -587,6 +683,7 @@ struct PrintedFormsTests {
         "x",
       ]
       + ["Kundepnr", "Personnumme", "Fødse snummer", "personer", "Fødselsdato Personnummel"]
+      + ["Pers. nr.", "person nr", "Fødsels\nnr", "(12345)", "( 12345 )", "Pnr (1234S)"]
       + ["Personnr. (5 siffer)", "Født (6 siffer)", "(5", "Pnr (12345678901234567890x)"]
       + [PageMarker.literal(page: 2)]
     var text = ""
@@ -612,7 +709,8 @@ struct PrintedFormsTests {
         text += pick(["\n", "\n", " 1\n"]) + pick(["", digits(5), digits(6), "og"])
       case 8...10:
         text += pick(["Pnr", "Personnummer", "Personnr. (5 siffer)", "Fnr"]) + pick(gaps)
-        for _ in 0..<Int.random(in: 2...5, using: &rng) {
+        if Bool.random(using: &rng) { text += date + pick(gaps) }
+        for _ in 0..<Int.random(in: 2...7, using: &rng) {
           text += pick([digits(1), digits(1), digits(2), digits(3), "l", "|", "S"])
           text += pick([" ", " ", "|", " | ", "\n", "", "  ", " l"])
         }

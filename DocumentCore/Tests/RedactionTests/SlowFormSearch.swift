@@ -131,7 +131,12 @@ extension SlowSearch {
       chars.indices.dropFirst(label.upperBound)
         .filter { value($0, chars) != nil && isDirectlyAfterLabel(label.upperBound, $0) }
         .flatMap { splitFives(from: $0, chars) }
-        .filter { five in !dates.contains { $0.overlaps(five) } }
+    }
+    let inBrackets = fives.filter { five in
+      guard let open = chars[..<five.lowerBound].lastIndex(of: "(") else { return false }
+      return String(chars[open..<five.lowerBound]).matches("\\A\\(\(space)*\\z")
+        && String(chars[five.upperBound...]).matches("\\A\(space)*\\)")
+        && labels.contains { isDirectlyAfterLabel($0.upperBound, open) }
     }
     let eightDigits = String(chars).offsets(
       of: "(?<![0-9])(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])(?:19|20)[0-9]{2}(?![0-9])")
@@ -139,6 +144,18 @@ extension SlowSearch {
       (dates + eightDigits).contains {
         isDirectlyAfter($0.upperBound, five) && hasLabel(before: $0.lowerBound, chars)
       }
+    }
+    let idLabels = Self.labels(pipelineLabels, in: chars)
+    let labelledDates = (dates + eightDigits).filter { date in
+      idLabels.contains {
+        isDirectlyAfterLabel($0.upperBound, date.lowerBound)
+          && !chars[$0.upperBound..<date.lowerBound].contains(where: \.isNewline)
+      }
+    }
+    let splitBehindADate = labelledDates.flatMap { date in
+      chars.indices.dropFirst(date.upperBound)
+        .filter { value($0, chars) != nil && isDirectlyAfter(date.upperBound, $0..<$0 + 1) }
+        .flatMap { splitFives(from: $0, chars) }
     }
 
     // Above their heading.
@@ -169,7 +186,9 @@ extension SlowSearch {
         }
       }
     }
-    return labelled + dated + above
+    let split = (labelled + splitBehindADate)
+      .filter { five in !dates.contains { $0.overlaps(five) } }
+    return split + inBrackets + dated + above
   }
 
   /// Five digits that begin at `start`, in a row or split, but no amount (`12 345`).
@@ -186,6 +205,12 @@ extension SlowSearch {
     let gap = "s*[ibj]?s*"
     let five = "\\A[dai](?:\(gap)[daib]){3}\(gap)[dai]\\z"
     let amount = "\\A[daib]{2}s+[daib]{3}\\z"
+    /// One more single digit follows, on the same line if the five stand on one line.
+    func goesOn(_ range: Range<Int>) -> Bool {
+      let isOnOneLine = !chars[range].contains(where: \.isNewline)
+      let rest = chars[range.upperBound...].prefix { !isOnOneLine || !$0.isNewline }.indices
+      return String(Array(kinds)[rest]).matches("\\A\(gap)d(?!d)")
+    }
     guard !isTrue(start - 1, chars) else { return [] }
     let ends = (start...chars.count).prefix { end in
       (start..<end).count(where: { isTrue($0, chars) }) <= 5
@@ -193,14 +218,15 @@ extension SlowSearch {
     return ends.map { start..<$0 }.filter { range in
       let seen = String(Array(kinds)[range])
       return seen.count(where: { $0 == "d" }) >= 4 && !isTrue(range.upperBound, chars)
-        && seen.matches(five) && !seen.matches(amount)
+        && seen.matches(five) && !seen.matches(amount) && !(range.count > 5 && goesOn(range))
     }
   }
 
   // MARK: 2.4, labels
 
   private static let lastFiveLabels = [
-    "personnummer", "personnummeret", "personnr", "pers.nr", "p.nr", "pnr",
+    "personnummer", "personnummeret", "personnr", "pers.nr", "p.nr", "pnr", "pers. nr", "pers nr",
+    "person nr", "p. nr",
   ]
 
   /// An ID label ends in the 40 characters before `start`, on the same or the previous line.
@@ -230,7 +256,7 @@ extension SlowSearch {
 
   private static func pattern(_ label: some StringProtocol) -> String {
     NSRegularExpression.escapedPattern(for: String(label))
-      .replacingOccurrences(of: "ø", with: "[øo0ö]").replacingOccurrences(of: " ", with: "\\s")
+      .replacingOccurrences(of: "ø", with: "[øo0ö]").replacingOccurrences(of: " ", with: space)
   }
 
   /// One character wrong, missing or extra, at every place in turn. It begins and ends with a

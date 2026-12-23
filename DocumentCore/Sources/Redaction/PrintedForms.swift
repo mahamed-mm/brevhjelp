@@ -1,8 +1,8 @@
 import DocumentText
 
 /// The printed forms of an ID number that are not one run of 11 digits (docs/ai-pipeline.md 2.2
-/// and 2.4, rulings P98 to P104, P113 and P116): the two parts with a heading between them, a box
-/// for each digit, and the last five digits alone. `CandidateScanner` cannot see these.
+/// and 2.4, rulings P98 to P104, P113, P116 and P119): the two parts with a heading between them,
+/// a box for each digit, and the last five digits alone. `CandidateScanner` cannot see these.
 ///
 /// What is returned is to be removed: the checksum or the label is already checked. Ranges may
 /// overlap.
@@ -45,16 +45,18 @@ enum PrintedForms {
   /// Where a part may begin, seen from a line end: past the whitespace there, and also past the
   /// edge of a box. That edge can be a digit read as a line, so both are tried.
   private static func edges(from start: Int, by step: Int, _ chars: [Character]) -> [Int] {
-    func pastWhitespace(_ i: Int) -> Int {
-      var i = i
-      while chars.indices.contains(i), chars[i].isWhitespace, !chars[i].isNewline { i += step }
-      return i
-    }
-    let first = pastWhitespace(start)
+    let first = pastWhitespace(start, by: step, chars)
     guard chars.indices.contains(first), OCRConfusables.isLine(chars[first]) else {
       return [first]
     }
-    return [first, pastWhitespace(first + step)]
+    return [first, pastWhitespace(first + step, by: step, chars)]
+  }
+
+  /// The first place from `start` on that holds no whitespace, on the same line.
+  private static func pastWhitespace(_ start: Int, by step: Int, _ chars: [Character]) -> Int {
+    var i = start
+    while chars.indices.contains(i), chars[i].isWhitespace, !chars[i].isNewline { i += step }
+    return i
   }
 
   private static func isPart(_ range: Range<Int>, _ values: [Int?]) -> Bool {
@@ -133,11 +135,12 @@ enum PrintedForms {
     }
   }
 
-  // MARK: The last five digits alone (P99, P101, P104, P113, P116)
+  // MARK: The last five digits alone (P99, P101, P104, P113, P116, P119)
 
   /// Five digit-like characters directly after a label that names them, directly after a date of
-  /// birth with an ID label before it, or above their heading, whatever the checksum. Only behind
-  /// their label may they be split.
+  /// birth with an ID label before it, or above their heading, whatever the checksum. They may be
+  /// split behind their label, and behind a date with an ID label directly before it. In brackets
+  /// they count behind their label only.
   private static func lastFiveAlone(_ chars: [Character], _ values: [Int?]) -> [Range<Int>] {
     let notes = Dictionary(
       uniqueKeysWithValues: BracketNote.ranges(in: chars).map { ($0.upperBound, $0.lowerBound) })
@@ -153,10 +156,24 @@ enum PrintedForms {
     for start in chars.indices {
       let fives = fives(from: start, chars, values)
       guard !fives.isEmpty else { continue }
-      let labels = endsOfWhatStands(before: start, notes: notes, chars)
-        .filter { IDLabel.namesLastFiveDigits(endingAt: $0, in: chars) }
-      if !labels.isEmpty { found += fives }
+      func labelEnds(before start: Int) -> [Int] {
+        endsOfWhatStands(before: start, notes: notes, chars)
+          .filter { IDLabel.namesLastFiveDigits(endingAt: $0, in: chars) }
+      }
+      let labels = labelEnds(before: start)
+      let isBehindALabelledDate = endsOfWhatStands(before: start, chars)
+        .compactMap { startOfBirth[$0] }
+        .contains { date in
+          endsOfWhatStands(before: date, notes: notes, chars).contains {
+            IDLabel.stands(endingAt: $0, in: chars)
+              && !chars[$0..<date].contains(where: \.isNewline)
+          }
+        }
+      if !labels.isEmpty || isBehindALabelledDate { found += fives }
       if let five = fives.first(where: { $0.count == 5 }) {
+        if let bracket = bracket(around: five, chars), !labelEnds(before: bracket).isEmpty {
+          found.append(five)
+        }
         inARow.append(five)
         followed.formUnion(labels)
       }
@@ -171,8 +188,19 @@ enum PrintedForms {
       }
   }
 
+  /// Where the brackets begin that hold `five` and nothing else.
+  private static func bracket(around five: Range<Int>, _ chars: [Character]) -> Int? {
+    let open = pastWhitespace(five.lowerBound - 1, by: -1, chars)
+    let close = pastWhitespace(five.upperBound, by: 1, chars)
+    guard open >= 0, close < chars.count, chars[open] == "(", chars[close] == ")" else {
+      return nil
+    }
+    return open
+  }
+
   /// Five digits that begin at `start`, at least four of them true, in a row or split as in boxes
-  /// for single digits. An amount (`12 345`) is none. A `|` at either end is the edge of a box.
+  /// for single digits. An amount (`12 345`) is none, and neither is the start of a longer row of
+  /// boxes, such as a deadline. A `|` at either end is the edge of a box.
   private static func fives(
     from start: Int, _ chars: [Character], _ values: [Int?]
   ) -> [Range<Int>] {
@@ -188,8 +216,22 @@ enum PrintedForms {
     let ends = readings.filter { places in
       places.count(where: { isTrueDigit($0, chars) }) >= 4 && chars[places[4]] != "|"
         && !isTrueDigit(places[4] + 1, chars) && !isAmount(places, chars)
+        && !goesOn(places, chars, values)
     }.map { $0[4] + 1 }
     return Set(ends).map { start..<$0 }
+  }
+
+  /// One more single digit follows split digits as their next. Where they stand on one line, a
+  /// line break ends the row: what follows it is another figure.
+  private static func goesOn(_ places: [Int], _ chars: [Character], _ values: [Int?]) -> Bool {
+    let isSplit = places[4] > places[0] + 4
+    guard isSplit, let next = digits(after: places[4], chars, values).last,
+      isTrueDigit(next, chars), !isTrueDigit(next + 1, chars)
+    else { return false }
+    func holdsALineBreak(_ range: Range<Int>) -> Bool {
+      chars[range].contains(where: \.isNewline)
+    }
+    return holdsALineBreak(places[0]..<places[4]) || !holdsALineBreak(places[4]..<next)
   }
 
   /// Two digits, whitespace and three digits.

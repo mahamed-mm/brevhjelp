@@ -172,9 +172,15 @@ struct PageCutRedactionTests {
     ("two lines, edge behind the first", { "\($0.prefix(6)) |\n\($0.suffix(5))" }),
     ("dots, an edge behind", { "\(pairs($0, ".")) \($0.suffix(5))|" }),
     ("a box for each digit", { $0.map(String.init).joined(separator: " ") }),
+    ("boxes behind a labelled date", { "Fnr 01.02.1990 \(boxes($0.suffix(5)))" }),
+    ("brackets behind the label", { "01.02.1990 Personnummer (\($0.suffix(5)))" }),
     ("a box for each digit, |", { $0.map(String.init).joined(separator: " | ") }),
     ("a box for each digit, lines", { $0.map(String.init).joined(separator: "\n") }),
   ]
+
+  private static func boxes(_ digits: Substring) -> String {
+    digits.map(String.init).joined(separator: " ")
+  }
 
   /// `dd.mm.yy` of a number, with `mark` for the dots.
   private static func pairs(_ number: String, _ mark: String) -> String {
