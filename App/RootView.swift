@@ -50,9 +50,9 @@ struct RootView: View {
   @ViewBuilder private func screen(_ route: Route) -> some View {
     switch route {
     case .cameraDenied: Color(.bg)
-    case .review: Color(.bg)
-    case .redaction: Color(.bg)
-    case .processing: Color(.bg)
+    case .review: TextReviewView(model: model)
+    case .redaction: RedactionPreviewView(model: model)
+    case .processing: ProcessingView(model: model)
     case .result: Color(.bg)
     case .history: Color(.bg)
     case .saved: Color(.bg)
