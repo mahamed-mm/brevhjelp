@@ -7,6 +7,13 @@ public protocol StorableRecord: Codable, Sendable {
   var id: UUID { get }
   /// Has the `id` of the record.
   var indexRow: IndexRow { get }
+  /// For a record that cannot be decoded and has no row in the index, so that the user can still
+  /// find and delete it. nil leaves it out. `modified` is when its file was written.
+  static func unreadableRow(id: UUID, modified: Date) -> IndexRow?
+}
+
+extension StorableRecord {
+  public static func unreadableRow(id: UUID, modified: Date) -> IndexRow? { nil }
 }
 
 public enum StoreFailure: Error, Sendable {
@@ -63,20 +70,30 @@ public actor RecordStore<Record: StorableRecord> {
     return rows
   }
 
-  /// Afterwards nothing of the record is left, neither its file nor its row.
-  public func delete(id: UUID) throws(StoreFailure) {
-    guard exists(directory) else { return }
+  /// Afterwards nothing of the record is left, neither its file nor its row. False when there was
+  /// nothing before either.
+  @discardableResult
+  public func delete(id: UUID) throws(StoreFailure) -> Bool {
+    guard exists(directory) else { return false }
+    let hadFile = exists(recordURL(id))
     try remove(recordURL(id))
     do {
-      try writeIndex(rows(correcting: storedRows()))
+      let stored = try storedRows()
+      try writeIndex(rows(correcting: stored))
+      return hadFile || stored?.contains { $0.id == id } == true
     } catch {
       // The row can still be in there. Without an index the next call makes a new one.
       try remove(indexURL)
+      return hadFile
     }
   }
 
-  public func deleteAll() throws(StoreFailure) {
+  /// Removes the folder. False when there was no record in it.
+  @discardableResult
+  public func deleteAll() throws(StoreFailure) -> Bool {
+    let hadRecords = (try? recordIDs())?.isEmpty == false
     try remove(directory)
+    return hadRecords
   }
 
   // MARK: - Private
@@ -168,16 +185,19 @@ public actor RecordStore<Record: StorableRecord> {
   }
 
   /// `stored` without the rows whose record is gone, and with a row for each record that had none.
-  /// A record that cannot be decoded has no row. Locked: throws.
+  /// Locked: throws.
   private func rows(
     correcting stored: [Record.IndexRow]?
   ) throws(StoreFailure) -> [Record.IndexRow] {
     var missing = try recordIDs()
     var rows = (stored ?? []).filter { missing.remove($0.id) != nil }
     for id in missing.sorted(by: { $0.uuidString < $1.uuidString }) {
-      do { rows.append(try read(recordURL(id)).indexRow) } catch {
+      let url = recordURL(id)
+      do { rows.append(try read(url).indexRow) } catch {
         if error == .locked { throw .locked }
-        log.failure("skipped unreadable record")
+        let values = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+        let modified = values?.contentModificationDate ?? .distantPast
+        if let row = Record.unreadableRow(id: id, modified: modified) { rows.append(row) }
       }
     }
     return rows

@@ -182,6 +182,39 @@ import Testing
 
   // MARK: Deleting
 
+  @Test func deletingSaysWhetherThereWasSomething() async throws {
+    defer { cleanup(dir) }
+    #expect(try await !RecordStore<Rec>(directory: dir).delete(id: a.id))
+    let store = try await stored()
+    #expect(try await store.delete(id: a.id))
+    #expect(try await !store.delete(id: a.id))
+    // Only a row is left.
+    try FileManager.default.removeItem(at: file(b.id))
+    #expect(try await store.delete(id: b.id))
+    #expect(try await !store.deleteAll())
+    #expect(try await !store.deleteAll())
+    try await store.save(a)
+    #expect(try await store.deleteAll())
+  }
+
+  /// A record that cannot be decoded gets the row its type has for that, once.
+  @Test func anUnreadableRecordCanHaveARow() async throws {
+    defer { cleanup(dir) }
+    let store = RecordStore<Listed>(directory: dir)
+    let id = UUID()
+    try await store.save(Listed(id: UUID(), title: "title-a"))
+    try Data("garbage".utf8).write(to: file(id))
+    let written = Date(timeIntervalSince1970: 1_700_000_000)
+    try FileManager.default.setAttributes(
+      [.modificationDate: written], ofItemAtPath: file(id).path)
+    let rows = try await store.index()
+    #expect(rows.count == 2)
+    #expect(rows.last == Row(id: id, title: "\(written.timeIntervalSince1970)"))
+    #expect(try await RecordStore<Listed>(directory: dir).index() == rows)
+    #expect(try await store.delete(id: id))
+    #expect(try await store.index() == [rows[0]])
+  }
+
   /// The record went and its row did not. Deleting it again takes the row too.
   @Test func deletingAgainTakesWhatIsLeft() async throws {
     defer { cleanup(dir) }
@@ -212,5 +245,15 @@ import Testing
     try permit(0o700, dir)
     #expect(try await store.load(id: a.id)?.body == "body-a")
     #expect(try await store.index() == [a.indexRow, b.indexRow])
+  }
+}
+
+/// Has a row also when it cannot be read.
+private struct Listed: StorableRecord {
+  var id: UUID
+  var title: String
+  var indexRow: Row { Row(id: id, title: title) }
+  static func unreadableRow(id: UUID, modified: Date) -> Row? {
+    Row(id: id, title: "\(modified.timeIntervalSince1970)")
   }
 }
