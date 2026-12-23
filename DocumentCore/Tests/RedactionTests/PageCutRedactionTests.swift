@@ -54,6 +54,13 @@ struct PageCutRedactionTests {
     ("last digit in SD7", { "\($0.prefix(6)) \($0.dropFirst(6).prefix(4)) SD7" }),
     ("last digit in -S|7", { "\($0.prefix(6)) \($0.dropFirst(6).prefix(4)) -S|7" }),
     ("last digit in -SD7", { "\($0.prefix(6)) \($0.dropFirst(6).prefix(4)) -SD7" }),
+    ("two boxes, |", { "\($0.prefix(6))|\($0.suffix(5))" }),
+    ("two boxes, |, spaced", { "\($0.prefix(6)) | \($0.suffix(5))" }),
+    ("two boxes, I, spaced", { "\($0.prefix(6)) I \($0.suffix(5))" }),
+    ("two boxes, l against the second", { "\($0.prefix(6)) l\($0.suffix(5))" }),
+    ("two boxes in a table", { "3 | \($0.prefix(6)) | \($0.suffix(5)) | 05.12.2026" }),
+    ("two boxes, | on a line of its own", { "\($0.prefix(6))\n|\n\($0.suffix(5))" }),
+    ("em dash", { "\($0.prefix(6)) \u{2014} \($0.suffix(5))" }),
   ]
 
   @Test(arguments: surroundings.indices)

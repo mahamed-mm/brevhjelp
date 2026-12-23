@@ -11,8 +11,8 @@ public protocol RedactionRule: Sendable {
 ///   passes mod-11. The 2.2 limits apply per window (rulings R16, R18, P81),
 ///   so an ID next to a date, a year, spaced digits or a table rule is still
 ///   found, unless another true digit is glued to it.
-/// - Label rule: every 10–12 digit-like run with an ID label in its window,
-///   whatever its checksum.
+/// - Label rule: every 10–12 digit-like run, and every number printed in two
+///   boxes (P84), with an ID label in its window, whatever its checksum.
 ///
 /// The scanner finds candidates; this type decides which to remove. The
 /// matched digits never leave it.
@@ -21,17 +21,23 @@ public struct NorwegianIDRule: RedactionRule {
 
   public func ranges(in text: String) -> [Range<String.Index>] {
     var found = Set<Range<String.Index>>()
-    for window in CandidateScanner.windows(in: text, length: 11)
-    where NorwegianIDChecksum.isValid(window.digits) {
+    let windows = CandidateScanner.windows(in: text, length: 11)
+    for window in windows where NorwegianIDChecksum.isValid(window.digits) {
       found.insert(window.range)
     }
-    let labelled = CandidateScanner.candidates(in: text, digitCounts: 10...12)
+    // Runs that end at a dash as well: with a dash and more digits behind it, a number is part
+    // of a longer run.
+    let runs =
+      CandidateScanner.candidates(in: text, digitCounts: 10...12)
+      + CandidateScanner.candidates(in: text, digitCounts: 10...12, acrossDashes: false)
+      + windows.filter(\.isInTwoBoxes)
+    let labelled = Set(runs.map(\.range)).subtracting(found)
     if !labelled.isEmpty {
       let chars = Array(text)
       let indices = Array(text.indices) + [text.endIndex]
-      for run in labelled
-      where IDLabel.isInWindow(before: offset(of: run.range.lowerBound, in: indices), in: chars) {
-        found.insert(run.range)
+      for range in labelled
+      where IDLabel.isInWindow(before: offset(of: range.lowerBound, in: indices), in: chars) {
+        found.insert(range)
       }
     }
     return found.sorted { ($0.lowerBound, $0.upperBound) < ($1.lowerBound, $1.upperBound) }

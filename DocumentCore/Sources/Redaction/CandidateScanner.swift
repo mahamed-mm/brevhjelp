@@ -7,6 +7,8 @@ struct Candidate: Equatable, CustomStringConvertible, CustomDebugStringConvertib
   let digits: [Int]
   /// Characters `0`-`9` only; confusable letters are not counted.
   let trueDigitCount: Int
+  /// Read as a number printed in two boxes: a line stands between its first 6 and last 5 digits.
+  var isInTwoBoxes = false
 
   var description: String { "Candidate(digits: \(digits.count), true: \(trueDigitCount))" }
   var debugDescription: String { description }
@@ -17,8 +19,11 @@ struct Candidate: Equatable, CustomStringConvertible, CustomDebugStringConvertib
 enum CandidateScanner {
   private static let maxSeparators = 6
 
-  static func candidates(in text: String, digitCounts: ClosedRange<Int>) -> [Candidate] {
-    let chars = Array(text)
+  /// Maximal runs. With `acrossDashes` off, a dash of `SeparatorKind.dash` ends a run.
+  static func candidates(
+    in text: String, digitCounts: ClosedRange<Int>, acrossDashes: Bool = true
+  ) -> [Candidate] {
+    let chars = characters(of: text)
     let indices = Array(text.indices) + [text.endIndex]
     let n = chars.count
     let inDigitToken = digitTokens(chars)
@@ -39,12 +44,12 @@ enum CandidateScanner {
         var gap = 0
         var previousNonWhitespace = false
         var valid = true
-        while k < n, let kind = separatorKind(chars[k]) {
-          if kind == .other && previousNonWhitespace {
+        while k < n, let kind = separatorKind(chars[k]), acrossDashes || kind != .dash {
+          if kind != .whitespace && previousNonWhitespace {
             valid = false
             break
           }
-          previousNonWhitespace = kind == .other
+          previousNonWhitespace = kind != .whitespace
           gap += 1
           k += 1
         }
@@ -78,18 +83,23 @@ enum CandidateScanner {
   }
 
   /// For each position: true when its token (maximal run of non-separators) holds a true digit.
-  /// Confusable letters only map to digits inside such tokens (ruling R15).
+  /// Confusable letters only map to digits inside such tokens (ruling R15). A dash of
+  /// `SeparatorKind.dash` does not end a token: more letters are read as digits that way.
   private static func digitTokens(_ chars: [Character]) -> [Bool] {
+    func endsToken(_ c: Character) -> Bool {
+      let kind = separatorKind(c)
+      return kind != nil && kind != .dash
+    }
     var flags = [Bool](repeating: false, count: chars.count)
     var start = 0
     while start < chars.count {
-      if separatorKind(chars[start]) != nil {
+      if endsToken(chars[start]) {
         start += 1
         continue
       }
       var end = start
       var hasDigit = false
-      while end < chars.count, separatorKind(chars[end]) == nil {
+      while end < chars.count, !endsToken(chars[end]) {
         if isTrueDigit(chars[end]) { hasDigit = true }
         end += 1
       }
@@ -114,18 +124,30 @@ enum CandidateScanner {
   /// True for the separators of pipeline 2.2 that may sit between digit-like characters.
   static func isSeparator(_ c: Character) -> Bool { separatorKind(c) != nil }
 
-  private enum SeparatorKind { case whitespace, other }
+  private enum SeparatorKind {
+    case whitespace, other
+    /// Counts like the hyphen (ruling P84).
+    case dash
+  }
 
   private static func separatorKind(_ c: Character) -> SeparatorKind? {
     switch c {
     case " ", "\u{00A0}", "\u{202F}", "\t", "\n", "\r", "\r\n": return .whitespace
     case ".", "-", "\u{2013}", "/", ":": return .other
+    case "\u{2010}", "\u{2011}", "\u{2012}", "\u{2014}", "\u{2212}": return .dash
     default: return nil
     }
   }
+
+  /// The characters of `text`, where the dash that ends a page marker is no separator. Without
+  /// this the page number and the dash would join the number at the top of the page.
+  private static func characters(of text: String) -> [Character] {
+    let marker = /(\u{2014} Page [0-9]+ )\u{2014}/
+    return Array(text.replacing(marker) { "\($0.output.1)#" })
+  }
 }
 
-// MARK: Window mode (rulings R16, R18, R21, P81)
+// MARK: Window mode (rulings R16, R18, R21, P81, P84)
 
 extension CandidateScanner {
   /// Every run of `length` digit-like characters joined only by separators, with no true digit
@@ -135,51 +157,72 @@ extension CandidateScanner {
   /// with a true digit glued to it is never split off.
   ///
   /// The 2.2 limits hold per window: at most 6 separators, never two non-whitespace separators
-  /// in a row, at least `length − 3` true digits. A page marker holds other characters, so no
-  /// window crosses it. Windows may overlap; nothing is validated here.
+  /// in a row, at least `length − 3` true digits. No window crosses a page marker. From each
+  /// place two readings are tried, without and with a line between two boxes. Windows may
+  /// overlap; nothing is validated here.
   static func windows(in text: String, length: Int) -> [Candidate] {
-    let chars = Array(text)
+    let chars = characters(of: text)
     let indices = Array(text.indices) + [text.endIndex]
     let inDigitToken = digitTokens(chars)
-    return chars.indices.compactMap { start in
-      guard start == 0 || !isTrueDigit(chars[start - 1]),
-        let window = window(from: start, length: length, chars, inDigitToken),
-        window.end == chars.count || !isTrueDigit(chars[window.end])
-      else { return nil }
-      return Candidate(
-        range: indices[start]..<indices[window.end], digits: window.digits,
-        trueDigitCount: window.trueDigits)
+    let values = chars.indices.map { digitValue(chars, inDigitToken, $0) }
+    var result: [Candidate] = []
+    for start in chars.indices
+    where values[start] != nil && (start == 0 || !isTrueDigit(chars[start - 1])) {
+      for inTwoBoxes in [false, true] {
+        guard
+          let window = window(
+            from: start, length: length, inTwoBoxes: inTwoBoxes, chars, values),
+          window.end == chars.count || !isTrueDigit(chars[window.end])
+        else { continue }
+        result.append(
+          Candidate(
+            range: indices[start]..<indices[window.end], digits: window.digits,
+            trueDigitCount: window.trueDigits, isInTwoBoxes: inTwoBoxes))
+      }
     }
+    return result
   }
 
   /// The window that begins at `start`, wherever it ends. Looks at no more than `length`
   /// digit-like characters and 7 separators, so the time for a text grows with its length only.
+  ///
+  /// `inTwoBoxes` asks for a number printed as `ddmmyy|nnnnn`: one line-like character before
+  /// the last 5 digits is a separator like the hyphen, not a digit, and it must be there.
   private static func window(
-    from start: Int, length: Int, _ chars: [Character], _ inDigitToken: [Bool]
+    from start: Int, length: Int, inTwoBoxes: Bool, _ chars: [Character], _ values: [Int?]
   ) -> (end: Int, digits: [Int], trueDigits: Int)? {
-    guard digitValue(chars, inDigitToken, start) != nil else { return nil }
     var digits: [Int] = []
     var trueDigits = 0
     var separators = 0
     var previousNonWhitespace = false
+    var lineIsAhead = inTwoBoxes
     var i = start
     while digits.count < length {
       guard i < chars.count else { return nil }
-      if let value = digitValue(chars, inDigitToken, i) {
+      let isBetweenBoxes = lineIsAhead && digits.count == length - 5
+      let isLine = isBetweenBoxes && isLineLike(chars[i])
+      if !isLine, let value = values[i] {
+        guard !isBetweenBoxes else { return nil }
         digits.append(value)
         if isTrueDigit(chars[i]) { trueDigits += 1 }
         previousNonWhitespace = false
-      } else if let kind = separatorKind(chars[i]) {
+      } else if let kind = isLine ? .other : separatorKind(chars[i]) {
         separators += 1
-        guard separators <= maxSeparators, !(kind == .other && previousNonWhitespace) else {
+        guard separators <= maxSeparators, kind == .whitespace || !previousNonWhitespace else {
           return nil
         }
-        previousNonWhitespace = kind == .other
+        previousNonWhitespace = kind != .whitespace
+        if isLine { lineIsAhead = false }
       } else {
         return nil
       }
       i += 1
     }
     return trueDigits >= length - 3 ? (i, digits, trueDigits) : nil
+  }
+
+  /// What a line between two boxes is read as.
+  private static func isLineLike(_ c: Character) -> Bool {
+    c == "|" || c == "I" || c == "l" || c == "!"
   }
 }

@@ -135,11 +135,21 @@ characters in the candidate are true digits. This keeps words such as
 
 Separators allowed **between** digit-like characters inside a candidate:
 space, non-breaking space (U+00A0), narrow no-break space (U+202F), tab,
-`.`, `-`, `–`, `/`, `:`, and a line break (`\n`, `\r\n`), optionally
+`.`, `-`, `–`, `/`, `:`, the other dashes OCR returns for a hyphen (U+2010,
+U+2011, U+2012, U+2014, U+2212), and a line break (`\n`, `\r\n`), optionally
 followed by leading whitespace on the next line. At most 6 separator
 characters in total per candidate, and never two separators that are not
 whitespace in a row (so `01.02.03.12345` is a candidate, `01..02` is not).
-A page marker `— Page n —` is never crossed.
+A page marker `— Page n —` is never crossed, and its page number and dashes
+are never part of a candidate.
+
+Numbers in two boxes: forms print the number as `ddmmyy|nnnnn`, and the line
+between the boxes may be recognised as a character. One `|`, `I`, `l` or `!`
+between the first 6 and the last 5 digit-like characters, with or without
+whitespace beside it, counts as a separator that is not whitespace. Nowhere
+else in a number does it separate: a row of amounts between table lines would
+give many false candidates. All other limits hold. Where the character can
+also be read as the digit 1, both readings are tested.
 
 Candidate boundaries: the character directly before the first digit-like
 character and directly after the last must not be a true digit (`0`–`9`). So
@@ -162,6 +172,7 @@ Common printed forms this must catch (all with invalid test numbers; see
 01 02 03 12345
 010203
 12345                         (line break after the date part)
+010203 | 12345                (the line between two boxes)
 Fødselsnr: 010203 12345
 f.nr. 010203 12345
 fnr 01020312345
@@ -244,6 +255,11 @@ fødselsnummer/d-nummer   fødselsnr/d-nr   id-nummer   idnummer
 fødselsdato og personnummer   fødselsnummeret   personnummeret
 ```
 
+The rule also removes a number in two boxes (2.2) with a label in the window,
+although the line between its parts is not a digit. A dash with more digits
+beyond it does not hide a number: the run is tested with and without what
+stands on the other side of a U+2010, U+2011, U+2012, U+2014 or U+2212.
+
 Three outcomes exist for every candidate:
 
 | Checksum | Label in window | Action |
@@ -307,6 +323,30 @@ needs nothing more; the count is derivable and so adds nothing.
   removed. Same safe direction.
 - **OCR that drops a digit** of an unlabelled number is missed; with a label
   it is caught (10-digit lower bound in 2.4).
+- **A heading between the two parts.** Where a form prints "Fødselsdato" and
+  "Personnummer" above or below two boxes, OCR often returns the date part,
+  a heading and the last five digits on three lines. The number is missed,
+  also with a label: no candidate crosses a word. Seen in more than half of
+  the test pictures drawn with these two headings.
+- **One box for each digit.** OCR often returns each digit on a line of its
+  own, leaves digits out, or reads the lines between them as `/`, `|` or `1`.
+  Then there are more than 6 separators, or not 11 digits, and the number is
+  missed. Seen in about half of the test pictures with wide boxes.
+- **A line read as the digit 1**, inside a number or beside it, is a true
+  digit. Without a label the number is missed: it could as well be a longer
+  reference number.
+- **Two numbers with nothing between them** are 22 digits in a row, and both
+  are missed. If the last digit of the first is read as a look-alike letter,
+  only the second is removed.
+- **A first or last 0 read as `D`** without a label is missed: `D` counts as
+  0 only between digit-like characters.
+- **A comma between the parts**, or another sign that 2.2 does not list, is
+  no separator, and the number is missed. In rare cases OCR reads the line
+  between two boxes as `(` or `•`.
+- **Amounts between table lines** can form a candidate: a line glued to an
+  amount may be read as 1, and `123 456 | 12 345` has the form of a number in
+  two boxes. About 1 in 121 candidates passes the checksum by chance and is
+  removed. Same safe direction.
 - Names, addresses, KID and account numbers are sent (PRD A6). Redaction
   Preview exists so the user sees that.
 

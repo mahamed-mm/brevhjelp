@@ -44,13 +44,19 @@ enum SlowSearch {
     ("ì", 1), ("S", 5), ("s", 5), ("B", 8), ("Z", 2), ("z", 2), ("G", 6),
   ]
 
+  /// What a line between two boxes is read as (P84).
+  static let lines: [Character] = ["|", "I", "l", "!"]
+  /// Read like the hyphen (P84).
+  static let dashes: [Character] = ["\u{2010}", "\u{2011}", "\u{2012}", "\u{2014}", "\u{2212}"]
+
   struct Window {
     /// Character offsets.
     let range: Range<Int>
     let digits: [Int]
     /// A true digit stands directly before or after it.
     let isGlued: Bool
-    /// Only look-alikes stand between it and the ends of its first and last group (R18, R21).
+    /// Found before P81 and P84 too: whole groups but for look-alikes at their outer ends (R18,
+    /// R21), with no line or dash as a separator.
     let isWholeGroups: Bool
   }
 
@@ -62,7 +68,10 @@ enum SlowSearch {
   /// All runs of 11 digit-like characters within the limits of 2.2, glued ones included.
   static func windows(in text: String) -> [Window] {
     let chars = Array(text)
-    return chars.indices.compactMap { window(from: $0, in: chars) }
+    let dashes = separatingDashes(chars)
+    return chars.indices.flatMap { start in
+      [false, true].compactMap { window(from: start, inTwoBoxes: $0, in: chars, dashes) }
+    }
   }
 
   private static let digitOf = Dictionary(
@@ -72,24 +81,34 @@ enum SlowSearch {
   ]
   private static let marks: Set<Character> = [".", "-", "\u{2013}", "/", ":"]
 
-  private static func window(from start: Int, in chars: [Character]) -> Window? {
+  /// `inTwoBoxes`: with a line as a separator between the first 6 and the last 5.
+  private static func window(
+    from start: Int, inTwoBoxes: Bool, in chars: [Character], _ dashes: Set<Int>
+  ) -> Window? {
     guard value(start, chars) != nil else { return nil }
     var digits: [Int] = []
     var positions: [Int] = []
-    var separators: [Character] = []
+    var separators: [(at: Int, isSpace: Bool)] = []
+    var line: Int?
     for i in start..<chars.count {
-      if let value = value(i, chars) {
+      if inTwoBoxes, line == nil, digits.count == 6, lines.contains(chars[i]) {
+        line = i
+        separators.append((i, false))
+      } else if let value = value(i, chars) {
         digits.append(value)
         positions.append(i)
         if digits.count == 11 { break }
-      } else if isSeparator(chars[i]) {
-        if marks.contains(chars[i]), marks.contains(chars[i - 1]) { return nil }
-        separators.append(chars[i])
+      } else if isSeparator(chars[i]) || dashes.contains(i) {
+        separators.append((i, whitespace.contains(chars[i])))
       } else {
         return nil
       }
     }
-    guard digits.count == 11, separators.count <= 6,
+    let hasTwoMarksInARow = zip(separators, separators.dropFirst()).contains {
+      $0.at + 1 == $1.at && !$0.isSpace && !$1.isSpace
+    }
+    guard digits.count == 11, separators.count <= 6, !hasTwoMarksInARow,
+      (line != nil) == inTwoBoxes,
       positions.filter({ isTrueDigit(chars[$0]) }).count >= 8, let last = positions.last
     else { return nil }
     let before = chars.indices.prefix(start).reversed().prefix { value($0, chars) != nil }
@@ -98,7 +117,19 @@ enum SlowSearch {
     return Window(
       range: start..<last + 1, digits: digits,
       isGlued: neighbours.contains { isTrueDigit(chars[$0]) },
-      isWholeGroups: (Array(before) + after).allSatisfy { !isTrueDigit(chars[$0]) })
+      isWholeGroups: line == nil && !separators.contains { dashes.contains($0.at) }
+        && (Array(before) + after).allSatisfy { !isTrueDigit(chars[$0]) })
+  }
+
+  /// The dash that ends a page marker separates nothing: no number crosses a marker.
+  private static func separatingDashes(_ chars: [Character]) -> Set<Int> {
+    Set(
+      chars.indices.filter { i in
+        guard dashes.contains(chars[i]) else { return false }
+        let before = String(chars[..<i].suffix(20))
+        return chars[i] != "\u{2014}"
+          || before.range(of: "\u{2014} Page [0-9]+ $", options: .regularExpression) == nil
+      })
   }
 
   private static func value(_ i: Int, _ chars: [Character]) -> Int? {

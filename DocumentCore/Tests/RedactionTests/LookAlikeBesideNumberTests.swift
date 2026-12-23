@@ -200,9 +200,9 @@ struct LookAlikeBesideNumberTests {
   }
 
   private static func randomText(using rng: inout SystemRandomNumberGenerator) -> String {
-    let separators = [
-      " ", " ", " ", "\u{00A0}", "\u{202F}", "\t", "\n", "\r\n", ".", "-", "\u{2013}", "/", ":",
-    ]
+    let separators =
+      [" ", " ", " ", "\u{00A0}", "\u{202F}", "\t", "\n", "\r\n", ".", "-", "\u{2013}", "/", ":"]
+      + SlowSearch.dashes.map(String.init)
     var text = ""
     for _ in 0..<Int.random(in: 2...9, using: &rng) {
       switch Int.random(in: 0...9, using: &rng) {
@@ -219,7 +219,8 @@ struct LookAlikeBesideNumberTests {
           text += separators.randomElement(using: &rng)!
         }
       case 7:
-        text += ["og", " kr ", "x", "SOSIAL", ",", "[", "D"].randomElement(using: &rng)!
+        text += ["og", " kr ", "x", "SOSIAL", ",", "[", "D", PageMarker.literal(page: 2)]
+          .randomElement(using: &rng)!
       default:
         let kind = GeneratedIDNumbers.Kind.allCases.randomElement(using: &rng)!
         let number = GeneratedIDNumbers.make(kind, using: &rng)
@@ -230,6 +231,8 @@ struct LookAlikeBesideNumberTests {
           text.append(isMisread ? letter ?? Character("\(digit)") : Character("\(digit)"))
           if position == 5, Bool.random(using: &rng) {
             text += separators.randomElement(using: &rng)!
+          } else if position == 5, Bool.random(using: &rng) {
+            text += ["|", " | ", " I\n", "l "].randomElement(using: &rng)!
           }
         }
       }
