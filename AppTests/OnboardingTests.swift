@@ -169,6 +169,53 @@ struct OnboardingTests {
     #expect(model.l10n.language == .so)
   }
 
+  /// P135: the button that confirms the choice is in the chosen language, at once.
+  @Test func continueIsInTheSelectedLanguage() async throws {
+    let view = try await app(driver.model())
+    for language in [AppLanguage.nb, .en, .so] {
+      try await shows(view, text(language.endonym))
+      try element(view, language.endonym).activate()
+      try await shows(view, text(.langContinue, language))
+      let button = try element(view, .langContinue)
+      #expect(!button.spokenLanguages.isEmpty)
+      #expect(button.spokenLanguages.allSatisfy { $0.hasPrefix(language.rawValue) })
+    }
+  }
+
+  // MARK: The next first screen
+
+  @MainActor private final class Notices { var all: [VoiceOverNotice] = [] }
+
+  /// P137: one first screen replaces another in place, and VoiceOver is told. Not at launch.
+  @Test func voiceOverIsToldOfTheNextFirstScreen() async throws {
+    let notices = Notices()
+    let model = driver.model()
+    model.launch()
+    let view = try await HostedView {
+      RootView(model: model)
+        .environment(\.scenePhase, .active)
+        .environment(\.tellVoiceOver) { notices.all.append($0) }
+    }
+    #expect(notices.all == [])
+    model.chooseLanguage(.so)
+    try await shows(view, text(.privacyHeading))
+    try await HostedView.wait(for: "one notice") { notices.all == [.screenChanged] }
+    model.backToLanguage()
+    try await HostedView.wait(for: "two notices") { notices.all.count == 2 }
+    model.chooseLanguage(.so)
+    try await shows(view, text(.privacyHeading))
+    model.acceptPromise()
+    try await shows(view, text(.primerSentence))
+    try await HostedView.wait(for: "four notices") { notices.all.count == 4 }
+    // A screen that is pushed is the system's to tell of.
+    model.open(.settings)
+    model.open(.language)
+    try await shows(view, text(.langOptionNb))
+    model.chooseLanguage(.nb)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(notices.all == Array(repeating: .screenChanged, count: 4))
+  }
+
   // MARK: Privacy Promise
 
   private func promise(_ language: AppLanguage = .so) -> AppModel {
@@ -251,6 +298,22 @@ struct OnboardingTests {
     }
   }
 
+  /// A deletion that failed leaves letters behind, and the way to them stays.
+  @Test func theSavedLettersLinkStaysWhileADeletionHasFailed() async throws {
+    let file = SavedFiles(folder: test.history)
+    try FileManager.default.createDirectory(at: test.history, withIntermediateDirectories: true)
+    try Data("x".utf8).write(to: file.record(UUID()))
+    try file.lock()
+    defer { try? file.unlock() }
+    let model = primer(camera: .granted, history: false)
+    await model.history.retryPending()
+    #expect(!model.settings.historyEnabled)
+    #expect(model.history.isOn)
+    let view = try await app(model)
+    try await tap(view, .primerLinkHistory)
+    try await HostedView.wait(for: "History") { model.path == [.history] }
+  }
+
   @Test func theSettingsLinkOpensSettings() async throws {
     let model = primer(camera: .granted)
     let view = try await app(model)
@@ -305,24 +368,20 @@ struct OnboardingTests {
     #expect(has(view, .primerNotNow))
   }
 
-  /// screens.md 2.3: the quiet links come after what the screen is for.
-  /// screens.md 2.3 wants the links after the buttons. Below the accessibility sizes the buttons
-  /// are pinned outside the scrolling page, and no sort priority reaches across: there the links
-  /// come after the sentence and the hint, before the buttons.
+  /// screens.md 2.3 (P134): the quiet links stand at the top and VoiceOver meets them after the
+  /// buttons, whether the buttons are pinned or scroll with the page.
   @Test(arguments: [
-    UIContentSizeCategory.large, .accessibilityLarge, .accessibilityExtraExtraLarge,
+    UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityLarge,
+    .accessibilityExtraExtraLarge,
   ])
-  func voiceOverMeetsTheSentenceBeforeTheLinks(_ size: UIContentSizeCategory) async throws {
+  func voiceOverMeetsTheLinksLast(_ size: UIContentSizeCategory) async throws {
     let model = primer(camera: .notDetermined, history: true)
     let view = try await app(model, textSize: size)
     try await shows(view, text(.primerSentence))
-    let page: [L10nKey] = [
-      .primerAppName, .primerSentence, .primerDialogHint, .primerA11yDialogWord,
+    let wanted: [L10nKey] = [
+      .primerAppName, .primerSentence, .primerDialogHint, .primerA11yDialogWord, .primerCta,
+      .primerNotNow, .primerLinkHistory, .primerLinkSettings,
     ]
-    let links: [L10nKey] = [.primerLinkHistory, .primerLinkSettings]
-    let buttons: [L10nKey] = [.primerCta, .primerNotNow]
-    let pinned = !size.isAccessibilityCategory
-    let wanted = page + (pinned ? links + buttons : buttons + links)
     #expect(view.elements.compactMap(\.identifier) == wanted.map(\.rawValue))
   }
 
@@ -333,13 +392,13 @@ struct OnboardingTests {
     let model = primer(camera: .notDetermined)
     model.l10n.setLanguage(language)
     for size in [
-      UIContentSizeCategory.extraSmall, .large, .extraLarge, .extraExtraLarge,
-      .extraExtraExtraLarge, .accessibilityMedium, .accessibilityLarge,
+      UIContentSizeCategory.extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge,
+      .extraExtraExtraLarge,
     ] {
       let view = try await app(model, textSize: size)
       try await shows(view, text(.primerSentence, language))
       let bottom = try element(view, .primerA11yDialogWord).frame.maxY
-      if size == .large { #expect(bottom <= HostedView.size.height * 0.34) }
+      #expect(bottom <= HostedView.size.height * 0.34, "\(size.rawValue)")
     }
   }
 
@@ -357,6 +416,19 @@ struct OnboardingTests {
     try await HostedView.wait(for: "the primer without the line") {
       has(view, .primerSentence) && !has(view, .primerCameraOn)
     }
+  }
+
+  @Test func theCameraOnLineGoesWhenTheCameraIsTurnedOffAgain() async throws {
+    let model = primer(camera: .denied)
+    let view = try await app(model)
+    try await shows(view, text(.primerSentence))
+    test.camera.status = .granted
+    model.becameActive()
+    try await shows(view, text(.primerCameraOn))
+    test.camera.status = .denied
+    model.becameActive()
+    #expect(!model.cameraWasTurnedOn)
+    try await HostedView.wait(for: "the line to go") { !has(view, .primerCameraOn) }
   }
 
   // MARK: Camera Denied
@@ -448,23 +520,67 @@ struct OnboardingTests {
 
   // MARK: Small phones and large text
 
-  /// The buttons can be reached: pinned, or at the end of the scroll.
+  private static let small = HostedView.Screen(
+    size: CGSize(width: 375, height: 667), top: 20, bottom: 0)
+
+  /// Each button can be scrolled into the room of a small phone and a finger there is on the page.
+  private func reachesAll(_ view: HostedView, _ keys: [L10nKey]) async throws {
+    for key in keys {
+      try await HostedView.wait(for: key.rawValue) { has(view, key) }
+      try view.reach(key.rawValue)
+    }
+  }
+
+  private func largest(_ model: AppModel) async throws -> HostedView {
+    try await app(model, textSize: .accessibilityExtraExtraExtraLarge, on: Self.small)
+  }
+
   @Test(arguments: AppLanguage.allCases)
   func theButtonsCanBeReachedAtTheLargestSize(_ language: AppLanguage) async throws {
-    let small = HostedView.Screen(size: CGSize(width: 375, height: 667), top: 20, bottom: 0)
+    let first = driver.model()
+    first.l10n.setLanguage(language)
+    try await reachesAll(
+      try await largest(first), [.langOptionSo, .langOptionNb, .langOptionEn, .langContinue])
+
+    // Stored, not chosen: a screen that has just taken another's place takes no finger at first.
     let settings = AppSettings(defaults: test.defaults)
     settings.language = language
-    settings.promiseSeen = true
-    let cases: [(AppModel, L10nKey)] = [
-      (primer(camera: .notDetermined, history: true), .primerCta),
-      (primer(camera: .notDetermined, history: true), .primerNotNow),
-    ]
-    for (model, key) in cases {
-      model.l10n.setLanguage(language)
-      let view = try await app(model, textSize: .accessibilityExtraExtraExtraLarge, on: small)
-      try await shows(view, text(.primerSentence, language))
-      try view.reach(try element(view, key))
+    let unread = driver.model()
+    #expect(unread.stage == .promise)
+    try await reachesAll(try await largest(unread), [.privacyPolicyLink, .privacyCta])
+
+    let asking = primer(camera: .notDetermined, history: true)
+    asking.l10n.setLanguage(language)
+    try await reachesAll(
+      try await largest(asking),
+      [.primerCta, .primerNotNow, .primerLinkHistory, .primerLinkSettings])
+
+    let off = primer(camera: .denied)
+    off.l10n.setLanguage(language)
+    off.startScan()
+    try await reachesAll(try await largest(off), [.deniedNotNow])
+
+    let link = try await HostedView(
+      language: language, textSize: .accessibilityExtraExtraExtraLarge, on: Self.small
+    ) {
+      NavigationStack { CameraDeniedView(model: off, form: .link) }
     }
+    try await reachesAll(link, [.deniedCta, .deniedNotNow])
+  }
+
+  /// P136: on a small phone the picture of the camera gives way, so that the whole sentence
+  /// stands above the pinned buttons.
+  @Test(arguments: AppLanguage.allCases, [false, true])
+  func theSentenceStandsAboveTheButtonsOnASmallPhone(
+    _ language: AppLanguage, _ history: Bool
+  ) async throws {
+    let model = primer(camera: .notDetermined, history: history)
+    model.l10n.setLanguage(language)
+    let view = try await app(model, on: Self.small)
+    try await shows(view, text(.primerSentence, language))
+    let sentence = try element(view, .primerSentence).frame
+    let button = try element(view, .primerCta).frame
+    #expect(sentence.maxY <= button.minY, "\(sentence) under \(button)")
   }
 
   /// Nothing cut at any text size on a phone 375 pt wide, in each language.
@@ -480,6 +596,9 @@ struct OnboardingTests {
     test.camera.status = .granted
     off.becameActive()
     #expect(off.cameraWasTurnedOn)
+    try expectWhole(language, size, "primer, top bar") {
+      CameraPrimerTopBar(model: asking)
+    }
     try expectWhole(language, size, "primer, camera on") {
       CameraPrimerPage(model: off, allowWord: nil)
       CameraPrimerButtons(model: off)
@@ -539,17 +658,34 @@ private final class ShownTexts {
 }
 
 extension HostedView {
-  /// Scrolls until a finger can touch the element.
+  /// Scrolls the element to the middle of the page, as far as the page goes, and expects all of it
+  /// in the room that is left and the page under a finger in its middle.
   func reach(
-    _ element: Element, sourceLocation: SourceLocation = #_sourceLocation
+    _ identifier: String, sourceLocation: SourceLocation = #_sourceLocation
   ) throws {
-    var view: UIView? = touched(x: Self.size.width / 2, y: Self.size.height / 2)
-    while view != nil && !(view is UIScrollView) { view = view?.superview }
-    let page = try #require(view as? UIScrollView, sourceLocation: sourceLocation)
+    func scrollView(in view: UIView) -> UIScrollView? {
+      view as? UIScrollView ?? view.subviews.lazy.compactMap(scrollView).first
+    }
+    let page = try #require(
+      navigation?.topViewController?.view.flatMap(scrollView), sourceLocation: sourceLocation)
+    func element() throws -> Element {
+      try #require(
+        elements.first { $0.identifier == identifier }, "no \(identifier)",
+        sourceLocation: sourceLocation)
+    }
+    let room = page.convert(page.bounds.inset(by: page.adjustedContentInset), to: nil)
+    let start = -page.adjustedContentInset.top
     let end = max(
-      page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.height,
-      -page.adjustedContentInset.top)
-    page.contentOffset.y = end
+      page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.height, start)
+    let wanted = page.contentOffset.y + (try element().frame.midY - room.midY)
+    page.contentOffset.y = min(max(wanted, start), end)
     page.layoutIfNeeded()
+    let frame = try element().frame
+    #expect(
+      room.insetBy(dx: -1, dy: -1).contains(frame), "\(identifier) \(frame) not in \(room)",
+      sourceLocation: sourceLocation)
+    #expect(
+      touched(x: frame.midX, y: frame.midY)?.isDescendant(of: page) == true,
+      "a finger misses \(identifier)", sourceLocation: sourceLocation)
   }
 }

@@ -43,7 +43,6 @@ struct LanguageSelectPage: View {
           l10n.text(.langHeading, in: language),
           symbol: language == AppLanguage.allCases.first ? .characterBubble : nil
         )
-        .neverCut()
         .identified(by: .langHeading)
         .environment(\.locale, language.locale)
         .environment(\.layoutDirection, language.layoutDirection)
@@ -56,7 +55,6 @@ struct LanguageSelectPage: View {
         ) {
           if inSettings { model.chooseLanguage(language) } else { selected = language }
         }
-        .neverCut()
         .identified(by: language.endonym)
       }
     }
@@ -78,9 +76,12 @@ struct LanguageSelectButtons: View {
   @Environment(LocalizationController.self) private var l10n
 
   var body: some View {
-    PrimaryButton(l10n.text(.langContinue), symbol: .checkmarkCircle) {
+    // In the language of the row that is marked, so that it can be read before it is pressed
+    // (P135).
+    PrimaryButton(l10n.text(.langContinue, in: selected), symbol: .checkmarkCircle) {
       model.chooseLanguage(selected)
     }
     .identified(by: .langContinue)
+    .environment(\.locale, selected.locale)
   }
 }

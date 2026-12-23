@@ -7,39 +7,89 @@ struct CameraPrimerView: View {
   /// The word on the system's button, or nil when it cannot be known (R9).
   var allowWord: String? = SystemWords.cameraAllow()
 
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  /// Where the top bar ends and the pinned buttons begin, on the screen. Zero until known.
+  @State private var barBottom: CGFloat = 0
+  @State private var buttonsTop: CGFloat = 0
+
+  /// The height the page has between the two, without scrolling.
+  private var room: CGFloat? {
+    guard barBottom > 0, buttonsTop > 0 else { return nil }
+    return buttonsTop - Space.s3 - barBottom - Space.topInset
+  }
+
   var body: some View {
     ScreenScaffold(title: nil, back: nil) {
-      CameraPrimerPage(model: model, allowWord: allowWord)
+      CameraPrimerPage(model: model, allowWord: allowWord, room: room)
     } buttons: {
-      CameraPrimerButtons(model: model)
+      CameraPrimerButtons(model: model) { buttonsTop = $0 }
+    }
+    // One element, so that VoiceOver meets all of it between the name and the links of the bar,
+    // which the sort priorities put first and last (P134).
+    .accessibilityElement(children: .contain)
+    .safeAreaInset(edge: .top, spacing: 0) {
+      // At accessibility sizes the bar scrolls with the page.
+      if !dynamicTypeSize.isAccessibilitySize {
+        CameraPrimerTopBar(model: model)
+          .frame(maxWidth: Size.paragraphMax, alignment: .leading)
+          .padding(.horizontal, Space.screenMargin)
+          .padding(.top, Space.topInset)
+          .frame(maxWidth: .infinity)
+          .background(Color(.bg))
+          .onGeometryChange(for: CGFloat.self) {
+            $0.frame(in: .global).maxY
+          } action: {
+            barBottom = $0
+          }
+      }
     }
   }
 }
 
-/// The app's name and the links, the hint with the system's word, the picture and the sentence.
+/// The hint with the system's word, the picture and the sentence; at accessibility sizes the
+/// name and the links too, which otherwise stand in a bar above the scrolling page.
 ///
 /// The hint stands above the sentence, in the upper third: the system's question covers the
 /// middle of the screen (P90). VoiceOver reads the sentence first all the same: the sort
-/// priorities here and in the top bar put the name first, then the sentence, the hint and, after
-/// the buttons, the links.
+/// priorities put the name first, then the sentence and the hint, and the links after the buttons.
 struct CameraPrimerPage: View {
   let model: AppModel
   let allowWord: String?
+  /// What the screen has for the page without scrolling, or nil when that does not matter.
+  var room: CGFloat?
 
   @Environment(LocalizationController.self) private var l10n
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @State private var hintHeight: CGFloat = 0
+  @State private var sentenceHeight: CGFloat = 0
+
+  private var hintWord: String? {
+    model.cameraStatus == .notDetermined ? allowWord : nil
+  }
+
+  /// The picture gives way where the sentence would not fit above the buttons (P136).
+  private var showsViewfinder: Bool {
+    if dynamicTypeSize.isAccessibilitySize { return false }
+    guard let room, sentenceHeight > 0 else { return true }
+    let hint = hintWord == nil ? 0 : hintHeight + Space.blockGap
+    return hint + Viewfinder.height + Space.blockGap + sentenceHeight <= room
+  }
 
   var body: some View {
-    CameraPrimerTopBar(model: model)
-    if model.cameraStatus == .notDetermined, let allowWord {
-      CameraPrimerHint(word: allowWord)
+    if dynamicTypeSize.isAccessibilitySize { CameraPrimerTopBar(model: model) }
+    if let hintWord {
+      CameraPrimerHint(word: hintWord)
         .accessibilityElement(children: .contain)
         .accessibilitySortPriority(1)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          hintHeight = $0
+        }
     }
-    if !dynamicTypeSize.isAccessibilitySize { Viewfinder() }
+    if showsViewfinder { Viewfinder() }
     VStack(alignment: .leading, spacing: Space.s3) {
       SentenceHeading(l10n.text(.primerSentence))
-        .neverCut()
         .identified(by: .primerSentence)
       if model.cameraWasTurnedOn {
         SymbolLabel(
@@ -54,6 +104,11 @@ struct CameraPrimerPage: View {
     .accessibilityElement(children: .contain)
     .accessibilitySortPriority(2)
     .animation(.easeInOut(duration: Motion.fade), value: model.cameraWasTurnedOn)
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.height
+    } action: {
+      sentenceHeight = $0
+    }
   }
 }
 
@@ -122,7 +177,7 @@ struct CameraPrimerLinks: View {
       ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s1))
       : AnyLayout(HStackLayout(spacing: Space.s2))
     layout {
-      if model.settings.historyEnabled {
+      if model.history.isOn {
         QuietLink(l10n.text(.primerLinkHistory), symbol: .clockArrowCirclepath) {
           model.open(.history)
         }
@@ -213,18 +268,22 @@ struct CameraPrimerHint: View {
 
 /// A dimmed outline of the camera's view: a picture only, there is no camera yet.
 private struct Viewfinder: View {
+  static let height = Size.row + Size.row
+
   var body: some View {
     RoundedRectangle(cornerRadius: Radius.card)
       .strokeBorder(
         Color(.borderStrong), style: StrokeStyle(lineWidth: Size.ring, dash: [Space.s3, Space.s2])
       )
-      .frame(width: Size.row + Size.row + Space.s12, height: Size.row + Size.row)
+      .frame(width: Self.height + Space.s12, height: Self.height)
       .accessibilityHidden(true)
   }
 }
 
 struct CameraPrimerButtons: View {
   let model: AppModel
+  /// Told where the first button begins on the screen.
+  var onTop: (CGFloat) -> Void = { _ in }
 
   @Environment(LocalizationController.self) private var l10n
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -232,6 +291,11 @@ struct CameraPrimerButtons: View {
   var body: some View {
     PrimaryButton(l10n.text(.primerCta), symbol: .docViewfinder, action: model.startScan)
       .identified(by: .primerCta)
+      .onGeometryChange(for: CGFloat.self) {
+        $0.frame(in: .global).minY
+      } action: {
+        onTop($0)
+      }
     // Only before the system has asked: after that there is nothing to decline.
     if model.cameraStatus == .notDetermined {
       SecondaryButton(l10n.text(.primerNotNow), symbol: .chevronBackward) {}

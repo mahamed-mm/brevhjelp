@@ -32,10 +32,10 @@ struct OnboardingSnapshots {
   }
 
   @Test func languageFirst() throws {
-    // At the first launch Somali is chosen, whatever the pictures are drawn in.
+    // The row of the picture's language is marked, and the button is in that language (P135).
     let model = model(stage: .language)
-    try snapshot("lang.first", .matrix) { _ in
-      NavigationStack { LanguageSelectView(model: model, inSettings: false) }
+    try snapshot("lang.first", .matrix) { l10n in
+      screen(model, l10n) { LanguageSelectView(model: model, inSettings: false) }
     }
   }
 

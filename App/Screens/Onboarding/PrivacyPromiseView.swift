@@ -20,7 +20,6 @@ struct PrivacyPromisePage: View {
 
   var body: some View {
     SentenceHeading(l10n.text(.privacyHeading))
-      .neverCut()
       .identified(by: .privacyHeading)
     VStack(spacing: 0) {
       row(.lockShield, .privacyRow1)
@@ -37,7 +36,7 @@ struct PrivacyPromisePage: View {
   }
 
   private func row(_ symbol: Symbol, _ key: L10nKey) -> some View {
-    IconRow(symbol: symbol, text: l10n.text(key)).neverCut().identified(by: key)
+    IconRow(symbol: symbol, text: l10n.text(key)).identified(by: key)
   }
 
   private func line(_ key: L10nKey) -> some View {

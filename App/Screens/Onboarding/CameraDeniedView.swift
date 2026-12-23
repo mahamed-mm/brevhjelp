@@ -52,7 +52,6 @@ struct CameraDeniedPage: View {
   var body: some View {
     let heading: L10nKey = form == .manual ? .deniedManualHeading : .deniedSentence
     SentenceHeading(l10n.text(heading))
-      .neverCut()
       .identified(by: heading)
     VStack(spacing: 0) {
       ForEach(Array(Self.steps.enumerated()), id: \.offset) { index, step in
@@ -65,7 +64,6 @@ struct CameraDeniedPage: View {
     let text = l10n.text(key)
     let place = l10n.text(.deniedA11yStep, String(number), String(Self.steps.count))
     return IconRow(symbol: symbol, number: number, text: text)
-      .neverCut()
       .accessibilityLabel(Text(verbatim: [place, text].joined(separator: ", ")))
       .identified(by: key)
   }
