@@ -384,7 +384,7 @@ needs nothing more; the count is derivable and so adds nothing.
   below 1 percent of krav letters. Eval letter L08 carries an account number
   that fails the mod-11 so the scorer can confirm it survives.
 - **Short dates beside other figures.** `010203 12345`, `05.12.26 12 345` and
-  `12 345 05.12.26` have the form of an ID number. About 8 of 1 000 such texts
+  `12 500 05.12.26` have the form of an ID number. About 8 of 1 000 such texts
   pass the checksum by chance and lose those digits, the date with them. Same
   safe direction. A date with a four-digit year is kept whole (2.2). Only the
   label rule can still take it: `Fnr 12 05.12.2026` is a run of 10 digits with
