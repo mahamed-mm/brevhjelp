@@ -519,13 +519,13 @@ struct LetterComponentTests {
 
   @Test(arguments: [true, false])
   func contactBlockCallsTheNumberInTheLetter(isPrimary: Bool) async throws {
-    var opened: [URL] = []
+    var events: [String] = []
     let block = try await HostedView(language: .en) {
-      ContactBlock(found(), isPrimary: isPrimary)
+      ContactBlock(found(), isPrimary: isPrimary) { events.append("told") }
         .environment(
           \.openURL,
           OpenURLAction { url in
-            opened.append(url)
+            events.append(url.absoluteString)
             return .handled
           })
     }
@@ -539,9 +539,12 @@ struct LetterComponentTests {
     let call = try block.element("Call 12 34 56 78")
     #expect(call.value == "")
     #expect(call.frame.height >= 56)
-    #expect(opened.isEmpty)
+    #expect(events.isEmpty)
+    // The screen hears of each tap, before the phone opens.
     call.activate()
-    #expect(opened.map(\.absoluteString) == ["tel:12345678"])
+    #expect(events == ["told", "tel:12345678"])
+    call.activate()
+    #expect(events == ["told", "tel:12345678", "told", "tel:12345678"])
   }
 
   /// "Call" on one line and the whole number on the next, when the button can hold it (6.16).
@@ -612,12 +615,13 @@ struct LetterComponentTests {
 
   @Test(arguments: [true, false])
   func linkRowOpensItsOwnDomain(isPrimary: Bool) async throws {
-    var opened: [DomainKey] = []
+    var events: [String] = []
     let page: @MainActor @Sendable (DomainKey) -> AnyView = { domain in
-      AnyView(Text(verbatim: "page").onAppear { opened.append(domain) })
+      AnyView(Text(verbatim: "page").onAppear { events.append(domain.rawValue) })
     }
     let row = try await HostedView(language: .en) {
-      LinkRow(domain: .skatteetatenNo, isPrimary: isPrimary).environment(\.officialPage, page)
+      LinkRow(domain: .skatteetatenNo, isPrimary: isPrimary) { events.append("told") }
+        .environment(\.officialPage, page)
     }
     let link = try row.onlyElement()
     #expect(link.label == "Open skatteetaten.no")
@@ -625,10 +629,12 @@ struct LetterComponentTests {
     #expect(link.traits.contains(.link))
     #expect(!link.traits.contains(.button))
     #expect(link.frame.height >= 56)
-    #expect(opened.isEmpty)
+    #expect(events.isEmpty)
+    // The screen hears of the tap once, before the page opens.
     link.activate()
-    try await HostedView.wait(for: "the page") { !opened.isEmpty }
-    #expect(opened == [.skatteetatenNo])
+    #expect(events == ["told"])
+    try await HostedView.wait(for: "the page") { events.count > 1 }
+    #expect(events == ["told", "skatteetaten.no"])
   }
 
   /// A hyphen in an address is read as a part of it.
