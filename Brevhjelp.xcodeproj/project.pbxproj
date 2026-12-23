@@ -54,7 +54,6 @@
 		456E62E48B9E017B474B7CA9 /* ProcessingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA9536A6BBA9F4CADA85B4FF /* ProcessingView.swift */; };
 		49047078443DA71FC2B1ECA4 /* Capture in Frameworks */ = {isa = PBXBuildFile; productRef = F5348C66EC1C9D85B88437A8 /* Capture */; };
 		49D9D3BAF9493515D1706384 /* VoiceOverNotice.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF530E9CD67A2FB278D9C388 /* VoiceOverNotice.swift */; };
-		4C721B42FA4CF5CDE0A56076 /* LetterPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AE408515E53476183FCC8B /* LetterPages.swift */; };
 		4E13EF2D2D1B44B3011B75E5 /* FullTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F95EC59C731F667CBF84C3F /* FullTextTests.swift */; };
 		4F1A99FE50B398B99F22E8B2 /* SystemWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDC06121E540E413C5366B77 /* SystemWords.swift */; };
 		502E650A8671809EED4AED89 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D3CBA47C5CEB559EFCBF8FE8 /* Localizable.xcstrings */; };
@@ -1077,7 +1076,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				F41C0F38FB0C89B67D845FDC /* LetterFixtures.swift in Sources */,
-				4C721B42FA4CF5CDE0A56076 /* LetterPages.swift in Sources */,
 				8DCFB0957D689AC809197DDA /* SmokeUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

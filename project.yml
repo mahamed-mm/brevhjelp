@@ -126,6 +126,7 @@ targets:
       # UI tests run outside the app and cannot use its types.
       - path: TestSupport
         excludes:
+          - LetterPages.swift
           - RunningExample.swift
           - TestDependencies.swift
     dependencies:
