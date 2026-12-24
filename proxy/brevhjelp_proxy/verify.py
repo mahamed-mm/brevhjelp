@@ -55,7 +55,15 @@ _OTHER_LABEL = re.compile(
     r"|(?:(?:tele)?fa(?:ks|x)|kid|konto|referanse|ref|kunde|saks?|faktura|medlems|organisasjons|org)"
     r"[ .-]{0,2}(?:nummer|nr)) ?[.:]{0,2} ?\(?(?![\s\S])"
 )
-_LABEL_REACH = 40  # more than the longest label with its signs
+# "Telefon/faks:" names a telephone.
+_PHONE_AND_FAX_LABEL = re.compile(
+    "(?<!" + _WORD + r")(?:telefon|tlf|tel|mobil)(?:[ .-]{0,2}(?:nummer|nr))?\.?(?: ?/ ?| og )"
+    r"(?:tele)?fa(?:ks|x)(?:[ .-]{0,2}(?:nummer|nr))? ?[.:]{0,2} ?\(?(?![\s\S])"
+)
+_LABEL_REACH = 60  # more than the longest label with its signs
+# What joins a number to the one before it, which then share a label; a full stop without a
+# space stands inside one number.
+_JOIN = re.compile(r"\)? ?(?:/|,|og|eller) ?\(?|\.")
 _PAGE_MARKER = re.compile(r"- page [0-9]+ -")
 _LINE_BREAK = re.compile("[\n\r\f\u2028\u2029]")
 
@@ -189,13 +197,24 @@ def _anchored_ok(out: dict, quote: str, target: date | None, text: str) -> bool:
         return False
 
 
+def _whole(name: str) -> re.Pattern:
+    """The pattern for a normalised ``name`` as whole words."""
+    return re.compile(_NAME_START + re.escape(name) + _NAME_END)
+
+
+def holds_name(sender: str, names: tuple[str, ...]) -> bool:
+    """True when ``sender`` holds one of ``names`` as whole words."""
+    s = normalise(sender)
+    return any(_whole(normalise(name)).search(s) for name in names)
+
+
 def _names(sender: str, quote: str, text: str) -> bool:
     """True when ``sender`` stands in ``quote`` as whole words. A full stop or a comma at
     either end is no part of a name, and a name has a letter."""
     name = normalise(sender).strip(" .,")
     if not any(c.isalpha() for c in name):
         return False
-    whole = re.compile(_NAME_START + re.escape(name) + _NAME_END)
+    whole = _whole(name)
     return any(
         inside and whole.match(page, start)
         for page, start, _, inside, _ in _printed(re.escape(name), quote, text)
@@ -221,14 +240,20 @@ def _phones(quote: str, text: str) -> set:
     """The digits of every whole phone number inside ``quote`` that the letter also prints,
     there or elsewhere, without a label for something else on the same line."""
     quoted, unlabelled = set(), set()
+    last_page, last_end, labelled = None, 0, False
     for page, start, end, inside, starts_line in _printed(_DIGIT_RUN, quote, text):
+        if page is not last_page or not _JOIN.fullmatch(page, last_end, start):
+            before = page[max(0, start - _LABEL_REACH):start]
+            labelled = (not starts_line and _OTHER_LABEL.search(before) is not None
+                        and not _PHONE_AND_FAX_LABEL.search(before))
+        last_page, last_end = page, end
         number = _PHONE.match(page, start)
         if not number or number.end() != end:
             continue
         digits = _phone_digits(number.group())
         if inside:
             quoted.add(digits)
-        if starts_line or not _OTHER_LABEL.search(page[max(0, start - _LABEL_REACH):start]):
+        if not labelled:
             unlabelled.add(digits)
     return quoted & unlabelled
 

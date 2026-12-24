@@ -14,13 +14,28 @@ from dataclasses import dataclass
 
 from brevhjelp_proxy.contract import ALLOWLIST, SCHEMA
 from brevhjelp_proxy.scans import advice_hits, blank_digits, url_hits
-from brevhjelp_proxy.verify import add_reason, verify
+from brevhjelp_proxy.verify import add_reason, holds_name, verify
 
 # Ruling R3. summary_so and text_so get the English sentence until the founder
 # supplies the Somali one.
 NEUTRAL_EN = "This part could not be shown."
 NEUTRAL_NB = "Denne delen kan ikke vises."
 _NEUTRAL = {"so": NEUTRAL_EN, "nb_easy": NEUTRAL_NB, "en": NEUTRAL_EN}
+
+
+# The names that prove a ``sender_key`` with a link (section 6, rule 6): those of prompt
+# section 4 and of the section 6 table. The same as `Allowlist.names(for:)`;
+# tools/tests/test_sender_names_parity.py compares them.
+SENDER_NAMES: dict[str, tuple[str, ...]] = {
+    "nav": ("NAV", "Arbeids- og velferdsetaten"),
+    "skatteetaten": ("Skatteetaten", "Skatteoppkreveren", "Skatteklagenemnda",
+                     "Statens innkrevingssentral"),
+    "udi": ("Utlendingsdirektoratet", "UDI"),
+    "helfo": ("Helfo",),
+    "politiet": ("Politiet", "politidistrikt", "Utlendingsenheten"),
+    "lanekassen": ("Lånekassen",),
+    "husbanken": ("Husbanken",),
+}
 
 
 @dataclass(frozen=True)
@@ -52,9 +67,11 @@ def pair_link(expl: dict) -> tuple[dict, bool]:
     """(g) Return (a copy with ``official_link.url`` filled from the allowlist, whether
     the link was dropped).
 
-    A domain that is not an allowlist key, has no canonical URL, or is not permitted
-    for ``sender_key`` (section 6) becomes ``{"domain": null, "url": null}`` and adds
-    ``link_dropped``. A null domain keeps a null URL; the model's own URL is never kept.
+    A domain that is not an allowlist key, has no canonical URL, is not permitted for
+    ``sender_key``, or belongs to an office the letter does not prove (section 6) becomes
+    ``{"domain": null, "url": null}`` and adds ``link_dropped``. A null domain keeps a null
+    URL; the model's own URL is never kept. ``expl`` must be verified: a sender with a quote
+    is then a proven one.
     """
     out = copy.deepcopy(expl)
     domain = out["official_link"]["domain"]
@@ -62,12 +79,20 @@ def pair_link(expl: dict) -> tuple[dict, bool]:
         out["official_link"] = {"domain": None, "url": None}
         return out, False
     entry = ALLOWLIST.get(domain)
-    if entry is None or entry.url is None or out["sender_key"] not in entry.senders:
+    if (entry is None or entry.url is None or out["sender_key"] not in entry.senders
+            or not _is_key_proven(out)):
         out["official_link"] = {"domain": None, "url": None}
         add_reason(out, "link_dropped")
         return out, True
     out["official_link"] = {"domain": domain, "url": entry.url}
     return out, False
+
+
+def _is_key_proven(expl: dict) -> bool:
+    """True when the proven name of the sender holds a name of ``sender_key``."""
+    sender = expl["sender"]
+    return (sender is not None and expl["sender_source_quote"] is not None
+            and holds_name(sender, SENDER_NAMES.get(expl["sender_key"], ())))
 
 
 _SUMMARY_PATH = re.compile(r"/summary_(so|nb_easy|en)")
@@ -79,7 +104,8 @@ def apply_advice_fallback(expl: dict, paths: list[str]) -> dict:
     ``needs_human_help`` true and ``advice_pattern_detected`` added.
 
     Summaries and item texts get the fixed neutral sentence of their language (R3);
-    ``/sender`` (a URL-scan hit) becomes null. Any other path raises ValueError.
+    ``/sender`` (a URL-scan hit) becomes null, and the link goes with it. Any other path
+    raises ValueError.
     """
     out = copy.deepcopy(expl)
     for path in paths:
@@ -94,7 +120,7 @@ def apply_advice_fallback(expl: dict, paths: list[str]) -> dict:
     out["confidence"] = "low"
     out["needs_human_help"] = True
     add_reason(out, "advice_pattern_detected")
-    return out
+    return pair_link(out)[0] if "/sender" in paths else out
 
 
 def finish(expl: dict, text: str, *, somali_confirmed: bool) -> Finished:

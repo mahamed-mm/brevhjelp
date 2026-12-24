@@ -33,6 +33,23 @@ public enum Allowlist {
     }
   }
 
+  /// The names that prove `sender`, for a key that has a link (rule 6): those of prompt section 4
+  /// and of the section 6 table. The same as `SENDER_NAMES` in the proxy's `postprocess.py`;
+  /// `tools/tests/test_sender_names_parity.py` compares them.
+  static func names(for sender: SenderKey) -> [String] {
+    switch sender {
+    case .nav: ["NAV", "Arbeids- og velferdsetaten"]
+    case .skatteetaten:
+      ["Skatteetaten", "Skatteoppkreveren", "Skatteklagenemnda", "Statens innkrevingssentral"]
+    case .udi: ["Utlendingsdirektoratet", "UDI"]
+    case .helfo: ["Helfo"]
+    case .politiet: ["Politiet", "politidistrikt", "Utlendingsenheten"]
+    case .lanekassen: ["Lånekassen"]
+    case .husbanken: ["Husbanken"]
+    case .kommune, .bank, .inkasso, .annet: []
+    }
+  }
+
   /// The link the sender picker offers for `sender`; nil when the picker has none.
   public static func domain(for sender: SenderKey) -> DomainKey? {
     switch sender {
@@ -50,14 +67,17 @@ public enum Allowlist {
 }
 
 public enum AllowlistGuard {
-  /// Drops the official link unless `domain` is permitted for `senderKey` and
-  /// `url` is exactly the canonical URL. Adds `linkDropped` once, only when a
-  /// link was present and dropped.
+  /// Drops the official link unless `domain` is permitted for `senderKey`, the proven name of
+  /// the sender holds a name of that key, and `url` is exactly the canonical URL. Adds
+  /// `linkDropped` once, only when a link was present and dropped. `explanation` must have
+  /// passed `QuoteGuard`: a sender with a quote is then a proven one.
   public static func apply(to explanation: LetterExplanation) -> LetterExplanation {
     let link = explanation.officialLink
     if link.domain == nil && link.url == nil { return explanation }
     if let domain = link.domain, let url = link.url,
       Allowlist.permittedSenders(for: domain).contains(explanation.senderKey),
+      let sender = explanation.sender, explanation.senderSourceQuote != nil,
+      PrintedValues.holds(Allowlist.names(for: explanation.senderKey), in: sender),
       url == Allowlist.canonicalURL(for: domain).absoluteString
     {
       return explanation

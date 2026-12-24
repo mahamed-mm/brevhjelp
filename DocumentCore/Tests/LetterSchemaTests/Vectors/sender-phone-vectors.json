@@ -1627,5 +1627,561 @@
     "quote": "Faks: 22 33 44 56",
     "expected": "fail",
     "reason": "lines are counted on every page"
+  },
+  {
+    "id": "phone-phone-and-fax-01",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Telefon/faks: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Telefon/faks: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Telefon/faks: names a telephone"
+  },
+  {
+    "id": "phone-phone-and-fax-02",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Tlf./fax: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Tlf./fax: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Tlf./fax: names a telephone"
+  },
+  {
+    "id": "phone-phone-and-fax-03",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Telefon og faks: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Telefon og faks: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Telefon og faks: names a telephone"
+  },
+  {
+    "id": "phone-phone-and-fax-04",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Tlf/faks 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Tlf/faks 22 33 44 55",
+    "expected": "pass",
+    "reason": "Tlf/faks names a telephone"
+  },
+  {
+    "id": "phone-phone-and-fax-05",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Tlf. / telefaks: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Tlf. / telefaks: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Tlf. / telefaks: names a telephone"
+  },
+  {
+    "id": "phone-phone-and-fax-06",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Tel. og fax: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Tel. og fax: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Tel. og fax: names a telephone"
+  },
+  {
+    "id": "phone-phone-and-fax-07",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Telefonnummer/faksnummer: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Telefonnummer/faksnummer: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Telefonnummer/faksnummer: names a telephone"
+  },
+  {
+    "id": "phone-phone-and-fax-08",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Mobil/faks 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Mobil/faks 22 33 44 55",
+    "expected": "pass",
+    "reason": "Mobil/faks names a telephone"
+  },
+  {
+    "id": "phone-phone-and-fax-09",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Faks/telefon: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Faks/telefon: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Faks/telefon: names a telephone"
+  },
+  {
+    "id": "phone-phone-and-fax-10",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Faks og telefon: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Faks og telefon: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Faks og telefon: names a telephone"
+  },
+  {
+    "id": "phone-phone-and-customer",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi telefon og kundenummer: 12345678\nHilsen oss",
+    "quote": "Oppgi telefon og kundenummer: 12345678",
+    "expected": "fail",
+    "reason": "only a fax number can be the same as a telephone number"
+  },
+  {
+    "id": "phone-phone-number-then-fax",
+    "field": "phone",
+    "value": "22 33 44 56",
+    "text": "Vedtak om dagpenger\nTelefon 22 33 44 55 og faks 22 33 44 56\nHilsen oss",
+    "quote": "Telefon 22 33 44 55 og faks 22 33 44 56",
+    "expected": "fail",
+    "reason": "the word telephone belongs to the number before"
+  },
+  {
+    "id": "phone-other-word-fax",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nKontortelefon/faks: 22 33 44 55\nHilsen oss",
+    "quote": "Kontortelefon/faks: 22 33 44 55",
+    "expected": "fail",
+    "reason": "the word before must be a listed one, whole"
+  },
+  {
+    "id": "phone-joined-first",
+    "field": "phone",
+    "value": "22 33 44 56",
+    "text": "Vedtak om dagpenger\nFaks: 22 33 44 56 / 22 33 44 57\nHilsen oss",
+    "quote": "Faks: 22 33 44 56 / 22 33 44 57",
+    "expected": "fail",
+    "reason": "behind the label"
+  },
+  {
+    "id": "phone-joined-second",
+    "field": "phone",
+    "value": "22 33 44 57",
+    "text": "Vedtak om dagpenger\nFaks: 22 33 44 56 / 22 33 44 57\nHilsen oss",
+    "quote": "Faks: 22 33 44 56 / 22 33 44 57",
+    "expected": "fail",
+    "reason": "a slash keeps the label"
+  },
+  {
+    "id": "phone-joined-comma",
+    "field": "phone",
+    "value": "22 33 44 57",
+    "text": "Vedtak om dagpenger\nFaks: 22 33 44 56, 22 33 44 57\nHilsen oss",
+    "quote": "Faks: 22 33 44 56, 22 33 44 57",
+    "expected": "fail",
+    "reason": "keeps the label"
+  },
+  {
+    "id": "phone-joined-og",
+    "field": "phone",
+    "value": "22 33 44 57",
+    "text": "Vedtak om dagpenger\nFaks: 22 33 44 56 og 22 33 44 57\nHilsen oss",
+    "quote": "Faks: 22 33 44 56 og 22 33 44 57",
+    "expected": "fail",
+    "reason": "keeps the label"
+  },
+  {
+    "id": "phone-joined-eller",
+    "field": "phone",
+    "value": "22 33 44 57",
+    "text": "Vedtak om dagpenger\nFaks: 22 33 44 56 eller 22 33 44 57\nHilsen oss",
+    "quote": "Faks: 22 33 44 56 eller 22 33 44 57",
+    "expected": "fail",
+    "reason": "keeps the label"
+  },
+  {
+    "id": "phone-joined-country-code",
+    "field": "phone",
+    "value": "22 33 44 57",
+    "text": "Vedtak om dagpenger\nFaks: 22 33 44 56 / +47 22 33 44 57\nHilsen oss",
+    "quote": "Faks: 22 33 44 56 / +47 22 33 44 57",
+    "expected": "fail",
+    "reason": "keeps the label"
+  },
+  {
+    "id": "phone-joined-parenthesis",
+    "field": "phone",
+    "value": "22 33 44 57",
+    "text": "Vedtak om dagpenger\nFaks: 22 33 44 56 / (+47) 22 33 44 57\nHilsen oss",
+    "quote": "Faks: 22 33 44 56 / (+47) 22 33 44 57",
+    "expected": "fail",
+    "reason": "keeps the label"
+  },
+  {
+    "id": "phone-joined-line-break",
+    "field": "phone",
+    "value": "22 33 44 57",
+    "text": "Vedtak om dagpenger\nFaks: 22 33 44 56 eller\n22 33 44 57\nHilsen oss",
+    "quote": "Faks: 22 33 44 56 eller\n22 33 44 57",
+    "expected": "fail",
+    "reason": "keeps the label"
+  },
+  {
+    "id": "phone-joined-third",
+    "field": "phone",
+    "value": "22 33 44 58",
+    "text": "Vedtak om dagpenger\nFaks: 22 33 44 56, 22 33 44 57 og 22 33 44 58\nHilsen oss",
+    "quote": "Faks: 22 33 44 56, 22 33 44 57 og 22 33 44 58",
+    "expected": "fail",
+    "reason": "through more than one number"
+  },
+  {
+    "id": "phone-joined-account",
+    "field": "phone",
+    "value": "12 34 56 78",
+    "text": "Vedtak om dagpenger\nKonto 0102.03.12345, 12 34 56 78\nHilsen oss",
+    "quote": "Konto 0102.03.12345, 12 34 56 78",
+    "expected": "fail",
+    "reason": "a number printed with full stops keeps its label too"
+  },
+  {
+    "id": "phone-joined-telephone",
+    "field": "phone",
+    "value": "22 33 44 57",
+    "text": "Vedtak om dagpenger\nTelefon: 22 33 44 56 / 22 33 44 57\nHilsen oss",
+    "quote": "Telefon: 22 33 44 56 / 22 33 44 57",
+    "expected": "pass",
+    "reason": "no other label to keep"
+  },
+  {
+    "id": "phone-joined-phone-and-fax",
+    "field": "phone",
+    "value": "22 33 44 57",
+    "text": "Vedtak om dagpenger\nTelefon/faks: 22 33 44 56 / 22 33 44 57\nHilsen oss",
+    "quote": "Telefon/faks: 22 33 44 56 / 22 33 44 57",
+    "expected": "pass",
+    "reason": "the label names a telephone"
+  },
+  {
+    "id": "phone-own-label-first",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nTelefon: 22 33 44 55, faks: 22 33 44 56\nHilsen oss",
+    "quote": "Telefon: 22 33 44 55, faks: 22 33 44 56",
+    "expected": "pass",
+    "reason": "the telephone number"
+  },
+  {
+    "id": "phone-own-label-second",
+    "field": "phone",
+    "value": "22 33 44 56",
+    "text": "Vedtak om dagpenger\nTelefon: 22 33 44 55, faks: 22 33 44 56\nHilsen oss",
+    "quote": "Telefon: 22 33 44 55, faks: 22 33 44 56",
+    "expected": "fail",
+    "reason": "the fax number"
+  },
+  {
+    "id": "phone-own-label-after-fax",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nFaks: 22 33 44 56, telefon: 22 33 44 55\nHilsen oss",
+    "quote": "Faks: 22 33 44 56, telefon: 22 33 44 55",
+    "expected": "pass",
+    "reason": "a word between ends the label"
+  },
+  {
+    "id": "phone-not-joined",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nFaks: 22 33 44 56. 22 33 44 55 er telefonen.\nHilsen oss",
+    "quote": "Faks: 22 33 44 56. 22 33 44 55 er telefonen.",
+    "expected": "pass",
+    "reason": "a full stop and a space end the label"
+  },
+  {
+    "id": "phone-joined-other-page",
+    "field": "phone",
+    "value": "12 34 56 78",
+    "text": "Faks: 22 33 44 56\n— Page 2 —\nKundeservice NAV, 12 34 56 78 er nummeret",
+    "quote": "Kundeservice NAV, 12 34 56 78 er nummeret",
+    "expected": "pass",
+    "reason": "a label ends with its page"
+  },
+  {
+    "id": "link-name-01",
+    "field": "link",
+    "value": "NAV Eksempel",
+    "sender_key": "nav",
+    "domain": "nav.no",
+    "text": "NAV Eksempel\nVedtak om dagpenger",
+    "quote": "NAV Eksempel",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-02",
+    "field": "link",
+    "value": "Arbeids- og velferdsetaten",
+    "sender_key": "nav",
+    "domain": "nav.no",
+    "text": "Arbeids- og velferdsetaten\nVedtak om dagpenger",
+    "quote": "Arbeids- og velferdsetaten",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-03",
+    "field": "link",
+    "value": "Skatteetaten",
+    "sender_key": "skatteetaten",
+    "domain": "skatteetaten.no",
+    "text": "Skatteetaten\nVedtak om dagpenger",
+    "quote": "Skatteetaten",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-04",
+    "field": "link",
+    "value": "Skatteoppkreveren i Eksempel",
+    "sender_key": "skatteetaten",
+    "domain": "skatteetaten.no",
+    "text": "Skatteoppkreveren i Eksempel\nVedtak om dagpenger",
+    "quote": "Skatteoppkreveren i Eksempel",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-05",
+    "field": "link",
+    "value": "Skatteklagenemnda",
+    "sender_key": "skatteetaten",
+    "domain": "skatteetaten.no",
+    "text": "Skatteklagenemnda\nVedtak om dagpenger",
+    "quote": "Skatteklagenemnda",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-06",
+    "field": "link",
+    "value": "Statens innkrevingssentral",
+    "sender_key": "skatteetaten",
+    "domain": "skatteetaten.no",
+    "text": "Statens innkrevingssentral\nVedtak om dagpenger",
+    "quote": "Statens innkrevingssentral",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-07",
+    "field": "link",
+    "value": "Skatteetaten",
+    "sender_key": "skatteetaten",
+    "domain": "altinn.no",
+    "text": "Skatteetaten\nVedtak om dagpenger",
+    "quote": "Skatteetaten",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-08",
+    "field": "link",
+    "value": "Utlendingsdirektoratet",
+    "sender_key": "udi",
+    "domain": "udi.no",
+    "text": "Utlendingsdirektoratet\nVedtak om dagpenger",
+    "quote": "Utlendingsdirektoratet",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-09",
+    "field": "link",
+    "value": "UDI Eksempel",
+    "sender_key": "udi",
+    "domain": "udi.no",
+    "text": "UDI Eksempel\nVedtak om dagpenger",
+    "quote": "UDI Eksempel",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-10",
+    "field": "link",
+    "value": "Helfo Eksempel",
+    "sender_key": "helfo",
+    "domain": "helfo.no",
+    "text": "Helfo Eksempel\nVedtak om dagpenger",
+    "quote": "Helfo Eksempel",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-11",
+    "field": "link",
+    "value": "Helfo Eksempel",
+    "sender_key": "helfo",
+    "domain": "helsenorge.no",
+    "text": "Helfo Eksempel\nVedtak om dagpenger",
+    "quote": "Helfo Eksempel",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-12",
+    "field": "link",
+    "value": "Politiet",
+    "sender_key": "politiet",
+    "domain": "politiet.no",
+    "text": "Politiet\nVedtak om dagpenger",
+    "quote": "Politiet",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-13",
+    "field": "link",
+    "value": "Eksempel politidistrikt",
+    "sender_key": "politiet",
+    "domain": "politiet.no",
+    "text": "Eksempel politidistrikt\nVedtak om dagpenger",
+    "quote": "Eksempel politidistrikt",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-14",
+    "field": "link",
+    "value": "Utlendingsenheten",
+    "sender_key": "politiet",
+    "domain": "politiet.no",
+    "text": "Utlendingsenheten\nVedtak om dagpenger",
+    "quote": "Utlendingsenheten",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-15",
+    "field": "link",
+    "value": "Lånekassen",
+    "sender_key": "lanekassen",
+    "domain": "lanekassen.no",
+    "text": "Lånekassen\nVedtak om dagpenger",
+    "quote": "Lånekassen",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-name-16",
+    "field": "link",
+    "value": "Husbanken",
+    "sender_key": "husbanken",
+    "domain": "husbanken.no",
+    "text": "Husbanken\nVedtak om dagpenger",
+    "quote": "Husbanken",
+    "expected": "pass",
+    "reason": "a name of the key"
+  },
+  {
+    "id": "link-case",
+    "field": "link",
+    "value": "SKATTEETATEN",
+    "sender_key": "skatteetaten",
+    "domain": "skatteetaten.no",
+    "text": "SKATTEETATEN\nVedtak om dagpenger",
+    "quote": "SKATTEETATEN",
+    "expected": "pass",
+    "reason": "case does not matter (7.1)"
+  },
+  {
+    "id": "link-other-office",
+    "field": "link",
+    "value": "Oslo kommune",
+    "sender_key": "nav",
+    "domain": "nav.no",
+    "text": "Oslo kommune\nVedtak om dagpenger",
+    "quote": "Oslo kommune",
+    "expected": "fail",
+    "reason": "a proven name that is not of the key"
+  },
+  {
+    "id": "link-other-key",
+    "field": "link",
+    "value": "Skatteetaten",
+    "sender_key": "nav",
+    "domain": "nav.no",
+    "text": "Skatteetaten\nVedtak om dagpenger",
+    "quote": "Skatteetaten",
+    "expected": "fail",
+    "reason": "a name of another key"
+  },
+  {
+    "id": "link-wrong-domain",
+    "field": "link",
+    "value": "NAV Eksempel",
+    "sender_key": "nav",
+    "domain": "udi.no",
+    "text": "NAV Eksempel\nVedtak om dagpenger",
+    "quote": "NAV Eksempel",
+    "expected": "fail",
+    "reason": "the domain of another key"
+  },
+  {
+    "id": "link-part-of-word",
+    "field": "link",
+    "value": "Navigasjon Eksempel",
+    "sender_key": "nav",
+    "domain": "nav.no",
+    "text": "Navigasjon Eksempel\nVedtak om dagpenger",
+    "quote": "Navigasjon Eksempel",
+    "expected": "fail",
+    "reason": "whole words only"
+  },
+  {
+    "id": "link-hyphen",
+    "field": "link",
+    "value": "NAV-gruppen Eksempel",
+    "sender_key": "nav",
+    "domain": "nav.no",
+    "text": "NAV-gruppen Eksempel\nVedtak om dagpenger",
+    "quote": "NAV-gruppen Eksempel",
+    "expected": "fail",
+    "reason": "a hyphen joins"
+  },
+  {
+    "id": "link-no-quote",
+    "field": "link",
+    "value": "NAV Eksempel",
+    "sender_key": "nav",
+    "domain": "nav.no",
+    "text": "NAV Eksempel\nVedtak",
+    "quote": null,
+    "expected": "fail",
+    "reason": "a name without a quote is not proven"
+  },
+  {
+    "id": "link-bad-quote",
+    "field": "link",
+    "value": "NAV Eksempel",
+    "sender_key": "nav",
+    "domain": "nav.no",
+    "text": "Oslo kommune\nVedtak",
+    "quote": "NAV Eksempel",
+    "expected": "fail",
+    "reason": "a quote that is not in the letter"
+  },
+  {
+    "id": "link-not-in-quote",
+    "field": "link",
+    "value": "NAV Eksempel",
+    "sender_key": "nav",
+    "domain": "nav.no",
+    "text": "Oslo kommune\nVedtak om dagpenger",
+    "quote": "Oslo kommune",
+    "expected": "fail",
+    "reason": "the quote names another office"
+  },
+  {
+    "id": "link-kommune",
+    "field": "link",
+    "value": "NAV Eksempel",
+    "sender_key": "kommune",
+    "domain": "nav.no",
+    "text": "NAV Eksempel\nVedtak om dagpenger",
+    "quote": "NAV Eksempel",
+    "expected": "fail",
+    "reason": "a kommune has no domain"
   }
 ]

@@ -9,6 +9,7 @@ import pathlib
 import unittest
 
 from brevhjelp_proxy.contract import SCHEMA
+from brevhjelp_proxy.postprocess import pair_link
 from brevhjelp_proxy.schema_check import validate
 from brevhjelp_proxy.verify import PROXY_REASONS, add_reason, verify
 
@@ -281,11 +282,11 @@ class ContactChecks(VerifyCase):
 
 
 class SenderPhoneVectors(unittest.TestCase):
-    """The name and the number as the letter prints them, from the vectors shared with Swift."""
+    """The name, the number and the link the letter proves, from the vectors shared with Swift."""
 
     def test_vectors(self):
         vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
-        self.assertEqual(len(vectors), 181)
+        self.assertEqual(len(vectors), 237)
         nothing = dict.fromkeys((
             "sender", "sender_source_quote", "letter_type_source_quote", "letter_date",
             "letter_date_source_quote", "deadline", "deadline_source_quote", "deadline_basis"))
@@ -295,6 +296,15 @@ class SenderPhoneVectors(unittest.TestCase):
                 e = base(**nothing, what_to_do=[], contact=contact)
                 if v["field"] == "sender":
                     e.update(sender=v["value"], sender_source_quote=v["quote"])
+                elif v["field"] == "link":
+                    e.update(sender=v["value"], sender_source_quote=v["quote"],
+                             sender_key=v["sender_key"],
+                             official_link={"domain": v["domain"], "url": None})
+                    out, dropped = pair_link(verify(e, v["text"])[0])
+                    self.assertEqual(not dropped, v["expected"] == "pass")
+                    self.assertEqual(out["official_link"]["domain"], None if dropped else v["domain"])
+                    self.assertEqual("link_dropped" in out["confidence_reasons"], dropped)
+                    continue
                 else:
                     e["contact"] = {"phone": v["value"], "email": None, "source_quote": v["quote"]}
                 r, failures = verify(e, v["text"])

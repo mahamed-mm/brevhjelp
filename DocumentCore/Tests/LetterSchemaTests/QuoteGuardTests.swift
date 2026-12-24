@@ -13,6 +13,7 @@ private let letter =
 
 private func base(
   sender: String? = "NAV Arbeid og ytelser",
+  senderKey: SenderKey = .nav,
   senderQuote: String? = "NAV Arbeid og ytelser",
   typeQuote: String? = "Vedtak om dagpenger",
   letterDate: String? = "2026-12-10",
@@ -23,11 +24,12 @@ private func base(
   whatToDo: [String] = ["Du må sende meldekort hver 14. dag."],
   contact: Contact = Contact(
     phone: "+47 55 55 33 33", email: nil, sourceQuote: "ring oss på 55 55 33 33 eller"),
+  link: OfficialLink = OfficialLink(domain: .navNo, url: nil),
   confidence: Confidence = .high,
   reasons: [ConfidenceReason] = []
 ) -> LetterExplanation {
   LetterExplanation(
-    schemaVersion: "1.0", sender: sender, senderKey: .nav, senderSourceQuote: senderQuote,
+    schemaVersion: "1.0", sender: sender, senderKey: senderKey, senderSourceQuote: senderQuote,
     letterType: .vedtak, letterTypeSourceQuote: typeQuote, letterDate: letterDate,
     letterDateSourceQuote: letterDateQuote, summarySo: "so", summaryNbEasy: "nb",
     summaryEn: "en", deadline: deadline, deadlineSourceQuote: deadlineQuote,
@@ -35,20 +37,27 @@ private func base(
     whatToDo: whatToDo.map {
       WhatToDo(textSo: "so", textNbEasy: "nb", textEn: "en", sourceQuote: $0, uncertain: false)
     },
-    contact: contact, officialLink: OfficialLink(domain: .navNo, url: nil),
+    contact: contact, officialLink: link,
     confidence: confidence, confidenceReasons: reasons, uncertainFields: [],
     needsHumanHelp: false, originalLanguageDetected: .nb)
 }
 
 private struct SenderPhoneVector: Decodable {
-  enum Field: String, Decodable { case sender, phone }
+  enum Field: String, Decodable { case sender, phone, link }
 
   let id: String
   let field: Field
   let value: String
+  let senderKey: SenderKey?
+  let domain: DomainKey?
   let text: String
-  let quote: String
+  let quote: String?
   let expected: String
+
+  enum CodingKeys: String, CodingKey {
+    case id, field, value, domain, text, quote, expected
+    case senderKey = "sender_key"
+  }
 }
 
 private func guarded(_ e: LetterExplanation) throws -> LetterExplanation {
@@ -163,11 +172,25 @@ private func guarded(_ e: LetterExplanation) throws -> LetterExplanation {
     #expect(phone(after: "0047 12 34 56 78") == nil)
   }
 
-  /// The name and the number as the letter prints them, shared with the proxy.
+  /// The name, the number and the link the letter proves, shared with the proxy.
   @Test func senderPhoneVectors() throws {
     let vectors = try loadVectors("sender-phone-vectors", as: SenderPhoneVector.self)
-    #expect(vectors.count == 181)
+    #expect(vectors.count == 237)
     for v in vectors {
+      if v.field == .link {
+        let domain = try #require(v.domain)
+        let link = OfficialLink(
+          domain: domain, url: Allowlist.canonicalURL(for: domain).absoluteString)
+        let e = base(
+          sender: v.value, senderKey: try #require(v.senderKey), senderQuote: v.quote, link: link)
+        let r = AllowlistGuard.apply(to: QuoteGuard.apply(to: e, text: try redacted(v.text)))
+        let isKept = v.expected == "pass"
+        #expect(
+          r.officialLink == (isKept ? link : OfficialLink(domain: nil, url: nil)),
+          "sender-phone vector \(v.id)")
+        #expect(r.confidenceReasons.contains(.linkDropped) == !isKept, "vector \(v.id)")
+        continue
+      }
       let isSender = v.field == .sender
       let contact = Contact(
         phone: isSender ? nil : v.value, email: nil, sourceQuote: isSender ? nil : v.quote)

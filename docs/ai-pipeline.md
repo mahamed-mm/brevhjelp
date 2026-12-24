@@ -1333,6 +1333,15 @@ Rules:
 5. The allowlist carries phone numbers only because of A14/Q18. If the
    founder answers no to Q18, the phone column is dropped and the table
    becomes domains only.
+6. A link is kept only when the proven name of the sender (7.2) holds one of the
+   names of its `sender_key` as whole words; otherwise it is dropped with
+   `link_dropped`. A sender without a verified quote has no link. The names:
+   `nav`: NAV, Arbeids- og velferdsetaten; `skatteetaten`: Skatteetaten,
+   Skatteoppkreveren, Skatteklagenemnda, Statens innkrevingssentral; `udi`:
+   Utlendingsdirektoratet, UDI; `helfo`: Helfo; `politiet`: Politiet,
+   politidistrikt, Utlendingsenheten; `lanekassen`: Lånekassen; `husbanken`:
+   Husbanken. The other keys have no link, whatever the name. App and proxy
+   each hold the list, and `tools/tests/test_sender_names_parity.py` compares them.
 
 ---
 
@@ -1419,19 +1428,22 @@ page is never part of a phone number. Both sides run
   number: "faks", "telefaks", "fax", "telefax", "kid", "konto", "referanse" and
   "ref" ("deres ref", "vår ref"), alone or with "nummer" or "nr"; and "kunde",
   "sak(s)", "faktura", "medlems", "organisasjons" and "org" with "nummer" or
-  "nr". A colon or a full stop may follow. It counts all the same when the letter
-  also prints that number without such a label.
+  "nr". A colon or a full stop may follow. A fax label joined by "/" or "og" to
+  "telefon", "tlf", "tel" or "mobil" names a telephone ("Telefon/faks:"), and the
+  number counts. A number joined to the one before it by "/", "og", "eller" or a
+  comma keeps the label of that one, also on the next line ("Faks: 22 33 44 56 /
+  22 33 44 57"). A labelled number counts all the same when the letter also prints
+  it without such a label.
 
 Known limits:
 
 - any words of the quote with a letter pass as a name, and a quote that only
   mentions an office ("Kopi til NAV") proves it;
 - a label that is not listed, that stands on the line before, or that has a word
-  or another number between it and the number is not seen;
+  between it and the number is not seen;
 - right numbers that are refused: foreign ones, "1234 5678", "47 12 34 56 78",
-  numbers with full stops, two with only a hyphen or a line break between them, one
-  with a postcode, date or time straight beside it, and "Telefon/faks: ..." when
-  the number stands nowhere else;
+  numbers with full stops, two with only a hyphen or a line break between them, and
+  one with a postcode, date or time straight beside it;
 - `contact.email` may be a piece of a longer address (the app does not show it).
 
 **Where a counted period starts.** The check accepts a short list of sentence

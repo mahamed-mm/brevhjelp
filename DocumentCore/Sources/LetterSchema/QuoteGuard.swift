@@ -152,7 +152,7 @@ public enum QuoteGuard {
 /// Each place is looked up in the letter, so a quote that stops inside a word or a number does
 /// not hide the rest. `proxy/brevhjelp_proxy/verify.py` has the same patterns; both run
 /// `evals/sender-phone-vectors.json`.
-private enum PrintedValues {
+enum PrintedValues {
   private static let word = #"[\p{L}\p{N}\u0300-\u036F]"#
   /// A hyphen joins ("NAV-kontoret", "NAV- kontoret" over two lines), and so do these signs
   /// with a word directly on their other side ("nav.no"). "Aust- Eksempelnes" is one name over
@@ -176,8 +176,15 @@ private enum PrintedValues {
     "(?<!" + word + ")(?:(?:(?:tele)?fa(?:ks|x)|kid|konto|referanse|ref)"
       + "|(?:(?:tele)?fa(?:ks|x)|kid|konto|referanse|ref|kunde|saks?|faktura|medlems|organisasjons|org)"
       + #"[ .-]{0,2}(?:nummer|nr)) ?[.:]{0,2} ?\(?(?![\s\S])"#)
+  /// "Telefon/faks:" names a telephone.
+  private static let phoneAndFaxLabel = regex(
+    "(?<!" + word + #")(?:telefon|tlf|tel|mobil)(?:[ .-]{0,2}(?:nummer|nr))?\.?(?: ?/ ?| og )"#
+      + #"(?:tele)?fa(?:ks|x)(?:[ .-]{0,2}(?:nummer|nr))? ?[.:]{0,2} ?\(?(?![\s\S])"#)
   /// More than the longest label with its signs.
-  private static let labelReach = 40
+  private static let labelReach = 60
+  /// What joins a number to the one before it, which then share a label; a full stop without a
+  /// space stands inside one number.
+  private static let join = regex(#"^(?:\)? ?(?:/|,|og|eller) ?\(?|\.)(?![\s\S])"#)
   private static let pageMarker = regex("- page [0-9]+ -")
   private static let lineBreaks: Set<Unicode.Scalar> = [
     "\n", "\r", "\u{000C}", "\u{2028}", "\u{2029}",
@@ -194,11 +201,26 @@ private enum PrintedValues {
     let name = QuoteNormaliser.normalise(sender)
       .trimmingCharacters(in: CharacterSet(charactersIn: " .,"))
     guard name.range(of: #"\p{L}"#, options: .regularExpression) != nil else { return false }
-    let escaped = NSRegularExpression.escapedPattern(for: name)
-    let whole = regex(nameStart + escaped + nameEnd)
-    return printed(regex(escaped), in: quote, of: text).contains {
+    let whole = whole(name)
+    let escaped = regex(NSRegularExpression.escapedPattern(for: name))
+    return printed(escaped, in: quote, of: text).contains {
       $0.isInsideQuote && match(whole, $0.page, at: $0.range) != nil
     }
+  }
+
+  /// True when `sender` holds one of `names` as whole words.
+  static func holds(_ names: [String], in sender: String) -> Bool {
+    let s = QuoteNormaliser.normalise(sender)
+    return names.contains { has(whole(QuoteNormaliser.normalise($0)), s) }
+  }
+
+  /// The pattern for a normalised `name` as whole words.
+  private static func whole(_ name: String) -> NSRegularExpression {
+    regex(nameStart + NSRegularExpression.escapedPattern(for: name) + nameEnd)
+  }
+
+  private static func has(_ pattern: NSRegularExpression, _ s: String) -> Bool {
+    pattern.firstMatch(in: s, range: NSRange(location: 0, length: s.utf16.count)) != nil
   }
 
   /// The digits of every whole phone number inside `quote` that the letter also prints, there or
@@ -206,22 +228,33 @@ private enum PrintedValues {
   static func phones(in quote: String, of text: RedactedText) -> Set<String> {
     var quoted: Set<String> = []
     var unlabelled: Set<String> = []
+    var last: Printed?
+    var isLabelled = false
     for found in printed(digitRun, in: quote, of: text) {
+      if !isJoined(found, to: last) { isLabelled = hasOtherLabel(before: found) }
+      last = found
       guard let digits = match(phone, found.page, at: found.range).flatMap(phoneDigits) else {
         continue
       }
       if found.isInsideQuote { quoted.insert(digits) }
-      if found.startsLine || !hasOtherLabel(before: found) { unlabelled.insert(digits) }
+      if !isLabelled { unlabelled.insert(digits) }
     }
     return quoted.intersection(unlabelled)
   }
 
+  private static func isJoined(_ found: Printed, to last: Printed?) -> Bool {
+    guard let last, last.page === found.page else { return false }
+    let end = NSMaxRange(last.range)
+    let gap = NSRange(location: end, length: found.range.location - end)
+    return has(join, found.page.substring(with: gap))
+  }
+
   private static func hasOtherLabel(before found: Printed) -> Bool {
+    if found.startsLine { return false }
     let start = max(0, found.range.location - labelReach)
     let before = found.page.substring(
       with: NSRange(location: start, length: found.range.location - start))
-    return otherLabel.firstMatch(
-      in: before, range: NSRange(location: 0, length: found.range.location - start)) != nil
+    return has(otherLabel, before) && !has(phoneAndFaxLabel, before)
   }
 
   /// The digits of a normalised phone number without spaces, parentheses, hyphens and a leading
