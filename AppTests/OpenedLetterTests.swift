@@ -264,7 +264,7 @@ struct OpenedLetterTests {
 
     rows(host)[1].activate()
     try await alert(host, after: first)
-    try press(host, "Delete")
+    try await host.agree("Delete")
     try await HostedView.wait(for: "the row to go") { rows(host).count == 1 }
     #expect(try file.records() == [whole])
     #expect(model.counters.total(.deletedOne) == 1)
@@ -379,7 +379,7 @@ struct OpenedLetterTests {
     defer { try? file.unlock() }
     rows(host)[0].activate()
     try await alert(host)
-    try press(host, "Delete")
+    try await host.agree("Delete")
     try await isGone(host)
     try await rest(model)
     #expect(host.elements.map(\.label) == before)
@@ -597,7 +597,7 @@ struct OpenedLetterTests {
     try await Task.sleep(for: .milliseconds(600))
     try element(host, .resultDelete).activate()
     try await alert(host, after: first)
-    try press(host, "Delete")
+    try await host.agree("Delete")
     try await HostedView.wait(for: "the list") { model.path == [.history] }
     try await settled(host, model)
     #expect(try file.records() == [new])
@@ -620,7 +620,7 @@ struct OpenedLetterTests {
     defer { try? file.unlock() }
     try element(host, .resultDelete).activate()
     let first = try await alert(host)
-    try press(host, "Delete")
+    try await host.agree("Delete")
     try await isGone(host)
     try await rest(model)
     #expect(model.path == [.history, .saved(id)])
@@ -631,7 +631,7 @@ struct OpenedLetterTests {
     try file.unlock()
     try element(host, .resultDelete).activate()
     try await alert(host, after: first)
-    try press(host, "Delete")
+    try await host.agree("Delete")
     try await HostedView.wait(for: "the list") { model.path == [.history] }
     #expect(try file.records().isEmpty)
   }
@@ -653,7 +653,7 @@ struct OpenedLetterTests {
       rows(host)[0].activate()
     }
     try await alert(host)
-    try press(host, "Delete")
+    try await host.agree("Delete")
     var saidEmpty = false
     try await HostedView.wait(for: "the end") {
       if has(host, .historyEmpty) { saidEmpty = true }
