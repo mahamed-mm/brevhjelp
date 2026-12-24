@@ -26,9 +26,12 @@ struct PagesSheet: View {
   /// The button that was tapped can no longer be used, and nothing else would tell why.
   /// An announcement is not on the screen and gets no language from it.
   static func readingWords(in l10n: LocalizationController) -> NSAttributedString {
+    spoken(l10n.text(.ocrReading), in: l10n)
+  }
+
+  static func spoken(_ words: String, in l10n: LocalizationController) -> NSAttributedString {
     NSAttributedString(
-      string: l10n.text(.ocrReading),
-      attributes: [.accessibilitySpeechLanguage: l10n.language.rawValue])
+      string: words, attributes: [.accessibilitySpeechLanguage: l10n.language.rawValue])
   }
 }
 
@@ -58,6 +61,7 @@ struct PagesPrompt: View {
   }
 
   @Environment(LocalizationController.self) private var l10n
+  @Environment(\.tellVoiceOver) private var tellVoiceOver
   @State private var choice: PageChoice
   @State private var photosHeight: CGFloat = 0
 
@@ -71,7 +75,7 @@ struct PagesPrompt: View {
       line(.multipageCount, l10n.text(.multipageCount, count), .textPrimary)
       photos
         .disabled(isReading)
-        .modifier(PageActions(choice: choice, onRetake: retake, onRemove: session.remove))
+        .modifier(PageActions(choice: choice, onRetake: retake, onRemove: remove))
       line(.multipageInstruction, l10n.text(.multipageInstruction), .textSecondary)
       if count > PageLimits.softCap {
         line(.multipageSoftcap, l10n.text(.multipageSoftcap), .textPrimary)
@@ -109,26 +113,12 @@ struct PagesPrompt: View {
   }
 
   private var buttons: some View {
-    VStack(spacing: Space.buttonGap) {
-      PrimaryButton(l10n.text(.multipageDone), symbol: .checkmarkCircle, isEnabled: !isReading) {
-        leave { Task { await session.read() } }
-      }
-      .identified(by: .multipageDone)
-      SecondaryButton(l10n.text(.multipageAdd), symbol: .docBadgePlus) { leave(by: onAdd) }
-        .identified(by: .multipageAdd)
-      // One page is taken again in its place. More of them start from nothing.
-      if count > 1 {
-        SecondaryButton(l10n.text(.multipageStartOver), symbol: .arrowCounterclockwise) {
-          leave(by: session.startOver)
-        }
-        .identified(by: .multipageStartOver)
-      } else {
-        SecondaryButton(l10n.text(.multipageRetake), symbol: .arrowCounterclockwise) {
-          leave { retake(1) }
-        }
-        .identified(by: .multipageRetake)
-      }
-    }
+    PagePromptButtons(
+      pages: count, isReading: isReading,
+      onDone: { leave { Task { await session.read() } } },
+      onAdd: { leave(by: onAdd) },
+      onStartOver: { leave(by: session.startOver) },
+      onRetake: { leave { retake(1) } })
   }
 
   /// Every button of the sheet leads away from the pages, and no dialog may open after that.
@@ -138,6 +128,54 @@ struct PagesPrompt: View {
   }
 
   private func retake(_ page: Int) { model.retake(page: page) }
+
+  /// The count on the screen changes and nothing else tells of it. With no page left the scanner
+  /// opens instead.
+  private func remove(_ page: Int) {
+    session.remove(page: page)
+    let left = session.pages.count
+    guard left > 0 else { return }
+    let words = PagesSheet.spoken(l10n.text(.multipageCount, left), in: l10n)
+    tellVoiceOver(.announcement(words))
+  }
+}
+
+/// The buttons under the pages. They take no tap at first: they come under the finger that saved
+/// the photos, and "Start over" asks nothing (ruling P198). Cancel is not one of them and works at
+/// any time.
+struct PagePromptButtons: View {
+  let pages: Int
+  let isReading: Bool
+  let onDone: () -> Void
+  let onAdd: () -> Void
+  let onStartOver: () -> Void
+  let onRetake: () -> Void
+
+  @Environment(LocalizationController.self) private var l10n
+
+  var body: some View {
+    VStack(spacing: Space.buttonGap) {
+      PrimaryButton(
+        l10n.text(.multipageDone), symbol: .checkmarkCircle, isEnabled: !isReading, action: onDone
+      )
+      .identified(by: .multipageDone)
+      SecondaryButton(l10n.text(.multipageAdd), symbol: .docBadgePlus, action: onAdd)
+        .identified(by: .multipageAdd)
+      // One page is taken again in its place. More of them start from nothing.
+      if pages > 1 {
+        SecondaryButton(
+          l10n.text(.multipageStartOver), symbol: .arrowCounterclockwise, action: onStartOver
+        )
+        .identified(by: .multipageStartOver)
+      } else {
+        SecondaryButton(
+          l10n.text(.multipageRetake), symbol: .arrowCounterclockwise, action: onRetake
+        )
+        .identified(by: .multipageRetake)
+      }
+    }
+    .tapLock(on: true, lockedAtFirst: true)
+  }
 }
 
 /// The page whose dialog is open.
@@ -154,11 +192,30 @@ struct PagesPrompt: View {
   private(set) var dialog = 1
   /// The page that was tapped while a dialog was still going away.
   @ObservationIgnored private var waiting: Int?
+  /// When the open dialog was opened.
+  @ObservationIgnored private var opened = ContinuousClock.now
+
+  /// The wait before the same dialog opens once more.
+  @ObservationIgnored private var again: Task<Void, Never>?
+
+  /// The finger that opened the dialog may still be tapping.
+  var hasJustOpened: Bool { opened.duration(to: .now) < .seconds(1) }
+
+  /// The dialog of this page once more, when the one that is going has had half a second, as with
+  /// `DeletionQuestion`: the system can drop a dialog that is opened while another still goes.
+  func askAgain(_ page: Int) {
+    again = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(500))
+      if !Task.isCancelled { self?.open(page) }
+    }
+  }
 
   func open(_ page: Int) {
+    again?.cancel()
     if self.page == nil {
       dialog = 1 - dialog
       self.page = page
+      opened = .now
     } else {
       waiting = page
     }
@@ -174,10 +231,14 @@ struct PagesPrompt: View {
   }
 
   /// Something is done to a page. What was tapped before that may have another number now.
-  func forgetWaiting() { waiting = nil }
+  func forgetWaiting() {
+    again?.cancel()
+    waiting = nil
+  }
 
   /// The pages are left: nothing is open, and nothing will be.
   func end() {
+    again?.cancel()
     waiting = nil
     page = nil
   }
@@ -228,7 +289,8 @@ private struct PageDialog: ViewModifier {
       .identified(by: .pageactionsRetake)
       Button(role: .destructive) {
         choice.forgetWaiting()
-        actions.onRemove(page)
+        // It removes without asking, so an early press asks again (P198).
+        if choice.hasJustOpened { choice.askAgain(page) } else { actions.onRemove(page) }
       } label: {
         Text(verbatim: l10n.text(.pageactionsRemove))
       }

@@ -108,6 +108,12 @@ struct ScanCoverTests {
   /// Longer than the system takes to close a cover and tell of it.
   private func later() async throws { try await Task.sleep(for: .milliseconds(1500)) }
 
+  /// "Remove this page" counts only when the dialog has been open for a second.
+  private func remove(_ host: HostedView) async throws {
+    try await Task.sleep(for: .milliseconds(1100))
+    try host.element(text(.pageactionsRemove)).activate()
+  }
+
   // MARK: The way through
 
   @Test(arguments: [UIContentSizeCategory.large, .accessibilityMedium])
@@ -284,7 +290,7 @@ struct ScanCoverTests {
     try await openActions(host, page: 2)
     #expect(labels(host).contains(text(.pageMarker, "2")))
     #expect(labels(host).contains(text(.pageactionsRetake)))
-    try host.element(text(.pageactionsRemove)).activate()
+    try await remove(host)
     try await shows(host, .prompt)
     #expect(try session.pages.map(\.image) == [photos[0], photos[2]])
     #expect(try session.pages.map(\.number) == [1, 2])
@@ -361,7 +367,7 @@ struct ScanCoverTests {
     scanner.calls?.onFinish([page()])
     try await shows(host, .prompt)
     try await openActions(host, page: 1)
-    try host.element(text(.pageactionsRemove)).activate()
+    try await remove(host)
     try await shows(host, .scanner)
     #expect(try session.pages.isEmpty)
   }

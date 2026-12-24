@@ -93,6 +93,7 @@ struct PageActionsTests {
     let host = try await sheet()
     choice.open(1)
     let first = try await opened(host, page: 1)
+    try await Task.sleep(for: .milliseconds(1100))
     try host.element(text(.pageactionsRemove)).activate()
     choice.open(2)
     try await HostedView.wait(for: "the removal") { removed.pages == [1] }
@@ -101,5 +102,25 @@ struct PageActionsTests {
     #expect(host.sheet?.presentedViewController == nil)
     choice.open(1)
     _ = try await opened(host, page: 1, after: first)
+  }
+
+  /// P198: a double tap on a photo can reach "Remove this page", which asks nothing.
+  @Test func anEarlyRemovalAsksAgain() async throws {
+    let host = try await sheet()
+    let clock = ContinuousClock()
+    let start = clock.now
+    choice.open(1)
+    let first = try await opened(host, page: 1)
+    try await Task.sleep(until: start + .milliseconds(300), clock: clock)
+    try host.element(text(.pageactionsRemove)).activate()
+    let second = try await opened(host, page: 1, after: first)
+    #expect(removed.pages.isEmpty)
+    // Counted from when it has opened again.
+    try await Task.sleep(for: .milliseconds(1100))
+    try host.element(text(.pageactionsRemove)).activate()
+    try await HostedView.wait(for: "the removal") { removed.pages == [1] }
+    try await HostedView.wait(for: "the end") {
+      host.sheet?.presentedViewController !== second && host.sheet?.presentedViewController == nil
+    }
   }
 }
