@@ -128,10 +128,19 @@ struct ScanFlowTests {
     let second = try await prompt(two)
     #expect(!second.elements.contains { $0.label == text(.multipageRetake) })
     let session = two.session
+    // What Apple's scanner may have left of the pages.
+    let photo = driver.test.scratch.appending(path: "photo.jpg")
+    try Data("x".utf8).write(to: photo)
     try second.element(text(.multipageStartOver)).activate()
     #expect(two.session === session)
     #expect(session?.step == .scanning)
     #expect(session?.pages.isEmpty == true)
+    #expect(!FileManager.default.fileExists(atPath: photo.path))
+
+    // The sheet slides away now, and nothing is read.
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(notices.all.isEmpty)
+    #expect(!second.elements.contains { $0.label == text(.ocrReading) })
   }
 
   @Test func buttonsDisabledWhileReading() async throws {
@@ -216,6 +225,86 @@ struct ScanFlowTests {
     let words = PagesSheet.readingWords(in: LocalizationController(language: .so))
     #expect(notices.all == [.announcement(words)])
     driver.answerAll()
+  }
+
+  @MainActor @Observable final class Switch {
+    var isOn = false
+  }
+
+  /// What a finger touches where nothing above it takes the tap.
+  private final class Backdrop: UIView {}
+
+  private struct BackdropView: UIViewRepresentable {
+    func makeUIView(context: Context) -> Backdrop { Backdrop() }
+    func updateUIView(_ view: Backdrop, context: Context) {}
+  }
+
+  /// The buttons of the prompt, in a sheet that comes when the test says so.
+  private struct ButtonsInASheet: View {
+    @Bindable var isShown: Switch
+    let pages: Int
+
+    var body: some View {
+      Text(verbatim: "Start").sheet(isPresented: $isShown.isOn) {
+        PagePromptButtons(
+          pages: pages, isReading: false, onDone: {}, onAdd: {}, onStartOver: {}, onRetake: {}
+        )
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(BackdropView())
+      }
+    }
+  }
+
+  /// P198: the buttons slide in under the finger that saved the photos. The page of the real sheet
+  /// scrolls, and in there UIKit gives the same view for a button and for the paper beside it, so
+  /// the buttons stand on a view of the test's own here. Cancel is not among them.
+  @Test(arguments: [1, 2])
+  func theButtonsOfThePromptTakeNoTapAtFirst(pages: Int) async throws {
+    let isShown = Switch()
+    let view = try await HostedView { ButtonsInASheet(isShown: isShown, pages: pages) }
+    /// Whether a finger reaches the three buttons. Empty until they are there.
+    func open() -> [Bool] {
+      guard view.sheet != nil else { return [] }
+      return view.elements.filter { $0.traits.contains(.button) }.map(\.frame).filter {
+        // The paper beside it is never anything else.
+        view.touched(x: $0.minX / 2, y: $0.midY) is Backdrop
+      }.map { !(view.touched(x: $0.midX, y: $0.midY) is Backdrop) }
+    }
+
+    isShown.isOn = true
+    try await HostedView.wait(for: "the buttons") { open().count == 3 }
+    let clock = ContinuousClock()
+    let start = clock.now
+    var looks: [[Bool]] = []
+    while clock.now - start < .milliseconds(480) {
+      looks.append(open())
+      try await Task.sleep(for: .milliseconds(4))
+    }
+    #expect(looks.count > 3, "\(looks.count)")
+    #expect(looks.allSatisfy { $0 == [false, false, false] }, "\(looks)")
+    try await HostedView.wait(for: "taps") { open() == [true, true, true] }
+  }
+
+  /// P196 m3: only the number on the screen tells that a page has gone.
+  @Test(arguments: [1, 2])
+  func theCountIsSaidAfterARemoval(count: Int) async throws {
+    let model = try model(pages: count)
+    let shown = try await prompt(model)
+    try shown.element(text(.pageA11yThumb, "1", String(count))).activate()
+    try await HostedView.wait(for: "the dialog") {
+      shown.elements.contains { $0.label == text(.pageactionsRemove) }
+    }
+    try await Task.sleep(for: .milliseconds(1100))
+    #expect(notices.all.isEmpty)
+    try shown.element(text(.pageactionsRemove)).activate()
+    try await HostedView.wait(for: "the removal") { model.session?.pages.count == count - 1 }
+    let words = NSAttributedString(
+      string: text(.multipageCount, count - 1),
+      attributes: [.accessibilitySpeechLanguage: "so"])
+    // With no page left the scanner opens, and nothing is said: nothing is read either.
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(notices.all == (count > 1 ? [.announcement(words)] : []))
   }
 
   // MARK: Error Unreadable

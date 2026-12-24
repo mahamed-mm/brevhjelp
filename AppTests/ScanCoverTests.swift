@@ -14,6 +14,8 @@ struct ScanCoverTests {
   private let driver: ModelDriver
   private let model: AppModel
   private let scanner = TestScanner()
+  @MainActor private final class Notices { var all: [VoiceOverNotice] = [] }
+  private let notices = Notices()
 
   init() throws {
     driver = try ModelDriver()
@@ -33,6 +35,7 @@ struct ScanCoverTests {
       RootView(model: model)
         .environment(\.scenePhase, .active)
         .environment(\.documentScanner, scanner.view)
+        .environment(\.tellVoiceOver) { [notices] in notices.all.append($0) }
     }
     try await shows(host, .scanner)
     return host
@@ -107,6 +110,12 @@ struct ScanCoverTests {
 
   /// Longer than the system takes to close a cover and tell of it.
   private func later() async throws { try await Task.sleep(for: .milliseconds(1500)) }
+
+  /// "Remove this page" counts only when the dialog has been open for a second.
+  private func remove(_ host: HostedView) async throws {
+    try await Task.sleep(for: .milliseconds(1100))
+    try host.element(text(.pageactionsRemove)).activate()
+  }
 
   // MARK: The way through
 
@@ -284,7 +293,7 @@ struct ScanCoverTests {
     try await openActions(host, page: 2)
     #expect(labels(host).contains(text(.pageMarker, "2")))
     #expect(labels(host).contains(text(.pageactionsRetake)))
-    try host.element(text(.pageactionsRemove)).activate()
+    try await remove(host)
     try await shows(host, .prompt)
     #expect(try session.pages.map(\.image) == [photos[0], photos[2]])
     #expect(try session.pages.map(\.number) == [1, 2])
@@ -361,9 +370,10 @@ struct ScanCoverTests {
     scanner.calls?.onFinish([page()])
     try await shows(host, .prompt)
     try await openActions(host, page: 1)
-    try host.element(text(.pageactionsRemove)).activate()
+    try await remove(host)
     try await shows(host, .scanner)
     #expect(try session.pages.isEmpty)
+    #expect(notices.all.isEmpty)
   }
 
   // MARK: The sheet of Error Unreadable from AX1
@@ -567,6 +577,9 @@ struct ScanCoverTests {
     #expect(looks.filter { showsPaper($0.picture) }.count == 0, "of \(looks.count)")
     #expect(looks.filter { $0.labels.contains(where: photos.contains) }.count == 0)
     #expect(looks.filter { $0.labels.contains(text(.multipageCount, 0)) }.count == 0)
+    // Nor is anything read.
+    #expect(looks.filter { $0.labels.contains(text(.ocrReading)) }.count == 0)
+    #expect(notices.all.isEmpty)
     if ending == .startOver { try await shows(host, .scanner) } else { try await closed(host) }
   }
 
