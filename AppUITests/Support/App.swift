@@ -48,8 +48,14 @@ extension XCUIApplication {
     // on it tells when that ends.
     RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.3))
     var swipes = 0
-    while !button.isHittable && swipes < 12 {
-      swipeUp()
+    while !button.isHittable && swipes < 30 {
+      // Slowly, so that the page does not run on. A button that has been passed is above the
+      // screen, or under its top bar.
+      if button.frame.midY < frame.height / 8 {
+        swipeDown(velocity: .slow)
+      } else {
+        swipeUp(velocity: .slow)
+      }
       swipes += 1
     }
     XCTAssertTrue(button.isHittable, "\(identifier) cannot be tapped", file: file, line: line)

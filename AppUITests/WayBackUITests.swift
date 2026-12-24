@@ -30,7 +30,9 @@ final class WayBackUITests: XCTestCase {
     app.readyButton("result.done").tap()
 
     app.readyButton("primer.link.settings").tap()
-    swipes(app, on: "settings.language", leadTo: "primer.cta")
+    // Between two groups of rows: a row takes a finger that is lifted on it for a tap.
+    let gap = app.readyButton("settings.delete_all").frame.minY - 12
+    swipes(app, on: "settings.language", leadTo: "primer.cta", at: gap)
 
     app.readyButton("primer.link.history").tap()
     openFirstLetter(app)
@@ -38,17 +40,18 @@ final class WayBackUITests: XCTestCase {
   }
 
   /// On the screen that has `here`: nothing from the trailing edge, then back from the leading one.
+  /// `height` is where, from the top of the screen, without it the middle.
   @MainActor private func swipes(
-    _ app: XCUIApplication, on here: String, leadTo there: String,
+    _ app: XCUIApplication, on here: String, leadTo there: String, at height: CGFloat? = nil,
     file: StaticString = #filePath, line: UInt = #line
   ) {
     _ = app.readyButton(here, file: file, line: line)
-    swipe(app, from: 0.999, to: 0.1)
+    swipe(app, from: 0.999, to: 0.1, at: height)
     pause(1.5)
     XCTAssertTrue(app.buttons[here].isHittable, "\(here) has gone", file: file, line: line)
     XCTAssertFalse(app.buttons[there].exists, "\(there) has come", file: file, line: line)
 
-    swipe(app, from: 0.001, to: 0.9)
+    swipe(app, from: 0.001, to: 0.9, at: height)
     XCTAssertTrue(
       app.buttons[there].firstMatch.waitForExistence(timeout: 10), "no way back from \(here)",
       file: file, line: line)
@@ -56,12 +59,15 @@ final class WayBackUITests: XCTestCase {
       app.buttons[here].waitForNonExistence(timeout: 10), "\(here) stayed", file: file, line: line)
   }
 
-  /// Across the middle of the screen, from and to a share of its width.
-  @MainActor private func swipe(_ app: XCUIApplication, from: CGFloat, to: CGFloat) {
+  /// From and to a share of the screen's width.
+  @MainActor private func swipe(
+    _ app: XCUIApplication, from: CGFloat, to: CGFloat, at height: CGFloat?
+  ) {
     let window = app.windows.firstMatch
-    window.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.5))
+    let y = height.map { $0 / window.frame.height } ?? 0.5
+    window.coordinate(withNormalizedOffset: CGVector(dx: from, dy: y))
       .press(
         forDuration: 0.05,
-        thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5)))
+        thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: to, dy: y)))
   }
 }

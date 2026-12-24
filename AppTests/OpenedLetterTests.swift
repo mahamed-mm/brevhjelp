@@ -215,8 +215,11 @@ struct OpenedLetterTests {
     let read = names(host)
     #expect(
       Array(read.prefix(3)) == ["result.disclosure", "Saved on 20 December 2026", answer.third])
-    // An answer that could not be used names no sender, so Done is the filled button.
-    #expect(Array(read.suffix(2)) == ["result.done", "result.delete"])
+    // An answer that could not be used names no sender, so Done is the filled button. All of the
+    // letter ends the page (guardrail 4, P206).
+    let heading = try #require(read.firstIndex(of: L10nKey.originalHeading.rawValue))
+    #expect(Array(read[..<heading].suffix(2)) == ["result.done", "result.delete"])
+    #expect(read[(heading + 1)...].joined(separator: "\n") == ModelDriver.letter)
     #expect(!has(host, .resultKeep))
     // It would throw the old letter away for a new one.
     #expect(!has(host, .lowScanAgain))
