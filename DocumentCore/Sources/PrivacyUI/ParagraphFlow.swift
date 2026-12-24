@@ -55,9 +55,10 @@ struct FlowItem {
     // Where the word starts in its text, and the dates there that are not behind it.
     var start = 0
     var dates: ArraySlice<DatePlace> = []
-    func endWord() {
+    func endWord(isLast: Bool = false) {
       var dateBefore: DatePlace?
-      for (part, drawn) in zip(LineBreaks.parts(of: word), LineBreaks.drawnParts(of: word)) {
+      let drawnParts = LineBreaks.drawnParts(of: word, isLast: isLast)
+      for (part, drawn) in zip(LineBreaks.parts(of: word), drawnParts) {
         let range = start..<start + part.count
         dates = dates.drop { $0.range.upperBound <= range.lowerBound }
         let date = dates.first.flatMap { $0.range.overlaps(range) ? $0 : nil }
@@ -85,12 +86,14 @@ struct FlowItem {
         }
         let characters = Array(rest)
         dates = DatePlace.places(in: characters)[...]
+        let end = characters.lastIndex { !$0.isWhitespace } ?? -1
+        let isLastText = index == segments.count - 1
         for (index, character) in characters.enumerated() {
           if character.isNewline {
-            endWord()
+            endWord(isLast: isLastText && index > end)
             gap = FlowGap(lines: gap.lines + 1)
           } else if character.isBreakingSpace {
-            endWord()
+            endWord(isLast: isLastText && index > end)
             gap.spaces += 1
             dates = dates.drop { $0.range.upperBound <= index }
             if dates.first?.range.contains(index) == true {
@@ -115,7 +118,7 @@ struct FlowItem {
         gap = FlowGap()
       }
     }
-    endWord()
+    endWord(isLast: true)
     return items
   }
 
@@ -163,8 +166,8 @@ struct FlowIsChipKey: LayoutValueKey {
 /// Sets words and chips in lines as a paragraph, on a common baseline.
 ///
 /// Items with a bond stay on one line when the paragraph is wide enough for all of them, whatever
-/// else it holds. A date that is wider starts on a new line and breaks at its year. An item that is wider than the paragraph by itself gets all of its width and
-/// shares its lines with nothing.
+/// else it holds. A date that is wider starts on a new line and breaks at its year. An item that is
+/// wider than the paragraph by itself gets all of its width and shares its lines with nothing.
 struct ParagraphFlow: Layout {
   let lineSpacing: CGFloat
   let chipLineSpacing: CGFloat

@@ -6,8 +6,9 @@
 /// is not one, a few words stay together that could have been parted, and nothing else happens.
 struct DatePlace: Equatable {
   let range: Range<Int>
-  /// The only place where it breaks when a line cannot hold it: before the year, or after a year
-  /// that comes first. Always at the start of a part of a word (`LineBreaks.parts`).
+  /// The only place where it breaks when a line cannot hold it, if the day and the month have room
+  /// on a line: before the year, or after a year that comes first. Always at the start of a part of
+  /// a word (`LineBreaks.parts`).
   let atYear: Int
 
   /// From first to last. None goes over the end of a line of the letter.

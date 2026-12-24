@@ -91,7 +91,7 @@ public enum LineBreaks {
   }
 
   /// The pieces of `text` that break in the wrong place when a line cannot hold them: dates,
-  /// numbers of several groups, addresses, and every word that marks follow.
+  /// numbers of several groups, addresses, and the last word when marks follow it.
   static func piecesToKeepWhole(in text: String) -> [String] {
     let characters = Array(text)
     var pieces: [Range<Int>] = []
@@ -102,10 +102,12 @@ public enum LineBreaks {
         pieces.append(word.range)
       }
     }
-    return pieces.map { String(characters[$0]) }.filter { piece in
-      piece.last?.isPunctuation == true || piece.contains(where: \.isBreakingSpace)
-        || parts(of: piece).count > 1
-    }
+    let last = pieces.last
+    return pieces.filter { range in
+      let piece = characters[range]
+      return range == last && piece.last?.isPunctuation == true
+        || piece.contains(where: \.isBreakingSpace) || parts(of: String(piece)).count > 1
+    }.map { String(characters[$0]) }
   }
 
   /// A word that is wider than the line breaks between these. One of them breaks only when it is
@@ -115,8 +117,10 @@ public enum LineBreaks {
   }
 
   /// The parts, ready for a line that may be too narrow for one of them: an address breaks
-  /// without a hyphen, and the marks at the end, as in "brevet.»", take the last letter with them.
-  public static func drawnParts(of word: String) -> [String] {
+  /// without a hyphen. The marks at the end of the last word of a text, as in "brevet.»", take the
+  /// last letter with them, or they could stand alone on the last line. After any other word they
+  /// go on alone, for a word is easier to read whole (P218).
+  public static func drawnParts(of word: String, isLast: Bool = true) -> [String] {
     let isAddress = isAddress(word)
     return parts(of: word, isAddress: isAddress).map { part in
       if isAddress {
@@ -129,7 +133,8 @@ public enum LineBreaks {
       // Two digits are never parted for this.
       guard marks > 0, letters.count > 1, letters.last?.isLetter == true else { return part }
       // Without the joiner the system would look for the hyphens of "Fødselsnumme".
-      return letters.dropLast() + String([joiner, opportunity]) + part.suffix(marks + 1)
+      let moved = isLast ? marks + 1 : marks
+      return part.dropLast(moved) + String([joiner, opportunity]) + part.suffix(moved)
     }
   }
 

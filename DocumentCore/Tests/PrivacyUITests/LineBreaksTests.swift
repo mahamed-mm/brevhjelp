@@ -129,7 +129,15 @@ import Testing
     }
   }
 
-  /// A comma at the start of a line looks like a mistake in the letter (P196).
+  @available(iOS 18, *)
+  @MainActor private func ownWidth(_ word: String, _ size: DynamicTypeSize) -> CGFloat {
+    TextLines(width: 400) {
+      Text(verbatim: word).font(.body.monospacedDigit()).fixedSize().dynamicTypeSize(size)
+    }.size.width
+  }
+
+  /// A comma at the start of a line looks like a mistake in the letter (P196). It is there only
+  /// when the line cannot hold the word with its marks.
   @available(iOS 18, *)
   @Test(arguments: [
     "Du er registrert som arbeidsledig (arbeidssøker), og må sende meldekort.",
@@ -137,13 +145,52 @@ import Testing
   ])
   @MainActor func noLineBeginsWithAMark(text: String) throws {
     for size in [DynamicTypeSize.accessibility3, .accessibility5] {
+      let marked = text.split(separator: " ").filter { $0.last?.isPunctuation == true }
+        .map { (word: String($0), width: ownWidth(String($0), size)) }
       for width in stride(from: 170, through: 350, by: 5) {
         let lines = try lines(of: text, size: size, width: CGFloat(width))
         #expect(!lines.isEmpty)
-        #expect(
-          !lines.contains { ",.!)".contains($0.first ?? ",") }, "\(width) at \(size): \(lines)")
+        for line in lines.dropFirst() where ",.!)".contains(line.first ?? ",") {
+          // Within a point it can go both ways.
+          #expect(
+            marked.contains { word in
+              word.width + 1 > CGFloat(width)
+                && line.prefix { $0 != " " }.allSatisfy(\.isPunctuation)
+                && word.word.hasSuffix(line.prefix { $0 != " " })
+            }, "\(width) at \(size): \(lines)")
+        }
       }
     }
+  }
+
+  /// "(arbeidssøker" and "), og må" is easier to read than "(arbeidssøke" and "r), og må" (P218).
+  /// Beside a date that is too wide each word is drawn by itself, and the same holds.
+  @available(iOS 18, *)
+  @Test(arguments: [
+    "Du er registrert som (arbeidssøker), og må sende meldekort.",
+    "Du er registrert som (arbeidssøker), og må sende det innen 23. september 2027 til NAV.",
+  ])
+  @MainActor func aWordIsNotBrokenForTheMarksAfterIt(text: String) throws {
+    let size = DynamicTypeSize.accessibility5
+    let (word, marked) = (ownWidth("(arbeidssøker", size), ownWidth("(arbeidssøker),", size))
+    var narrow = 0
+    for width in stride(from: word.rounded(.up) + 1, to: marked + 20, by: 3) {
+      let lines = try lines(of: text, size: size, width: width)
+      #expect(lines.contains { $0.contains("(arbeidssøker") }, "\(width): \(lines)")
+      if width < marked { narrow += 1 }
+    }
+    #expect(narrow > 3)
+  }
+
+  /// The last word keeps its rule: its marks never stand alone on the last line.
+  @available(iOS 18, *)
+  @Test(arguments: ["Du er (arbeidssøker).", "Du er (arbeidssøker). \n"])
+  @MainActor func theLastWordGivesItsMarksALetter(text: String) throws {
+    let size = DynamicTypeSize.accessibility5
+    let width = ownWidth("(arbeidssøker", size).rounded(.up) + 1
+    #expect(
+      try lines(of: text, size: size, width: width).filter { !$0.isEmpty }.suffix(2)
+        == ["(arbeidssøke", "r)."])
   }
 
   /// Numbers run from left to right in every language: "2026.12.12." would be another date.
