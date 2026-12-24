@@ -193,6 +193,9 @@ The pictures were taken anew after this, on 24 December at 23:55 (commit b7904a0
 changed, in every state except `lang.first`, `cover` and some of the `components.*`. Most changes
 come from the line spacing (P207), the touch area of the Back button, and Close and Cancel (F14).
 
+56 pictures at the largest text size were taken once more on 25 December (commit 693de3d), after
+the paragraphs of the letter got a wider gap there (P221).
+
 | State id | Verdict | Ruling or document, and what became of a difference |
 |---|---|---|
 | `lang.first` | accepted | DS 6.4 (symbol and headings), 4.1 (bottom margin) |
