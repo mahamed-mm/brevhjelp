@@ -89,13 +89,18 @@ struct LowConfidencePage: View {
   @Environment(LocalizationController.self) private var localization
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-  /// Otherwise it would begin on the second screen at these sizes (P191).
-  private var isHeadingFirst: Bool { dynamicTypeSize.isAccessibilitySize }
+  @State private var isAISheetShown = false
+
+  /// Then the heading stands before the way to the letter's text, and the deadline before the
+  /// explanation: they would begin one screen and several screens further down (P191, P220).
+  private var isLarge: Bool { dynamicTypeSize.isAccessibilitySize }
 
   var body: some View {
     ScreenScaffold(title: nil, back: onBack) {
-      ResultTop(savedOn: savedOn, isAISheetDue: isAISheetDue, onAISheetClosed: onAISheetClosed)
-      if isHeadingFirst { heading }
+      ResultTop(
+        savedOn: savedOn, isAISheetShown: $isAISheetShown, isAISheetDue: isAISheetDue,
+        onAISheetClosed: onAISheetClosed)
+      if isLarge { heading }
       LetterTextPill(action: onLetterText).readEarly(.letterPill)
       switch content {
       case .unsure(let content): unsure(content)
@@ -108,10 +113,11 @@ struct LowConfidencePage: View {
         pageLabel: { localization.text(.pageMarker, String($0)) })
     } buttons: {
     }
+    .tapLock(on: isAISheetShown)
   }
 
   @ViewBuilder private func unsure(_ content: UnsureContent) -> some View {
-    if !isHeadingFirst { heading }
+    if !isLarge { heading }
     SensitiveText(content.subline)
       .typeStyle(.body)
       .foregroundStyle(Color(.textPrimary))
@@ -133,11 +139,12 @@ struct LowConfidencePage: View {
     _ content: ResultContent, _ letterType: LetterType
   ) -> some View {
     LanguageSwitcher(selection: $language).readEarly(.language)
-    if !isHeadingFirst { heading }
+    if !isLarge { heading }
     Group {
       SenderLineView(line: content.senderLine, letterType: letterType)
+      if isLarge { DeadlineBanner(content.banner) }
       SummaryCard(paragraphs: content.paragraphs, language: language)
-      DeadlineBanner(content.banner)
+      if !isLarge { DeadlineBanner(content.banner) }
     }
     .readEarly(.known)
     waysToSender

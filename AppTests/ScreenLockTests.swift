@@ -1,3 +1,4 @@
+import LetterPipeline
 import SwiftUI
 import Testing
 import UIKit
@@ -181,6 +182,49 @@ struct ScreenLockTests {
     model.letterDeleted(from: .result)
     #expect(model.path == [.history])
     try await expectLock(from: start) { app.takesTaps }
+  }
+
+  enum SheetOfAResult: CaseIterable { case aiOnUnsure, aiOnSure, history }
+
+  /// A finger reaches the page while its sheet still slides away. Of a letter that was not
+  /// understood, Done stands on the first screen: the second half of a double tap on "I understand"
+  /// would end it. Asked is whether a finger reaches the page where the sheet's button was. While
+  /// the page is locked, UIKit still names the empty view around it.
+  @Test(arguments: SheetOfAResult.allCases)
+  func aResultTakesNoTapWhenItsSheetGoes(sheet: SheetOfAResult) async throws {
+    let letter = try await LetterOnScreen()
+    letter.model.settings.aiSheetSeen = sheet == .history
+    try letter.session.confirmText()
+    try await letter.show()
+    try await letter.tap(.redactCta)
+    try await letter.calls.next().answer(
+      .success(
+        LetterResult(alreadyGuarded: sheet == .aiOnUnsure ? nil : RunningExample.explanation)))
+    try await HostedView.wait(for: "the result") { letter.model.path == [.result] }
+    try await letter.settled()
+    if sheet == .history { try await letter.tap(.resultKeep) }
+    let host = try letter.host
+    try await HostedView.wait(for: "the sheet") { host.sheet?.isBeingPresented == false }
+    // By its identifier: the question on the page has a "Not now" too.
+    func element(_ key: L10nKey) throws -> HostedView.Element {
+      try #require(host.elements.first { $0.identifier == key.rawValue }, "\(key.rawValue)")
+    }
+    let button = try element(sheet == .history ? .hsheetNotNow : .aisheetCta)
+    try await Task.sleep(for: .milliseconds(500))
+    let place = button.frame
+    try #require(HostedView.Screen.iPhone17.room.contains(place))
+    let page = try #require(host.page)
+    func isOpen() -> Bool {
+      host.touched(x: place.midX, y: place.midY)?.isDescendant(of: page) == true
+    }
+    #expect(!isOpen())
+    let done = try element(.resultDone).frame
+    print("F6 \(sheet): the sheet's button \(place), Done \(done)")
+
+    let start = clock.now
+    #expect(button.activate())
+    try await expectLock(from: start, isOpen)
+    #expect(letter.model.path == [.result])
   }
 
   /// A finger in the middle of a tap on a screen that stays is not cut off.

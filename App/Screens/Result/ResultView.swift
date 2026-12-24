@@ -21,7 +21,11 @@ struct ResultView: View {
 
   var body: some View {
     // Around the page, so that it is still there to go blank when the letter ends.
-    page.fullTextSheet(isShown: $isTextShown, of: model.session)
+    page
+      // A finger reaches the page while the sheet still slides away, and Done can lie under
+      // "Not now".
+      .tapLock(on: historySheet.isOpen)
+      .fullTextSheet(isShown: $isTextShown, of: model.session)
       .sheet(isPresented: $historySheet.isOpen, onDismiss: historySheetHasGone) {
         HistorySheetView(onTurnOn: turnOnHistory) { historySheet.close() }
           .onAppear { historySheet.hasCome = true }
@@ -164,6 +168,7 @@ struct ResultPage: View {
 
   @Environment(LocalizationController.self) private var localization
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @State private var isAISheetShown = false
 
   var body: some View {
     let content = ResultContent.make(
@@ -171,7 +176,9 @@ struct ResultPage: View {
     // The explanation alone fills several screens at these sizes (P191).
     let isDeadlineFirst = dynamicTypeSize.isAccessibilitySize
     ScreenScaffold(title: nil, back: onBack) {
-      ResultTop(savedOn: savedOn, isAISheetDue: isAISheetDue, onAISheetClosed: onAISheetClosed)
+      ResultTop(
+        savedOn: savedOn, isAISheetShown: $isAISheetShown, isAISheetDue: isAISheetDue,
+        onAISheetClosed: onAISheetClosed)
       LetterTextPill(action: onLetterText).readEarly(.letterPill)
       LanguageSwitcher(selection: $language)
       SenderLineView(line: content.senderLine, letterType: explanation.letterType)
@@ -194,6 +201,7 @@ struct ResultPage: View {
         pageLabel: { localization.text(.pageMarker, String($0)) })
     } buttons: {
     }
+    .tapLock(on: isAISheetShown)
   }
 }
 
@@ -250,13 +258,15 @@ struct NothingSavedLine: View {
 struct ResultTop: View {
   /// While the letter is saved.
   let savedOn: Date?
+  /// For the page, which takes no tap at first when the sheet goes: a finger reaches it while the
+  /// sheet still slides away, and Done can lie where "I understand" was.
+  @Binding var isAISheetShown: Bool
   /// The AI sheet has never been closed on this phone, so it comes by itself.
   let isAISheetDue: Bool
   let onAISheetClosed: () -> Void
 
   @Environment(LocalizationController.self) private var localization
   @State private var hasCome = false
-  @State private var isAISheetShown = false
   /// VoiceOver begins with the disclosure, not with what the last screen left it on.
   @AccessibilityFocusState private var isDisclosureFocused: Bool
 

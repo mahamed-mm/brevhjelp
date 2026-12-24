@@ -477,15 +477,18 @@ struct LowConfidenceViewTests {
       textSize == .large
       ? ["result.lang.header", "result.lang.so", "result.lang.nb", "result.lang.en"]
       : ["result.lang.header"]
+    let summary =
+      ["result.summary_label"] + explanation.summaryEn.components(separatedBy: "\n\n")
+    let deadline = [
+      """
+      Deadline. We could not find a deadline sentence. Letters like this often have one. Check \
+      the letter or ask NAV.
+      """
+    ]
     let start =
-      ["result.disclosure", "low.heading.b"] + switcher + [
-        "From NAV. This is a decision (vedtak).", "result.summary_label",
-      ] + explanation.summaryEn.components(separatedBy: "\n\n") + [
-        """
-        Deadline. We could not find a deadline sentence. Letters like this often have one. Check \
-        the letter or ask NAV.
-        """
-      ]
+      ["result.disclosure", "low.heading.b"] + switcher
+      + ["From NAV. This is a decision (vedtak)."]
+      + (textSize == .large ? summary + deadline : deadline + summary)
     let items =
       ["original.pill", "result.asks.label"]
       + explanation.whatToDo.map { "\($0.textEn) From the letter: \($0.sourceQuote)" }
@@ -509,21 +512,24 @@ struct LowConfidenceViewTests {
   }
 
   /// What is seen has the order of the design: the pill and the switcher stand above the heading,
-  /// and under it at the accessibility sizes (P191). Where they stand is printed for the report.
+  /// and under it at the accessibility sizes (P191). There the deadline stands before the
+  /// explanation (P220). Where they stand is printed for the report.
   @Test(
     arguments: [
       UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityMedium,
       .accessibilityExtraExtraExtraLarge,
     ])
   func whatIsSeenHasTheOrderOfTheDesign(textSize: UIContentSizeCategory) async throws {
-    let isHeadingFirst = textSize.isAccessibilityCategory
+    let isLarge = textSize.isAccessibilityCategory
     let restOfA: [L10nKey] = [
       .lowUnderstoodLabel, .contactCall, .linkRow, .settingsHistoryOffLine, .lowScanAgain,
       .resultDone, .originalHeading,
     ]
-    let restOfB: [L10nKey] = [
-      .resultSummaryLabel, .deadlineLabel, .contactCall, .linkRow, .resultAsksLabel,
-      .settingsHistoryOffLine, .resultDone, .originalHeading,
+    var restOfB: [L10nKey] =
+      isLarge ? [.deadlineLabel, .resultSummaryLabel] : [.resultSummaryLabel, .deadlineLabel]
+    restOfB += [
+      .contactCall, .linkRow, .resultAsksLabel, .settingsHistoryOffLine, .resultDone,
+      .originalHeading,
     ]
     let variants: [(LetterExplanation, L10nKey, [L10nKey])] = [
       (Self.low(), .lowHeadingA, restOfA), (Self.partial(), .lowHeadingB, restOfB),
@@ -539,7 +545,7 @@ struct LowConfidenceViewTests {
       #expect((switcher == nil) == (heading == .lowHeadingA))
       var top: [L10nKey] = [.originalPill]
       if let switcher { top.append(switcher) }
-      top.insert(heading, at: isHeadingFirst ? 0 : top.count)
+      top.insert(heading, at: isLarge ? 0 : top.count)
       let keys: [L10nKey] = [.resultDisclosure] + top + rest
       let tops = try keys.map { try element($0, in: view).frame.minY }
       let places = zip(keys, tops).map { "\($0.rawValue) \(Int($1))" }.joined(separator: ", ")
