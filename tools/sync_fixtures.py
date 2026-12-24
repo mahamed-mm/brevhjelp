@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy evals/letters/L*.md, the five vector files and the proxy's allowlist.json
+"""Copy evals/letters/L*.md, the six vector files and the proxy's allowlist.json
 unchanged into the LetterSchema test resources, the letters also into the LetterPipeline,
 AppTests and AppUITests resources, and L01 plus its expected-output JSON block into the
 PipelineTests resources.
@@ -24,7 +24,7 @@ LETTER_DESTS = ((DEST, ""), (Path("AppTests/Letters"), "AppTests/Letters/"),
                  "LetterPipelineTests/Letters/"))
 VECTOR_FILES = ("quote-normalisation-vectors.json", "quote-match-vectors.json",
                 "deadline-anchor-vectors.json", "deadline-limit-vectors.json",
-                "sender-phone-vectors.json")
+                "explanation-length-vectors.json", "sender-phone-vectors.json")
 CONTRACT_FILES = ("allowlist.json",)
 # Folders that hold only the named JSON files: (source folder, folder, label, names)
 JSON_COPIES = (

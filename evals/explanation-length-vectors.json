@@ -1,0 +1,852 @@
+[
+  {
+    "id": "en-weeks",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You can complain within 3 weeks.",
+    "expected": "fail",
+    "reason": "another number"
+  },
+  {
+    "id": "en-weeks-word",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You can complain within three weeks.",
+    "expected": "fail",
+    "reason": "another number, as a word"
+  },
+  {
+    "id": "en-days-for-weeks",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You can complain within 6 days.",
+    "expected": "fail",
+    "reason": "another unit"
+  },
+  {
+    "id": "en-months-for-weeks",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You can complain within 6 months.",
+    "expected": "fail",
+    "reason": "another unit"
+  },
+  {
+    "id": "en-a-month",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You can complain within a month.",
+    "expected": "fail",
+    "reason": "a month is one month"
+  },
+  {
+    "id": "en-have-a-week",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You have a week to complain.",
+    "expected": "fail",
+    "reason": "a week is one week"
+  },
+  {
+    "id": "en-extra-digit",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "The deadline is 16 weeks.",
+    "expected": "fail",
+    "reason": "a digit too many"
+  },
+  {
+    "id": "en-range",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You have between 6 and 8 weeks to complain.",
+    "expected": "fail",
+    "reason": "the last number of a range"
+  },
+  {
+    "id": "en-hyphen",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "There is a 3-week deadline.",
+    "expected": "fail",
+    "reason": "with a hyphen"
+  },
+  {
+    "id": "en-nonbreaking-hyphen",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "There is a 3‑week deadline.",
+    "expected": "fail",
+    "reason": "with a non-breaking hyphen"
+  },
+  {
+    "id": "en-bold-number",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You can complain within **3** weeks.",
+    "expected": "fail",
+    "reason": "a number in bold"
+  },
+  {
+    "id": "en-longer",
+    "letter": "Svar innen 3 uker fra brevets dato.",
+    "language": "en",
+    "text": "Reply within 6 weeks.",
+    "expected": "fail",
+    "reason": "longer than the letter"
+  },
+  {
+    "id": "en-lost-digit",
+    "letter": "Svar innen 14 dager.",
+    "language": "en",
+    "text": "Reply within 4 days.",
+    "expected": "fail",
+    "reason": "a digit too few"
+  },
+  {
+    "id": "en-weeks-for-days",
+    "letter": "Svar innen 14 dager.",
+    "language": "en",
+    "text": "Reply within 14 weeks.",
+    "expected": "fail",
+    "reason": "another unit"
+  },
+  {
+    "id": "en-compound",
+    "letter": "Svar innen 14 dager.",
+    "language": "en",
+    "text": "Reply within twenty-one days.",
+    "expected": "fail",
+    "reason": "a number of two words"
+  },
+  {
+    "id": "en-genitive",
+    "letter": "Du må si opp med 3 måneders varsel.",
+    "language": "en",
+    "text": "You must give 2 months' notice.",
+    "expected": "fail",
+    "reason": "the genitive"
+  },
+  {
+    "id": "en-working-days",
+    "letter": "Svar innen 10 dager.",
+    "language": "en",
+    "text": "Reply within 10 working days.",
+    "expected": "fail",
+    "reason": "working days last longer"
+  },
+  {
+    "id": "en-recurring-as-limit",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "en",
+    "text": "You can complain within 14 days.",
+    "expected": "fail",
+    "reason": "every 14th day is no length of 14 days"
+  },
+  {
+    "id": "en-every",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "en",
+    "text": "You must send a report card every 6 days.",
+    "expected": "fail",
+    "reason": "another number behind every"
+  },
+  {
+    "id": "en-every-ordinal",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "en",
+    "text": "You must send a report card every 10th day.",
+    "expected": "fail",
+    "reason": "an ordinal behind every"
+  },
+  {
+    "id": "nb-weeks",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "nb",
+    "text": "Du kan klage innen 3 uker.",
+    "expected": "fail",
+    "reason": "another number"
+  },
+  {
+    "id": "nb-weeks-word",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "nb",
+    "text": "Du kan klage innen tre uker.",
+    "expected": "fail",
+    "reason": "another number, as a word"
+  },
+  {
+    "id": "nb-sixteen",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "nb",
+    "text": "Du kan klage innen seksten uker.",
+    "expected": "fail",
+    "reason": "a longer word that begins alike"
+  },
+  {
+    "id": "nb-a-month",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "nb",
+    "text": "Fristen er en måned.",
+    "expected": "fail",
+    "reason": "en måned is one month"
+  },
+  {
+    "id": "nb-range",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "nb",
+    "text": "Fristen er 3–6 uker.",
+    "expected": "fail",
+    "reason": "the first number of a range"
+  },
+  {
+    "id": "nb-genitive",
+    "letter": "Svar innen 4 dager.",
+    "language": "nb",
+    "text": "Du har 14 dagers frist.",
+    "expected": "fail",
+    "reason": "the genitive"
+  },
+  {
+    "id": "nb-one-word",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "nb",
+    "text": "Det er en treukersfrist for å klage.",
+    "expected": "fail",
+    "reason": "number and unit in one word"
+  },
+  {
+    "id": "nb-doegn",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "nb",
+    "text": "Du kan klage innen 6 døgn.",
+    "expected": "fail",
+    "reason": "døgn is a day"
+  },
+  {
+    "id": "nb-every-ordinal",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "nb",
+    "text": "Du må sende meldekort hver 4. dag.",
+    "expected": "fail",
+    "reason": "an ordinal behind hver"
+  },
+  {
+    "id": "nb-decimal",
+    "letter": "Det tar 5 måneder.",
+    "language": "nb",
+    "text": "Det tar 2,5 måneder.",
+    "expected": "fail",
+    "reason": "a decimal is not read from its last digit"
+  },
+  {
+    "id": "nn-weeks",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "nb",
+    "text": "Du kan klage innan tre veker.",
+    "expected": "fail",
+    "reason": "nynorsk"
+  },
+  {
+    "id": "so-weeks",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 3 toddobaad gudahood.",
+    "expected": "fail",
+    "reason": "another number"
+  },
+  {
+    "id": "so-days",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 6 maalmood gudahood.",
+    "expected": "fail",
+    "reason": "another unit"
+  },
+  {
+    "id": "so-months",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 6 bilood gudahood.",
+    "expected": "fail",
+    "reason": "another unit"
+  },
+  {
+    "id": "so-one-month",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 1 bil gudahood.",
+    "expected": "fail",
+    "reason": "one month"
+  },
+  {
+    "id": "so-one-day",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 1 maalin gudahood.",
+    "expected": "fail",
+    "reason": "one day"
+  },
+  {
+    "id": "so-range",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 3-6 toddobaad gudahood.",
+    "expected": "fail",
+    "reason": "the first number of a range"
+  },
+  {
+    "id": "so-lost-digit",
+    "letter": "Svar innen 14 dager.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 4 maalmood gudahood.",
+    "expected": "fail",
+    "reason": "a digit too few"
+  },
+  {
+    "id": "en-same",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You can complain within 6 weeks.",
+    "expected": "pass",
+    "reason": "digits and digits"
+  },
+  {
+    "id": "en-word-for-digit",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You can complain within six weeks.",
+    "expected": "pass",
+    "reason": "a word for digits"
+  },
+  {
+    "id": "en-digit-for-word",
+    "letter": "Klagefristen er seks uker.",
+    "language": "en",
+    "text": "You can complain within 6 weeks.",
+    "expected": "pass",
+    "reason": "digits for a word"
+  },
+  {
+    "id": "en-number-twice",
+    "letter": "Klagefristen er 3 (tre) uker.",
+    "language": "en",
+    "text": "You can complain within three weeks.",
+    "expected": "pass",
+    "reason": "digits and a word"
+  },
+  {
+    "id": "en-letter-one-word",
+    "letter": "Klagen har en seksukersfrist.",
+    "language": "en",
+    "text": "You can complain within 6 weeks.",
+    "expected": "pass",
+    "reason": "number and unit in one word"
+  },
+  {
+    "id": "en-letter-line-break",
+    "letter": "Klagefristen er 6\nuker fra i dag.",
+    "language": "en",
+    "text": "You can complain within 6 weeks.",
+    "expected": "pass",
+    "reason": "a line break between number and unit"
+  },
+  {
+    "id": "en-letter-joined",
+    "letter": "Svar innen 14dager.",
+    "language": "en",
+    "text": "Reply within 14 days.",
+    "expected": "pass",
+    "reason": "no space in the letter"
+  },
+  {
+    "id": "en-letter-english",
+    "letter": "You may respond within 14 days.",
+    "language": "en",
+    "text": "You can reply within 14 days.",
+    "expected": "pass",
+    "reason": "an English letter"
+  },
+  {
+    "id": "en-a-month-right",
+    "letter": "Du har en frist på én måned.",
+    "language": "en",
+    "text": "You must reply within a month.",
+    "expected": "pass",
+    "reason": "a for one"
+  },
+  {
+    "id": "en-one-month",
+    "letter": "Du har en frist på en måned.",
+    "language": "en",
+    "text": "You must reply within one month.",
+    "expected": "pass",
+    "reason": "one for en"
+  },
+  {
+    "id": "en-genitive-right",
+    "letter": "Oppsigelsestiden er 3 måneder.",
+    "language": "en",
+    "text": "The contract has 3 months' notice.",
+    "expected": "pass",
+    "reason": "three months' notice"
+  },
+  {
+    "id": "en-letter-genitive",
+    "letter": "Du må si opp med tre måneders varsel.",
+    "language": "en",
+    "text": "You must give 3 months' notice.",
+    "expected": "pass",
+    "reason": "the genitive in the letter"
+  },
+  {
+    "id": "en-short-unit",
+    "letter": "Oppsigelse: 3 mnd. varsel.",
+    "language": "en",
+    "text": "You must give three months' notice.",
+    "expected": "pass",
+    "reason": "mnd."
+  },
+  {
+    "id": "en-payment-limit",
+    "letter": "Vi gir 14 dagers betalingsfrist.",
+    "language": "en",
+    "text": "There is a 14-day limit for paying.",
+    "expected": "pass",
+    "reason": "with a hyphen"
+  },
+  {
+    "id": "en-every-right",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "en",
+    "text": "You must send a report card every 14 days.",
+    "expected": "pass",
+    "reason": "hver 14. dag"
+  },
+  {
+    "id": "en-every-ordinal-right",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "en",
+    "text": "You must send a report card every 14th day.",
+    "expected": "pass",
+    "reason": "an ordinal for an ordinal"
+  },
+  {
+    "id": "en-every-third",
+    "letter": "Du får betalt hver tredje måned.",
+    "language": "en",
+    "text": "You are paid every three months.",
+    "expected": "pass",
+    "reason": "an ordinal word in the letter"
+  },
+  {
+    "id": "en-every-second",
+    "letter": "Søppelet hentes annenhver uke.",
+    "language": "en",
+    "text": "The rubbish is collected every second week.",
+    "expected": "pass",
+    "reason": "an ordinal word in the text is not checked"
+  },
+  {
+    "id": "en-every-two",
+    "letter": "Søppelet hentes annenhver uke.",
+    "language": "en",
+    "text": "The rubbish is collected every 2 weeks.",
+    "expected": "pass",
+    "reason": "annenhver uke"
+  },
+  {
+    "id": "en-rate",
+    "letter": "Prisen er 2 000 kroner per måned.",
+    "language": "en",
+    "text": "The price is 2 000 kroner a month.",
+    "expected": "pass",
+    "reason": "a month as per month"
+  },
+  {
+    "id": "en-rate-days",
+    "letter": "Du får penger for fem dager i uken.",
+    "language": "en",
+    "text": "You get money for five days a week.",
+    "expected": "pass",
+    "reason": "a week as per week"
+  },
+  {
+    "id": "en-rate-twice",
+    "letter": "Kurset er to ganger i uken.",
+    "language": "en",
+    "text": "The course is twice a week.",
+    "expected": "pass",
+    "reason": "a week as per week"
+  },
+  {
+    "id": "en-some-day",
+    "letter": "Ring oss for å avtale time.",
+    "language": "en",
+    "text": "The letter asks you to call to agree on a day.",
+    "expected": "pass",
+    "reason": "a day as some day"
+  },
+  {
+    "id": "en-past-months",
+    "letter": "Beløpet bygger på inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "It is based on your income for the last twelve months.",
+    "expected": "pass",
+    "reason": "a length of the case, no limit"
+  },
+  {
+    "id": "en-payslips",
+    "letter": "Send lønnsslipper for de siste tre månedene.",
+    "language": "en",
+    "text": "Send payslips for the last 3 months.",
+    "expected": "pass",
+    "reason": "a length of the case, no limit"
+  },
+  {
+    "id": "en-ill",
+    "letter": "Du var sykmeldt i 8 uker.",
+    "language": "en",
+    "text": "You were on sick leave for 8 weeks.",
+    "expected": "pass",
+    "reason": "a length of the case, no limit"
+  },
+  {
+    "id": "en-age-months",
+    "letter": "Barn under 18 måneder går gratis.",
+    "language": "en",
+    "text": "Children under 18 months are free.",
+    "expected": "pass",
+    "reason": "an age in months"
+  },
+  {
+    "id": "en-age-years",
+    "letter": "Barn under 6 år går gratis.",
+    "language": "en",
+    "text": "Children under 6 years are free.",
+    "expected": "pass",
+    "reason": "years are not checked"
+  },
+  {
+    "id": "en-hours",
+    "letter": "Svar innen 24 timer.",
+    "language": "en",
+    "text": "Reply within 24 hours.",
+    "expected": "pass",
+    "reason": "hours are not checked"
+  },
+  {
+    "id": "en-working-days-right",
+    "letter": "Svar innen 10 virkedager.",
+    "language": "en",
+    "text": "Reply within 10 working days.",
+    "expected": "pass",
+    "reason": "working days"
+  },
+  {
+    "id": "en-working-days-as-days",
+    "letter": "Svar innen 10 virkedager.",
+    "language": "en",
+    "text": "Reply within 10 days.",
+    "expected": "pass",
+    "reason": "shorter than the letter, never longer"
+  },
+  {
+    "id": "en-range-right",
+    "letter": "Behandlingstiden er 4 til 6 uker.",
+    "language": "en",
+    "text": "It takes between 4 and 6 weeks.",
+    "expected": "pass",
+    "reason": "both numbers of a range"
+  },
+  {
+    "id": "en-decimal-right",
+    "letter": "Det tar 2,5 måneder.",
+    "language": "en",
+    "text": "It takes 2.5 months.",
+    "expected": "pass",
+    "reason": "a decimal"
+  },
+  {
+    "id": "nb-same",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "nb",
+    "text": "Du kan klage innen seks uker.",
+    "expected": "pass",
+    "reason": "a word for digits"
+  },
+  {
+    "id": "nb-from-nynorsk",
+    "letter": "Klagefristen er seks veker.",
+    "language": "nb",
+    "text": "Du kan klage innen 6 uker.",
+    "expected": "pass",
+    "reason": "a letter in nynorsk"
+  },
+  {
+    "id": "nb-month-nynorsk",
+    "letter": "Fristen er ein månad.",
+    "language": "nb",
+    "text": "Fristen er 1 måned.",
+    "expected": "pass",
+    "reason": "a letter in nynorsk"
+  },
+  {
+    "id": "nb-every-right",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "nb",
+    "text": "Du må sende meldekort hver 14. dag.",
+    "expected": "pass",
+    "reason": "an ordinal for an ordinal"
+  },
+  {
+    "id": "nb-one-word-right",
+    "letter": "Svar innen 14 dager.",
+    "language": "nb",
+    "text": "Det er en 14-dagersfrist for å svare.",
+    "expected": "pass",
+    "reason": "number and unit in one word"
+  },
+  {
+    "id": "nb-one-week",
+    "letter": "Du har en ukes frist.",
+    "language": "nb",
+    "text": "Fristen er én uke.",
+    "expected": "pass",
+    "reason": "én for en"
+  },
+  {
+    "id": "nb-days-definite",
+    "letter": "Svar innen 14 dager.",
+    "language": "nb",
+    "text": "De 14 dagene er fristen for å svare.",
+    "expected": "pass",
+    "reason": "the definite form"
+  },
+  {
+    "id": "nb-car",
+    "letter": "Du er registrert som eier av 1 bil.",
+    "language": "nb",
+    "text": "Brevet sier at du eier 1 bil.",
+    "expected": "pass",
+    "reason": "bil is a car in Norwegian and a month in Somali"
+  },
+  {
+    "id": "so-same",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 6 toddobaad gudahood.",
+    "expected": "pass",
+    "reason": "digits and digits"
+  },
+  {
+    "id": "so-digit-for-word",
+    "letter": "Klagefristen er seks uker.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 6 toddobaad gudahood.",
+    "expected": "pass",
+    "reason": "digits for a word"
+  },
+  {
+    "id": "so-days-right",
+    "letter": "Svar innen 14 dager.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 14 maalmood gudahood.",
+    "expected": "pass",
+    "reason": "days"
+  },
+  {
+    "id": "so-months-right",
+    "letter": "Fristen er tre måneder.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 3 bilood gudahood.",
+    "expected": "pass",
+    "reason": "months"
+  },
+  {
+    "id": "so-month-right",
+    "letter": "Fristen er en måned.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 1 bil gudahood.",
+    "expected": "pass",
+    "reason": "one month"
+  },
+  {
+    "id": "so-day-right",
+    "letter": "Svar innen én dag.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 1 maalin gudahood.",
+    "expected": "pass",
+    "reason": "one day"
+  },
+  {
+    "id": "so-every",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad meldekort dirto 14-kii maalmoodba mar.",
+    "expected": "pass",
+    "reason": "the wording of the running example, which is not read"
+  },
+  {
+    "id": "lost-two-weeks",
+    "letter": "Svar innen 14 dager.",
+    "language": "en",
+    "text": "Reply within two weeks.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "14 days and 2 weeks are not made one (P200)"
+  },
+  {
+    "id": "lost-14-days",
+    "letter": "Svar innen to uker.",
+    "language": "nb",
+    "text": "Svar innen 14 dager.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "2 weeks and 14 days are not made one (P200)"
+  },
+  {
+    "id": "lost-every-two-weeks",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "en",
+    "text": "You must send a report card every two weeks.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "14 days and 2 weeks are not made one (P200)"
+  },
+  {
+    "id": "lost-year",
+    "letter": "Tillatelsen gjelder i ett år.",
+    "language": "en",
+    "text": "The permit is valid for 12 months.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "a year and 12 months are not made one"
+  },
+  {
+    "id": "lost-24-hours",
+    "letter": "Svar innen 24 timer.",
+    "language": "en",
+    "text": "Reply within one day.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "24 hours and a day are not made one"
+  },
+  {
+    "id": "lost-day-before",
+    "letter": "Ring oss senest dagen før.",
+    "language": "en",
+    "text": "Call at least one day before.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "dagen før has no number"
+  },
+  {
+    "id": "lost-worked-out",
+    "letter": "Perioden er 05.10.2026 til 01.11.2026.",
+    "language": "en",
+    "text": "The period is 4 weeks.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "a length worked out from two dates"
+  },
+  {
+    "id": "lost-misread-digit",
+    "letter": "Svar innen l4 dager.",
+    "language": "en",
+    "text": "Reply within 14 days.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "a letter in place of a digit, as for a date"
+  },
+  {
+    "id": "lost-split-word",
+    "letter": "Klagefristen er 6 uk-\ner.",
+    "language": "en",
+    "text": "You can complain within 6 weeks.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "a word divided at the end of a line"
+  },
+  {
+    "id": "lost-stray-stop",
+    "letter": "Svar innen 14. dager.",
+    "language": "en",
+    "text": "Reply within 14 days.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "a full stop behind the number, not behind hver"
+  },
+  {
+    "id": "lost-unknown-word",
+    "letter": "Svar innen et kvartal.",
+    "language": "en",
+    "text": "Reply within 3 months.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "a word for a length that the reader does not know"
+  },
+  {
+    "id": "known-other-length",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Behandlingstiden er 3 uker.",
+    "language": "en",
+    "text": "You can complain within 3 weeks.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "the length stands in the letter for something else"
+  },
+  {
+    "id": "known-hours",
+    "letter": "Svar innen 24 timer.",
+    "language": "en",
+    "text": "Reply within 48 hours.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "hours are not checked"
+  },
+  {
+    "id": "known-years",
+    "letter": "Tillatelsen gjelder i 2 år.",
+    "language": "en",
+    "text": "The permit is valid for 3 years.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "years are not checked"
+  },
+  {
+    "id": "known-no-number",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You have a few weeks to complain.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "no number"
+  },
+  {
+    "id": "known-so-number-word",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto saddex toddobaad gudahood.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "Somali number words wait for the founder"
+  },
+  {
+    "id": "known-so-range",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 3 ilaa 6 toddobaad gudahood.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "Somali words between two numbers wait for the founder"
+  },
+  {
+    "id": "known-so-recurring",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 14 maalmood gudahood.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "Somali words for every wait for the founder, so hver 14. dag proves 14 days"
+  }
+]

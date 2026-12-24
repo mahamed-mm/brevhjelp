@@ -248,13 +248,15 @@ import Testing
     }
   }
 
-  /// Times, amounts, case numbers and phone numbers of the letter, and periods.
+  /// Times, amounts, case numbers, phone numbers and periods of the letter, and periods that
+  /// `LengthGuard` does not check.
   private static func otherNumbers(in text: String) -> [String] {
     let patterns = [
       #"(?:kl\.|klokken|klokka) \d\d\.\d\d"#, #"\d{1,3} \d{3}(?:,\d\d)? k(?:rone)?r"#,
       #"[A-Z]+-\d{4}-TEST-\d\d"#, #"\d\d \d\d \d\d \d\d"#, #"§ [\d-]+"#,
+      #"\d+ (?:uker|dager|månedene)"#,
     ]
-    var out = ["6 uker", "14 days", "3 toddobaad", "2027", "12 måneder", "1.250 kroner"]
+    var out = ["6 år", "14 hours", "3 sano", "2027", "12 timer", "1.250 kroner"]
     for pattern in patterns {
       out += Matches.of(pattern, in: text).map { $0[0] }
     }

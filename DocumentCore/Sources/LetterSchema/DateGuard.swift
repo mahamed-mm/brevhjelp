@@ -28,13 +28,7 @@ public enum DateGuard {
     let isProven = named.allSatisfy { date in
       (date.isTimeLimit || date.isUntied ? limits : printed).covers(date)
     }
-    if isProven { return e }
-
-    var reasons = e.confidenceReasons
-    reasons.add(.quoteNotFound)
-    // Schema 4.1: low confidence implies that help is needed.
-    return e.replacing(
-      confidence: .set(.low), confidenceReasons: .set(reasons), needsHumanHelp: .set(true))
+    return isProven ? e : e.withUnprovenText()
   }
 }
 
