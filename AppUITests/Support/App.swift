@@ -18,6 +18,9 @@ extension XCUIApplication {
     keys["BH_CAMERA"] = camera
     keys["BH_ENDPOINT"] = endpoint
     keys["BH_SCAN"] = scansAtOnce ? "1" : nil
+    // Each time a test looks at the screen, XCTest logs all texts of it in the app, and the result
+    // bundle keeps that log, also of a test that passes. This turns the app's log off.
+    keys["OS_ACTIVITY_MODE"] = "disable"
     app.launchEnvironment = keys
     if let textSize {
       app.launchArguments = ["-UIPreferredContentSizeCategoryName", textSize]
