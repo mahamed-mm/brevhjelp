@@ -6,7 +6,8 @@ import SecureStore
 
 /// What the app takes from outside itself. Tests give their own.
 struct Dependencies {
-  /// For `AppSettings` and `UsageCounters`, and nobody else.
+  /// For `AppSettings`, `UsageCounters` and the key of `AppModel.deleteEverything()`, and nobody
+  /// else.
   var defaults: UserDefaults
   /// The name `defaults` is stored under, for "Delete all data".
   var defaultsDomain: String

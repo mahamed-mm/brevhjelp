@@ -64,6 +64,17 @@ import SecureStore
   /// deleted does not keep the user out.
   func launch() {
     try? ContainerPurge.purgeScratch(directories: dependencies.scratchDirectories)
+    // The key together with history on: the user has gone on after a start that could not read the
+    // key, and has agreed to keep what a deletion would take now (P183).
+    if settings.historyEnabled {
+      dependencies.defaults.removeObject(forKey: Self.deletionKey)
+    } else if dependencies.defaults.bool(forKey: Self.deletionKey) {
+      // Now, before a screen is drawn: nobody sees their old start screen, or taps on it.
+      isDeletingEverything = true
+      beginAgain()
+      Task { await finishDeletion() }
+      return
+    }
     countStage()
     Task { await history.retryPending() }
   }
@@ -86,7 +97,7 @@ import SecureStore
 
   /// Applies at once, everywhere. Leads on to the promise, or from Settings back to Settings.
   func chooseLanguage(_ language: AppLanguage) {
-    guard stage == .language || path.last == .language else { return }
+    guard stage == .language || path.last == .language, !isDeletingEverything else { return }
     settings.language = language
     l10n.setLanguage(language)
     if stage == .language { enter(.promise) } else { back(from: .language) }
@@ -302,9 +313,14 @@ import SecureStore
 
   // MARK: Delete all data
 
-  /// From the call until Language Select is there. No letter begins and no screen opens then. While
-  /// it is true a screen must not call `history.turnOn()`: that would come behind the deletion.
+  /// From the call, or from the start that goes on with it, until the deletion has ended. No letter
+  /// begins and no screen opens then. While it is true a screen must not call `history.turnOn()`:
+  /// that would come behind the deletion.
   private(set) var isDeletingEverything = false
+
+  /// Stored from the call until `wipe()`, so that `launch()` goes on with a deletion that the end of
+  /// the app cut short (P180).
+  private static let deletionKey = "deletionAsked"
 
   /// Deletes all that the app has kept (architecture 4.5), and leads to Language Select as in a new
   /// app. When a letter cannot be deleted, `history.isOn` stays true and the app goes on trying.
@@ -312,9 +328,16 @@ import SecureStore
   func deleteEverything() async {
     guard !isDeletingEverything else { return }
     isDeletingEverything = true
+    // Before the key: with history on, `launch()` would not go on.
+    settings.historyEnabled = false
+    dependencies.defaults.set(true, forKey: Self.deletionKey)
     cameraRequest?.cancel()
     cameraRequest = nil
     endSession()
+    await finishDeletion()
+  }
+
+  private func finishDeletion() async {
     let isHistoryGone = await history.turnOffAndDelete()
     wipe()
     // It stores "off" again before it tries again. Without that nobody would delete what is left
@@ -324,8 +347,8 @@ import SecureStore
     isDeletingEverything = false
   }
 
-  /// All that is stored, and the settings in memory. These store each change, so what they are
-  /// stored in goes once more at the end.
+  /// All that is stored, `deletionKey` too, and the settings in memory. These store each change, so
+  /// what they are stored in goes once more at the end.
   private func wipe() {
     ContainerPurge.purgeEverything(
       historyDirectory: dependencies.historyDirectory,

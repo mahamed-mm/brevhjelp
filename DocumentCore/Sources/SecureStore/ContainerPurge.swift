@@ -41,7 +41,7 @@ public enum ContainerPurge {
     purgeEverything(
       historyDirectory: historyDirectory, scratchDirectories: scratchDirectories,
       urlCache: .shared, defaults: defaults, defaultsDomain: defaultsDomain)
-    purgeKeychain()  // step 6; not injectable, so never reached from tests
+    purgeKeychain()  // step 6; not injectable: the app's tests empty the test app's keychain
   }
 
   // MARK: - Internal, injectable
