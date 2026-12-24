@@ -598,17 +598,16 @@ struct AppModelTests {
     #expect(model.counters.total(.retakes) == 0)
   }
 
-  @Test func scanAgainFromASavedLetter() {
+  @Test func scanAgainDoesNothingWithoutALetter() {
     let model = driver.readyModel()
     model.settings.historyEnabled = true
-    model.scanAgain()
-    model.open(.history)
-    model.scanAgain()
-    #expect(model.session == nil)
-    model.open(.saved(UUID()))
-    model.scanAgain()
-    #expect(model.session?.step == .scanning)
-    #expect(model.path == [])
+    for route in [nil, Route.history, .saved(UUID())] {
+      if let route { model.open(route) }
+      let path = model.path
+      model.scanAgain()
+      #expect(model.session == nil)
+      #expect(model.path == path)
+    }
   }
 
   @Test(arguments: Step.all.filter { $0 != .review && $0 != .finished })
@@ -619,6 +618,99 @@ struct AppModelTests {
     #expect(model.session === session)
     #expect(model.session?.step == step)
     driver.answerAll()
+  }
+
+  // MARK: What Apple's scanner may have left
+
+  private func plantPhoto() throws {
+    try Data("x".utf8).write(to: test.scratch.appending(path: "photo.jpg"))
+  }
+
+  private var isPhotoThere: Bool {
+    FileManager.default.fileExists(atPath: test.scratch.appending(path: "photo.jpg").path)
+  }
+
+  @Test(arguments: Step.all)
+  func theEndOfALetterEmptiesTheWorkingFolders(step: Step) async throws {
+    let model = try await driver.model(in: step)
+    try plantPhoto()
+    model.endSession()
+    // At once: "Scan a letter" can be the next tap.
+    #expect(!isPhotoThere)
+    #expect(FileManager.default.fileExists(atPath: test.scratch.path))
+    driver.answerAll()
+  }
+
+  /// No view has seen the new step when the call returns, so no scanner is open yet.
+  @Test(arguments: [Step.pages, .review, .finished])
+  func aNewScannerFindsEmptyWorkingFolders(step: Step) async throws {
+    let model = try await driver.model(in: step)
+    try plantPhoto()
+    if step == .pages { model.startOver() } else { model.scanAgain() }
+    #expect(!isPhotoThere)
+    #expect(model.session?.step == .scanning)
+    #expect(model.session?.pages.isEmpty == true)
+    #expect(model.counters.total(.retakes) == (step == .review ? 1 : 0))
+    // What the new scanner writes stays.
+    try plantPhoto()
+    for _ in 0..<100 { await Task.yield() }
+    #expect(isPhotoThere)
+  }
+
+  @Test(arguments: Step.all.filter { $0 != .pages })
+  func startOverDoesNothingElsewhere(step: Step) async throws {
+    let model = try await driver.model(in: step)
+    try plantPhoto()
+    model.startOver()
+    #expect(model.session?.step == step)
+    #expect(isPhotoThere)
+    driver.answerAll()
+  }
+
+  /// The letter goes on, so Apple's files of its pages may still be needed.
+  @Test func aPhotoOfALetterInWorkStays() async throws {
+    let model = try await driver.model(in: .pages)
+    try plantPhoto()
+    let session = try #require(model.session)
+    // Added, taken again, removed, and a scanner that is closed without a photo.
+    session.scanned([driver.page()])
+    #expect(session.pages.count == 2)
+    #expect(isPhotoThere)
+    model.retake(page: 2)
+    #expect(session.step == .scanning)
+    #expect(isPhotoThere)
+    model.scannerCancelled()
+    #expect(session.step == .pages)
+    #expect(isPhotoThere)
+    session.remove(page: 2)
+    #expect(session.pages.count == 1)
+    #expect(isPhotoThere)
+
+    let unreadable = try await driver.model(in: .unreadable)
+    // `driver.model(in:)` is a new start, which empties the folders.
+    try plantPhoto()
+    unreadable.retryUnreadable()
+    #expect(unreadable.session?.step == .scanning)
+    #expect(unreadable.session?.pages.count == 1)
+    #expect(isPhotoThere)
+  }
+
+  /// Also one that is still being written when the user taps Done.
+  @Test func aSavedLetterStaysWhenItEnds() async throws {
+    AppSettings(defaults: test.defaults).historyEnabled = true
+    let model = try await driver.model(in: .redaction)
+    let disk = await HeldDisk(model.history)
+    defer { disk.release() }
+    try await driver.send(model, answer: .success(ModelDriver.result))
+    let saving = try #require(model.saving)
+    await disk.settle()
+    try plantPhoto()
+    model.endSession()
+    #expect(!isPhotoThere)
+    disk.release()
+    await saving.value
+    #expect(model.history.rows.count == 1)
+    #expect(try SavedFiles(folder: test.history).records() == Set(model.history.rows.map(\.id)))
   }
 
   // MARK: What is counted

@@ -167,6 +167,25 @@ struct DeleteEverythingTests {
     #expect(SecItemCopyMatching(item as CFDictionary, nil) == errSecItemNotFound)
   }
 
+  /// Of the official pages that were open in the app (P10-3). Not when the app starts or a letter
+  /// ends, and before the key goes: a deletion that is cut short there goes on at the next start.
+  @Test func theWebsiteDataIsCleared() async throws {
+    let settings = AppSettings(defaults: test.defaults)
+    settings.language = .nb
+    settings.promiseSeen = true
+    let keys = Keys()
+    let model = AppModel(dependencies: test.dependencies()) { [test] in
+      keys.whenCleared.append(test.stored[Self.key] as? Bool)
+    }
+    model.launch()
+    model.startScan()
+    model.endSession()
+    #expect(keys.whenCleared.isEmpty)
+    await model.deleteEverything()
+    #expect(keys.whenCleared == [true])
+    isAsNew(model)
+  }
+
   @Test func withNothingToDeleteItIsTheFirstLaunch() async throws {
     let model = driver.model()
     model.launch()
@@ -589,9 +608,11 @@ private struct StoppedDeletion {
   var all: [(model: AppModel, stored: [String])] = []
 }
 
-/// What was stored when the deletion turned history off.
+/// What was stored when the deletion turned history off, and the key each time the website data was
+/// cleared.
 @MainActor private final class Keys {
   var whenTurnedOff: [String]?
+  var whenCleared: [Bool?] = []
 }
 
 @MainActor private final class Phone {

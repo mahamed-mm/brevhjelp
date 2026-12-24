@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SafariServices
 import SecureStore
 
 /// Where the user is in the app, and every call that leads somewhere else. A call that makes no
@@ -35,6 +36,7 @@ import SecureStore
   private var keptID: UUID?
 
   @ObservationIgnored private let dependencies: Dependencies
+  @ObservationIgnored private let clearWebsiteData: @MainActor () -> Void
   /// The user went from Camera Denied to the Settings app and has not come back.
   @ObservationIgnored private var isInSettings = false
   @ObservationIgnored private var isResultCounted = false
@@ -45,8 +47,16 @@ import SecureStore
   /// When the scanner opened first, in such a run.
   @ObservationIgnored private var firstScan: Date?
 
-  init(dependencies: Dependencies) {
+  /// `clearWebsiteData` is for tests. Cookies, local storage and cached files of the official pages
+  /// that were open in the app: Safari keeps them for the app, outside its own folders.
+  init(
+    dependencies: Dependencies,
+    clearWebsiteData: @escaping @MainActor () -> Void = {
+      SFSafariViewController.DataStore.default.clearWebsiteData(completionHandler: nil)
+    }
+  ) {
     self.dependencies = dependencies
+    self.clearWebsiteData = clearWebsiteData
     settings = AppSettings(defaults: dependencies.defaults)
     counters = UsageCounters(defaults: dependencies.defaults, now: dependencies.now)
     history = HistoryStore(
@@ -63,7 +73,7 @@ import SecureStore
   /// Once, when the app starts. The camera's and the system's leftovers go; one that cannot be
   /// deleted does not keep the user out.
   func launch() {
-    try? ContainerPurge.purgeScratch(directories: dependencies.scratchDirectories)
+    emptyWorkingFolders()
     // The key together with history on: the user has gone on after a start that could not read the
     // key, and has agreed to keep what a deletion would take now (P183).
     if settings.historyEnabled {
@@ -77,6 +87,13 @@ import SecureStore
     }
     countStage()
     Task { await history.retryPending() }
+  }
+
+  /// Apple's scanner may leave photos of the letter there. Only where no photo is needed any more,
+  /// so never for one page, and never in the background: the next scanner can open right after the
+  /// call, and what it writes must stay.
+  private func emptyWorkingFolders() {
+    try? ContainerPurge.purgeScratch(directories: dependencies.scratchDirectories)
   }
 
   private func enter(_ stage: Stage) {
@@ -252,13 +269,20 @@ import SecureStore
     countingRetake { $0.retryUnreadable() }
   }
 
+  /// "Start over" in the page prompt: all pages go, and the scanner opens.
+  func startOver() {
+    guard let session, session.step == .pages else { return }
+    session.startOver()
+    emptyWorkingFolders()
+  }
+
   /// "No, scan again" and "Scan again": nothing of the old letter is left when the scanner opens.
   func scanAgain() {
     if session?.step == .review {
       countingRetake { $0.startOver() }
-    } else if session?.step == .finished || isSavedLetterOpen {
+      emptyWorkingFolders()
+    } else if session?.step == .finished {
       endSession()
-      screens = []
       startScan()
     }
   }
@@ -298,6 +322,7 @@ import SecureStore
     // A read or a send that is still running holds the session, so it must be empty first.
     session.startOver()
     self.session = nil
+    emptyWorkingFolders()
     // A save that is still running goes on, and is the store's.
     saving = nil
     keptID = nil
@@ -357,6 +382,8 @@ import SecureStore
   /// All that is stored, `deletionKey` too, and the settings in memory. These store each change, so
   /// what they are stored in goes once more at the end.
   private func wipe() {
+    // First, while `deletionKey` is still stored. Nobody waits for its end.
+    clearWebsiteData()
     ContainerPurge.purgeEverything(
       historyDirectory: dependencies.historyDirectory,
       scratchDirectories: dependencies.scratchDirectories,
