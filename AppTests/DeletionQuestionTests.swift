@@ -6,6 +6,17 @@ import UIKit
 
 @testable import Brevhjelp
 
+extension HostedView {
+  /// Presses the red button of the question before a deletion, when the question has stood there so
+  /// long that the press counts. The same words can stand under the alert.
+  func agree(_ word: String, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+    try await Task.sleep(for: DeletionQuestion.readingTime)
+    let button = try #require(
+      elements.last { $0.label == word }, "\(word)", sourceLocation: sourceLocation)
+    #expect(button.activate(), sourceLocation: sourceLocation)
+  }
+}
+
 /// The question before anything is deleted: when it comes, when it does not, and that it deletes
 /// once and the right thing. First by itself, then in every place of the app that asks it.
 @MainActor @Suite(.serialized, .timeLimit(.minutes(3)))
@@ -105,6 +116,25 @@ struct DeletionQuestionTests {
     button.activate()
   }
 
+  /// Presses a button of the alert, by default the red one, so long after the alert came, or as soon
+  /// as it is there. The alert may still be coming in then.
+  @discardableResult
+  private func press(
+    _ style: UIAlertAction.Style = .destructive, at milliseconds: Int, in host: HostedView,
+    after old: UIViewController? = nil
+  ) async throws -> UIAlertController {
+    try await HostedView.wait(for: "the alert") {
+      host.sheet is UIAlertController && host.sheet !== old
+        && host.elements.contains { $0.label == "Cancel" }
+    }
+    let came = ContinuousClock.now
+    let alert = try #require(host.sheet as? UIAlertController)
+    let word = try #require(alert.actions.first { $0.style == style }?.title)
+    try await Task.sleep(until: came + .milliseconds(milliseconds), clock: .continuous)
+    try press(word, in: host)
+    return alert
+  }
+
   private func isGone(_ host: HostedView) async throws {
     try await HostedView.wait(for: "the end of the alert") { host.sheet == nil }
   }
@@ -181,7 +211,7 @@ struct DeletionQuestionTests {
     #expect(reached.count > 3 && !reached.contains(true), "\(reached)")
     #expect(try await alert(host).title == "Delete this letter?")
     #expect(desk.deleted.isEmpty)
-    try press("Delete", in: host)
+    try await host.agree("Delete")
     try await isGone(host)
     try await nothingComes(host)
     #expect(desk.deleted == ["First"])
@@ -231,7 +261,7 @@ struct DeletionQuestionTests {
     for name in ["First", "Second"] {
       try host.element(name).activate()
       old = try await alert(host, after: old)
-      try press("Delete", in: host)
+      try await host.agree("Delete")
       try await HostedView.wait(for: name) { desk.deleted.last == name }
       try await isGone(host)
     }
@@ -289,19 +319,22 @@ struct DeletionQuestionTests {
     try await HostedView.wait(for: "the question") { desk.question.open != nil }
     try await Task.sleep(for: .milliseconds(300))
     #expect(try reachesPaper(host))
-    desk.question.ask(.letter {})
+    // The next tap is not lost. It waits a second time, because the old alert could still be going.
+    let next = Deletion.letter {}
+    let start = ContinuousClock.now
+    desk.question.ask(next)
     try await Task.sleep(for: .milliseconds(100))
     #expect(try !reachesPaper(host))
-    try await Task.sleep(for: .milliseconds(900))
+    try await HostedView.wait(for: "the next question") {
+      desk.question.open != nil && desk.question.asked === next
+    }
+    #expect(start.duration(to: .now) >= .milliseconds(980))
+    try await Task.sleep(for: .milliseconds(100))
     #expect(try reachesPaper(host))
-    #expect(!desk.question.isAsked)
-    desk.question.ask(.letter {})
-    try await HostedView.wait(for: "the next question") { desk.question.open != nil }
-    #expect(desk.question.asked != nil)
   }
 
   /// A sheet that is opened during the wait, as VoiceOver can. Whatever the system does with the
-  /// alert then, the screen is free afterwards, and the second tap at the latest is answered.
+  /// alert then, the screen is free afterwards, and the next tap is answered.
   @Test func aSheetDuringTheWaitDoesNotLockTheScreen() async throws {
     let host = try await deskHost()
     let first = try host.element("First")
@@ -319,16 +352,84 @@ struct DeletionQuestionTests {
     }
     #expect(try reachesPaper(host))
     first.activate()
-    try await Task.sleep(for: .milliseconds(1200))
-    if host.sheet == nil {
-      #expect(try reachesPaper(host))
-      first.activate()
-    }
     shown = try await alert(host, after: shown)
     try press("Cancel", in: host)
     try await isGone(host)
     #expect(try reachesPaper(host))
     #expect(desk.deleted.isEmpty)
+  }
+
+  // MARK: The red button, too early
+
+  /// The finger that asked, still going, or its slow second tap. Each number is a press, counted
+  /// from the moment its alert came.
+  @Test(arguments: [[0], [800], [0, 800], [300, 300]])
+  func aPressInTheFirstSecondAsksAgain(presses: [Int]) async throws {
+    let host = try await deskHost()
+    try host.element("First").activate()
+    var shown: UIAlertController?
+    for milliseconds in presses {
+      shown = try await press(at: milliseconds, in: host, after: shown)
+      let pressed = ContinuousClock.now
+      try await HostedView.wait(for: "the question again") {
+        host.sheet != nil && host.sheet !== shown
+      }
+      let came = pressed.duration(to: .now)
+      #expect(came >= .milliseconds(480), "\(came)")
+      #expect(host.sheet?.title == "Delete this letter?")
+      #expect(desk.deleted.isEmpty)
+    }
+    try await press(at: 1100, in: host, after: shown)
+    try await HostedView.wait(for: "the deletion") { !desk.deleted.isEmpty }
+    try await isGone(host)
+    try await nothingComes(host)
+    #expect(desk.deleted == ["First"])
+  }
+
+  @Test(arguments: [0, 300, 800])
+  func cancelIsNeverTooEarly(milliseconds: Int) async throws {
+    let host = try await deskHost()
+    try host.element("First").activate()
+    try await press(.cancel, at: milliseconds, in: host)
+    try await isGone(host)
+    try await nothingComes(host)
+    #expect(!desk.question.isAsked)
+    #expect(desk.deleted.isEmpty)
+    #expect(try reachesPaper(host))
+  }
+
+  /// The letter ends in the moment between the early press and the end of its alert.
+  @Test func nothingIsAskedAgainWhenTheUserHasLeft() async throws {
+    let host = try await deskHost()
+    try host.element("First").activate()
+    try await press(at: 600, in: host)
+    desk.place += 1
+    try await isGone(host)
+    try await nothingComes(host)
+    #expect(!desk.question.isAsked)
+    #expect(desk.deleted.isEmpty)
+  }
+
+  /// Whether SwiftUI still runs the button's work then is not documented.
+  @Test func aLateAnswerAfterLeavingAsksNothing() async throws {
+    let deletion = Deletion.letter { Issue.record("deleted") }
+    desk.question.ask(deletion)
+    try await HostedView.wait(for: "the question") { desk.question.open != nil }
+    desk.question.end()
+    desk.question.confirm(deletion)
+    #expect(!desk.question.isAsked)
+  }
+
+  /// Both questions can have the same words, so the user would take the old one for the new.
+  @Test func aNewerTapWinsOverAnEarlyPress() async throws {
+    let old = Deletion.letter { Issue.record("deleted") }
+    let new = Deletion.letter { Issue.record("deleted") }
+    desk.question.ask(old)
+    try await HostedView.wait(for: "the question") { desk.question.open != nil }
+    try await Task.sleep(for: .milliseconds(300))
+    desk.question.ask(new)
+    desk.question.confirm(old)
+    #expect(desk.question.waiting === new)
   }
 
   // MARK: Cancel
@@ -357,7 +458,7 @@ struct DeletionQuestionTests {
     #expect(desk.deleted.isEmpty)
     second.activate()
     try await alert(host, after: shown)
-    try press("Delete", in: host)
+    try await host.agree("Delete")
     // The work begins in a turn of its own, after the alert has gone.
     try await HostedView.wait(for: "the deletion") { !desk.deleted.isEmpty }
     try await isGone(host)
@@ -372,6 +473,7 @@ struct DeletionQuestionTests {
     try await alert(host)
     let asked = try #require(desk.question.asked)
     let delete = try #require(host.elements.last { $0.label == "Delete" })
+    try await Task.sleep(for: DeletionQuestion.readingTime)
     delete.activate()
     delete.activate()
     desk.question.confirm(asked)
@@ -389,7 +491,7 @@ struct DeletionQuestionTests {
     desk.isBusy = true
     try host.element("First").activate()
     let shown = try await alert(host)
-    try press("Delete", in: host)
+    try await host.agree("Delete")
     try await isGone(host)
     second.activate()
     try await nothingComes(host)
@@ -526,8 +628,9 @@ struct DeletionQuestionTests {
     return try #require(found())
   }
 
-  @Test(arguments: Place.allCases)
-  func everyPlaceWaits(place: Place) async throws {
+  /// Before its alert comes, and `milliseconds` after that for a press on the red button.
+  @Test(arguments: Place.allCases, [0, 800])
+  func everyPlaceWaits(place: Place, milliseconds: Int) async throws {
     let driver = try ModelDriver()
     let file = SavedFiles(folder: driver.test.history)
     let model = try await model(driver, at: place)
@@ -542,7 +645,10 @@ struct DeletionQuestionTests {
         (600, { touch(middle, in: host) }),
       ], in: host)
     #expect(came >= .milliseconds(480), "\(came)")
-    #expect(try await alert(host).title == text(place.title))
+    let shown = try await press(at: milliseconds, in: host)
+    #expect(shown.title == text(place.title))
+    #expect(try await alert(host, after: shown).title == text(place.title))
+    #expect(try file.records().count == 1)
     try press("Cancel", in: host)
     try await isGone(host)
     try await nothingComes(host)

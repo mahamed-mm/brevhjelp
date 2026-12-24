@@ -31,7 +31,8 @@ enum LowConfidenceContent: Equatable {
   }
 }
 
-/// Only what the letter itself proves: who sent it, when, and how to reach them.
+/// Only what the letter itself proves: who sent it, when, and how to reach them. Where it proves no
+/// sender, the row says so (P186).
 struct UnsureContent: Equatable {
   struct Fact: Equatable {
     let sentence: String
@@ -49,20 +50,29 @@ struct UnsureContent: Equatable {
   ) -> UnsureContent {
     guard let explanation else {
       return UnsureContent(
-        subline: l10n.text(.lowSublineAUnknown), sender: nil, letterDate: nil,
+        subline: l10n.text(.lowSublineAUnknown), sender: noSender(l10n), letterDate: nil,
         ways: WaysToSender(contact: .notFound(sender: nil), link: nil))
     }
     let content = ResultContent.make(
       explanation, variant: .lowConfidenceA, explanationLanguage: l10n.language, l10n: l10n)
-    var sender: ResultContent.Row?
-    if case .rows(let rows) = content.senderLine { sender = rows.first }
+    var row: ResultContent.Row?
+    if case .rows(let rows) = content.senderLine { row = rows.first }
+    let name = row?.value
     return UnsureContent(
-      subline: sender.map { l10n.text(.lowSublineA, $0.value) } ?? l10n.text(.lowSublineAUnknown),
-      sender: sender.map {
-        Fact(sentence: l10n.text(.lowFrom, $0.value), isUncertain: $0.isUncertain)
-      },
+      subline: name.map { l10n.text(.lowSublineA, $0) } ?? l10n.text(.lowSublineAUnknown),
+      sender: name.map {
+        Fact(sentence: l10n.text(.lowFrom, $0), isUncertain: row?.isUncertain == true)
+      } ?? noSender(l10n),
       letterDate: letterDate(of: explanation, l10n),
       ways: WaysToSender(contact: content.contact, link: content.link))
+  }
+
+  /// The row "From" without a name, in the form in which a read-back row is spoken. Never the name
+  /// in a sentence: "Contact Not found" and "From Not found." are none.
+  @MainActor private static func noSender(_ l10n: LocalizationController) -> Fact {
+    Fact(
+      sentence: l10n.text(.reviewLabelSender) + ": " + l10n.text(.reviewNotFound),
+      isUncertain: false)
   }
 
   /// With the line of the letter it stands in. That line was compared with the date.

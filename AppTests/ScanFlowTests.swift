@@ -334,6 +334,32 @@ struct ScanFlowTests {
     #expect(model.counters.total(.contactTaps) == 1)
   }
 
+  /// The press comes while the picker that was swiped away is still on its way out.
+  @Test func thePickerOpensAgainRightAfterASwipe() async throws {
+    let shown = try await card(unreadableModel())
+    let button = try shown.element(text(.unreadCant))
+    func isUp() -> Bool {
+      shown.sheet?.isBeingPresented == false && shown.sheet?.isBeingDismissed == false
+        && shown.elements.contains { $0.label == text(.pickerNav) }
+    }
+    button.activate()
+    button.activate()
+    try await HostedView.wait(for: "the picker", until: isUp)
+    #expect(try shown.element(text(.pickerHeading)).escape())
+    try await Task.sleep(for: .milliseconds(100))
+    button.activate()
+    try await Task.sleep(for: .milliseconds(1200))
+    try await HostedView.wait(for: "the picker again", until: isUp)
+    try #require(shown.elements.first { $0.identifier == L10nKey.sheetClose.rawValue }).activate()
+    try await HostedView.wait(for: "its end") { shown.sheet == nil }
+    try await Task.sleep(for: .milliseconds(1200))
+    #expect(shown.sheet == nil)
+  }
+
+  @MainActor @Observable fileprivate final class Arrival {
+    var hasCome = false
+  }
+
   // MARK: The sender picker
 
   private typealias Sender = SenderPage.Sender
@@ -419,6 +445,15 @@ struct ScanFlowTests {
       }
       try await settled(shown)
       #expect(abs(page.contentOffset.y - start) < 1)
+    }
+  }
+
+  private struct BarePicker: View {
+    @State private var picked: SenderPage.Sender?
+
+    var body: some View {
+      SenderPage(picked: $picked, onContact: {}, onClose: {})
+        .frame(maxHeight: .infinity, alignment: .top)
     }
   }
 
@@ -549,6 +584,20 @@ struct ScanFlowTests {
 
   private func page(_ sender: SenderPage.Sender?) -> AnyView {
     AnyView(SenderPage(picked: .constant(sender), onContact: {}, onClose: {}))
+  }
+}
+
+extension HostedView {
+  /// Whether a finger in the middle of `place` reaches what is in the page of `sheet`. Where that is
+  /// locked, the system gives the scroll view or what is around it.
+  func reachesPage(_ sheet: UIViewController?, at place: CGRect) -> Bool {
+    func find(_ view: UIView) -> UIScrollView? {
+      view as? UIScrollView ?? view.subviews.lazy.compactMap(find).first
+    }
+    guard let page = sheet?.view.flatMap(find),
+      let view = touched(x: place.midX, y: place.midY)
+    else { return false }
+    return view !== page && view.isDescendant(of: page)
   }
 }
 

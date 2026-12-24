@@ -72,8 +72,8 @@ struct SettingsRow: View {
         // The trash is kept above the words; the other symbols only decorate them (5.4).
         if style == .destructive { icon }
         titleAndValue
-        if opensSomething { chevron.frame(maxWidth: .infinity, alignment: .trailing) }
         explanation
+        if opensSomething { chevron.frame(maxWidth: .infinity, alignment: .trailing) }
       }
     } else {
       VStack(alignment: .leading, spacing: Space.s1) {

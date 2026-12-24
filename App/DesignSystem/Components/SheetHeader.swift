@@ -63,7 +63,7 @@ struct SheetHeader: View {
     Button(action: onClose) {
       SymbolLabel(text: closeTitle, symbol: .xmark, style: .headline, gap: Space.s1)
     }
-    .buttonStyle(QuietButtonStyle(minWidth: Size.closeControl))
+    .buttonStyle(QuietButtonStyle(minSide: Size.closeControlLaidOut))
     .identified(by: closeKey)
   }
 }

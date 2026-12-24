@@ -179,7 +179,8 @@ struct ResultViewTests {
     #expect(read.contains("Call 12 34 56 78"))
     // P158: the name is not shown either.
     #expect(read.contains("Letter type: a decision (vedtak)"))
-    #expect(!read.contains { $0.contains("From: ") || $0 == "Contact NAV" })
+    #expect(read.contains("From: Not found"))
+    #expect(!read.contains { $0.contains("From: NAV") || $0.hasPrefix("Contact ") })
     #expect(!read.contains { $0.hasPrefix("Open ") })
   }
 
@@ -248,9 +249,9 @@ struct ResultViewTests {
     #expect(
       named.map(\.identifier) == [
         "result.disclosure", "original.pill", "result.lang.so", "result.lang.nb", "result.lang.en",
-        "result.summary_label", "result.asks.label", "contact.label", "contact.call", "link.row",
-        "feedback.question", "feedback.yes", "feedback.partly", "feedback.no", "feedback.skip",
-        "result.done", "result.keep", "original.heading",
+        "result.summary_label", "deadline.label", "result.asks.label", "contact.label",
+        "contact.call", "link.row", "feedback.question", "feedback.yes", "feedback.partly",
+        "feedback.no", "feedback.skip", "result.done", "result.keep", "original.heading",
       ])
     // Nothing of the letter is in one.
     let names = view.elements.compactMap(\.identifier).filter { !$0.isEmpty }
@@ -790,6 +791,40 @@ struct ResultViewTests {
     try view.element("I understand").activate()
     #expect(closed == 2)
     #expect(try view.element("I understand").identifier == "aisheet.cta")
+  }
+
+  /// It comes by itself and only once: a quick tap meant for the screen before closes nothing.
+  @Test func theSheetTakesNoTapWhenItComes() async throws {
+    let model = try await finishedModel(aiSheetSeen: false)
+    let view = try await HostedView { ResultView(model: model) }
+    func isReached(_ key: L10nKey) -> Bool {
+      guard let place = view.elements.first(where: { $0.identifier == key.rawValue })?.frame
+      else { return false }
+      return view.reachesPage(view.sheet, at: place)
+    }
+    while view.sheet == nil { try await Task.sleep(for: .milliseconds(1)) }
+    let start = ContinuousClock.now
+    var early: [L10nKey] = []
+    while ContinuousClock.now - start < .milliseconds(1_000) {
+      early += [L10nKey.sheetClose, .aisheetCta].filter(isReached)
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(early.isEmpty, "\(early.count) times")
+    try await HostedView.wait(for: "taps") { isReached(.sheetClose) && isReached(.aisheetCta) }
+  }
+
+  @Test func theSheetIsAsHighAsItsText() async throws {
+    let view = try await HostedView {
+      Color.clear.sheet(isPresented: .constant(true)) { AISheetView {} }
+    }
+    func find(_ view: UIView) -> UIScrollView? {
+      view as? UIScrollView ?? view.subviews.lazy.compactMap(find).first
+    }
+    try await HostedView.wait(for: "the sheet") { view.sheet?.isBeingPresented == false }
+    try await Task.sleep(for: .seconds(1))
+    let page = try #require(view.sheet?.view.flatMap(find))
+    let insets = page.adjustedContentInset
+    #expect(abs(page.bounds.height - insets.top - insets.bottom - page.contentSize.height) < 1)
   }
 
   private func isAISheetShown(in view: HostedView) -> Bool {

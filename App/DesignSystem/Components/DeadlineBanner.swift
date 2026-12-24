@@ -70,6 +70,8 @@ struct DeadlineBanner: View {
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(spoken.text))
+    // Found by those who move from heading to heading.
+    .accessibilityAddTraits(.isHeader)
     .identified(by: .deadlineLabel)
   }
 

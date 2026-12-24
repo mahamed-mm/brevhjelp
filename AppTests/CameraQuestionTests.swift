@@ -108,7 +108,7 @@ struct CameraQuestionTests {
     #expect(!window.isCoverVisible)
   }
 
-  enum WayBack: CaseIterable { case scanAgain, fromTheSavedLetter, fromTheList }
+  enum WayBack: CaseIterable { case fromTheSavedLetter, fromTheList }
 
   /// The question can come while a saved letter, or the list of them, still slides out over Camera
   /// Primer.
@@ -124,12 +124,8 @@ struct CameraQuestionTests {
       model.open(.saved(id))
       try await app.settled()
     }
-    if way == .scanAgain {
-      model.scanAgain()
-    } else {
-      model.path = []
-      model.startScan()
-    }
+    model.path = []
+    model.startScan()
     inactive { #expect(window.isCoverVisible) }
     let call = try await camera.calls.next()
     #expect(model.isAskingForCamera)

@@ -60,7 +60,7 @@ final class Flow3LowConfidenceUITests: XCTestCase {
 }
 
 /// Answers every letter with the same body.
-private final class AnsweringServer: Sendable {
+final class AnsweringServer: Sendable {
   let address: String
   private let listener: NWListener
 

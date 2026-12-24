@@ -299,7 +299,7 @@ struct HistoryViewTests {
     #expect(model.history.isOn)
     try button(host, .historyDeleteAll).activate()
     _ = try await alert(host)
-    try press(host, "Delete all")
+    try await host.agree("Delete all")
     try await leaves(host, model)
     #expect(try file.names() == [])
 
@@ -355,7 +355,7 @@ struct HistoryViewTests {
     #expect(try file.records().count == 2)
     #expect(notices.moves == 0)
 
-    try press(host, "Delete all")
+    try await host.agree("Delete all")
     try await HostedView.wait(for: "the empty sentence") { has(host, .historyEmpty) }
     #expect(rows(host).isEmpty)
     #expect(!has(host, .historyDeleteAll))
@@ -381,7 +381,7 @@ struct HistoryViewTests {
     defer { try? file.unlock() }
     try button(host, .historyDeleteAll).activate()
     let first = try await alert(host)
-    try press(host, "Delete all")
+    try await host.agree("Delete all")
     try await HostedView.wait(for: "the end of the alert") { host.sheet == nil }
     // Behind the deletion, and longer than VoiceOver is waited for.
     _ = await model.history.load(UUID())
@@ -392,7 +392,7 @@ struct HistoryViewTests {
     try file.unlock()
     try button(host, .historyDeleteAll).activate()
     _ = try await alert(host, after: first)
-    try press(host, "Delete all")
+    try await host.agree("Delete all")
     try await HostedView.wait(for: "the empty sentence") { has(host, .historyEmpty) }
   }
 

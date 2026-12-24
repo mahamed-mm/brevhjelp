@@ -40,9 +40,12 @@ struct ComponentTests {
   @Test func quietLinkTarget() {
     let link = size(QuietLink(Self.text(.unreadClose)) {})
     #expect(link.height >= 44)
+    // A short word too is 44 pt wide (P-final, 4.3).
+    #expect(size(QuietLink(Self.text(.sheetClose)) {}).width >= 44)
     // As wide as its text and 8 pt on both sides (4.3).
-    let words = size(Text(verbatim: Self.text(.unreadClose)).typeStyle(.body))
-    #expect(abs(link.width - words.width - 16) < 1)
+    let words = size(Text(verbatim: Self.text(.unreadCant)).typeStyle(.body))
+    let wide = size(QuietLink(Self.text(.unreadCant)) {})
+    #expect(abs(wide.width - words.width - 16) < 1)
     #expect(size(QuietLink(Self.text(.pickerProvenance)) {}).height > 60)
   }
 
@@ -66,7 +69,25 @@ struct ComponentTests {
       ) {}
     }
     let close = try header.element("Xir")
-    #expect(close.frame.width >= 44 && close.frame.height >= 44)
+    // 48 pt: iOS 27 draws a sheet that is not of full height at 0.96.
+    #expect(close.frame.width >= 48 && close.frame.height >= 48, "\(close.frame)")
+  }
+
+  /// From AX3 the arrow of a row that opens something is its last line, after the explanation.
+  @Test func theArrowFollowsTheExplanation() async throws {
+    let tall = HostedView.Screen(size: CGSize(width: 402, height: 1600), top: 20, bottom: 0)
+    let row = try await HostedView(textSize: .accessibilityExtraExtraExtraLarge, on: tall) {
+      SettingsRow(
+        Self.text(.settingsSupport), value: nil, line: Self.text(.settingsSupportLine),
+        style: .normal
+      ) {}
+    }
+    // Without the frame's own line.
+    let area = try row.onlyElement().frame.integral.insetBy(dx: 0, dy: 4)
+    let last = try #require(row.inkedRows(in: area).lastIndex(of: true))
+    // A few rows up, at the middle of the last line: it is at the trailing edge only.
+    let ink = try #require(row.dark(y: area.minY + CGFloat(last) - 4))
+    #expect(ink.lowerBound > 201, "\(ink)")
   }
 
   /// The value goes under the label when they do not fit on one line.
@@ -397,6 +418,55 @@ struct ComponentTests {
     #expect(backs == 1)
     // Ours is the only one: the system's would speak the phone's language.
     #expect(screen.elements.count { $0.traits.contains(.button) } == 2)
+  }
+
+  @Test func theTouchAreaOfBack() async throws {
+    let screen = try await pushed(back: {})
+    let back = try screen.element("Dib u noqo")
+    // The system's bar makes the element 36 pt high, so what a finger can touch is measured.
+    #expect(back.frame.width >= 44, "\(back.frame)")
+    let middle = CGPoint(x: back.frame.midX, y: back.frame.midY)
+    let button = try #require(screen.touched(x: middle.x, y: middle.y))
+    func reach(_ step: CGVector) -> Int {
+      (1...40).prefix {
+        screen.touched(
+          x: middle.x + step.dx * CGFloat($0), y: middle.y + step.dy * CGFloat($0)) === button
+      }.count
+    }
+    let width = reach(CGVector(dx: -1, dy: 0)) + reach(CGVector(dx: 1, dy: 0)) + 1
+    let height = reach(CGVector(dx: 0, dy: -1)) + reach(CGVector(dx: 0, dy: 1)) + 1
+    #expect(width >= 44 && height >= 44, "\(width) x \(height), \(button)")
+    // It is the button's own view and not the whole bar.
+    #expect(screen.touched(x: middle.x + 150, y: middle.y) !== button)
+  }
+
+  /// Whether the scroll bar of the page can be seen.
+  private func showsScrollBar(_ screen: HostedView) -> Bool {
+    screen.page?.subviews.contains {
+      String(describing: type(of: $0)).contains("ScrollIndicator") && $0.alpha > 0
+    } ?? false
+  }
+
+  /// P184: a page that goes on shows its scroll bar for a moment when it comes.
+  @Test func theScrollBarShowsItself() async throws {
+    let screen = try await pushed(back: {}, lines: 40)
+    try await HostedView.wait(for: "the scroll bar") { showsScrollBar(screen) }
+  }
+
+  /// The pictures turn it off.
+  @Test func theScrollBarCanStayHidden() async throws {
+    let screen = try await HostedView {
+      ScreenScaffold(title: nil, back: nil) {
+        Text(verbatim: Self.text(.privacyRow1)).typeStyle(.body)
+        Color(.primary).frame(height: 3000)
+      } buttons: {
+      }
+      .environment(\.flashesScrollIndicators, false)
+    }
+    for _ in 0..<50 {
+      #expect(!showsScrollBar(screen))
+      try await Task.sleep(for: .milliseconds(10))
+    }
   }
 
   @Test func noBackButtonWithoutBack() async throws {

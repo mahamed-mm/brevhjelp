@@ -10,14 +10,15 @@ import LetterSchema
 struct ResultContent: Equatable {
   enum SenderLine: Equatable {
     case sentence(String)
-    /// Where the sender or the type is unsure: a mark never has to point at half a sentence. The
-    /// type alone where nobody knows the sender (R10).
+    /// Where the sender or the type is unsure: a mark never has to point at half a sentence.
+    /// Also where no sender is proven (P186).
     case rows([Row])
   }
 
   struct Row: Equatable {
     let label: String
-    let value: String
+    /// nil: not found. The row is drawn and read as that (P186).
+    let value: String?
     let isUncertain: Bool
   }
 
@@ -100,21 +101,20 @@ struct ResultContent: Equatable {
     of explanation: LetterExplanation, sender: String?, withType: Bool,
     _ l10n: LocalizationController
   ) -> SenderLine {
-    let sender = sender.map { name in
-      Row(
-        label: l10n.text(.reviewLabelSender), value: name,
-        isUncertain: explanation.uncertainFields.contains(.sender))
-    }
-    guard withType else { return .rows([sender].compactMap(\.self)) }
+    let from = Row(
+      label: l10n.text(.reviewLabelSender), value: sender,
+      isUncertain: sender != nil && explanation.uncertainFields.contains(.sender))
+    // Variant A builds its own row where there is none: its sentences would take the words
+    // "Not found" for a name (P186).
+    guard withType else { return .rows(sender == nil ? [] : [from]) }
     let type = Row(
       label: l10n.text(.resultLabelType), value: l10n.text(explanation.letterType.label),
       // "We are not sure of the type" claims nothing that a sentence could prove.
       isUncertain: explanation.uncertainFields.contains(.letterType)
         || explanation.letterType != .annet && shown(explanation.letterTypeSourceQuote) == nil)
-    guard let sender, !sender.isUncertain, !type.isUncertain else {
-      return .rows([sender, type].compactMap(\.self))
-    }
-    return .sentence(l10n.text(.resultSenderType, sender.value, type.value))
+    guard let name = from.value, let typeWords = type.value, !from.isUncertain, !type.isUncertain
+    else { return .rows([from, type]) }
+    return .sentence(l10n.text(.resultSenderType, name, typeWords))
   }
 
   /// A number that cannot be called counts as none, and an e-mail address is not shown (R11).
