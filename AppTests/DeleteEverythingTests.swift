@@ -12,6 +12,8 @@ import Testing
 @MainActor @Suite(.timeLimit(.minutes(1)))
 struct DeleteEverythingTests {
   private static let canary = "CANARY-7Q4Z-NOT-LETTER"
+  /// What `AppModel` stores while a deletion is not finished.
+  private static let key = "deletionAsked"
 
   private let driver: ModelDriver
   private var test: TestDependencies { driver.test }
@@ -484,6 +486,50 @@ struct DeleteEverythingTests {
     #expect(filesWithTheCanary() == 0)
   }
 
+  /// P183. A start that could not read the key let the user go on, and they turned history on.
+  @Test func anOldKeyDeletesNothingThatWasKeptAfterIt() async throws {
+    let model = try await modelWithResult()
+    let id = try #require(model.savedID)
+    test.defaults.set(true, forKey: Self.key)
+    let next = driver.model()
+    next.launch()
+    #expect(!next.isDeletingEverything)
+    #expect(next.stage == .main)
+    #expect(next.l10n.language == .nb)
+    #expect(test.stored[Self.key] == nil)
+    await settled(next)
+    #expect(next.settings.historyEnabled)
+    #expect(next.history.rows.map(\.id) == [id])
+    #expect(try file.records() == [id])
+  }
+
+  /// "Off" is stored first, so a key with history on is never a deletion that has just begun.
+  @Test func aStopBeforeTheKeyStillDeletesTheLetters() async throws {
+    let model = try await modelWithResult()
+    let keys = Keys()
+    withObservationTracking {
+      _ = model.settings.historyEnabled
+    } onChange: { [test] in
+      MainActor.assumeIsolated { keys.whenTurnedOff = test.stored.keys.sorted() }
+    }
+    let stopped = try await stop(model)
+    defer { stopped.disk.release() }
+    #expect(test.stored[Self.key] as? Bool == true)
+    #expect(try #require(keys.whenTurnedOff).contains(Self.key) == false)
+    #expect(try file.records().count == 1)
+
+    // As it was between the two.
+    test.defaults.removeObject(forKey: Self.key)
+    let next = driver.model()
+    next.launch()
+    await settled(next)
+    #expect(next.stage == .main)
+    #expect(!next.history.isOn)
+    #expect(!file.folderExists)
+    #expect(filesWithTheCanary() == 0)
+    await stopped.end()
+  }
+
   /// The phone was restarted after the stop. The settings look empty until it is unlocked.
   @Test func aStopBeforeARestartWaitsForTheUnlock() async throws {
     let model = try await modelWithResult()
@@ -541,6 +587,11 @@ private struct StoppedDeletion {
 /// The models that were started while another one was deleting, each with what was stored then.
 @MainActor private final class Starts {
   var all: [(model: AppModel, stored: [String])] = []
+}
+
+/// What was stored when the deletion turned history off.
+@MainActor private final class Keys {
+  var whenTurnedOff: [String]?
 }
 
 @MainActor private final class Phone {

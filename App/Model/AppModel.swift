@@ -64,7 +64,11 @@ import SecureStore
   /// deleted does not keep the user out.
   func launch() {
     try? ContainerPurge.purgeScratch(directories: dependencies.scratchDirectories)
-    if dependencies.defaults.bool(forKey: Self.deletionKey) {
+    // With history on, the user has gone on after a start that could not read the key, and has agreed
+    // to keep what a deletion would take now (P183).
+    if settings.historyEnabled {
+      dependencies.defaults.removeObject(forKey: Self.deletionKey)
+    } else if dependencies.defaults.bool(forKey: Self.deletionKey) {
       // Now, before a screen is drawn: nobody sees their old start screen, or taps on it.
       isDeletingEverything = true
       beginAgain()
@@ -309,8 +313,9 @@ import SecureStore
 
   // MARK: Delete all data
 
-  /// From the call until Language Select is there. No letter begins and no screen opens then. While
-  /// it is true a screen must not call `history.turnOn()`: that would come behind the deletion.
+  /// From the call, or from the start that goes on with it, until the deletion has ended. No letter
+  /// begins and no screen opens then. While it is true a screen must not call `history.turnOn()`:
+  /// that would come behind the deletion.
   private(set) var isDeletingEverything = false
 
   /// Stored from the call until `wipe()`, so that `launch()` goes on with a deletion that the end of
@@ -323,6 +328,8 @@ import SecureStore
   func deleteEverything() async {
     guard !isDeletingEverything else { return }
     isDeletingEverything = true
+    // Before the key: with history on, `launch()` would not go on.
+    settings.historyEnabled = false
     dependencies.defaults.set(true, forKey: Self.deletionKey)
     cameraRequest?.cancel()
     cameraRequest = nil
