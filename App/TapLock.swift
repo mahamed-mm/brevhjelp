@@ -22,23 +22,39 @@ private struct TapLock<Value: Equatable>: ViewModifier {
   /// The value whose lock has ended. nil from the next change on: the value can be the same again
   /// after two of them.
   @State private var openFor: Value?
+  @State private var newest: Newest
+
+  /// What the last update was drawn with. SwiftUI tells `onChange` and `task` of two changes in
+  /// one update and is silent about more, so the lock must not end for the value it began with.
+  @MainActor private final class Newest {
+    var value: Value
+    init(_ value: Value) { self.value = value }
+  }
 
   init(value: Value, openFor: Value?) {
     self.value = value
     _openFor = State(initialValue: openFor)
+    _newest = State(initialValue: Newest(value))
   }
 
   func body(content: Content) -> some View {
-    content
+    newest.value = value
+    return
+      content
       .allowsHitTesting(openFor == value)
       .onChange(of: value) { openFor = nil }
-      .task(id: value) { [value] in
-        // In parts, because a tap waits while the app is busy, and the clock does not: time in
-        // which nothing could be drawn or tapped counts as one part at most. The first part goes to
-        // the drawing itself, so that half a second is left of what is seen.
-        for _ in 0..<6 { try? await Task.sleep(for: .milliseconds(100)) }
-        // Cancelled by the next change, whose own lock has begun.
-        if !Task.isCancelled { openFor = value }
+      .task(id: value) {
+        var waitedFor: Value
+        repeat {
+          waitedFor = newest.value
+          // In parts, because a tap waits while the app is busy, and the clock does not: time in
+          // which nothing could be drawn or tapped counts as one part at most. The first part goes
+          // to the drawing itself, so that half a second is left of what is seen.
+          for _ in 0..<6 { try? await Task.sleep(for: .milliseconds(100)) }
+          // Cancelled by the next change, whose own lock has begun.
+          if Task.isCancelled { return }
+        } while newest.value != waitedFor
+        openFor = waitedFor
       }
   }
 }

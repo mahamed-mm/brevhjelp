@@ -139,6 +139,8 @@ struct ScreenLockTests {
     let driver = try ModelDriver()
     let model = driver.readyModel()
     model.settings.historyEnabled = true
+    // The sheet that comes with the first result lies over the stack until it is closed.
+    model.settings.aiSheetSeen = true
     let app = try ShownApp(model)
     try await app.settled()
     #expect(app.takesTaps)
@@ -217,6 +219,39 @@ struct ScreenLockTests {
     }
     #expect(try letter.session.isBodySent)
     letter.end()
+  }
+
+  @MainActor @Observable final class Count {
+    var value = 0
+  }
+
+  /// Counts on by itself, in the update that a change began.
+  private struct CountsOn: View {
+    let count: Count
+    let limit: Int
+
+    var body: some View {
+      NavigationStack { Button(String("a")) {} }
+        .tapLock(on: count.value)
+        .onChange(of: count.value) { if count.value < limit { count.value += 1 } }
+    }
+  }
+
+  /// SwiftUI does not tell of the third change in one update. The lock ends all the same, and not
+  /// early: nobody could tap again otherwise.
+  @Test(arguments: [2, 3, 20]) func theLockEndsAfterManyChangesInOneUpdate(limit: Int) async throws
+  {
+    let count = Count()
+    let view = try await HostedView { CountsOn(count: count, limit: limit) }
+    let stack = try #require(view.navigation)
+    func isOpen() -> Bool { view.touched(x: 201, y: 437)?.isDescendant(of: stack.view) == true }
+    #expect(isOpen())
+    let start = clock.now
+    count.value = 1
+    try await expectLock(from: start, isOpen)
+    #expect(count.value >= min(limit, 3))
+    try await Task.sleep(for: .milliseconds(700))
+    #expect(isOpen())
   }
 
   /// A long letter takes its time to be drawn, and the taps of that time come after it.
