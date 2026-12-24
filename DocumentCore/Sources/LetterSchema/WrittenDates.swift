@@ -39,8 +39,9 @@ enum WrittenDates {
     var isUntied = false
   }
 
-  static func find(in text: String) -> [Found] {
-    var finder = Finder(atoms: Atom.read(Token.read(text)))
+  /// In a Somali text "mar" ("time") and "dis" ("build") are a month only with a year (P202).
+  static func find(in text: String, isSomali: Bool = false) -> [Found] {
+    var finder = Finder(atoms: Atom.read(Token.read(text)), isSomali: isSomali)
     finder.run()
     return finder.found.map(\.date)
   }
@@ -476,19 +477,29 @@ private struct Finder {
   }
 
   let atoms: [Atom]
+  let isSomali: Bool
   private(set) var found: [Placed] = []
   /// Atoms before this belong to a date that was found.
   private var used = 0
   /// For each date found: the next one belongs to the same list or range.
   private var isJoinedToNext: [Bool] = []
 
-  init(atoms: [Atom]) { self.atoms = atoms }
+  init(atoms: [Atom], isSomali: Bool) {
+    self.atoms = atoms
+    self.isSomali = isSomali
+  }
 
   mutating func run() {
     for k in atoms.indices {
       switch atoms[k].kind {
       case .numeric(let date, let form): addNumeric(date, form, at: k)
-      case .month(let name): addMonth(name, at: k)
+      case .month(let name):
+        let before = (count: found.count, used: used)
+        addMonth(name, at: k)
+        if isSomali, name.isSomaliWord, found[before.count...].allSatisfy({ $0.date.year == nil }) {
+          found.removeSubrange(before.count...)
+          used = before.used
+        }
       default: break
       }
     }
@@ -1502,6 +1513,8 @@ private struct MonthName {
   /// Means the month without a number beside it. Not "may", and not "maayo", which also says
   /// "not" in Somali.
   let standsAlone: Bool
+  /// "mar" or "dis", which are Somali words too.
+  let isSomaliWord: Bool
 
   private static let full: [[String]] = [
     ["januar", "january", "janaayo", "jannaayo", "janwari", "janaweri", "jannawari", "jenaayo"],
@@ -1539,7 +1552,9 @@ private struct MonthName {
     }
     for (index, spellings) in short.enumerated() {
       for spelling in spellings {
-        names[spelling] = MonthName(month: index + 1, isShortened: true, standsAlone: false)
+        names[spelling] = MonthName(
+          month: index + 1, isShortened: true, standsAlone: false,
+          isSomaliWord: spelling == "mar" || spelling == "dis")
       }
     }
     return names
@@ -1548,10 +1563,11 @@ private struct MonthName {
   private static let long: [(letters: [Character], month: Int)] =
     names.filter { $0.key.count >= 6 }.map { (Array($0.key), $0.value.month) }
 
-  private init(month: Int, isShortened: Bool, standsAlone: Bool) {
+  private init(month: Int, isShortened: Bool, standsAlone: Bool, isSomaliWord: Bool = false) {
     self.month = month
     self.isShortened = isShortened
     self.standsAlone = standsAlone
+    self.isSomaliWord = isSomaliWord
   }
 
   /// "Bisha labaad" can also be the second month of a period, so it needs a day or a year.

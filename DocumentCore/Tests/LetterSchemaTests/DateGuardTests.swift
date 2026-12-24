@@ -9,14 +9,17 @@ import Testing
 /// An answer that says `text` in one place, about a letter without other claims.
 private func answer(
   _ text: String, deadline: String? = nil, confidence: Confidence = .high,
-  reasons: [ConfidenceReason] = []
+  reasons: [ConfidenceReason] = [], somali: String = "so", somaliItem: String? = nil
 ) -> LetterExplanation {
   LetterExplanation(
     schemaVersion: "1.0", sender: nil, senderKey: .annet, senderSourceQuote: nil,
     letterType: .informasjon, letterTypeSourceQuote: nil, letterDate: nil,
-    letterDateSourceQuote: nil, summarySo: "so", summaryNbEasy: "nb", summaryEn: text,
+    letterDateSourceQuote: nil, summarySo: somali, summaryNbEasy: "nb", summaryEn: text,
     deadline: deadline, deadlineSourceQuote: deadline.map { _ in "innen 3 uker fra brevets dato" },
-    deadlineBasis: deadline.map { _ in .relativeAnchored }, whatToDo: [],
+    deadlineBasis: deadline.map { _ in .relativeAnchored },
+    whatToDo: somaliItem.map {
+      [WhatToDo(textSo: $0, textNbEasy: "nb", textEn: "en", sourceQuote: "q", uncertain: false)]
+    } ?? [],
     contact: Contact(phone: nil, email: nil, sourceQuote: nil),
     officialLink: OfficialLink(domain: nil, url: nil), confidence: confidence,
     confidenceReasons: reasons, uncertainFields: [], needsHumanHelp: false,
@@ -303,6 +306,35 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     let letter = "Fakturadato: 01.03.2027 Forfall: 15.03.2027"
     #expect(try isKept(text, letter: letter))
     #expect(try !isKept("Pay by 1 March 2027.", letter: letter))
+  }
+
+  /// Ruling P202: "mar" is "time(s)" in Somali, so it and "dis" need a year to be a month.
+  @Test(arguments: [
+    "Waraaq ayaa laguu soo diri doonaa mar labaad.", "Waxaa lagu soo wacayaa 2 mar.",
+    "Waxaad bixinaysaa 1 mar bishiiba.", "Qaado 3 mar maalintii.", "Mar 1", "Waa mar 2aad.",
+    "Waa dis 2.",
+  ])
+  func aSomaliWordIsNoMonth(text: String) throws {
+    let letter = try redacted("Ingen dato.")
+    let summary = answer("No date.", somali: text)
+    #expect(DateGuard.apply(to: summary, text: letter) == summary, "\(text)")
+    let item = answer("No date.", somaliItem: text)
+    #expect(DateGuard.apply(to: item, text: letter) == item, "\(text)")
+  }
+
+  @Test(arguments: [
+    "2 mar 2027", "Mar 2, 2027", "Mar 2027", "2 dis 2027", "2 Maarso", "Disembar 2",
+  ])
+  func aSomaliDateStaysADate(text: String) throws {
+    let said = answer("No date.", somali: text)
+    #expect(DateGuard.apply(to: said, text: try redacted("Ingen dato.")) != said, "\(text)")
+    let letter = try redacted("Datoer: 02.03.2027 og 02.12.2027.")
+    #expect(DateGuard.apply(to: said, text: letter) == said, "\(text)")
+  }
+
+  @Test(arguments: ["Reply by 2 Mar.", "The meeting is on Dis 2."])
+  func theShortNamesStandInOtherTexts(text: String) throws {
+    #expect(try !isKept(text, letter: "Ingen dato."), "\(text)")
   }
 
   @Test(arguments: cases.indices)
