@@ -334,6 +334,65 @@ struct ScanFlowTests {
     #expect(model.counters.total(.contactTaps) == 1)
   }
 
+  /// The press comes while the picker that was swiped away is still on its way out.
+  @Test func thePickerOpensAgainRightAfterASwipe() async throws {
+    let shown = try await card(unreadableModel())
+    let button = try shown.element(text(.unreadCant))
+    func isUp() -> Bool {
+      shown.sheet?.isBeingPresented == false && shown.sheet?.isBeingDismissed == false
+        && shown.elements.contains { $0.label == text(.pickerNav) }
+    }
+    button.activate()
+    button.activate()
+    try await HostedView.wait(for: "the picker", until: isUp)
+    #expect(try shown.element(text(.pickerHeading)).escape())
+    try await Task.sleep(for: .milliseconds(100))
+    button.activate()
+    try await Task.sleep(for: .milliseconds(1200))
+    try await HostedView.wait(for: "the picker again", until: isUp)
+    try #require(shown.elements.first { $0.identifier == L10nKey.sheetClose.rawValue }).activate()
+    try await HostedView.wait(for: "its end") { shown.sheet == nil }
+    try await Task.sleep(for: .milliseconds(1200))
+    #expect(shown.sheet == nil)
+  }
+
+  @MainActor @Observable fileprivate final class Arrival {
+    var hasCome = false
+  }
+
+  /// The card in its place comes locked too. It stands in a stack here, so that where it is locked
+  /// there is nothing of the screen for a finger.
+  @Test func theCardTakesNoTapWhenItComes() async throws {
+    let model = try await unreadableModel()
+    let session = try #require(model.session)
+    let arrival = Arrival()
+    let shown = try await HostedView {
+      NavigationStack {
+        if arrival.hasCome {
+          UnreadableView(model: model, session: session)
+        } else {
+          Button(String("a")) {}
+        }
+      }
+    }
+    func isReached() -> Bool {
+      let close = shown.elements.first { $0.identifier == L10nKey.unreadClose.rawValue }
+      guard let place = close?.frame, let screen = shown.navigation?.topViewController?.view
+      else { return false }
+      return shown.touched(x: place.midX, y: place.midY)?.isDescendant(of: screen) == true
+    }
+    let start = ContinuousClock.now
+    arrival.hasCome = true
+    var early = 0
+    while ContinuousClock.now - start < .milliseconds(480) {
+      if isReached() { early += 1 }
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(early == 0)
+    #expect(shown.sheet == nil)
+    try await HostedView.wait(for: "taps") { isReached() }
+  }
+
   // MARK: The sender picker
 
   private typealias Sender = SenderPage.Sender
@@ -419,6 +478,41 @@ struct ScanFlowTests {
       }
       try await settled(shown)
       #expect(abs(page.contentOffset.y - start) < 1)
+    }
+  }
+
+  /// What takes the place of the list takes no tap at first, and nor does the list when it comes
+  /// back. Close always does.
+  @Test func eachPageOfThePickerTakesNoTapWhenItComes() async throws {
+    let shown = try await HostedView { NavigationStack { BarePicker() } }
+    func isReached(_ key: String) -> Bool {
+      guard let place = shown.elements.first(where: { $0.identifier == key })?.frame,
+        let screen = shown.navigation?.topViewController?.view
+      else { return false }
+      return shown.touched(x: place.midX, y: place.midY)?.isDescendant(of: screen) == true
+    }
+    for (way, comes) in [("picker.nav", "link.row"), ("picker.back", "picker.nav")] {
+      try await HostedView.wait(for: way) { isReached(way) }
+      let start = ContinuousClock.now
+      try #require(shown.elements.first { $0.identifier == way }).activate()
+      var (early, closes) = (0, 0)
+      while ContinuousClock.now - start < .milliseconds(480) {
+        if isReached(comes) { early += 1 }
+        if isReached("sheet.close") { closes += 1 }
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      #expect(early == 0, "\(comes)")
+      #expect(closes > 0, "\(comes)")
+      try await HostedView.wait(for: "taps on \(comes)") { isReached(comes) }
+    }
+  }
+
+  private struct BarePicker: View {
+    @State private var picked: SenderPage.Sender?
+
+    var body: some View {
+      SenderPage(picked: $picked, onContact: {}, onClose: {})
+        .frame(maxHeight: .infinity, alignment: .top)
     }
   }
 
@@ -549,6 +643,20 @@ struct ScanFlowTests {
 
   private func page(_ sender: SenderPage.Sender?) -> AnyView {
     AnyView(SenderPage(picked: .constant(sender), onContact: {}, onClose: {}))
+  }
+}
+
+extension HostedView {
+  /// Whether a finger in the middle of `place` reaches what is in the page of `sheet`. Where that is
+  /// locked, the system gives the scroll view or what is around it.
+  func reachesPage(_ sheet: UIViewController?, at place: CGRect) -> Bool {
+    func find(_ view: UIView) -> UIScrollView? {
+      view as? UIScrollView ?? view.subviews.lazy.compactMap(find).first
+    }
+    guard let page = sheet?.view.flatMap(find),
+      let view = touched(x: place.midX, y: place.midY)
+    else { return false }
+    return view !== page && view.isDescendant(of: page)
   }
 }
 

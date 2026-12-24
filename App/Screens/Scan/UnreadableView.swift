@@ -7,18 +7,21 @@ struct UnreadableView: View {
   let session: ScanSession
 
   @Environment(LocalizationController.self) private var l10n
-  @State private var isPickerOpen = false
+  @State private var picker = SheetOpening()
   @State private var wayOut = WayOut()
 
   var body: some View {
+    // The card comes by itself, under a finger that may be tapping what it waited for. The lock of
+    // the screen does not reach a cover, and this one does not reach the card as a sheet.
     Color(.overlayInk).ignoresSafeArea().errorCard(isShown: true) { card(l10n) }
+      .tapLock(on: true, lockedAtFirst: true)
   }
 
   /// Not private: a picture shows its parts, because it cannot show a sheet that is presented.
   func card(_ l10n: LocalizationController) -> ErrorCard<some View, some View> {
     ErrorCard(
       title: l10n.text(.unreadHeading), titleKey: .unreadHeading, symbol: .docTextMagnifyingglass,
-      message: unreadablePages.map { l10n.text(.pageMarker, String($0)) }
+      message: unreadablePages.map { l10n.text(.pageMarker, String($0)) }, lock: 0
     ) {
       VStack(spacing: 0) {
         IconRow(symbol: .sunMax, text: l10n.text(.unreadTip1))
@@ -33,10 +36,11 @@ struct UnreadableView: View {
         wayOut.take(model.retryUnreadable)
       }
       .identified(by: .unreadRetry)
-      SecondaryButton(l10n.text(.unreadCant), symbol: .buildingColumns) { isPickerOpen = true }
+      SecondaryButton(l10n.text(.unreadCant), symbol: .buildingColumns) { picker.open() }
         .identified(by: .unreadCant)
-        .sheet(isPresented: $isPickerOpen) {
-          SenderPickerView(onContact: model.contactTapped) { isPickerOpen = false }
+        .sheet(isPresented: $picker.isOpen, onDismiss: { picker.hasGone() }) {
+          SenderPickerView(onContact: model.contactTapped) { picker.close() }
+            .onAppear { picker.hasCome = true }
         }
       QuietLink(l10n.text(.unreadClose)) { wayOut.take(model.endSession) }
         .identified(by: .unreadClose)
