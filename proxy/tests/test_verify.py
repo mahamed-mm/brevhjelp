@@ -286,7 +286,7 @@ class SenderPhoneVectors(unittest.TestCase):
 
     def test_vectors(self):
         vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
-        self.assertEqual(len(vectors), 237)
+        self.assertEqual(len(vectors), 291)
         nothing = dict.fromkeys((
             "sender", "sender_source_quote", "letter_type_source_quote", "letter_date",
             "letter_date_source_quote", "deadline", "deadline_source_quote", "deadline_basis"))

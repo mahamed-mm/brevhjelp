@@ -171,15 +171,21 @@ enum PrintedValues {
       + "(?:[0-9]{8}|[0-9]{2}(?:[ -][0-9]{2}){3}|[0-9]{3}[ -][0-9]{2}[ -][0-9]{3}"
       + "|[0-9]{3}[ -][0-9]{5}|0[0-9]{4})"
       + #"(?![^ ).,:;!?"'])(?![.,:;!?"'][0-9-])"#)
-  /// What stands straight before a number that is no phone number.
+  /// What stands straight before a number that is no phone number, also as the end of a longer
+  /// word ("Bankkonto"). `labelNumber` takes "Kundenummeret ditt er" too.
+  private static let labelNumber =
+    #"[ .-]{0,2}(?:nummer(?:et)?|nr|id)"#
+    + #"(?:\.? (?:ditt|din|deres|dykkar|vårt|vår))?(?: er)?"#
+  private static let labelEnd = #" ?[.:]{0,2} ?\(?(?![\s\S])"#
   private static let otherLabel = regex(
-    "(?<!" + word + ")(?:(?:(?:tele)?fa(?:ks|x)|kid|konto|referanse|ref)"
-      + "|(?:(?:tele)?fa(?:ks|x)|kid|konto|referanse|ref|kunde|saks?|faktura|medlems|organisasjons|org)"
-      + #"[ .-]{0,2}(?:nummer|nr)) ?[.:]{0,2} ?\(?(?![\s\S])"#)
-  /// "Telefon/faks:" names a telephone.
-  private static let phoneAndFaxLabel = regex(
-    "(?<!" + word + #")(?:telefon|tlf|tel|mobil)(?:[ .-]{0,2}(?:nummer|nr))?\.?(?: ?/ ?| og )"#
-      + #"(?:tele)?fa(?:ks|x)(?:[ .-]{0,2}(?:nummer|nr))? ?[.:]{0,2} ?\(?(?![\s\S])"#)
+    "(?:fa(?:ks|x)|kid|konto|referanse|ref|sak"
+      + "|(?:fa(?:ks|x)|kid|konto|referanse|ref|kunde|saks?|faktura|medlems|organisasjons|org"
+      + "|avtale|låne?|krav)" + labelNumber + ")" + labelEnd)
+  /// "Telefon/faks:" names a telephone first and then the fax.
+  private static let sharedLabel = regex(
+    "(?<!" + word
+      + #")(?:telefon|tlf|tel|mobil|sentralbord)(?:[ .-]{0,2}(?:nummer|nr))?[.-]?"#
+      + "(?: ?[/&] ?|, ?| og )(?:tele)?fa(?:ks|x)(?:" + labelNumber + ")?" + labelEnd)
   /// More than the longest label with its signs.
   private static let labelReach = 60
   /// What joins a number to the one before it, which then share a label; a full stop without a
@@ -230,8 +236,16 @@ enum PrintedValues {
     var unlabelled: Set<String> = []
     var last: Printed?
     var isLabelled = false
+    var isShared = false
     for found in printed(digitRun, in: quote, of: text) {
-      if !isJoined(found, to: last) { isLabelled = hasOtherLabel(before: found) }
+      if isJoined(found, to: last) {
+        isLabelled = isLabelled || isShared
+        isShared = false
+      } else {
+        let before = beforeOnLine(found)
+        isShared = has(sharedLabel, before)
+        isLabelled = !isShared && has(otherLabel, before)
+      }
       last = found
       guard let digits = match(phone, found.page, at: found.range).flatMap(phoneDigits) else {
         continue
@@ -243,18 +257,18 @@ enum PrintedValues {
   }
 
   private static func isJoined(_ found: Printed, to last: Printed?) -> Bool {
-    guard let last, last.page === found.page else { return false }
+    guard let last, last.pageStart == found.pageStart else { return false }
     let end = NSMaxRange(last.range)
     let gap = NSRange(location: end, length: found.range.location - end)
     return has(join, found.page.substring(with: gap))
   }
 
-  private static func hasOtherLabel(before found: Printed) -> Bool {
-    if found.startsLine { return false }
+  /// The text a label of `found` stands in; empty at the start of a line.
+  private static func beforeOnLine(_ found: Printed) -> String {
+    if found.startsLine { return "" }
     let start = max(0, found.range.location - labelReach)
-    let before = found.page.substring(
+    return found.page.substring(
       with: NSRange(location: start, length: found.range.location - start))
-    return has(otherLabel, before) && !has(phoneAndFaxLabel, before)
   }
 
   /// The digits of a normalised phone number without spaces, parentheses, hyphens and a leading
@@ -269,6 +283,8 @@ enum PrintedValues {
 
   private struct Printed {
     let page: NSString
+    let pageStart: Int
+    /// Counted from the start of the page.
     let range: NSRange
     let isInsideQuote: Bool
     let startsLine: Bool
@@ -301,7 +317,7 @@ enum PrintedValues {
           // The last place that begins no later than the match reaches furthest.
           while next < places.count, places[next].location <= range.location { next += 1 }
           return Printed(
-            page: page, range: range,
+            page: page, pageStart: pageRange.location, range: range,
             isInsideQuote: next > 0 && NSMaxRange(range) <= NSMaxRange(places[next - 1]),
             startsLine: lineStarts.contains(pageRange.location + range.location))
         }

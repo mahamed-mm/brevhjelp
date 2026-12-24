@@ -12,6 +12,7 @@ import re
 from bisect import bisect_right
 from datetime import date
 from itertools import accumulate
+from typing import NamedTuple
 
 from brevhjelp_proxy.anchor import starts_at_letter_date
 from brevhjelp_proxy.contract.normalise import check_quote, normalise
@@ -49,16 +50,20 @@ _PHONE = re.compile(
     r"|[0-9]{3}[ -][0-9]{5}|0[0-9]{4})"
     r"""(?![^ ).,:;!?"'])(?![.,:;!?"'][0-9-])"""
 )
-# What stands straight before a number that is no phone number.
+# What stands straight before a number that is no phone number, also as the end of a longer
+# word ("Bankkonto"). _LABEL_NUMBER takes "Kundenummeret ditt er" too.
+_LABEL_NUMBER = (r"[ .-]{0,2}(?:nummer(?:et)?|nr|id)"
+                 r"(?:\.? (?:ditt|din|deres|dykkar|vårt|vår))?(?: er)?")
+_LABEL_END = r" ?[.:]{0,2} ?\(?(?![\s\S])"
 _OTHER_LABEL = re.compile(
-    "(?<!" + _WORD + ")(?:(?:(?:tele)?fa(?:ks|x)|kid|konto|referanse|ref)"
-    r"|(?:(?:tele)?fa(?:ks|x)|kid|konto|referanse|ref|kunde|saks?|faktura|medlems|organisasjons|org)"
-    r"[ .-]{0,2}(?:nummer|nr)) ?[.:]{0,2} ?\(?(?![\s\S])"
+    r"(?:fa(?:ks|x)|kid|konto|referanse|ref|sak"
+    r"|(?:fa(?:ks|x)|kid|konto|referanse|ref|kunde|saks?|faktura|medlems|organisasjons|org"
+    r"|avtale|låne?|krav)" + _LABEL_NUMBER + ")" + _LABEL_END
 )
-# "Telefon/faks:" names a telephone.
-_PHONE_AND_FAX_LABEL = re.compile(
-    "(?<!" + _WORD + r")(?:telefon|tlf|tel|mobil)(?:[ .-]{0,2}(?:nummer|nr))?\.?(?: ?/ ?| og )"
-    r"(?:tele)?fa(?:ks|x)(?:[ .-]{0,2}(?:nummer|nr))? ?[.:]{0,2} ?\(?(?![\s\S])"
+# "Telefon/faks:" names a telephone first and then the fax.
+_SHARED_LABEL = re.compile(
+    "(?<!" + _WORD + r")(?:telefon|tlf|tel|mobil|sentralbord)(?:[ .-]{0,2}(?:nummer|nr))?[.-]?"
+    r"(?: ?[/&] ?|, ?| og )(?:tele)?fa(?:ks|x)(?:" + _LABEL_NUMBER + ")?" + _LABEL_END
 )
 _LABEL_REACH = 60  # more than the longest label with its signs
 # What joins a number to the one before it, which then share a label; a full stop without a
@@ -216,8 +221,8 @@ def _names(sender: str, quote: str, text: str) -> bool:
         return False
     whole = _whole(name)
     return any(
-        inside and whole.match(page, start)
-        for page, start, _, inside, _ in _printed(re.escape(name), quote, text)
+        found.inside and whole.match(found.page, found.start)
+        for found in _printed(re.escape(name), quote, text)
     )
 
 
@@ -240,30 +245,40 @@ def _phones(quote: str, text: str) -> set:
     """The digits of every whole phone number inside ``quote`` that the letter also prints,
     there or elsewhere, without a label for something else on the same line."""
     quoted, unlabelled = set(), set()
-    last_page, last_end, labelled = None, 0, False
-    for page, start, end, inside, starts_line in _printed(_DIGIT_RUN, quote, text):
-        if page is not last_page or not _JOIN.fullmatch(page, last_end, start):
-            before = page[max(0, start - _LABEL_REACH):start]
-            labelled = (not starts_line and _OTHER_LABEL.search(before) is not None
-                        and not _PHONE_AND_FAX_LABEL.search(before))
-        last_page, last_end = page, end
+    last_page, last_end, labelled, shared = -1, 0, False, False
+    for found in _printed(_DIGIT_RUN, quote, text):
+        page, start, end = found.page, found.start, found.end
+        if found.page_start == last_page and _JOIN.fullmatch(page, last_end, start):
+            labelled, shared = labelled or shared, False
+        else:
+            before = "" if found.starts_line else page[max(0, start - _LABEL_REACH):start]
+            shared = _SHARED_LABEL.search(before) is not None
+            labelled = not shared and _OTHER_LABEL.search(before) is not None
+        last_page, last_end = found.page_start, end
         number = _PHONE.match(page, start)
         if not number or number.end() != end:
             continue
         digits = _phone_digits(number.group())
-        if inside:
+        if found.inside:
             quoted.add(digits)
         if not labelled:
             unlabelled.add(digits)
     return quoted & unlabelled
 
 
-def _printed(
-    pattern: str | re.Pattern, quote: str, text: str
-) -> list[tuple[str, int, int, bool, bool]]:
-    """(page, start, end, lies inside ``quote``, starts a line) of every match of ``pattern``
-    in the letter. A page marker is no part of the letter, and its number none of a phone
-    number."""
+class _Printed(NamedTuple):
+    """A match in the letter; ``start`` and ``end`` count from the start of its page."""
+    page: str
+    page_start: int
+    start: int
+    end: int
+    inside: bool  # the quote
+    starts_line: bool
+
+
+def _printed(pattern: str | re.Pattern, quote: str, text: str) -> list[_Printed]:
+    """Every match of ``pattern`` in the letter. A page marker is no part of the letter, and
+    its number none of a phone number."""
     nq = normalise(quote)
     # Normalised line by line, the letter is the same as in one piece (7.1): a line break is a
     # space.
@@ -283,7 +298,8 @@ def _printed(
             # The last place that begins no later than the match reaches furthest.
             i = bisect_right(places, m.start())
             inside = i > 0 and m.end() <= places[i - 1] + len(nq)
-            out.append((page, *m.span(), inside, page_start + m.start() in line_starts))
+            out.append(_Printed(
+                page, page_start, *m.span(), inside, page_start + m.start() in line_starts))
         page_start = next_start
     return out
 

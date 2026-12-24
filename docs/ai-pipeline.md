@@ -1336,12 +1336,16 @@ Rules:
 6. A link is kept only when the proven name of the sender (7.2) holds one of the
    names of its `sender_key` as whole words; otherwise it is dropped with
    `link_dropped`. A sender without a verified quote has no link. The names:
-   `nav`: NAV, Arbeids- og velferdsetaten; `skatteetaten`: Skatteetaten,
-   Skatteoppkreveren, Skatteklagenemnda, Statens innkrevingssentral; `udi`:
-   Utlendingsdirektoratet, UDI; `helfo`: Helfo; `politiet`: Politiet,
-   politidistrikt, Utlendingsenheten; `lanekassen`: Lånekassen; `husbanken`:
-   Husbanken. The other keys have no link, whatever the name. App and proxy
-   each hold the list, and `tools/tests/test_sender_names_parity.py` compares them.
+   `nav`: NAV, NAVs, NAV-kontoret, Arbeids- og velferdsetaten; `skatteetaten`:
+   Skatteetaten, Skattekontoret, Skatteoppkreveren, Skatteoppkrevaren,
+   Skatteklagenemnda, Statens innkrevingssentral, Statens innkrevjingssentral;
+   `udi`: Utlendingsdirektoratet, UDI, Norwegian Directorate of Immigration;
+   `helfo`: Helfo, Helseøkonomiforvaltningen; `politiet`: Politiet,
+   Politidirektoratet, politidistrikt, politistasjon, Politiets utlendingsenhet,
+   Utlendingsenheten; `lanekassen`: Lånekassen, Lånekassa, Statens lånekasse for
+   utdanning; `husbanken`: Husbanken. The other keys have no link, whatever the
+   name. App and proxy each hold the list, and
+   `tools/tests/test_sender_names_parity.py` compares them.
 
 ---
 
@@ -1425,25 +1429,33 @@ page is never part of a phone number. Both sides run
   hyphen after it ("12345678,-"); parentheses follow the rule above. Everything
   else is refused: it is not clear where the number ends.
 - *Labels.* A number straight behind one of these on the same line is no phone
-  number: "faks", "telefaks", "fax", "telefax", "kid", "konto", "referanse" and
-  "ref" ("deres ref", "vår ref"), alone or with "nummer" or "nr"; and "kunde",
-  "sak(s)", "faktura", "medlems", "organisasjons" and "org" with "nummer" or
-  "nr". A colon or a full stop may follow. A fax label joined by "/" or "og" to
-  "telefon", "tlf", "tel" or "mobil" names a telephone ("Telefon/faks:"), and the
-  number counts. A number joined to the one before it by "/", "og", "eller" or a
+  number: "faks", "fax", "kid", "konto", "referanse", "ref" and "sak", alone; and
+  these, "kunde", "saks", "faktura", "medlems", "organisasjons", "org", "avtale",
+  "lån(e)" and "krav" with "nummer", "nr" or "ID". The end of a longer word counts
+  ("Bankkonto", "Betalingsreferanse"), and so does "Kundenummeret ditt er". A colon
+  or a full stop may follow.
+- *Shared labels.* A fax label joined by "/", "&", "og" or a comma to "telefon",
+  "tlf", "tel", "mobil" or "sentralbord" ("Telefon/faks:") names a telephone first:
+  the first number counts, the ones joined to it do not.
+- *Joined numbers.* A number joined to the one before it by "/", "og", "eller" or a
   comma keeps the label of that one, also on the next line ("Faks: 22 33 44 56 /
-  22 33 44 57"). A labelled number counts all the same when the letter also prints
-  it without such a label.
+  22 33 44 57").
+- A labelled number counts all the same when the letter also prints it without such
+  a label.
 
 Known limits:
 
 - any words of the quote with a letter pass as a name, and a quote that only
-  mentions an office ("Kopi til NAV") proves it;
+  mentions an office ("Kopi til NAV") proves it; for the link, a name that holds
+  two offices ("Kredinor AS på vegne av Skatteetaten") proves both;
 - a label that is not listed, that stands on the line before, or that has a word
   between it and the number is not seen;
 - right numbers that are refused: foreign ones, "1234 5678", "47 12 34 56 78",
-  numbers with full stops, two with only a hyphen or a line break between them, and
-  one with a postcode, date or time straight beside it;
+  numbers with full stops, two with only a hyphen or a line break between them, one
+  with a postcode, date or time straight beside it, one in parentheses straight
+  after a digit, and one behind a label that says what to ask about ("Spørsmål om
+  konto: ...") or joined to another kind of number ("Org.nr. ..., 22 33 44 55",
+  "Saksnr. 2026/1234, 22 33 44 55");
 - `contact.email` may be a piece of a longer address (the app does not show it).
 
 **Where a counted period starts.** The check accepts a short list of sentence

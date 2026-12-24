@@ -175,7 +175,7 @@ private func guarded(_ e: LetterExplanation) throws -> LetterExplanation {
   /// The name, the number and the link the letter proves, shared with the proxy.
   @Test func senderPhoneVectors() throws {
     let vectors = try loadVectors("sender-phone-vectors", as: SenderPhoneVector.self)
-    #expect(vectors.count == 237)
+    #expect(vectors.count == 291)
     for v in vectors {
       if v.field == .link {
         let domain = try #require(v.domain)

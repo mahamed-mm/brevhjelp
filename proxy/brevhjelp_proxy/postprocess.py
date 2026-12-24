@@ -23,17 +23,22 @@ NEUTRAL_NB = "Denne delen kan ikke vises."
 _NEUTRAL = {"so": NEUTRAL_EN, "nb_easy": NEUTRAL_NB, "en": NEUTRAL_EN}
 
 
-# The names that prove a ``sender_key`` with a link (section 6, rule 6): those of prompt
-# section 4 and of the section 6 table. The same as `Allowlist.names(for:)`;
+# The names that prove a ``sender_key`` with a link (section 6, rule 6): the offices' own
+# names and their forms. The same as `Allowlist.names(for:)`;
 # tools/tests/test_sender_names_parity.py compares them.
 SENDER_NAMES: dict[str, tuple[str, ...]] = {
-    "nav": ("NAV", "Arbeids- og velferdsetaten"),
-    "skatteetaten": ("Skatteetaten", "Skatteoppkreveren", "Skatteklagenemnda",
-                     "Statens innkrevingssentral"),
-    "udi": ("Utlendingsdirektoratet", "UDI"),
-    "helfo": ("Helfo",),
-    "politiet": ("Politiet", "politidistrikt", "Utlendingsenheten"),
-    "lanekassen": ("Lånekassen",),
+    "nav": ("NAV", "NAVs", "NAV-kontoret", "Arbeids- og velferdsetaten"),
+    "skatteetaten": (
+        "Skatteetaten", "Skattekontoret", "Skatteoppkreveren", "Skatteoppkrevaren",
+        "Skatteklagenemnda", "Statens innkrevingssentral", "Statens innkrevjingssentral"
+    ),
+    "udi": ("Utlendingsdirektoratet", "UDI", "Norwegian Directorate of Immigration"),
+    "helfo": ("Helfo", "Helseøkonomiforvaltningen"),
+    "politiet": (
+        "Politiet", "Politidirektoratet", "politidistrikt", "politistasjon",
+        "Politiets utlendingsenhet", "Utlendingsenheten"
+    ),
+    "lanekassen": ("Lånekassen", "Lånekassa", "Statens lånekasse for utdanning"),
     "husbanken": ("Husbanken",),
 }
 

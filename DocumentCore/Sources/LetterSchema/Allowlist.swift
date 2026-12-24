@@ -33,18 +33,25 @@ public enum Allowlist {
     }
   }
 
-  /// The names that prove `sender`, for a key that has a link (rule 6): those of prompt section 4
-  /// and of the section 6 table. The same as `SENDER_NAMES` in the proxy's `postprocess.py`;
+  /// The names that prove `sender`, for a key that has a link (rule 6): the offices' own names and
+  /// their forms. The same as `SENDER_NAMES` in the proxy's `postprocess.py`;
   /// `tools/tests/test_sender_names_parity.py` compares them.
   static func names(for sender: SenderKey) -> [String] {
     switch sender {
-    case .nav: ["NAV", "Arbeids- og velferdsetaten"]
+    case .nav: ["NAV", "NAVs", "NAV-kontoret", "Arbeids- og velferdsetaten"]
     case .skatteetaten:
-      ["Skatteetaten", "Skatteoppkreveren", "Skatteklagenemnda", "Statens innkrevingssentral"]
-    case .udi: ["Utlendingsdirektoratet", "UDI"]
-    case .helfo: ["Helfo"]
-    case .politiet: ["Politiet", "politidistrikt", "Utlendingsenheten"]
-    case .lanekassen: ["Lånekassen"]
+      [
+        "Skatteetaten", "Skattekontoret", "Skatteoppkreveren", "Skatteoppkrevaren",
+        "Skatteklagenemnda", "Statens innkrevingssentral", "Statens innkrevjingssentral",
+      ]
+    case .udi: ["Utlendingsdirektoratet", "UDI", "Norwegian Directorate of Immigration"]
+    case .helfo: ["Helfo", "Helseøkonomiforvaltningen"]
+    case .politiet:
+      [
+        "Politiet", "Politidirektoratet", "politidistrikt", "politistasjon",
+        "Politiets utlendingsenhet", "Utlendingsenheten",
+      ]
+    case .lanekassen: ["Lånekassen", "Lånekassa", "Statens lånekasse for utdanning"]
     case .husbanken: ["Husbanken"]
     case .kommune, .bank, .inkasso, .annet: []
     }

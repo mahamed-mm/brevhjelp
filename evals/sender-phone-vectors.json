@@ -1553,8 +1553,8 @@
     "value": "12345678",
     "text": "Vedtak om dagpenger\nRing kontoret eller kontofaks 12345678 nå\nHilsen oss",
     "quote": "Ring kontoret eller kontofaks 12345678 nå",
-    "expected": "pass",
-    "reason": "a label is a whole word"
+    "expected": "fail",
+    "reason": "a longer word that ends in a label is one"
   },
   {
     "id": "phone-label-not-straight",
@@ -1850,8 +1850,8 @@
     "value": "22 33 44 57",
     "text": "Vedtak om dagpenger\nTelefon/faks: 22 33 44 56 / 22 33 44 57\nHilsen oss",
     "quote": "Telefon/faks: 22 33 44 56 / 22 33 44 57",
-    "expected": "pass",
-    "reason": "the label names a telephone"
+    "expected": "fail",
+    "reason": "the second is the fax number"
   },
   {
     "id": "phone-own-label-first",
@@ -2183,5 +2183,517 @@
     "quote": "NAV Eksempel",
     "expected": "fail",
     "reason": "a kommune has no domain"
+  },
+  {
+    "id": "phone-shared-first",
+    "field": "phone",
+    "value": "22 33 44 56",
+    "text": "Vedtak om dagpenger\nTelefon/faks: 22 33 44 56 / 22 33 44 57\nHilsen oss",
+    "quote": "Telefon/faks: 22 33 44 56 / 22 33 44 57",
+    "expected": "pass",
+    "reason": "the first is the telephone number"
+  },
+  {
+    "id": "phone-shared-third",
+    "field": "phone",
+    "value": "22 33 44 58",
+    "text": "Vedtak om dagpenger\nTelefon/faks: 22 33 44 56, 22 33 44 57 og 22 33 44 58\nHilsen oss",
+    "quote": "Telefon/faks: 22 33 44 56, 22 33 44 57 og 22 33 44 58",
+    "expected": "fail",
+    "reason": "only the first"
+  },
+  {
+    "id": "phone-shared-01",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Telefon, faks: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Telefon, faks: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Telefon, faks: names a telephone"
+  },
+  {
+    "id": "phone-shared-02",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Telefon & faks: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Telefon & faks: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Telefon & faks: names a telephone"
+  },
+  {
+    "id": "phone-shared-03",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Tlf.&fax: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Tlf.&fax: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Tlf.&fax: names a telephone"
+  },
+  {
+    "id": "phone-shared-04",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Sentralbord/faks: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Sentralbord/faks: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Sentralbord/faks: names a telephone"
+  },
+  {
+    "id": "phone-shared-05",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Sentralbord og faks 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Sentralbord og faks 22 33 44 55",
+    "expected": "pass",
+    "reason": "Sentralbord og faks names a telephone"
+  },
+  {
+    "id": "phone-shared-06",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Telefon- og faksnummer: 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Telefon- og faksnummer: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Telefon- og faksnummer: names a telephone"
+  },
+  {
+    "id": "phone-shared-07",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nDu når oss her: Telefon- og faksnummeret vårt er 22 33 44 55\nHilsen oss",
+    "quote": "Du når oss her: Telefon- og faksnummeret vårt er 22 33 44 55",
+    "expected": "pass",
+    "reason": "Telefon- og faksnummeret vårt er names a telephone"
+  },
+  {
+    "id": "phone-more-label-01",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Inkassosaksnummer: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Inkassosaksnummer: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Inkassosaksnummer:"
+  },
+  {
+    "id": "phone-more-label-02",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Betalingsreferanse: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Betalingsreferanse: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Betalingsreferanse:"
+  },
+  {
+    "id": "phone-more-label-03",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kundereferanse: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kundereferanse: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kundereferanse:"
+  },
+  {
+    "id": "phone-more-label-04",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Saksref.: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Saksref.: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Saksref.:"
+  },
+  {
+    "id": "phone-more-label-05",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Bankkonto 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Bankkonto 12345678",
+    "expected": "fail",
+    "reason": "behind the label Bankkonto"
+  },
+  {
+    "id": "phone-more-label-06",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Fagsak: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Fagsak: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Fagsak:"
+  },
+  {
+    "id": "phone-more-label-07",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Sak: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Sak: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Sak:"
+  },
+  {
+    "id": "phone-more-label-08",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Sak 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Sak 12345678",
+    "expected": "fail",
+    "reason": "behind the label Sak"
+  },
+  {
+    "id": "phone-more-label-09",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kunde-ID: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kunde-ID: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kunde-ID:"
+  },
+  {
+    "id": "phone-more-label-10",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: KundeID 12345678\nHilsen oss",
+    "quote": "Oppgi dette: KundeID 12345678",
+    "expected": "fail",
+    "reason": "behind the label KundeID"
+  },
+  {
+    "id": "phone-more-label-11",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Saks-ID 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Saks-ID 12345678",
+    "expected": "fail",
+    "reason": "behind the label Saks-ID"
+  },
+  {
+    "id": "phone-more-label-12",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Avtalenummer: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Avtalenummer: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Avtalenummer:"
+  },
+  {
+    "id": "phone-more-label-13",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Avtalenr. 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Avtalenr. 12345678",
+    "expected": "fail",
+    "reason": "behind the label Avtalenr."
+  },
+  {
+    "id": "phone-more-label-14",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Lånenummer: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Lånenummer: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Lånenummer:"
+  },
+  {
+    "id": "phone-more-label-15",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Lånnummer 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Lånnummer 12345678",
+    "expected": "fail",
+    "reason": "behind the label Lånnummer"
+  },
+  {
+    "id": "phone-more-label-16",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Lån nr. 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Lån nr. 12345678",
+    "expected": "fail",
+    "reason": "behind the label Lån nr."
+  },
+  {
+    "id": "phone-more-label-17",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kravnummer: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kravnummer: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kravnummer:"
+  },
+  {
+    "id": "phone-more-label-18",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kravnr 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kravnr 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kravnr"
+  },
+  {
+    "id": "phone-more-label-19",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kundenummeret ditt er 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kundenummeret ditt er 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kundenummeret ditt er"
+  },
+  {
+    "id": "phone-more-label-20",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kundenummeret: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kundenummeret: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kundenummeret:"
+  },
+  {
+    "id": "phone-more-label-21",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Ditt kundenummer er 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Ditt kundenummer er 12345678",
+    "expected": "fail",
+    "reason": "behind the label Ditt kundenummer er"
+  },
+  {
+    "id": "phone-more-label-22",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kundenummeret dykkar er: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kundenummeret dykkar er: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kundenummeret dykkar er:"
+  },
+  {
+    "id": "phone-more-label-23",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kontonummeret vårt er 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kontonummeret vårt er 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kontonummeret vårt er"
+  },
+  {
+    "id": "phone-more-label-24",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Saksnummeret deres er 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Saksnummeret deres er 12345678",
+    "expected": "fail",
+    "reason": "behind the label Saksnummeret deres er"
+  },
+  {
+    "id": "phone-more-label-25",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Faksnummeret er 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Faksnummeret er 12345678",
+    "expected": "fail",
+    "reason": "behind the label Faksnummeret er"
+  },
+  {
+    "id": "phone-no-label-01",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nSpørsmål om faktura: 22 33 44 55\nHilsen oss",
+    "quote": "Spørsmål om faktura: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Spørsmål om faktura: is no label for something else"
+  },
+  {
+    "id": "phone-no-label-02",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nSaksbehandler: 22 33 44 55\nHilsen oss",
+    "quote": "Saksbehandler: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Saksbehandler: is no label for something else"
+  },
+  {
+    "id": "phone-no-label-03",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nSpørsmål om saken: 22 33 44 55\nHilsen oss",
+    "quote": "Spørsmål om saken: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Spørsmål om saken: is no label for something else"
+  },
+  {
+    "id": "phone-no-label-04",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nTimeavtale: 22 33 44 55\nHilsen oss",
+    "quote": "Timeavtale: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Timeavtale: is no label for something else"
+  },
+  {
+    "id": "phone-no-label-05",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nLån: 22 33 44 55\nHilsen oss",
+    "quote": "Lån: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Lån: is no label for something else"
+  },
+  {
+    "id": "phone-no-label-06",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nKrav: 22 33 44 55\nHilsen oss",
+    "quote": "Krav: 22 33 44 55",
+    "expected": "pass",
+    "reason": "Krav: is no label for something else"
+  },
+  {
+    "id": "phone-no-label-07",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nTelefonnummeret vårt er 22 33 44 55\nHilsen oss",
+    "quote": "Telefonnummeret vårt er 22 33 44 55",
+    "expected": "pass",
+    "reason": "Telefonnummeret vårt er is no label for something else"
+  },
+  {
+    "id": "link-more-name-01",
+    "field": "link",
+    "value": "NAV-kontoret i Eksempel",
+    "sender_key": "nav",
+    "domain": "nav.no",
+    "text": "NAV-kontoret i Eksempel\nVedtak om dagpenger",
+    "quote": "NAV-kontoret i Eksempel",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-more-name-02",
+    "field": "link",
+    "value": "NAVs klageinstans",
+    "sender_key": "nav",
+    "domain": "nav.no",
+    "text": "NAVs klageinstans\nVedtak om dagpenger",
+    "quote": "NAVs klageinstans",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-more-name-03",
+    "field": "link",
+    "value": "Statens innkrevjingssentral",
+    "sender_key": "skatteetaten",
+    "domain": "skatteetaten.no",
+    "text": "Statens innkrevjingssentral\nVedtak om dagpenger",
+    "quote": "Statens innkrevjingssentral",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-more-name-04",
+    "field": "link",
+    "value": "Skatteoppkrevaren i Eksempel",
+    "sender_key": "skatteetaten",
+    "domain": "skatteetaten.no",
+    "text": "Skatteoppkrevaren i Eksempel\nVedtak om dagpenger",
+    "quote": "Skatteoppkrevaren i Eksempel",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-more-name-05",
+    "field": "link",
+    "value": "Skattekontoret i Eksempel",
+    "sender_key": "skatteetaten",
+    "domain": "skatteetaten.no",
+    "text": "Skattekontoret i Eksempel\nVedtak om dagpenger",
+    "quote": "Skattekontoret i Eksempel",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-more-name-06",
+    "field": "link",
+    "value": "The Norwegian Directorate of Immigration",
+    "sender_key": "udi",
+    "domain": "udi.no",
+    "text": "The Norwegian Directorate of Immigration\nVedtak om dagpenger",
+    "quote": "The Norwegian Directorate of Immigration",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-more-name-07",
+    "field": "link",
+    "value": "Helseøkonomiforvaltningen",
+    "sender_key": "helfo",
+    "domain": "helfo.no",
+    "text": "Helseøkonomiforvaltningen\nVedtak om dagpenger",
+    "quote": "Helseøkonomiforvaltningen",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-more-name-08",
+    "field": "link",
+    "value": "Politiets utlendingsenhet",
+    "sender_key": "politiet",
+    "domain": "politiet.no",
+    "text": "Politiets utlendingsenhet\nVedtak om dagpenger",
+    "quote": "Politiets utlendingsenhet",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-more-name-09",
+    "field": "link",
+    "value": "Politidirektoratet",
+    "sender_key": "politiet",
+    "domain": "politiet.no",
+    "text": "Politidirektoratet\nVedtak om dagpenger",
+    "quote": "Politidirektoratet",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-more-name-10",
+    "field": "link",
+    "value": "Eksempel politistasjon",
+    "sender_key": "politiet",
+    "domain": "politiet.no",
+    "text": "Eksempel politistasjon\nVedtak om dagpenger",
+    "quote": "Eksempel politistasjon",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-more-name-11",
+    "field": "link",
+    "value": "Statens lånekasse for utdanning",
+    "sender_key": "lanekassen",
+    "domain": "lanekassen.no",
+    "text": "Statens lånekasse for utdanning\nVedtak om dagpenger",
+    "quote": "Statens lånekasse for utdanning",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-more-name-12",
+    "field": "link",
+    "value": "Lånekassa",
+    "sender_key": "lanekassen",
+    "domain": "lanekassen.no",
+    "text": "Lånekassa\nVedtak om dagpenger",
+    "quote": "Lånekassa",
+    "expected": "pass",
+    "reason": "another name of the same office"
+  },
+  {
+    "id": "link-police-not-udi",
+    "field": "link",
+    "value": "Politiets utlendingsenhet",
+    "sender_key": "udi",
+    "domain": "udi.no",
+    "text": "Politiets utlendingsenhet\nVedtak om dagpenger",
+    "quote": "Politiets utlendingsenhet",
+    "expected": "fail",
+    "reason": "the police unit is not the directorate"
   }
 ]
