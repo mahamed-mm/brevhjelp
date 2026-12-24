@@ -116,6 +116,29 @@ struct HistoryTests {
     #expect(await reopened().rows.map(\.isNotSure) == [isNotSure])
   }
 
+  /// P157: without a sentence of the letter the name is free text of the AI.
+  @Test(arguments: [nil, " – "] as [String?])
+  func aSenderWithoutProofIsNotInTheIndex(quote: String?) async throws {
+    let explanation = RunningExample.with {
+      $0.sender = "CANARY-7Q4Z-NOT-LETTER"
+      $0.senderSourceQuote = quote
+    }
+    let id = try #require(try await save(LetterResult(alreadyGuarded: explanation)))
+    let row = try #require(store.rows.first)
+    #expect(row.sender == nil)
+    #expect(row.letterType == .vedtak)
+    #expect(row.letterDate == "2026-12-12")
+    #expect(try !file.text(file.index).contains("CANARY"))
+    // The search does find a name, and the letter itself is saved whole.
+    #expect(try file.text(file.record(id)).contains("CANARY"))
+    #expect(await reopened().rows == [row])
+
+    // Also when the index is made again from the letters.
+    try FileManager.default.removeItem(at: file.index)
+    #expect(await reopened().rows == [row])
+    #expect(try !file.text(file.index).contains("CANARY"))
+  }
+
   @Test func theNewestIsFirst() async throws {
     var ids: [UUID?] = []
     for _ in 1...3 {

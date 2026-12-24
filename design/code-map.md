@@ -30,5 +30,6 @@ Which Swift file draws which component of the Figma file `LahLIw3nnbtC8IWQJEDCnA
 | Language Switcher | 14:97 | 6.12 | `App/DesignSystem/Components/LanguageSwitcher.swift` |
 | Progress Bar | 16:132 | 6.18 | `App/DesignSystem/Components/SendProgress.swift` |
 | Error Card | 43:200 | 6.19 | `App/DesignSystem/Components/ErrorCard.swift` |
+| History Row | 72:2715 | 6.7, 6.10 | `App/Screens/History/HistoryView.swift` |
 | Thumbnail | 72:2707 | 6.21 | `App/DesignSystem/Components/ThumbnailStrip.swift` |
 | Understanding Prompt | 70:2723 | 6.24 | `App/DesignSystem/Components/UnderstandingPrompt.swift` |

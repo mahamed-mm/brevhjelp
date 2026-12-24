@@ -73,7 +73,7 @@ struct RootView: View {
       // Without a letter it is the plain background, while the screen still slides out.
       case .result, nil: ResultView(model: model)
       }
-    case .history: Color(.bg)
+    case .history: HistoryView(model: model)
     case .saved: Color(.bg)
     case .settings: Color(.bg)
     case .language: LanguageSelectView(model: model, inSettings: true)
