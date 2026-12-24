@@ -5,7 +5,7 @@ Status: Phase 4 draft, 2026-12-20, revised the same day to apply the Phase
 P4-14 and "Answers to the architect"). Owner: ios-architect. Documentation only:
 no Swift, no package manifest, no Xcode change. The existing Xcode template
 is frozen until Gate 6. Sections 2 to 5 and 7 were brought up to the code on
-2026-12-24 (Phase 10); what is decided but not joined yet says so. P and a number
+2026-12-24 (Phase 10). P and a number
 above 17 is a ruling of Phase 10 (`docs/decisions.md`), P10-n a finding of
 `docs/privacy-review-phase10.md`; P1 to P17 are the proxy rules of pipeline section 9.
 
@@ -564,8 +564,8 @@ at Gate 10.
 - Index content: record id, sender, letter-type key, letter date, saved time,
   "not sure" flag. Exactly the History list row; no summary text, so the list can
   render without opening records. The sender stands there only when a sentence of
-  the letter proves it (P157). The letter type gets the same rule (decided, fix
-  F20, not joined on 2026-12-24). When index and records disagree, the records
+  the letter proves it (P157). The letter type stands there only with
+  its quote. When index and records disagree, the records
   count and the index is made again.
 - Protection: every file written with `completeFileProtection`
   (`NSFileProtectionComplete`, R-11). Files are unreadable while the device
@@ -614,13 +614,16 @@ Delete all data.
 
 Documents/ (no file sharing, nothing written), Caches/ and tmp/ (purged on
 every launch and on Delete all data; the no-disk-write test asserts they stay
-empty after a scan), Keychain (nothing in MVP; attestation is not adopted), iCloud (no entitlement, no CloudKit, no key-value store).
+empty after a scan), Keychain (nothing in MVP; attestation is not adopted), iCloud
+(no entitlement, no CloudKit, no key-value store).
 
-Decided and not joined on 2026-12-24 (P215, which corrects P185; fix F2): when a letter
-ends, and before a rescan that drops all pages, the app empties tmp/ and
-`Caches/com.apple.DocumentCamera/Scans` only. The rest of Caches/ stays then, because
-the system's text reader seems to keep its models there. At launch and on Delete all
-data everything goes, as above.
+After a letter the app empties tmp/ and `Caches/com.apple.DocumentCamera/Scans` too,
+where Apple's scanner may leave page pictures (P215): when the letter ends, on "No, scan
+again" and on "Start over". Removing the only page does not empty them at once; they go
+when that letter ends. The rest of Caches/ stays, because the system's text reader seems
+to keep its models there. **Open for Phase 11, on a phone:** Apple does not document the
+name of the scanner's folder (it was seen on the simulator), nor whether the scanner
+leaves pictures there or elsewhere. A clean-up that fails is only logged.
 
 ### 4.5 "Delete all data" enumeration (R-20)
 
@@ -628,24 +631,26 @@ Executed in this order, each step independent of the previous one's
 success. While it runs no letter begins, no screen opens and history cannot be
 turned on.
 
-1. Store "off" for history, then the key `deletionAsked` (4.3).
-2. End the letter in work: cancel a send or a read, let `ScanSession` go.
-3. Drop letters that wait in memory, and remove Application Support/History/
+1. Store "off" for history, then the key `deletionAsked` (4.3). End the letter in
+   work: cancel a send or a read, let `ScanSession` go, empty its folders (4.4).
+2. Drop letters that wait in memory, and remove Application Support/History/
    recursively (records and index).
-4. Remove everything under Caches/ and tmp/.
-5. Call `URLCache.shared.removeAllCachedResponses()` even though the
+3. Remove everything under Caches/ and tmp/.
+4. Call `URLCache.shared.removeAllCachedResponses()` even though the
    explain session has no cache, in case any other system component wrote
    there.
-6. Remove the app's `UserDefaults` persistent domain (settings, counters,
+5. Remove the app's `UserDefaults` persistent domain (settings, counters,
    flags, last-asked date, `deletionAsked`).
-7. Remove any Keychain items under the app's access group (none expected
+6. Remove any Keychain items under the app's access group (none expected
    in MVP; the step exists so the list stays complete if attestation is
    ever adopted).
-8. Reset in-memory state: language back to Somali default, history off,
+7. Reset in-memory state: language back to Somali default, history off,
    promise not seen; present Language Select.
 
-Decided and not joined on 2026-12-24 (P10-3, fix F2): the wipe also clears the
-website data of the page inside the app, where official sites open.
+Between steps 2 and 3 the app asks iOS to clear the website data of the page inside the
+app, where official sites open (`SFSafariViewController.DataStore`, P10-3). It does not
+wait for the answer, so it does not know whether that worked. The tests prove only that
+the call is made; whether the data is gone is open for Phase 11, on a phone.
 
 **When the app is stopped in the middle.** The next start finds `deletionAsked`, shows
 Language Select at once and goes on; "Continue" does nothing until it has ended. Three
@@ -668,7 +673,7 @@ user's screenshots, Safari history from allowlisted links, the Phone app
 call log, Apple crash reports already sent, and the iOS app-switcher
 snapshot, which the Privacy Cover keeps neutral.
 
-"Delete all saved letters" runs step 3 only, and "Turn off and delete" the same after
+"Delete all saved letters" runs step 2 only, and "Turn off and delete" the same after
 storing "off". "Delete this" removes one record and its index row.
 
 ---
@@ -703,12 +708,12 @@ controlled.
 | L18 | Screenshots and screen recording | User's own capture | Cannot be prevented and should not be. Result shows redaction chips, so a screenshot never carries an ID number. Copy on Delete all data says screenshots are the user's own | low (accepted) |
 | L19 | Keyboard autocorrect learning, predictive text | Typed letter content learned by the keyboard | There is no text field in the scan loop and none elsewhere in MVP (non-goals 7 and 11). If one is ever added, autocorrection is disabled | high |
 | L20 | Photos library | Image saved | Never calls the Photos API; no Photos entitlement or usage string; VisionKit's document camera returns images to the delegate and does not save to Photos (verify) | medium |
-| L21 | VisionKit document camera internals | Temporary files or caches written by the system view controller | Not documented; the no-disk-write test inspects tmp/ and Caches/ after a scan on device (verify); if VisionKit writes temporaries, Delete all data and launch purge remove them and this table is updated. After a letter the app is to empty tmp/ and `Caches/com.apple.DocumentCamera/Scans` (P215, fix F2, not joined on 2026-12-24); until then such a picture would stay after Done until the next start. A picture elsewhere in Caches/ would stay until then in any case | medium |
+| L21 | VisionKit document camera internals | Temporary files or caches written by the system view controller | Not documented; the no-disk-write test inspects tmp/ and Caches/ after a scan on device (verify); if VisionKit writes temporaries, Delete all data and launch purge remove them and this table is updated. After a letter the app empties tmp/ and `Caches/com.apple.DocumentCamera/Scans` (P215, 4.4). That folder's name is not documented by Apple; a picture elsewhere in Caches/ would stay until the next start. Open for Phase 11, on a phone | medium |
 | L22 | Vision text recognition | Server-side processing | `VNRecognizeTextRequest` is on-device; the Vision framework offers no cloud mode for text recognition (R-5). Evidence standard DPIA R-27, accepted by the privacy reviewer: (a) a citation of current Apple documentation stating this; (b) an airplane-mode device test in which OCR succeeds on the recall fixtures; (c) a network-observation run (Instruments network template or the iOS App Privacy Report) showing no connection opened between capture and Redaction Preview; (d) (b) and (c) repeated on every supported iOS major version at each release. Failure of any is a G1 blocker and the OCR engine must change | medium |
 | L23 | Provider error bodies | Prompt echoed in an error | Proxy returns status and error code only; client never displays or logs the body of a non-2xx response | high |
 | L24 | Proxy logs, CDN or WAF | Body logged upstream of our code | Section 8 and R-2 to R-4; test with a canary string | high for our code, medium for platform defaults (verify per chosen host) |
 | L25 | `tel:` hand-off | Phone number leaves the app | Intended; the number is the letter's, the system shows a confirmation; nothing else is passed | high |
-| L26 | `SFSafariViewController` / Safari | URL leaves the app | Intended; only allowlisted hosts; no query parameters derived from the letter; never `WKWebView` (S7). The page inside the app can keep website data for our app; "Delete all data" does not clear it yet (P10-3, 4.5) | high for the letter, medium for website data |
+| L26 | `SFSafariViewController` / Safari | URL leaves the app | Intended; only allowlisted hosts; no query parameters derived from the letter; never `WKWebView` (S7). The page inside the app can keep website data for our app; "Delete all data" asks iOS to clear it (P10-3, 4.5), which only a phone can confirm (Phase 11) | high for the letter, medium for website data |
 | L27 | Memory after release | Freed memory read by a later allocation or forensic tool | Not controllable from Swift; iOS does not swap app memory to disk (verify); accepted residual | low (accepted) |
 | L28 | Debug tooling | Xcode console, `CFNETWORK_DIAGNOSTICS`, network proxies | Debug-only; release configuration strips them; the no-body-in-logs test runs in release configuration too | high |
 | L29 | Hostname and DNS metadata | The proxy hostname is visible to the local network operator and DNS resolver (a mosque's or café's Wi-Fi), revealing that someone is using the app, though never what | Non-descriptive proxy hostname that does not contain the app name or "brev"; encrypted DNS and Encrypted Client Hello where the platform and iOS version allow (verify per host); never a hostname per sender or per letter type | medium (platform-dependent) |
