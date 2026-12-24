@@ -32,9 +32,9 @@ struct HistorySheetView: View {
   }
 }
 
-/// The two answers of the sheet. They take no tap in the first half second: the second half of a
-/// double tap on what has opened the sheet can land here, and nobody has read the promises by then
-/// (ruling P165). The lock of the screen does not reach a sheet.
+/// The two answers of the sheet. They take no tap at first: the second half of a double tap on what
+/// has opened the sheet can land here, and nobody has read the promises by then (ruling P165). The
+/// lock of the screen does not reach a sheet.
 struct HistorySheetButtons: View {
   let onTurnOn: () -> Void
   let onClose: () -> Void
@@ -50,6 +50,7 @@ struct HistorySheetButtons: View {
       )
       .identified(by: .hsheetNotNow)
     }
-    .tapLock(on: true, lockedAtFirst: true)
+    // The sheet slides for half a second of it. The other half is for reading (ruling P173).
+    .tapLock(on: true, lockedAtFirst: true, for: .milliseconds(1_100))
   }
 }
