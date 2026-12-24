@@ -12,6 +12,8 @@ from brevhjelp_proxy.contract import SCHEMA
 from brevhjelp_proxy.schema_check import validate
 from brevhjelp_proxy.verify import PROXY_REASONS, add_reason, verify
 
+VECTORS = pathlib.Path(__file__).resolve().parents[2] / "evals" / "sender-phone-vectors.json"
+
 LETTER = (
     "NAV Arbeid og ytelser\nDato: 10.12.2026\nFødselsnummer: [ID number removed]\n"
     "Vedtak om dagpenger\n"
@@ -249,7 +251,6 @@ class ContactChecks(VerifyCase):
         self.assertEqual(n, 0)
 
     def test_country_code_0047_not_stripped(self):
-        # 7.2 removes "+47" only. QuoteGuard.swift also strips "0047"; the spec wins.
         r, _ = self.run_verify(base(contact={"phone": "0047 55 55 33 33", "email": None,
                                              "source_quote": PHONE_QUOTE}))
         self.assert_contact_gone(r)
@@ -279,6 +280,28 @@ class ContactChecks(VerifyCase):
         self.assertEqual(n, 0)
 
 
+class SenderPhoneVectors(unittest.TestCase):
+    """The name and the number as the letter prints them, from the vectors shared with Swift."""
+
+    def test_vectors(self):
+        vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
+        self.assertEqual(len(vectors), 130)
+        nothing = dict.fromkeys((
+            "sender", "sender_source_quote", "letter_type_source_quote", "letter_date",
+            "letter_date_source_quote", "deadline", "deadline_source_quote", "deadline_basis"))
+        for v in vectors:
+            with self.subTest(v["id"]):
+                contact = {"phone": None, "email": None, "source_quote": None}
+                e = base(**nothing, what_to_do=[], contact=contact)
+                if v["field"] == "sender":
+                    e.update(sender=v["value"], sender_source_quote=v["quote"])
+                else:
+                    e["contact"] = {"phone": v["value"], "email": None, "source_quote": v["quote"]}
+                r, failures = verify(e, v["text"])
+                self.assertEqual(r == e, v["expected"] == "pass")
+                self.assertEqual(failures, 0 if v["expected"] == "pass" else 1)
+
+
 class WhatToDo(VerifyCase):
     def test_item_quote_absent_removed(self):
         # R25: removal adds quote_not_found with no cap.
@@ -306,11 +329,24 @@ class SenderAndType(VerifyCase):
         self.assertEqual(r["confidence"], "medium")
         self.assertEqual(n, 1)
 
-    def test_sender_name_not_in_quote_is_warning_only(self):
-        e = base(sender="NAV", sender_source_quote="Arbeid og ytelser")
-        r, n = self.run_verify(e)
-        self.assertEqual(r, e)
-        self.assertEqual(n, 0)
+    def test_sender_name_not_in_quote(self):
+        # Exactly what a quote that is not in the letter does.
+        r, n = self.run_verify(base(sender="NAV", sender_source_quote="Arbeid og ytelser"))
+        self.assertIsNone(r["sender_source_quote"])
+        self.assertEqual(r["sender"], "NAV")
+        self.assertEqual(r["uncertain_fields"], ["sender"])
+        self.assertEqual(r["confidence_reasons"], ["quote_not_found"])
+        self.assertEqual(r["confidence"], "medium")
+        self.assertEqual(n, 1)
+
+    def test_no_sender_or_no_quote_untouched(self):
+        # A quote without a name claims no name; a name without a quote stays unproven.
+        for changes in ({"sender": None}, {"sender_source_quote": None}):
+            with self.subTest(changes):
+                e = base(**changes)
+                r, n = self.run_verify(e)
+                self.assertEqual(r, e)
+                self.assertEqual(n, 0)
 
     def test_type_quote_absent(self):
         r, n = self.run_verify(base(letter_type_source_quote="Vedtak om uføretrygd"))

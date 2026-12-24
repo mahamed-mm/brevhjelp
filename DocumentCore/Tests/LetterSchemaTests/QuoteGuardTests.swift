@@ -40,6 +40,17 @@ private func base(
     needsHumanHelp: false, originalLanguageDetected: .nb)
 }
 
+private struct SenderPhoneVector: Decodable {
+  enum Field: String, Decodable { case sender, phone }
+
+  let id: String
+  let field: Field
+  let value: String
+  let text: String
+  let quote: String
+  let expected: String
+}
+
 private func guarded(_ e: LetterExplanation) throws -> LetterExplanation {
   QuoteGuard.apply(to: e, text: try redacted(letter))
 }
@@ -152,6 +163,23 @@ private func guarded(_ e: LetterExplanation) throws -> LetterExplanation {
     #expect(phone(after: "0047 12 34 56 78") == nil)
   }
 
+  /// The name and the number as the letter prints them, shared with the proxy.
+  @Test func senderPhoneVectors() throws {
+    let vectors = try loadVectors("sender-phone-vectors", as: SenderPhoneVector.self)
+    #expect(vectors.count == 130)
+    for v in vectors {
+      let isSender = v.field == .sender
+      let contact = Contact(
+        phone: isSender ? nil : v.value, email: nil, sourceQuote: isSender ? nil : v.quote)
+      let e = base(
+        sender: isSender ? v.value : nil, senderQuote: isSender ? v.quote : nil, typeQuote: nil,
+        letterDate: nil, letterDateQuote: nil, deadline: nil, deadlineQuote: nil, basis: nil,
+        whatToDo: [], contact: contact)
+      let r = QuoteGuard.apply(to: e, text: try redacted(v.text))
+      #expect((r == e) == (v.expected == "pass"), "sender-phone vector \(v.id)")
+    }
+  }
+
   @Test func contactEmailCaseInsensitive() throws {
     let e = base(
       contact: Contact(
@@ -174,6 +202,23 @@ private func guarded(_ e: LetterExplanation) throws -> LetterExplanation {
     #expect(r.uncertainFields == [.sender])
     #expect(r.confidenceReasons == [.quoteNotFound])
     #expect(r.confidence == .medium)
+  }
+
+  /// Exactly what a quote that is not in the letter does.
+  @Test func senderNameNotInQuote() throws {
+    let r = try guarded(base(sender: "NAV", senderQuote: "Arbeid og ytelser"))
+    #expect(r.sender == "NAV")
+    #expect(r.senderSourceQuote == nil)
+    #expect(r.uncertainFields == [.sender])
+    #expect(r.confidenceReasons == [.quoteNotFound])
+    #expect(r.confidence == .medium)
+  }
+
+  /// A quote without a name claims no name; a name without a quote stays unproven.
+  @Test func noSenderOrNoQuoteUntouched() throws {
+    for e in [base(sender: nil), base(senderQuote: nil)] {
+      #expect(try guarded(e) == e)
+    }
   }
 
   @Test func letterTypeQuoteFailure() throws {
