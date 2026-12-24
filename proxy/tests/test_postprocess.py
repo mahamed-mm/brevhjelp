@@ -101,7 +101,8 @@ class PairLink(unittest.TestCase):
         self.assertEqual(e["official_link"]["domain"], "altinn.no")  # input not changed
 
     def test_permitted_domain_gets_canonical_url(self):
-        e = base(sender_key="skatteetaten", official_link={"domain": "altinn.no", "url": None})
+        e = base(sender="Skatteetaten", sender_key="skatteetaten",
+                 official_link={"domain": "altinn.no", "url": None})
         out, dropped = pair_link(e)
         self.assertFalse(dropped)
         self.assertEqual(out["official_link"], {"domain": "altinn.no", "url": "https://www.altinn.no/"})
@@ -149,7 +150,9 @@ class AdviceFallback(unittest.TestCase):
         self.assertIsNone(out["sender"])
         self.assertEqual(out["confidence"], "low")
         self.assertTrue(out["needs_human_help"])
-        self.assertEqual(out["confidence_reasons"], ["advice_pattern_detected"])
+        # Without a sender there is no link either.
+        self.assertEqual(out["official_link"], {"domain": None, "url": None})
+        self.assertEqual(out["confidence_reasons"], ["advice_pattern_detected", "link_dropped"])
         self.assertEqual(validate(out), [])
         self.assertEqual(e, nb_framed())  # input not changed
 
@@ -159,6 +162,7 @@ class AdviceFallback(unittest.TestCase):
         self.assertEqual(out["summary_en"], NEUTRAL_EN)
         self.assertEqual(out["summary_nb_easy"], e["summary_nb_easy"])
         self.assertEqual(out["sender"], e["sender"])
+        self.assertEqual(out["official_link"], e["official_link"])
         self.assertEqual(out["what_to_do"], e["what_to_do"])
 
     def test_neutral_sentences_pass_the_scans(self):

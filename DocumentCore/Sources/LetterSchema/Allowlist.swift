@@ -33,6 +33,30 @@ public enum Allowlist {
     }
   }
 
+  /// The names that prove `sender`, for a key that has a link (rule 6): the offices' own names and
+  /// their forms. The same as `SENDER_NAMES` in the proxy's `postprocess.py`;
+  /// `tools/tests/test_sender_names_parity.py` compares them.
+  static func names(for sender: SenderKey) -> [String] {
+    switch sender {
+    case .nav: ["NAV", "NAVs", "NAV-kontoret", "Arbeids- og velferdsetaten"]
+    case .skatteetaten:
+      [
+        "Skatteetaten", "Skattekontoret", "Skatteoppkreveren", "Skatteoppkrevaren",
+        "Skatteklagenemnda", "Statens innkrevingssentral", "Statens innkrevjingssentral",
+      ]
+    case .udi: ["Utlendingsdirektoratet", "UDI", "Norwegian Directorate of Immigration"]
+    case .helfo: ["Helfo", "Helseøkonomiforvaltningen"]
+    case .politiet:
+      [
+        "Politiet", "Politidirektoratet", "politidistrikt", "politistasjon",
+        "Politiets utlendingsenhet", "Utlendingsenheten",
+      ]
+    case .lanekassen: ["Lånekassen", "Lånekassa", "Statens lånekasse for utdanning"]
+    case .husbanken: ["Husbanken"]
+    case .kommune, .bank, .inkasso, .annet: []
+    }
+  }
+
   /// The link the sender picker offers for `sender`; nil when the picker has none.
   public static func domain(for sender: SenderKey) -> DomainKey? {
     switch sender {
@@ -50,14 +74,17 @@ public enum Allowlist {
 }
 
 public enum AllowlistGuard {
-  /// Drops the official link unless `domain` is permitted for `senderKey` and
-  /// `url` is exactly the canonical URL. Adds `linkDropped` once, only when a
-  /// link was present and dropped.
+  /// Drops the official link unless `domain` is permitted for `senderKey`, the proven name of
+  /// the sender holds a name of that key, and `url` is exactly the canonical URL. Adds
+  /// `linkDropped` once, only when a link was present and dropped. `explanation` must have
+  /// passed `QuoteGuard`: a sender with a quote is then a proven one.
   public static func apply(to explanation: LetterExplanation) -> LetterExplanation {
     let link = explanation.officialLink
     if link.domain == nil && link.url == nil { return explanation }
     if let domain = link.domain, let url = link.url,
       Allowlist.permittedSenders(for: domain).contains(explanation.senderKey),
+      let sender = explanation.sender, explanation.senderSourceQuote != nil,
+      PrintedValues.holds(Allowlist.names(for: explanation.senderKey), in: sender),
       url == Allowlist.canonicalURL(for: domain).absoluteString
     {
       return explanation

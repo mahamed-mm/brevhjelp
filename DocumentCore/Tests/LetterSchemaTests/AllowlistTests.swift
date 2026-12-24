@@ -4,13 +4,14 @@ import Testing
 @testable import LetterSchema
 
 func linkLetter(
-  senderKey: SenderKey = .nav, type: LetterType = .vedtak, deadline: String? = "2026-12-20",
+  sender: String? = "NAV", senderKey: SenderKey = .nav, type: LetterType = .vedtak,
+  deadline: String? = "2026-12-20",
   confidence: Confidence = .high, needsHumanHelp: Bool = false,
   link: OfficialLink = OfficialLink(domain: nil, url: nil),
   reasons: [ConfidenceReason] = []
 ) -> LetterExplanation {
   LetterExplanation(
-    schemaVersion: "1.0", sender: "S", senderKey: senderKey, senderSourceQuote: "S",
+    schemaVersion: "1.0", sender: sender, senderKey: senderKey, senderSourceQuote: sender,
     letterType: type, letterTypeSourceQuote: "T", letterDate: nil, letterDateSourceQuote: nil,
     summarySo: "so", summaryNbEasy: "nb", summaryEn: "en", deadline: deadline,
     deadlineSourceQuote: deadline == nil ? nil : "D",
@@ -54,19 +55,21 @@ func linkLetter(
     let e = linkLetter(link: OfficialLink(domain: .navNo, url: "https://www.nav.no/"))
     #expect(AllowlistGuard.apply(to: e) == e)
     let a = linkLetter(
-      senderKey: .skatteetaten,
+      sender: "Skatteetaten", senderKey: .skatteetaten,
       link: OfficialLink(domain: .altinnNo, url: "https://www.altinn.no/"))
     #expect(AllowlistGuard.apply(to: a) == a)
   }
 
   @Test func wrongSenderDropsLink() {
     let e = linkLetter(
-      senderKey: .skatteetaten, link: OfficialLink(domain: .navNo, url: "https://www.nav.no/"))
+      sender: "Skatteetaten", senderKey: .skatteetaten,
+      link: OfficialLink(domain: .navNo, url: "https://www.nav.no/"))
     let g = AllowlistGuard.apply(to: e)
     #expect(g.officialLink == OfficialLink(domain: nil, url: nil))
     #expect(g.confidenceReasons == [.linkDropped])
     // Every other field is carried over.
-    #expect(g == linkLetter(senderKey: .skatteetaten, reasons: [.linkDropped]))
+    #expect(
+      g == linkLetter(sender: "Skatteetaten", senderKey: .skatteetaten, reasons: [.linkDropped]))
   }
 
   @Test func nonCanonicalURLDropsLink() {
@@ -108,14 +111,16 @@ func linkLetter(
 
   @Test func linkDroppedAddedOnce() {
     let e = linkLetter(
-      senderKey: .udi, link: OfficialLink(domain: .navNo, url: "https://www.nav.no/"),
+      sender: "UDI", senderKey: .udi,
+      link: OfficialLink(domain: .navNo, url: "https://www.nav.no/"),
       reasons: [.ocrNoisy, .linkDropped])
     #expect(AllowlistGuard.apply(to: e).confidenceReasons == [.ocrNoisy, .linkDropped])
   }
 
   @Test func reasonsStayAtEight() {
     let e = linkLetter(
-      senderKey: .udi, link: OfficialLink(domain: .navNo, url: "https://www.nav.no/"),
+      sender: "UDI", senderKey: .udi,
+      link: OfficialLink(domain: .navNo, url: "https://www.nav.no/"),
       reasons: [
         .ocrNoisy, .textTooShort, .noSender, .senderUnclear, .noLetterDate,
         .conflictingDates, .noContact, .quoteNotFound,
