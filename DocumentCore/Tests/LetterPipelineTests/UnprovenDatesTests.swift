@@ -93,11 +93,15 @@ import Testing
       (
         "en", ["Reply by %.", "Reply before %.", "Reply no later than %.", "Deadline: %."], Self.en
       ),
+      (
+        "so", ["Ku jawaab ka hor %.", "Ku jawaab % ka hor.", "Ku jawaab ugu dambayn %."], Self.so
+      ),
+      ("so", ["Waqtiga kama dambaysta ah waa %."], Self.so),
     ] {
       let place = Place(key: "summary_\(key)", item: nil)
       for phrase in phrases {
         func variant(_ date: PrintedDate) throws -> ResultVariant {
-          let dot = key == "en" ? "" : "."
+          let dot = key == "nb_easy" ? "." : ""
           let written = "\(date.day)\(dot) \(months[date.month - 1]) \(date.year)"
           let changed = try place.setting(phrase.replacing("%", with: written), in: answer)
           return LetterPipeline.conclude(.valid(changed), for: prepared).variant

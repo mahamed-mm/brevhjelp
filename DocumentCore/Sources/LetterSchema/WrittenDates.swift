@@ -861,14 +861,22 @@ private struct Finder {
                 && !isCondition(j - 2))
           } != true
         }
+        // "1 bil ka hor 30 Juun" counts from the date.
+        if let phrase = TimeLimit.somali.first(where: { $0[1] == word && $0[0] == self.word(j - 1) }
+        ) {
+          return phrase != ["ka", "hor"]
+            || self.word(j - 2).map(TimeLimit.somaliPeriods.contains) != true
+        }
         if isLimitNoun(j) || isTimeLeft(j) { return true }
+        if word == "ah" && isLimitNoun(j - 1) { return true }
         if word == "than" || word == "enn" {
           return self.word(j - 1).map(TimeLimit.later.contains) ?? false
         }
         if TimeLimit.verbs.contains(word) { return hasLimitNoun(before: j) }
         let isWeekday = Vocabulary.weekdays.contains(word)
         guard
-          isWeekday || TimeLimit.between.contains(word) || Vocabulary.clockBefore.contains(word)
+          isWeekday || TimeLimit.between.contains(word)
+            || TimeLimit.somaliBetween.contains(word) || Vocabulary.clockBefore.contains(word)
             || Vocabulary.clockAfter.contains(word)
         else { return false }
         if startsLabel(j) && !isWeekday { return false }
@@ -924,6 +932,7 @@ private struct Finder {
     guard let word = word(j) else { return false }
     return TimeLimit.isNoun(word)
       || (["limit", "limits"].contains(word) && self.word(j - 1) == "time")
+      || (TimeLimit.somaliNouns.contains(word) && self.word(j - 1) == "kama")
   }
 
   /// "You have until", "du har til", "du har tid til": without "have" it is no time limit.
@@ -959,7 +968,7 @@ private struct Finder {
   /// "23 January at the latest", "23. januar er siste frist". Not "… was due": what is due
   /// has its date after the word.
   private func isLimit(behind end: Int) -> Bool {
-    if TimeLimit.behind.contains(where: { phrase in
+    if (TimeLimit.behind + TimeLimit.somali).contains(where: { phrase in
       phrase.indices.allSatisfy { word(end + $0) == phrase[$0] }
     }) {
       return true
@@ -967,7 +976,8 @@ private struct Finder {
     guard let verb = word(end), TimeLimit.verbs.contains(verb) else { return false }
     var j = end + 1
     while let word = word(j), j <= end + 3, TimeLimit.articles.contains(word) { j += 1 }
-    if word(j) == "time" { j += 1 }
+    if ["time", "waqtiga", "waqti"].contains(word(j) ?? "") { j += 1 }
+    if word(j) == "kama" { j += 1 }
     return isLimitNoun(j) && !["due", "forfalt"].contains(word(j) ?? "")
   }
 
@@ -1247,9 +1257,19 @@ private enum SpelledDay {
 }
 
 /// The words that make a date a time limit (ruling P132): the one place to add a word. "Til" and
-/// "until" are left out. Somali has none yet; the founder decides them. "Ka hor" stands before or
-/// behind the date, so it would go into `before` (as "hor") and `behind`.
+/// "until" are left out.
 private enum TimeLimit {
+  // PROVISIONAL (ruling P156): the Somali words below wait for the founder's confirmation.
+  /// Straight before the date or straight behind it: "before" and "at the latest".
+  static let somali = [["ka", "hor"], ["ugu", "dambayn"], ["ugu", "dambeyn"]]
+  /// After "kama": "waqtiga kama dambaysta ah" is the deadline.
+  static let somaliNouns: Set<String> = ["dambaysta", "dambays"]
+  /// Words this file already has, as units and between the parts of a date.
+  static let somaliPeriods: Set<String> = [
+    "bil", "bilood", "toddobaad", "maalmood", "saacadood", "daqiiqo", "sano",
+  ]
+  static let somaliBetween: Set<String> = ["taariikhda", "bisha", "maalinta"]
+
   /// Straight before the date.
   static let before: Set<String> = [
     "innen", "innan", "senest", "seinast", "før", "by", "before", "latest",
