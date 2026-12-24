@@ -38,7 +38,8 @@ import SwiftUI
 ///
 /// Its red button can come right under the finger that asked, and takes a tap long before anybody
 /// has read the title. So the alert opens half a second after the last tap, however many there are
-/// (P178, P182).
+/// (P178, P182). A slow second tap comes later than that. So the red button, pressed in the first
+/// second of its alert, deletes nothing, and the same question is asked again (P189).
 ///
 /// There are two alerts, which take turns, as with `PageChoice`: SwiftUI tells that one has closed
 /// when it is gone from the screen already, and once more later. That late word would close an
@@ -49,12 +50,14 @@ import SwiftUI
   /// An alert that has just opened does not cover the screen yet. A tap that still reaches a button
   /// under it comes from the same quick finger. A later one means that the alert is going away.
   private static let coming = Duration.milliseconds(250)
+  /// From the opening of the alert until its red button deletes.
+  static let readingTime = Duration.seconds(1)
 
   /// Asked for. Its alert is not open yet.
   private(set) var waiting: Deletion?
   /// 0 or 1: the alert that is open.
   private(set) var open: Int?
-  /// What the open alert asks about.
+  /// What the open alert asks about, or the last one, until the user has left the screen.
   private(set) var asked: Deletion?
   /// Of the last alert, also while it goes away.
   private(set) var words: Deletion.Words?
@@ -63,6 +66,9 @@ import SwiftUI
   @ObservationIgnored private(set) var isDeleting = false
   /// Ends when the finger has come to rest.
   @ObservationIgnored private var rest: Task<Void, Never>?
+  /// Ends when the open alert can have been read.
+  @ObservationIgnored private var reading: Task<Void, Never>?
+  @ObservationIgnored private var isRead = false
   @ObservationIgnored private var last = 1
   @ObservationIgnored private var opened = ContinuousClock.now
 
@@ -98,10 +104,14 @@ import SwiftUI
   }
 
   private func openWaiting() {
+    guard let next = waiting else { return end() }
     // The last alert has had half a second to go. If it is still marked open it never came, as can
     // happen when a sheet comes or goes at the same time, and nobody will tell that it has closed.
-    // The screen must not stay locked for it. The next tap asks again.
-    guard open == nil, let next = waiting else { return end() }
+    // Or it is still going, and the system could drop the next one too. So that one waits once more.
+    if open != nil {
+      open = nil
+      return startRest()
+    }
     rest = nil
     waiting = nil
     asked = next
@@ -109,12 +119,31 @@ import SwiftUI
     opened = .now
     last = 1 - last
     open = last
+    startReading()
+  }
+
+  /// The work of a button begins when its alert has gone from the screen, some tenths of a second
+  /// after the press. So an alert that is going away when the time is over was answered too early.
+  private func startReading() {
+    isRead = false
+    reading?.cancel()
+    reading = Task { [weak self] in
+      try? await Task.sleep(for: Self.readingTime)
+      if !Task.isCancelled { self?.isRead = !Self.isAlertGoing }
+    }
+  }
+
+  private static var isAlertGoing: Bool {
+    UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+      .compactMap(\.rootViewController)
+      .contains { root in
+        sequence(first: root, next: \.presentedViewController)
+          .contains { $0 is UIAlertController && $0.isBeingDismissed }
+      }
   }
 
   fileprivate func close(_ alert: Int) {
-    guard alert == open else { return }
-    open = nil
-    asked = nil
+    if alert == open { open = nil }
   }
 
   /// An alert that is open stays.
@@ -133,6 +162,13 @@ import SwiftUI
 
   /// The user has agreed. What was asked for before that is over.
   func confirm(_ deletion: Deletion) {
+    guard isRead else {
+      // Not when the user has left the screen since the press.
+      guard asked === deletion else { return }
+      end()
+      waiting = deletion
+      return startRest()
+    }
     end()
     guard !isDeleting, let work = deletion.takeWork() else { return }
     isDeleting = true

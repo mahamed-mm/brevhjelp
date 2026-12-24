@@ -382,7 +382,7 @@ struct FreshResultTests {
     #expect(alert.actions.map(\.style) == [.destructive, .cancel])
     #expect(alert.preferredAction?.style != .destructive)
     #expect(try file.records().count == 1)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the list") { model.path == [.history] && !isMoving(view) }
     #expect(view.sheet == nil)
     #expect(model.session == nil)
@@ -403,7 +403,7 @@ struct FreshResultTests {
     #expect(try file.records().count == 2)
     let view = try await app(model)
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the list") { model.path == [.history] }
     #expect(try file.records() == [older])
     #expect(model.history.rows.map(\.id) == [older])
@@ -420,7 +420,7 @@ struct FreshResultTests {
     #expect(await model.history.delete(id))
     let disk = await HeldDisk(model.history)
     defer { disk.release() }
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the button") { view.sheet == nil && has(.resultKeep, view) }
     try element(.resultKeep, in: view).activate()
     await disk.settle()
@@ -440,7 +440,7 @@ struct FreshResultTests {
     await model.saving?.value
     let view = try await app(model)
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the list") { model.path == [.history] }
     try file.unlock()
     model.becameActive()
@@ -478,7 +478,7 @@ struct FreshResultTests {
     #expect(counts(model) == [1, 0, 0])
     #expect(shown(view) == [true, true, false])
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the list") { model.path == [.history] }
     #expect(counts(model) == [1, 1, 0])
   }
@@ -506,7 +506,7 @@ struct FreshResultTests {
     let id = try #require(model.savedID)
     try file.lock()
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "its end") { view.sheet == nil }
     try await Task.sleep(for: .milliseconds(300))
     await settled(model)
@@ -519,7 +519,7 @@ struct FreshResultTests {
     // And it can be tried again.
     try file.unlock()
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the list") { model.path == [.history] }
     #expect(try file.records().isEmpty)
   }
@@ -532,7 +532,7 @@ struct FreshResultTests {
     let disk = await HeldDisk(model.history)
     defer { disk.release() }
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "its end") { view.sheet == nil }
     delete.activate()
     try await Task.sleep(for: .milliseconds(700))
