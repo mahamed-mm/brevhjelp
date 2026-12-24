@@ -82,6 +82,19 @@ struct DeleteEverythingTests {
     await Task { _ = await model.history.load(UUID()) }.value
   }
 
+  /// Asks for the deletion. The disk does nothing of it until it is released.
+  private func stop(_ model: AppModel) async throws -> StoppedDeletion {
+    let disk = await HeldDisk(model.history)
+    let deleting = Task { await model.deleteEverything() }
+    try await HostedView.wait(for: "the start") { model.isDeletingEverything }
+    await disk.settle()
+    return StoppedDeletion(disk: disk, deleting: deleting)
+  }
+
+  private func deletionEnds(_ model: AppModel) async throws {
+    try await HostedView.wait(for: "the end of the deletion") { !model.isDeletingEverything }
+  }
+
   /// Language Select, with Somali marked, and nothing in memory.
   private func isAsNew(_ model: AppModel, sourceLocation: SourceLocation = #_sourceLocation) {
     #expect(model.session == nil, sourceLocation: sourceLocation)
@@ -372,27 +385,164 @@ struct DeleteEverythingTests {
     #expect(filesWithTheCanary() == 0)
   }
 
-  /// The app ends before the disk has done anything. The settings are still there, so the user sees
-  /// that not all is deleted; the letters go by themselves.
+  /// The app ends before the disk has done anything. The next start goes on with the deletion, and
+  /// nobody sees the old start screen or can tap meanwhile (P180).
   @Test func aStopBeforeTheLettersAreGone() async throws {
     let model = try await modelWithResult()
     try plantScratch()
-    let disk = await HeldDisk(model.history)
-    defer { disk.release() }
-    let deleting = Task { await model.deleteEverything() }
-    try await HostedView.wait(for: "the start") { model.isDeletingEverything }
-    await disk.settle()
+    let stopped = try await stop(model)
+    defer { stopped.disk.release() }
     #expect(try file.records().count == 1)
 
     let next = driver.model()
     next.launch()
+    // At once, because the first screen is drawn after this.
+    #expect(next.isDeletingEverything)
+    #expect(next.stage == .language)
+    #expect(next.l10n.language == .so)
+    next.chooseLanguage(.nb)
+    #expect(next.stage == .language)
+    next.becameActive()
+    try await deletionEnds(next)
     await settled(next)
-    #expect(next.stage == .main)
-    #expect(next.l10n.language == .nb)
-    #expect(!next.history.isOn)
-    #expect(!file.folderExists)
+    isAsNew(next)
+    try nothingIsLeft(next)
     #expect(filesWithTheCanary() == 0)
+    await stopped.end()
+  }
+
+  /// No circle: the deletion goes on once, and then only the store tries again, as after every
+  /// deletion that failed. The user can use the app.
+  @Test func aStopWithLettersThatCannotBeDeleted() async throws {
+    let model = try await modelWithResult()
+    let id = try #require(model.savedID)
+    let stopped = try await stop(model)
+    defer { stopped.disk.release() }
+    try file.lock()
+    defer { try? file.unlock() }
+
+    let next = driver.model()
+    next.launch()
+    try await deletionEnds(next)
+    isAsNew(next)
+    #expect(test.stored.keys.sorted() == ["historyEnabled", "settingsVersion"])
+    #expect(next.history.isOn)
+    #expect(next.history.rows.map(\.id) == [id])
+    next.chooseLanguage(.en)
+    next.acceptPromise()
+    next.open(.history)
+    #expect(next.stage == .main)
+    #expect(next.path == [.history])
+
+    let third = driver.model()
+    third.launch()
+    #expect(!third.isDeletingEverything)
+    await settled(third)
+    #expect(third.stage == .main)
+    #expect(third.l10n.language == .en)
+    #expect(third.history.rows.map(\.id) == [id])
+
+    try file.unlock()
+    let fourth = driver.model()
+    fourth.launch()
+    await settled(fourth)
+    #expect(fourth.stage == .main)
+    #expect(!fourth.history.isOn)
+    #expect(!file.folderExists)
+    await stopped.end()
+  }
+
+  /// The app starts again in the middle of the wipe, and once more after it: there is nothing to go
+  /// on with, and nothing of the user.
+  @Test func aStopAfterTheWipeIsAFirstLaunch() async throws {
+    let model = try await modelWithResult()
+    let starts = Starts()
+    let start: @MainActor @Sendable () -> Void = { [driver] in
+      let next = driver.model()
+      next.launch()
+      starts.all.append((next, driver.test.stored.keys.sorted()))
+    }
+    // The first setting goes when the store has just been emptied, the language when all is.
+    withObservationTracking {
+      _ = model.settings.language
+    } onChange: {
+      MainActor.assumeIsolated { start() }
+    }
+    withObservationTracking {
+      _ = model.l10n.language
+    } onChange: {
+      MainActor.assumeIsolated { start() }
+    }
+    await model.deleteEverything()
+    #expect(starts.all.count == 2)
+    for (next, stored) in starts.all {
+      #expect(stored == ["count.languageSelect"])
+      isAsNew(next)
+      await settled(next)
+      #expect(next.history.rows.isEmpty)
+    }
+    #expect(filesWithTheCanary() == 0)
+  }
+
+  /// The phone was restarted after the stop. The settings look empty until it is unlocked.
+  @Test func aStopBeforeARestartWaitsForTheUnlock() async throws {
+    let model = try await modelWithResult()
+    let id = try #require(model.savedID)
+    let stopped = try await stop(model)
+    defer { stopped.disk.release() }
+    let before = test.stored as NSDictionary
+    let phone = Phone()
+    let start = AppStart(
+      notifications: NotificationCenter(), isProtectedDataAvailable: { phone.isUnlocked },
+      makeModel: { [driver] in
+        let model = driver.model()
+        model.launch()
+        return model
+      })
+    start.tryNow()
+    #expect(start.model == nil)
+    #expect(before.isEqual(to: test.stored))
+    #expect(try file.records() == [id])
+
+    // The app does not wait for ever (P171), and then finds nothing in the settings.
+    let unreadable = try TestDependencies()
+    var dependencies = test.dependencies()
+    dependencies.defaults = unreadable.defaults
+    let early = AppModel(dependencies: dependencies)
+    early.launch()
+    await settled(early)
+    #expect(!early.isDeletingEverything)
+    #expect(before.isEqual(to: test.stored))
+    #expect(try file.records() == [id])
+
+    phone.isUnlocked = true
+    start.tryNow()
+    let next = try #require(start.model)
+    try await deletionEnds(next)
+    isAsNew(next)
+    try nothingIsLeft(next)
+    #expect(filesWithTheCanary() == 0)
+    await stopped.end()
+  }
+}
+
+/// A deletion that has begun and goes no further: for the next start the app has ended there.
+private struct StoppedDeletion {
+  let disk: HeldDisk
+  let deleting: Task<Void, Never>
+
+  /// Call it when all is checked, because what is left of the old run writes to the same settings.
+  func end() async {
     disk.release()
     await deleting.value
   }
+}
+
+/// The models that were started while another one was deleting, each with what was stored then.
+@MainActor private final class Starts {
+  var all: [(model: AppModel, stored: [String])] = []
+}
+
+@MainActor private final class Phone {
+  var isUnlocked = false
 }
