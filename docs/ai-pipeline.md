@@ -519,17 +519,23 @@ needs nothing more; the count is derivable and so adds nothing.
   number `2 0 2 6 - 1 2 3 4 5`, a boxed phone number with three boxes behind a
   sign, and a boxed date that lost its first dot and has one more box beside it
   (`0 5 0 2 . 2 0 2 7 3`). A date of eight digits before, behind or beside the
-  number stays otherwise, and so does one of six digits behind the sign.
+  number stays otherwise, and so does one of six digits behind the sign. Near a
+  label two more dates go: one of eight digits in boxes directly above or below
+  a boxed number (they are one row of single digits, 2.2), and one of six digits
+  in boxes with a sign and five digits in a row on the next line
+  (`0 5 1 2 2 6` above `- 12345 kr`).
 - **Boxes with a sign that stay**, with a label too unless another rule finds a
   part: a sign that stands twice (`0 1 0 2 0 3 - - 1 2 3 4 5`,
   `0 1 . 0 2 . 0 3 - 1 2 3 4 5`); `/` or `:` as the sign; pairs before boxes
-  (`01 02 03 - 1 2 3 4 5`); two boxed parts with a heading between them that is
-  no label, or with a sign at the end of the line above a heading; double lines
-  between the boxes (`| 0 | | 1 |`); a year of birth in four boxes with a sign
-  behind it; three digits missing, or one when only one part is in boxes. Behind
-  a sign, exactly six boxes that begin with a day and a month are taken for a
-  date, so a number whose last five digits look so stays when one more boxed
-  digit follows them on the line.
+  (`01 02 03 - 1 2 3 4 5`); two boxed parts with a heading between them that
+  is no label, or with a sign at the end of the line above a heading; one part
+  in boxes with a line between the parts and no sign (`010203 | 1 2 3 4 5`,
+  `0 1 0 2 0 3 | 12345`); double lines between the boxes (`| 0 | | 1 |`); a
+  year of birth in four boxes with a sign behind it; three digits missing, or
+  one when only one part is in boxes. Behind a sign, exactly six boxes that
+  begin with a day and a month are taken for a date, so a number whose last
+  five digits look so stays when one more boxed digit follows them on the
+  line.
 - **A full-width digit that touches a number** is an ordinary digit, so the two
   are a longer number, and it stays as any number with a digit glued to it.
 - **Dates in boxes.** A deadline of eight digits stays readable. Its price: a

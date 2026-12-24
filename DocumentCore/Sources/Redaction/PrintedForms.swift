@@ -1,9 +1,9 @@
 import DocumentText
 
 /// The printed forms of an ID number that are not one run of 11 digits (docs/ai-pipeline.md 2.2
-/// and 2.4, rulings P98 to P104, P113, P116, P119, P125, P161 and P163): the two parts with a
-/// heading between them, a box for each digit, and the last five digits alone. `CandidateScanner` cannot
-/// see these.
+/// and 2.4, rulings P98 to P104, P113, P116, P119, P125, P161, P163 and P170): the two parts with a
+/// heading between them, a box for each digit, and the last five digits alone. `CandidateScanner`
+/// cannot see these.
 ///
 /// What is returned is to be removed: the checksum or the label is already checked. Ranges may
 /// overlap.
@@ -142,7 +142,41 @@ enum PrintedForms {
     }
   }
 
-  // MARK: A sign after the sixth digit, both parts or one of them in boxes (P161, P163)
+  // MARK: A sign after the sixth digit, both parts or one of them in boxes (P161, P163, P170)
+
+  /// The six and the five single digits nearest to a sign, true digits only, with a valid checksum.
+  /// The rows are read as they stand: digits of a number can be a date together with what stands
+  /// beside it, so `partsAroundASign` may cut off a part of the number with that date. A label is
+  /// not enough here: beside a row with a digit missing it would take a part of a real date.
+  /// `endsAMisreadDate` is true for the last place of a date with look-alikes. No number hides
+  /// behind such a date either: the century would be its month.
+  private static func validNumbersAroundASign(
+    _ chars: [Character], _ values: [Int?], endsAMisreadDate: (Int) -> Bool
+  ) -> [Range<Int>] {
+    func digits(_ places: some Sequence<Int>) -> [Int] {
+      places.compactMap { chars[$0].wholeNumberValue }
+    }
+    let rows = singleDigits(chars, values)
+    return zip(rows, rows.dropFirst()).compactMap { before, behind in
+      let six = before.suffix(6)
+      let five = behind.prefix(5)
+      guard let first = six.first, let sixth = six.last, let next = five.first,
+        let last = five.last,
+        NorwegianIDChecksum.isValid(digits(six + five)), isASign(sixth + 1..<next, chars),
+        !CandidateScanner.endsADate(at: sixth + 1, in: chars), !endsAMisreadDate(sixth),
+        !beginsWithADate(behind, digits(behind), chars)
+      else { return nil }
+      return first..<last + 1
+    }
+  }
+
+  /// One sign and nothing else but whitespace, and one line at most on either side of it.
+  private static func isASign(_ gap: Range<Int>, _ chars: [Character]) -> Bool {
+    let sides = chars[gap].filter { !$0.isWhitespace }
+      .split(omittingEmptySubsequences: false, whereSeparator: isSign)
+    return sides.count == 2
+      && sides.allSatisfy { $0.count <= 1 && $0.allSatisfy(OCRConfusables.isLine) }
+  }
 
   /// One side of a sign: the six digits before it or the five behind it, and for boxes whatever
   /// else stands in their row.
@@ -184,7 +218,9 @@ enum PrintedForms {
         if isPart(start..<start + 5, values), !isTrueDigit(start + 5, chars) {
           parts.append(Part(places: Array(start..<start + 5), isInBoxes: false))
         }
-        if let whole = rowStarting[start], !beginsWithADate(whole, boxes, chars) {
+        if let whole = rowStarting[start],
+          !beginsWithADate(whole, whole.compactMap { boxes[$0] }, chars)
+        {
           var row = whole[...]
           while isDate(row.suffix(8)) { row.removeLast(8) }
           while let last = row.last, chars[last] == "D" { row.removeLast() }
@@ -216,12 +252,16 @@ enum PrintedForms {
       let end = five.count < 5 ? pastAMisreadOne(behind.places.last ?? last, by: 1, chars) : nil
       return (start ?? before.places[0])..<(end ?? behind.places.last ?? last) + 1
     }
-    return chars.indices.filter { isSign(chars[$0]) }.flatMap { sign -> [Range<Int>] in
-      let before = partsBefore(sign)
-      guard !before.isEmpty, !CandidateScanner.endsADate(at: sign, in: chars) else { return [] }
-      let behind = partsBehind(sign)
-      return before.flatMap { before in behind.compactMap { number(before, sign, $0) } }
+    let valid = validNumbersAroundASign(chars, values) { place in
+      rowEnding[place].map { isDate($0.suffix(8)) } ?? false
     }
+    return valid
+      + chars.indices.filter { isSign(chars[$0]) }.flatMap { sign -> [Range<Int>] in
+        let before = partsBefore(sign)
+        guard !before.isEmpty, !CandidateScanner.endsADate(at: sign, in: chars) else { return [] }
+        let behind = partsBehind(sign)
+        return before.flatMap { before in behind.compactMap { number(before, sign, $0) } }
+      }
   }
 
   private static func isSign(_ c: Character) -> Bool {
@@ -303,16 +343,17 @@ enum PrintedForms {
     return one
   }
 
-  /// The first eight digits of `row` are ddmmyyyy, or it is the six of ddmmyy. A line break ends the
-  /// row when five digits or more stand on one line before it: a list number can follow.
+  /// The first eight digits of `row` are ddmmyyyy, or it is the six of ddmmyy. `digits` are the
+  /// digits at its places. A line break ends the row when five digits or more stand on one line
+  /// before it: a list number can follow.
   private static func beginsWithADate(
-    _ row: [Int], _ boxes: [Int?], _ chars: [Character]
+    _ row: [Int], _ digits: [Int], _ chars: [Character]
   ) -> Bool {
     let firstBreak = row.indices.dropLast()
       .first { chars[row[$0]..<row[$0 + 1]].contains(where: \.isNewline) }
     let onOneLine = firstBreak.map { $0 >= 4 ? $0 + 1 : row.count } ?? row.count
-    let digits = row.prefix(min(onOneLine, 8)).compactMap { boxes[$0] }
-    return CandidateScanner.isDate(digits)
+    let digits = digits.prefix(min(onOneLine, 8))
+    return CandidateScanner.isDate(Array(digits))
       || onOneLine == 6 && CandidateScanner.isDate(digits.prefix(4) + [2, 0, 0, 0])
   }
 

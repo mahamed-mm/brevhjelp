@@ -15,7 +15,7 @@ public protocol RedactionRule: Sendable {
 ///   boxes (P84), with an ID label in its window, whatever its checksum. Around a
 ///   bullet or a middle dot only a label directly before the number counts (P163).
 /// - The forms that are not one run of digits (`PrintedForms`, P98 to P104, P113, P116, P119, P125,
-///   P161, P163).
+///   P161, P163, P170).
 ///
 /// None of them removes any part of a valid `dd.mm.yyyy` (P103, P114).
 ///

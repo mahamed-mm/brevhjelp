@@ -11,7 +11,7 @@ extension SlowSearch {
     let chars = Array(text)
     return Set(
       partsAroundAHeading(chars) + rowsOfSingleDigits(text, chars) + partsAroundASign(chars)
-        + lastFiveAlone(chars))
+        + validNumbersAroundASign(chars) + lastFiveAlone(chars))
   }
 
   // The classes of characters of 2.2, for regular expressions.
@@ -81,7 +81,7 @@ extension SlowSearch {
     }
   }
 
-  // MARK: P161 and P163, a sign after the sixth digit, one part or both in boxes
+  // MARK: P161, P163 and P170, a sign after the sixth digit, one part or both in boxes
 
   /// d a single digit, a another digit in a box, D that letter, j a line, s whitespace, n a line
   /// break, x anything else. The digits of a boxed date with signs between its parts are x.
@@ -161,11 +161,7 @@ extension SlowSearch {
           .offsets(of: "\\A\(edge)[daD](?:\(boxGap)[daD])*").first
         {
           var places = boxes(sign + 1..<sign + 1 + found.upperBound)
-          // The row up to the end of the line, if five or more stand on one.
-          let line = places.prefix { !kinds[places[0]..<$0].contains("n") }
-          let own = line.count >= 5 ? Array(line) : places
-          let day = "(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])"
-          if !digits(own).matches("\\A\(day)(?:[0-9]{2}\\z|(?:19|20)[0-9]{2})") {
+          if !beginsWithADate(places, digits(places), chars) {
             while isDate(places.suffix(8)) { places.removeLast(8) }
             while let last = places.last, kinds[last] == "D" { places.removeLast() }
             behind.append((places, true))
@@ -204,6 +200,52 @@ extension SlowSearch {
           }
         }
       }
+  }
+
+  /// `digits` are those at `places`. Counted is the row up to the end of the line, if five or more
+  /// stand on one.
+  private static func beginsWithADate(
+    _ places: [Int], _ digits: String, _ chars: [Character]
+  ) -> Bool {
+    let line = places.prefix { !chars[places[0]..<$0].contains(where: \.isNewline) }
+    let own = digits.prefix(line.count >= 5 ? line.count : places.count)
+    let day = "(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])"
+    return String(own).matches("\\A\(day)(?:[0-9]{2}\\z|(?:19|20)[0-9]{2})")
+  }
+
+  /// P170: the six and the five single digits nearest to a sign, true digits only, whatever stands
+  /// beside them, with a valid checksum. Not behind a date, also when a letter was read in it.
+  private static func validNumbersAroundASign(_ chars: [Character]) -> [Range<Int>] {
+    let kinds = chars.indices.map { i -> Character in
+      if chars[i].isWhitespace { return "s" }
+      if lines.contains(chars[i]) { return "j" }
+      return isTrue(i, chars) && !isTrue(i - 1, chars) && !isTrue(i + 1, chars) ? "d" : "x"
+    }
+    let gap = "(?:s+|s*js*)"
+    return chars.indices.compactMap { sign in
+      guard boxSigns.contains(chars[sign]),
+        let six = String(kinds[..<sign]).offsets(of: "d(?:\(gap)d){5}s*j?s*\\z").first,
+        let row = String(kinds[(sign + 1)...]).offsets(of: "\\As*j?s*d(?:\(gap)d){4,}").first,
+        !isBehindADate(sign, chars)
+      else { return nil }
+      let before = six.filter { kinds[$0] == "d" }
+      let behind = row.map { sign + 1 + $0 }.filter { kinds[$0] == "d" }
+      let number = (before + behind.prefix(5)).map { chars[$0].wholeNumberValue! }
+      guard !beginsWithADate(behind, String(behind.map { chars[$0] }), chars),
+        NorwegianIDChecksum.isValid(number), !isBehindAMisreadDate(sign, chars)
+      else { return nil }
+      return before[0]..<behind[4] + 1
+    }
+  }
+
+  /// The last eight boxes before `sign` are ddmmyyyy.
+  private static func isBehindAMisreadDate(_ sign: Int, _ chars: [Character]) -> Bool {
+    let row = String(boxKinds(chars).prefix(sign))
+      .offsets(of: "(?:[daD]\(boxGap)){7}[daD][sn]*j?[sn]*\\z").first
+    let places = (row ?? 0..<0).filter { digitOf[chars[$0]] != nil || isTrue($0, chars) }
+      .filter { !lines.contains(chars[$0]) }
+    return places.map { String(digitOf[chars[$0]] ?? chars[$0].wholeNumberValue!) }.joined()
+      .matches(eightDigitDate)
   }
 
   private static let eightDigitDate =

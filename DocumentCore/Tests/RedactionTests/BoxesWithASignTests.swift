@@ -5,7 +5,7 @@ import Testing
 
 /// Forms print a sign between the date of birth and the last five digits: `d d d d d d - d d d d d`.
 /// Privacy: generated numbers stay in memory. Booleans and counts only.
-@Suite("ID number with a sign after the sixth digit (P161, P163)")
+@Suite("ID number with a sign after the sixth digit (P161, P163, P170)")
 struct BoxesWithASignTests {
   private let token = RedactedText.token
   /// Never valid together, so the checksum cannot remove them.
@@ -218,6 +218,81 @@ struct BoxesWithASignTests {
       let row = "0 1 0 2 0 3 \(sign) 1 2 3 4"
       #expect(try becomes("Fnr \(token) \(date) Oslo", "Fnr \(row) \(date) Oslo"), "\(date)")
     }
+  }
+
+  // MARK: Digits that look like a date
+
+  /// A number whose digits pass `isWanted`.
+  private func digits(
+    using rng: inout SystemRandomNumberGenerator, where isWanted: ([Int]) -> Bool
+  ) -> [Int] {
+    while true {
+      let number = GeneratedIDNumbers.make(
+        GeneratedIDNumbers.Kind.allCases.randomElement(using: &rng)!, using: &rng)
+      if isWanted(number) { return number }
+    }
+  }
+
+  private func isDayAndMonth(_ four: ArraySlice<Int>) -> Bool {
+    CandidateScanner.isDate(four + [2, 0, 2, 7])
+  }
+
+  private func row(_ number: [Int], _ sign: Character) -> String {
+    let digits = ModeV.digitString(number)
+    return "\(boxed(digits.prefix(6))) \(sign) \(boxed(digits.suffix(5)))"
+  }
+
+  /// `row` goes as a whole. What stands beside it may go with it (P100).
+  private func isRemoved(_ row: String, _ before: String, _ after: String) -> Bool {
+    let text = before + row + after
+    let start = text.index(text.startIndex, offsetBy: before.count)
+    let end = text.index(start, offsetBy: row.count)
+    return NorwegianIDRule().ranges(in: text)
+      .contains { $0.lowerBound <= start && $0.upperBound >= end }
+  }
+
+  /// A valid number goes, also when its own digits are a date together with what stands beside it
+  /// (P170).
+  @Test(arguments: ["-", "\u{2022}"] as [Character])
+  func aValidNumberIsFoundBeforeADateBesideIt(_ sign: Character) {
+    var rng = SystemRandomNumberGenerator()
+    var missed: [String: Int] = [:]
+    for _ in 0..<4_000 {
+      let begins = row(digits(using: &rng) { isDayAndMonth($0[6..<10]) }, sign)
+      let ends = row(digits(using: &rng) { isDayAndMonth($0[7..<11]) }, sign)
+      // Behind a day and a 0 the first four digits are the month and the century.
+      let century = row(digits(using: &rng) { $0[0] > 0 && $0[1] == 2 && $0[2] == 0 }, sign)
+      let day = boxed(String(Int.random(in: 101...128, using: &rng)).suffix(2))
+      let year = filled("2 0 2 #", using: &rng)
+      for label in ["Se ", "Fødselsnummer: "] {
+        for (row, before, after, name) in [
+          (begins, "", " \(year) Oslo", "begins, year"),
+          (begins, "", "\n\(year) Oslo", "begins, year below"),
+          (begins, "", " S Oslo", "begins, S"), (begins, "", " O Oslo", "begins, O"),
+          (ends, "", " \(year) Oslo", "ends, year"),
+          (ends, "", "\n\(year) Oslo", "ends, year below"),
+          (century, "\(day) 0 ", " Oslo", "three before"),
+        ] where !isRemoved(row, label + before, after) {
+          missed["\(label)\(name)", default: 0] += 1
+        }
+      }
+    }
+    #expect(missed == [:])
+  }
+
+  @Test(arguments: ["-", "\u{2022}"] as [Character])
+  func twoNumbersBelowEachOtherAreNoDate(_ sign: Character) {
+    var rng = SystemRandomNumberGenerator()
+    var missed = 0
+    for _ in 0..<400 {
+      let upper = row(digits(using: &rng) { isDayAndMonth($0[6..<10]) && $0[10] == 2 }, sign)
+      let lower = row(digits(using: &rng) { $0[0] == 0 }, sign)
+      for label in ["Se ", "Fødselsnummer: "]
+      where !isRemoved(upper, label, "\n\(lower) Oslo")
+        || !isRemoved(lower, "\(label)\(upper)\n", " Oslo")
+      { missed += 1 }
+    }
+    #expect(missed == 0)
   }
 
   // MARK: One part in boxes
@@ -454,6 +529,7 @@ struct BoxesWithASignTests {
         "050227~120227", "05022027~#####", "022027~#####", "010203~01023", "#####~######",
         "######~####", "\(number.first)~\(number.last)###", "###\(number.first)~\(number.last)",
         "010203~1234", "01023~12345", "0102~20271", "010203~123405022027", "050220270102~12345",
+        "\(number.first)~\(number.last)202#",
       ])
       let sign = pick(["", " ", "\n", " | ", "|"]) + pick(signs) + pick(["", " ", "\n", " | "])
       let parts = filled(digits, using: &rng).split(separator: "~").map { part -> String in
@@ -470,7 +546,9 @@ struct BoxesWithASignTests {
         return read.filter { !$0.isEmpty }.joined(separator: gap)
       }
       text += parts.joined(separator: sign)
-      text += pick([" ", "\n", " 2 barn ", "\n2 barn ", " 05.02.2027 ", " kr ", " | ", "3 "])
+      text += pick([
+        " ", "\n", " 2 barn ", "\n2 barn ", " 05.02.2027 ", " kr ", " | ", "3 ", " S ", " O ",
+      ])
     }
     return text
   }
