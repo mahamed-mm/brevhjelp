@@ -202,6 +202,7 @@
 		ED9C8DFB40D37C47996D6000 /* RunningExample.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9527C39BD4A57A9B2B1D7C1 /* RunningExample.swift */; };
 		F10E35EEFBF014B107BC6700 /* ButtonKeepingWhole.swift in Sources */ = {isa = PBXBuildFile; fileRef = D621B1BCFDE8E3580678D262 /* ButtonKeepingWhole.swift */; };
 		F1CE0F0A50D30CDAD4FE10AE /* LetterPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66AE408515E53476183FCC8B /* LetterPages.swift */; };
+		F22C2FA859BEC3C9EF13A63D /* TestDependenciesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 420299F803A63DBE2A7EBF25 /* TestDependenciesTests.swift */; };
 		F252E671C9A8166D26BED84D /* NeverCut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CB6CAC9548B866EDD2879B8 /* NeverCut.swift */; };
 		F418C3570D8A9D22B9214A3C /* EmptyState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89C876233829FD84963BF1A9 /* EmptyState.swift */; };
 		F41C0F38FB0C89B67D845FDC /* LetterFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63CECD88CA1048EED7A29B45 /* LetterFixtures.swift */; };
@@ -295,6 +296,7 @@
 		412122AD963795BFCDB0245F /* LocalizationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationController.swift; sourceTree = "<group>"; };
 		4160ADF57711718737D19293 /* ComponentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComponentTests.swift; sourceTree = "<group>"; };
 		4189EBCC1C1BA749049C6E85 /* Metrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Metrics.swift; sourceTree = "<group>"; };
+		420299F803A63DBE2A7EBF25 /* TestDependenciesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestDependenciesTests.swift; sourceTree = "<group>"; };
 		42EE405AB940A6C36C7000B1 /* LanguageSelectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageSelectView.swift; sourceTree = "<group>"; };
 		432313EF934BABD24AA8BECA /* SettingsRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsRow.swift; sourceTree = "<group>"; };
 		447096A0095831198C9FCE43 /* AppStartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStartTests.swift; sourceTree = "<group>"; };
@@ -736,6 +738,7 @@
 				8F13FF1474F19AFE00B0AE50 /* ScreenLockTests.swift */,
 				D0523D6F56C60E9EECF339E8 /* SettingsPagesTests.swift */,
 				EB6C3928BB092F8AC634331B /* ShownApp.swift */,
+				420299F803A63DBE2A7EBF25 /* TestDependenciesTests.swift */,
 				AAFF6524374953BDA10BA30D /* TestScanner.swift */,
 				1F62EEA7ED334DBF3A9475D7 /* TokenTests.swift */,
 				B4E8642B22BA978B0F537E7F /* UsageCountersTests.swift */,
@@ -1151,6 +1154,7 @@
 				18D4F28A3E331AEF8637E4D6 /* SettingsPagesTests.swift in Sources */,
 				6FD08D00A47F706369CFC1C0 /* ShownApp.swift in Sources */,
 				1D948B9D06C7C37E9434DDF5 /* TestDependencies.swift in Sources */,
+				F22C2FA859BEC3C9EF13A63D /* TestDependenciesTests.swift in Sources */,
 				77081297DB9D26FBE73C90B3 /* TestScanner.swift in Sources */,
 				178C70A040E3F52B0259299D /* TokenTests.swift in Sources */,
 				CCDA6A21C22B57849E9918A4 /* UsageCountersTests.swift in Sources */,
