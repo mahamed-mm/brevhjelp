@@ -672,27 +672,30 @@ struct PrintedFormsTests {
 
   // MARK: Whitespace
 
-  /// Every Unicode space, and every line break, does what a space or a line feed does.
+  /// Every Unicode space, and every line break, does what a space or a line feed does. `TextLine`
+  /// makes a line feed of every line break before the rule looks, so that is what is left of one.
   @Test(arguments: [
     "\u{2009}", "\u{2002}", "\u{2003}", "\u{2007}", "\u{200A}", "\u{1680}", "\u{205F}", "\u{3000}",
     "\u{000B}", "\u{000C}", "\u{0085}", "\u{2028}", "\u{2029}",
   ])
   func everyUnicodeSpaceIsWhitespace(_ space: String) throws {
+    let isLineBreak = space.contains(where: \.isNewline)
+    let kept = isLineBreak ? "\n" : space
     var rng = SystemRandomNumberGenerator()
     let number = ModeV.digitString(GeneratedIDNumbers.make(.fodselsnummer, using: &rng))
     let removed = try becomes(
       "Se \(token) Oslo", "Se \(number.prefix(6))\(space)\(number.suffix(5)) Oslo")
     #expect(removed)
     #expect(try becomes("Se \(token) Oslo", "Se \(boxed("01020312345", space)) Oslo"))
-    #expect(try becomes("Fnr\(space)\(token)", "Fnr\(space)\(first)\(space)\(last)"))
-    #expect(try becomes("Pnr\(space)\(token) Oslo", "Pnr\(space)\(last) Oslo"))
+    #expect(try becomes("Fnr\(kept)\(token)", "Fnr\(space)\(first)\(space)\(last)"))
+    #expect(try becomes("Pnr\(kept)\(token) Oslo", "Pnr\(space)\(last) Oslo"))
     #expect(
-      try becomes("Fnr 01.02.1990\(space)\(token) Oslo", "Fnr 01.02.1990\(space)\(last) Oslo"))
-    #expect(try becomes("\(token)\(space)\nPersonnummer", "\(last)\(space)\nPersonnummer"))
+      try becomes("Fnr 01.02.1990\(kept)\(token) Oslo", "Fnr 01.02.1990\(space)\(last) Oslo"))
+    #expect(try becomes("\(token)\(kept)\nPersonnummer", "\(last)\(space)\nPersonnummer"))
+    // Two line breaks on each side of the heading are more than the rule takes for one form.
     let text = try text { "\($0)\(space)\nFødt\n\(space)\($1)" }
-    let isLineBreak = space.contains(where: \.isNewline)
     let removedAroundAHeading = try becomes(
-      "\(token)\(space)\nFødt\n\(space)\(token)", text, count: 2)
+      "\(token)\(kept)\nFødt\n\(kept)\(token)", text, count: 2)
     #expect(removedAroundAHeading == !isLineBreak)
   }
 
