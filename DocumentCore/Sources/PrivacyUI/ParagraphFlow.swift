@@ -52,10 +52,25 @@ struct FlowItem {
     var items: [FlowItem] = []
     var gap = FlowGap()
     var word = ""
+    // Where the word starts in its text, and the dates there that are not behind it.
+    var start = 0
+    var dates: ArraySlice<DatePlace> = []
     func endWord() {
-      for part in LineBreaks.drawnParts(of: word) {
-        items.append(FlowItem(content: .word(part), gap: gap))
+      var dateBefore: DatePlace?
+      for (part, drawn) in zip(LineBreaks.parts(of: word), LineBreaks.drawnParts(of: word)) {
+        let range = start..<start + part.count
+        dates = dates.drop { $0.range.upperBound <= range.lowerBound }
+        let date = dates.first.flatMap { $0.range.overlaps(range) ? $0 : nil }
+        if date?.atYear == range.lowerBound {
+          gap.bond = .year
+        } else if gap.bond == .word, gap.spaces == 0, date != dateBefore {
+          // The two dates of "12.12.2026–23.01.2027" are parted before one of them is.
+          gap.bond = .number
+        }
+        items.append(FlowItem(content: .word(drawn), gap: gap))
         gap = FlowGap(bond: .word)
+        dateBefore = date
+        start = range.upperBound
       }
       if !word.isEmpty { gap = FlowGap() }
       word = ""
@@ -69,6 +84,7 @@ struct FlowItem {
           rest = rest.dropFirst(closing(of: string).count)
         }
         let characters = Array(rest)
+        dates = DatePlace.places(in: characters)[...]
         for (index, character) in characters.enumerated() {
           if character.isNewline {
             endWord()
@@ -76,8 +92,14 @@ struct FlowItem {
           } else if character.isBreakingSpace {
             endWord()
             gap.spaces += 1
-            if LineBreaks.isSpaceInNumber(characters, index) { gap.bond = .number }
+            dates = dates.drop { $0.range.upperBound <= index }
+            if dates.first?.range.contains(index) == true {
+              gap.bond = .word
+            } else if LineBreaks.isSpaceInNumber(characters, index) {
+              gap.bond = .number
+            }
           } else {
+            if word.isEmpty { start = index }
             word.append(character)
           }
         }
@@ -116,9 +138,11 @@ struct FlowGap: Equatable {
   /// What an item is one piece with. The weakest gives way first.
   enum Bond: Int {
     case none
-    /// The digit groups before it, over a space.
+    /// The digit groups before it, over a space, or a date beside it in the same word.
     case number
-    /// The part of the same word before it.
+    /// The day and the month before the year. They give way only on a line of their own.
+    case year
+    /// The part of the same word or date before it.
     case word
   }
 
@@ -139,7 +163,7 @@ struct FlowIsChipKey: LayoutValueKey {
 /// Sets words and chips in lines as a paragraph, on a common baseline.
 ///
 /// Items with a bond stay on one line when the paragraph is wide enough for all of them, whatever
-/// else it holds. An item that is wider than the paragraph by itself gets all of its width and
+/// else it holds. A date that is wider starts on a new line and breaks at its year. An item that is wider than the paragraph by itself gets all of its width and
 /// shares its lines with nothing.
 struct ParagraphFlow: Layout {
   let lineSpacing: CGFloat

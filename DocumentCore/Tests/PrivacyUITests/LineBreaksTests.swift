@@ -113,6 +113,39 @@ import Testing
     }
   }
 
+  /// "Dato: 12." and "12.2026" on the next line is read as another date (P190). The widths are
+  /// those of a quote on a screen of 375 and of 402 pt.
+  @available(iOS 18, *)
+  @Test(arguments: LetterDate.samples, DynamicTypeSize.allCases)
+  @MainActor func aDateIsSplitOnlyBeforeItsYear(date: LetterDate, size: DynamicTypeSize) throws {
+    for date in [date, date.quoted] {
+      for width in [275, 302] as [CGFloat] {
+        let lines = try lines(of: date.text, size: size, width: width)
+        let faults = date.faults(in: lines, width: width) { piece in
+          piece.font(.body.monospacedDigit()).dynamicTypeSize(size)
+        }
+        #expect(faults == [], "\(width): \(lines)")
+      }
+    }
+  }
+
+  /// A comma at the start of a line looks like a mistake in the letter (P196).
+  @available(iOS 18, *)
+  @Test(arguments: [
+    "Du er registrert som arbeidsledig (arbeidssøker), og må sende meldekort.",
+    "Du får arbeidsavklaringspenger, som du søkte om. Husk oppfølgingssamtalen! Vi ringer deg.",
+  ])
+  @MainActor func noLineBeginsWithAMark(text: String) throws {
+    for size in [DynamicTypeSize.accessibility3, .accessibility5] {
+      for width in stride(from: 170, through: 350, by: 5) {
+        let lines = try lines(of: text, size: size, width: CGFloat(width))
+        #expect(!lines.isEmpty)
+        #expect(
+          !lines.contains { ",.!)".contains($0.first ?? ",") }, "\(width) at \(size): \(lines)")
+      }
+    }
+  }
+
   /// Numbers run from left to right in every language: "2026.12.12." would be another date.
   @available(iOS 18, *)
   @Test @MainActor func aNumberIsNotMirrored() throws {

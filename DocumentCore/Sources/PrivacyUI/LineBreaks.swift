@@ -41,7 +41,7 @@ public enum LineBreaks {
     let characters = Array(text)
     var joined: Set<Int> = []
     for word in words(in: characters) {
-      if word.isInNumber { joined.insert(word.range.lowerBound - 1) }
+      if word.isJoined { joined.insert(word.range.lowerBound - 1) }
       var end = word.range.lowerBound
       for part in parts(of: String(characters[word.range])).dropLast() {
         end += part.count
@@ -63,9 +63,10 @@ public enum LineBreaks {
   /// not longer is one part.
   ///
   /// The cut is at a line's end, which is not in either part. Where a line is itself that long it
-  /// is after a space, and never inside a number.
+  /// is after a space, and never inside a number or a date.
   static func drawnBlocks(of text: String, lines limit: Int) -> [String] {
     let characters = Array(text)
+    let dates = DatePlace.places(in: characters)
     var blocks: [String] = []
     var (start, lines, inLine) = (0, 0, 0)
     func cut(at end: Int, next: Int) {
@@ -79,7 +80,9 @@ public enum LineBreaks {
         if lines >= limit { cut(at: index, next: index + 1) }
       } else {
         inLine += 1
-        if inLine / 8 >= limit, character.isBreakingSpace, !isSpaceInNumber(characters, index) {
+        if inLine / 8 >= limit, character.isBreakingSpace, !isSpaceInNumber(characters, index),
+          !dates.contains(where: { $0.range.contains(index) })
+        {
           cut(at: index + 1, next: index + 1)
         }
       }
@@ -87,23 +90,21 @@ public enum LineBreaks {
     return blocks + [String(characters[start...])]
   }
 
-  /// The pieces of `text` that break in the wrong place when a line cannot hold them: numbers of
-  /// several groups, addresses, and the last word when marks follow it.
+  /// The pieces of `text` that break in the wrong place when a line cannot hold them: dates,
+  /// numbers of several groups, addresses, and every word that marks follow.
   static func piecesToKeepWhole(in text: String) -> [String] {
     let characters = Array(text)
     var pieces: [Range<Int>] = []
     for word in words(in: characters) {
-      if word.isInNumber, let last = pieces.last {
+      if word.isJoined, let last = pieces.last {
         pieces[pieces.count - 1] = last.lowerBound..<word.range.upperBound
       } else {
         pieces.append(word.range)
       }
     }
-    let strings = pieces.map { String(characters[$0]) }
-    return strings.enumerated().compactMap { index, piece in
-      let isLast = index == strings.count - 1
-      let canBreak = piece.contains(where: \.isBreakingSpace) || parts(of: piece).count > 1
-      return canBreak || (isLast && piece.last?.isPunctuation == true) ? piece : nil
+    return pieces.map { String(characters[$0]) }.filter { piece in
+      piece.last?.isPunctuation == true || piece.contains(where: \.isBreakingSpace)
+        || parts(of: piece).count > 1
     }
   }
 
@@ -141,10 +142,14 @@ public enum LineBreaks {
     return broken.split(separator: opportunity).map(String.init)
   }
 
-  /// The words of the text, and whether the space before each is one inside a number.
-  private static func words(in characters: [Character]) -> [(range: Range<Int>, isInNumber: Bool)] {
-    characters.indices.split { characters[$0].isBreakingSpace }.map { word in
-      (word, isSpaceInNumber(characters, word.lowerBound - 1))
+  /// The words of the text, and whether the space before each is one inside a number or a date.
+  private static func words(in characters: [Character]) -> [(range: Range<Int>, isJoined: Bool)] {
+    var dates = DatePlace.places(in: characters)[...]
+    return characters.indices.split { characters[$0].isBreakingSpace }.map { word in
+      let space = word.lowerBound - 1
+      dates = dates.drop { $0.range.upperBound <= space }
+      let isInDate = dates.first?.range.contains(space) == true
+      return (word, isInDate || isSpaceInNumber(characters, space))
     }
   }
 
@@ -186,5 +191,5 @@ extension Character {
   /// White space where a line may end.
   var isBreakingSpace: Bool { isWhitespace && self != "\u{A0}" && self != "\u{202F}" }
 
-  fileprivate var isAlphanumeric: Bool { isLetter || isNumber }
+  var isAlphanumeric: Bool { isLetter || isNumber }
 }
