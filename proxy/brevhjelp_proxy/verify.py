@@ -8,6 +8,8 @@ schema-valid. Standard library only; nothing here logs or raises with letter con
 from __future__ import annotations
 
 import copy
+import re
+from bisect import bisect_right
 from datetime import date
 
 from brevhjelp_proxy.anchor import starts_at_letter_date
@@ -23,6 +25,29 @@ PROXY_REASONS = frozenset({
     "advice_pattern_detected", "schema_invalid",
 })
 MAX_REASONS = 8  # schema 4.1: confidence_reasons maxItems
+
+
+# The sender's name and the phone number must stand whole in the letter, inside their quote.
+# Each place is looked up in the letter, so a quote that stops inside a word or a number does
+# not hide the rest. QuoteGuard.swift has the same patterns; both run
+# evals/sender-phone-vectors.json.
+_WORD = r"(?:[^\W_]|[\u0300-\u036f])"
+# A hyphen joins ("NAV-kontoret", "NAV- kontoret" over two lines), and so do these signs with a
+# word directly on their other side ("nav.no").
+_NAME_START = "(?<!" + _WORD + ")(?<!-)(?<!" + _WORD + r"[.@_/&'])"
+_NAME_END = "(?!" + _WORD + "|-|[.@_/&']" + _WORD + ")"
+
+# A written number is the longest run of digits with nothing but spaces, parentheses and
+# hyphens between them. All of it must have one of the forms of a Norwegian number, or it is
+# not clear where the number ends.
+_DIGIT_RUN = re.compile(r"\+?[0-9](?:[ ()-]*[0-9])*")
+_PHONE = re.compile(
+    r"""(?<![^ (.,:;"'])(?<![0-9][.,:;"'])"""
+    r"(?:\+47\)?[ -]?|0047[ -]?)?"
+    r"(?:[0-9]{8}|[0-9]{2}(?:[ -][0-9]{2}){3}|[0-9]{3}[ -][0-9]{2}[ -][0-9]{3}|0[0-9]{4})"
+    r"""(?![^ ).,:;!?"'])(?![.,:;!?"'][0-9-])"""
+)
+_PAGE_MARKER = re.compile(r"- page [0-9]+ -")
 
 
 def add_reason(expl: dict, reason: str) -> None:
@@ -79,10 +104,12 @@ def verify(expl: dict, text: str) -> tuple[dict, int]:
             add("letter_date", uncertain)
             failures += 1
 
-    # 2. Sender. The "sender name should appear in the quote" check is warn-only in 7.2,
-    # and the proxy writes nothing about content, so it has no effect here.
-    quote = out["sender_source_quote"]
-    if quote is not None and not check_quote(text, quote):
+    # 2. Sender. A quote that does not hold the name proves nothing about it. The evals also
+    # pass answers that failed the schema, with no ``sender`` at all.
+    quote, sender = out["sender_source_quote"], out.get("sender")
+    if quote is not None and not (
+        check_quote(text, quote) and (sender is None or _names(sender, quote, text))
+    ):
         out["sender_source_quote"] = None
         add("sender", uncertain)
         fail(cap=True)
@@ -152,28 +179,63 @@ def _anchored_ok(out: dict, quote: str, target: date | None, text: str) -> bool:
         return False
 
 
+def _names(sender: str, quote: str, text: str) -> bool:
+    """True when ``sender`` stands in ``quote`` as whole words. A full stop or a comma at
+    either end is no part of a name, and a name has a letter."""
+    name = normalise(sender).strip(" .,")
+    if not any(c.isalpha() for c in name):
+        return False
+    whole = re.compile(_NAME_START + re.escape(name) + _NAME_END)
+    return any(whole.match(page, start) for page, start, _ in _printed(re.escape(name), quote, text))
+
+
 def _contact_ok(contact: dict, text: str) -> bool:
     quote = contact["source_quote"]
     if quote is None or not check_quote(text, quote):
         return False
-    nq = normalise(quote)
     phone = contact["phone"]
     if phone is not None:
-        digits = _phone_digits(phone)
-        quote_digits = "".join(c for c in nq if "0" <= c <= "9")
-        if not digits or digits not in quote_digits:
+        digits = _phone_digits(normalise(phone))
+        if digits is None or digits not in _phones(quote, text):
             return False
     email = contact["email"]
-    if email is not None and normalise(email) not in nq:
+    if email is not None and normalise(email) not in normalise(quote):
         return False
     return True
 
 
-def _phone_digits(phone: str) -> str:
-    """Digits of a phone number after removing spaces, parentheses, hyphens and a
-    leading +47 (7.2). Unlike QuoteGuard.swift, a leading 0047 is kept: 7.2 names
-    +47 only."""
-    s = "".join(c for c in phone if not c.isspace() and c not in "()-")
-    if s.startswith("+47"):
-        s = s[3:]
-    return "".join(c for c in s if "0" <= c <= "9")
+def _phones(quote: str, text: str) -> set:
+    """The digits of every whole phone number inside ``quote``."""
+    out = set()
+    for page, start, end in _printed(_DIGIT_RUN, quote, text):
+        number = _PHONE.match(page, start)
+        if number and number.end() == end:
+            out.add(_phone_digits(number.group()))
+    return out
+
+
+def _printed(pattern: str | re.Pattern, quote: str, text: str) -> list[tuple[str, int, int]]:
+    """(page, start, end) of every match of ``pattern`` in the letter that lies inside
+    ``quote``. A page marker is no part of the letter, and its number none of a phone number."""
+    nq = normalise(quote)
+    out = []
+    for page in _PAGE_MARKER.split(normalise(text)):
+        places = []
+        at = page.find(nq)
+        while at >= 0:
+            places.append(at)
+            at = page.find(nq, at + 1)
+        for m in re.finditer(pattern, page) if places else ():
+            # The last place that begins no later than the match reaches furthest.
+            i = bisect_right(places, m.start())
+            if i and m.end() <= places[i - 1] + len(nq):
+                out.append((page, *m.span()))
+    return out
+
+
+def _phone_digits(phone: str) -> str | None:
+    """The digits of a normalised phone number without spaces, parentheses, hyphens and a
+    leading +47 (7.2); None when anything else is left. A leading 0047 is kept, in the answer
+    and in the letter alike: 7.2 names +47 only."""
+    s = re.sub(r"[ ()-]", "", phone).removeprefix("+47")
+    return s if re.fullmatch(r"[0-9]+", s) else None

@@ -33,7 +33,7 @@ private struct AnchorVector: Decodable {
   }
 }
 
-private func loadVectors<T: Decodable>(_ name: String, as type: T.Type) throws -> [T] {
+func loadVectors<T: Decodable>(_ name: String, as type: T.Type) throws -> [T] {
   let url = try #require(
     Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Vectors"))
   return try JSONDecoder().decode([T].self, from: Data(contentsOf: url))

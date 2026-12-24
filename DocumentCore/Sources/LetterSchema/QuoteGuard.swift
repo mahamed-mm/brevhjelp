@@ -33,9 +33,12 @@ public enum QuoteGuard {
       }
     }
 
-    // 2. Sender.
+    // 2. Sender. A quote that does not hold the name proves nothing about it.
     var senderQuote = e.senderSourceQuote
-    if let quote = senderQuote, !QuoteCheck.verifies(quote, in: text) {
+    if let quote = senderQuote,
+      !QuoteCheck.verifies(quote, in: text)
+        || e.sender.map({ PrintedValues.names($0, in: quote, of: text) }) == false
+    {
       senderQuote = nil
       markUncertain(.sender)
       fail(cap: true)
@@ -132,23 +135,132 @@ public enum QuoteGuard {
     guard let quote = contact.sourceQuote, QuoteCheck.verifies(quote, in: text) else {
       return false
     }
-    let normalised = QuoteNormaliser.normalise(quote)
     if let phone = contact.phone {
-      let digits = phoneDigits(phone)
-      let quoteDigits = String(normalised.filter { $0.isASCII && $0.isNumber })
-      if digits.isEmpty || !quoteDigits.contains(digits) { return false }
+      guard let digits = PrintedValues.phoneDigits(QuoteNormaliser.normalise(phone)),
+        PrintedValues.phones(in: quote, of: text).contains(digits)
+      else { return false }
     }
     if let email = contact.email {
+      let normalised = QuoteNormaliser.normalise(quote)
       if !normalised.contains(QuoteNormaliser.normalise(email)) { return false }
     }
     return true
   }
+}
 
-  /// Digits of a phone number without spaces, parentheses, hyphens or a leading `+47`.
-  /// A leading `0047` is kept, as on the proxy: 7.2 names `+47` only.
-  private static func phoneDigits(_ phone: String) -> String {
-    var s = phone.filter { !$0.isWhitespace && $0 != "(" && $0 != ")" && $0 != "-" }
-    if s.hasPrefix("+47") { s.removeFirst(3) }
-    return String(s.filter { $0.isASCII && $0.isNumber })
+/// The sender's name and the phone number must stand whole in the letter, inside their quote.
+/// Each place is looked up in the letter, so a quote that stops inside a word or a number does
+/// not hide the rest. `proxy/brevhjelp_proxy/verify.py` has the same patterns; both run
+/// `evals/sender-phone-vectors.json`.
+private enum PrintedValues {
+  private static let word = #"[\p{L}\p{N}\u0300-\u036F]"#
+  /// A hyphen joins ("NAV-kontoret", "NAV- kontoret" over two lines), and so do these signs
+  /// with a word directly on their other side ("nav.no").
+  private static let nameStart = "(?<!" + word + ")(?<!-)(?<!" + word + "[.@_/&'])"
+  private static let nameEnd = "(?!" + word + "|-|[.@_/&']" + word + ")"
+
+  /// A written number is the longest run of digits with nothing but spaces, parentheses and
+  /// hyphens between them. All of it must have one of the forms of a Norwegian number, or it
+  /// is not clear where the number ends.
+  private static let digitRun = regex(#"\+?[0-9](?:[ ()-]*[0-9])*"#)
+  private static let phone = regex(
+    #"(?<![^ (.,:;"'])(?<![0-9][.,:;"'])"#
+      + #"(?:\+47\)?[ -]?|0047[ -]?)?"#
+      + "(?:[0-9]{8}|[0-9]{2}(?:[ -][0-9]{2}){3}|[0-9]{3}[ -][0-9]{2}[ -][0-9]{3}|0[0-9]{4})"
+      + #"(?![^ ).,:;!?"'])(?![.,:;!?"'][0-9-])"#)
+  private static let pageMarker = regex("- page [0-9]+ -")
+
+  private static func regex(_ pattern: String) -> NSRegularExpression {
+    // The patterns are literals fixed at build time, or an escaped name between two of them.
+    try! NSRegularExpression(pattern: pattern)
+  }
+
+  /// True when `sender` stands in `quote` as whole words. A full stop or a comma at either end
+  /// is no part of a name, and a name has a letter.
+  static func names(_ sender: String, in quote: String, of text: RedactedText) -> Bool {
+    let name = QuoteNormaliser.normalise(sender)
+      .trimmingCharacters(in: CharacterSet(charactersIn: " .,"))
+    guard name.range(of: #"\p{L}"#, options: .regularExpression) != nil else { return false }
+    let escaped = NSRegularExpression.escapedPattern(for: name)
+    let whole = regex(nameStart + escaped + nameEnd)
+    return printed(regex(escaped), in: quote, of: text).contains { page, range in
+      match(whole, page, at: range) != nil
+    }
+  }
+
+  /// The digits of every whole phone number inside `quote`.
+  static func phones(in quote: String, of text: RedactedText) -> Set<String> {
+    Set(
+      printed(digitRun, in: quote, of: text).compactMap { page, range in
+        match(phone, page, at: range).flatMap(phoneDigits)
+      })
+  }
+
+  /// The digits of a normalised phone number without spaces, parentheses, hyphens and a leading
+  /// `+47` (7.2); nil when anything else is left. A leading `0047` is kept, in the answer and in
+  /// the letter alike: 7.2 names `+47` only.
+  static func phoneDigits(_ phone: String) -> String? {
+    var s = phone.unicodeScalars.filter { !" ()-".unicodeScalars.contains($0) }
+    if s.starts(with: "+47".unicodeScalars) { s.removeFirst(3) }
+    guard !s.isEmpty, s.allSatisfy({ ("0"..."9").contains($0) }) else { return nil }
+    return String(s)
+  }
+
+  /// Every match of `pattern` in the letter that lies inside `quote`, with its page. A page
+  /// marker is no part of the letter, and its number none of a phone number.
+  private static func printed(
+    _ pattern: NSRegularExpression, in quote: String, of text: RedactedText
+  ) -> [(page: NSString, range: NSRange)] {
+    let nq = QuoteNormaliser.normalise(quote)
+    return pages(of: QuoteNormaliser.normalise(text.value) as NSString).flatMap { page in
+      let places = places(of: nq, in: page)
+      if places.isEmpty { return [(page: NSString, range: NSRange)]() }
+      var next = 0
+      return pattern.matches(in: page as String, range: NSRange(location: 0, length: page.length))
+        .compactMap { match in
+          // The last place that begins no later than the match reaches furthest.
+          while next < places.count, places[next].location <= match.range.location { next += 1 }
+          guard next > 0, NSMaxRange(match.range) <= NSMaxRange(places[next - 1]) else {
+            return nil
+          }
+          return (page, match.range)
+        }
+    }
+  }
+
+  private static func pages(of nt: NSString) -> [NSString] {
+    var out: [NSString] = []
+    var start = 0
+    for marker in pageMarker.matches(
+      in: nt as String, range: NSRange(location: 0, length: nt.length))
+    {
+      out.append(
+        nt.substring(with: NSRange(location: start, length: marker.range.location - start))
+          as NSString)
+      start = NSMaxRange(marker.range)
+    }
+    return out + [nt.substring(from: start) as NSString]
+  }
+
+  private static func places(of nq: String, in page: NSString) -> [NSRange] {
+    var out: [NSRange] = []
+    var found = page.range(of: nq, options: .literal)
+    while found.location != NSNotFound {
+      out.append(found)
+      let next = found.location + 1
+      found = page.range(
+        of: nq, options: .literal, range: NSRange(location: next, length: page.length - next))
+    }
+    return out
+  }
+
+  /// The match of `pattern` that is all of `range`. The lookarounds see the text beside it.
+  private static func match(
+    _ pattern: NSRegularExpression, _ page: NSString, at range: NSRange
+  ) -> String? {
+    let options: NSRegularExpression.MatchingOptions = [.anchored, .withTransparentBounds]
+    let rest = NSRange(location: range.location, length: page.length - range.location)
+    let found = pattern.firstMatch(in: page as String, options: options, range: rest)?.range
+    return found == range ? page.substring(with: range) : nil
   }
 }
