@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One or two sentences beside a round symbol (design-system 6.5). Rows stand directly under each
-/// other: each has 16 pt above and below it.
+/// other: each has 16 pt above and below it, 8 on Privacy Promise (P184).
 ///
 /// VoiceOver reads the row as one element, the number and then the text. For other words, such
 /// as "Step 1 of 3", put `.accessibilityLabel` on the row: it replaces the row's own.
@@ -10,6 +10,8 @@ struct IconRow: View {
   let symbol: Symbol?
   var number: Int?
   let text: String
+  /// Above and below the row.
+  var verticalPadding = Space.s4
 
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @ScaledMetric(relativeTo: .headline) private var scaledCircle = Size.iconCircle
@@ -33,7 +35,7 @@ struct IconRow: View {
         }
       }
     }
-    .padding(.vertical, Space.s4)
+    .padding(.vertical, verticalPadding)
     .accessibilityElement(children: .combine)
   }
 
