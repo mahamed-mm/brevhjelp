@@ -511,7 +511,8 @@ are `Sendable` values delivered to `ScanSession` on the main actor.
 `LetterPipeline.prepare` (page limit, redaction, request) stays on the main actor,
 because it took 19 ms for 12 very full pages on a Mac (P75). The final review of
 Phase 10 measured more, also on a Mac: 31 to 77 ms for 12 000 characters and 110 to
-255 ms for 40 000. It is measured on a phone at the start of Phase 11.
+255 ms for 40 000. P75 holds until it is measured on a phone at the start of
+Phase 11.
 
 Page images are kept for the whole live session, because the Full text viewer shows
 each page's text beside its photo on Text Review and again on Result (screens.md 2.6,
@@ -612,10 +613,14 @@ Delete all data.
 ### 4.4 Explicitly empty locations
 
 Documents/ (no file sharing, nothing written), Caches/ and tmp/ (purged on
-every launch and on Delete all data; decided, P185, fix F2, not joined on
-2026-12-24: also when a letter ends and before a rescan that drops all pages; the
-no-disk-write test asserts they stay empty after a scan), Keychain (nothing in MVP; attestation is not
-adopted), iCloud (no entitlement, no CloudKit, no key-value store).
+every launch and on Delete all data; the no-disk-write test asserts they stay
+empty after a scan), Keychain (nothing in MVP; attestation is not adopted), iCloud (no entitlement, no CloudKit, no key-value store).
+
+Decided and not joined on 2026-12-24 (P215, which corrects P185; fix F2): when a letter
+ends, and before a rescan that drops all pages, the app empties tmp/ and
+`Caches/com.apple.DocumentCamera/Scans` only. The rest of Caches/ stays then, because
+the system's text reader seems to keep its models there. At launch and on Delete all
+data everything goes, as above.
 
 ### 4.5 "Delete all data" enumeration (R-20)
 
@@ -698,7 +703,7 @@ controlled.
 | L18 | Screenshots and screen recording | User's own capture | Cannot be prevented and should not be. Result shows redaction chips, so a screenshot never carries an ID number. Copy on Delete all data says screenshots are the user's own | low (accepted) |
 | L19 | Keyboard autocorrect learning, predictive text | Typed letter content learned by the keyboard | There is no text field in the scan loop and none elsewhere in MVP (non-goals 7 and 11). If one is ever added, autocorrection is disabled | high |
 | L20 | Photos library | Image saved | Never calls the Photos API; no Photos entitlement or usage string; VisionKit's document camera returns images to the delegate and does not save to Photos (verify) | medium |
-| L21 | VisionKit document camera internals | Temporary files or caches written by the system view controller | Not documented; the no-disk-write test inspects tmp/ and Caches/ after a scan on device (verify); if VisionKit writes temporaries, Delete all data and launch purge remove them and this table is updated. Until P185 (fix F2) is joined such a picture would stay after Done until the next start | medium |
+| L21 | VisionKit document camera internals | Temporary files or caches written by the system view controller | Not documented; the no-disk-write test inspects tmp/ and Caches/ after a scan on device (verify); if VisionKit writes temporaries, Delete all data and launch purge remove them and this table is updated. After a letter the app is to empty tmp/ and `Caches/com.apple.DocumentCamera/Scans` (P215, fix F2, not joined on 2026-12-24); until then such a picture would stay after Done until the next start. A picture elsewhere in Caches/ would stay until then in any case | medium |
 | L22 | Vision text recognition | Server-side processing | `VNRecognizeTextRequest` is on-device; the Vision framework offers no cloud mode for text recognition (R-5). Evidence standard DPIA R-27, accepted by the privacy reviewer: (a) a citation of current Apple documentation stating this; (b) an airplane-mode device test in which OCR succeeds on the recall fixtures; (c) a network-observation run (Instruments network template or the iOS App Privacy Report) showing no connection opened between capture and Redaction Preview; (d) (b) and (c) repeated on every supported iOS major version at each release. Failure of any is a G1 blocker and the OCR engine must change | medium |
 | L23 | Provider error bodies | Prompt echoed in an error | Proxy returns status and error code only; client never displays or logs the body of a non-2xx response | high |
 | L24 | Proxy logs, CDN or WAF | Body logged upstream of our code | Section 8 and R-2 to R-4; test with a canary string | high for our code, medium for platform defaults (verify per chosen host) |
@@ -995,6 +1000,10 @@ Run the pipeline on fixtures with a canary string in the recognised text
 while collecting the process's `OSLogStore` entries; assert the canary and
 the fixture's redacted number appear in no entry. Run in release
 configuration.
+
+The results of UI tests no longer keep the texts of the screen: the app's log is off
+in every UI test that starts the app through `XCUIApplication.brevhjelp(...)`, and
+`tools/app-tests.sh` collects no diagnostics after a failure (Task 19-2).
 
 ### 9.8 Manual release checklist (device)
 

@@ -154,10 +154,22 @@ Unicode space (such as U+00A0, U+202F and the thin space U+2009), the tab, and
 every line break (`\r\n` is one character). At most 6 separator
 characters in total per candidate, and never two separators that are not
 whitespace in a row (so `01.02.03.12345` is a candidate, `01..02` is not).
-Every blank counts, also one beside a sign; ruling P201 changes that (see the
-gap at the start of 2.6).
 A page marker `— Page n —` is never crossed, and its page number and dashes
 are never part of a candidate.
+
+How the six are counted: a blank between two digits counts as part of a sign that
+stands in the same gap (P201), so `dd. mm. yy - nnnnn` has three separators, not
+seven. The line between two boxes and the middle signs below are signs here too. A
+line break always counts, or a numbered list would be one candidate. Every blank
+counts as a separator of its own in three cases:
+
+- a digit stands alone (boxes have rules of their own, which spare a boxed deadline);
+- the candidate begins or ends with a valid date in the groups `dd`, `mm`, `yyyy`,
+  such as `05. 12. 2026 - 12:00`;
+- it is two dates `dd mm yy` and nothing else.
+
+The label rule (2.4) tests a run with both counts: with the new one alone a run could
+go on into the next figure and be too long.
 
 Numbers in two boxes: forms print the number as `ddmmyy|nnnnn`, and the line
 between the boxes may be recognised as a character. One `|`, `I`, `l` or `!`
@@ -319,9 +331,8 @@ stands after it are judged alone. `Fødselsnummer: …` with
 ID labels (case-insensitive, with or without a trailing `:`, `.` or
 whitespace; `ø` may appear as `o`, `0` or `ö` after OCR). **Labels are
 matched as whole words, never as substrings:** the character before the
-label must be the start of the text, whitespace, `(`, `/` or one of
-`. , ; ! ?`, never a letter, digit or hyphen (`|` and `:` are not on this list
-yet, see the gap in 2.6). So `id-nummer` matches
+label must be the start of the text, whitespace, `(`, `/`, `|`, `:` or one of
+`. , ; ! ?`, never a letter, digit or hyphen. So `id-nummer` matches
 in "ID-nummer: …" but not inside "KID-nummer: …", and `nr` inside
 "Kundenr" is not a label (privacy review P4-7; negative control N11 in
 `evals/README.md` 6.3):
@@ -334,14 +345,19 @@ fødselsnummer/d-nummer   fødselsnr/d-nr   id-nummer   idnummer
 fødselsdato og personnummer   fødselsnummeret   personnummeret
 fødsels nr   f. nr   pers. nr   pers nr   person nr   p. nr   d. nr
 d nummer   id nummer
+fødsels-nr   føds.nr   føds. nr   f nr   identitetsnummer   id-nr   id nr   idnr
+d number   d-number   id number   identity number
 ```
+
+`id number` and `identity number` also cover "National ID number", "Personal ID
+number" and "National identity number".
 
 A space in a label is any whitespace but a line break: "Kontaktperson" at the
 end of a line and "nr. 12345" on the next are two texts.
 
 **A misread label counts too, when it is long enough.** A label that is one
 word of twelve letters or more (`personnummer`, `fødselsnummer`,
-`fødselsnummeret`, `personnummeret`) also matches with one character wrong,
+`fødselsnummeret`, `personnummeret`, `identitetsnummer`) also matches with one character wrong,
 missing or extra: "Personnumme", "rødselsnummer", "Fødse snummer". The match
 begins and ends with a letter and holds no line break, and the character
 before it is judged as above. Shorter labels match exactly: "personer" is one
@@ -458,7 +474,7 @@ explained in the list below.
 
 | Form | What is sent | How often in the tests |
 |---|---|---|
-| Blanks that bring a typed number over six separators; a misread number behind some labels | The whole number | See the gap below |
+| A typed number with more than six separators as 2.2 counts them: many blanks without a sign, or signs and pairs mixed with single digits; a misread number behind a label that is not on the list | The whole number | Always in that form |
 | One box for each digit | The whole number | 46 of 360 (narrow boxes), 136 of 360 (wide boxes) |
 | A misread digit and no label that is found | The whole number | Not measured; depends on the photo |
 | Date of birth with a four-digit year and five digits, no ID label | The last five digits, beside the date | Always |
@@ -467,23 +483,30 @@ explained in the list below.
 | Boxes with a sign, last five digits that begin like a day and a month, one more boxed digit behind them | The whole number | About 3.6 % of numbers in that form |
 | A comma, brackets or another sign that 2.2 does not list between the parts; a digit glued to the number; a page break inside it | The whole number | Always in that form |
 
-> **GAP: fix C3 (P201) was not joined on 2026-12-24.** The final review found two
-> typed forms that get through. With each, all of 500 generated numbers were left.
->
-> - **Blanks beside the signs.** `dd. mm. yy - nnnnn` and `dd . mm . yy nnnnn` have
->   seven separators, one more than 2.2 allows. A valid number is sent whole, also
->   directly behind "Fødselsnummer:". `dd. mm. yy nnnnn` has five and is removed.
-> - **Labels that are not on the list.** They matter when a digit is misread, so
->   that only a label can find the number: "Fødsels-nr", "Føds.nr.", "F nr",
->   "Identitetsnummer", "Norsk ID-nr", "National identity number", "Personal ID
->   number", "D number", and any label directly behind `|` or `:`
->   ("|Fødselsnummer|", "Navn:Fnr:").
->
-> Decided (P201): blanks beside a sign count as part of that sign, the labels are
-> added, and `|` and `:` may stand before a label. "KID-nummer" stays no ID label.
-> **To be filled in from the report of C3:** what the fix covers, what it costs and
-> what stays; then 2.2, 2.4 and the first row of the table change too.
-
+- **Blanks in a typed number.** `dd. mm. yy - nnnnn` and `dd . mm . yy nnnnn` are
+  removed (P201; all of 1 000 generated numbers in each form, none before). These
+  stay: `dd  mm  yy   nnnnn` with seven blanks or more and no sign, and forms where
+  some digits stand alone, such as `dd mm yy - n n n n n`, `d d . m m . y y - nnnnn`
+  or `dd . mm . yy - nnnn n`.
+- **Labels that are not on the list,** when a digit is misread: "ID.nr.",
+  "Fødsels.nr.", "Fødselsnumre", "F-nummer", and any label directly behind `[`, `-`,
+  `=`, a quotation mark or a bullet. The price of the longer list: a KID of 11 digits,
+  an account number or a phone number with +47 goes behind a new label too, as behind
+  an old one.
+- **An appointment with a short year near an ID label.** `05. 12. 26 - 12:00` and
+  `05. 12. 26 - 12 345` go, the date too, 2 000 of 2 000 such texts each, and so do
+  chains such as `12 500 - 300 - 400`. They cannot be told from a number with a digit
+  missing. Without a label the forms with 11 digits go in about 8 of 1 000 cases.
+  `05. 12. 2026 - 12:00` and `05. 12. 2026 - 500 kr` stay, but not with figures on
+  both sides (`12 - 05. 12. 2026 - 12`).
+- **A period with short years near an ID label,** `01.01.27 - 31.01.27`, also with an
+  en dash, is a run of 12 digits: both dates go, 2 000 of 2 000. Without a label they
+  stay, and so does a period with four-digit years. With blanks inside the dates too
+  (`05. 12. 26 - 12. 12. 26`) it stays, by the third case in 2.2. Older than P201.
+- **Two phone numbers on one line near an ID label,** `22 33 44 55 / 66 77 88 99`: the
+  run ends after six separators with 10 to 12 digits, and these go, 2 000 of 2 000.
+  With a comma between the numbers both stay. A phone number with +47 goes near a
+  label too. Older than P201.
 - **A real ID number with two misread digits and no label** is missed. The
   user can see it on Redaction Preview, but Hodan cannot be expected to spot
   it in Norwegian text (DPIA R1 residual). Mitigation is provider zero
@@ -651,8 +674,9 @@ explained in the list below.
   below `Forfall 05.12.26`, `12345` and one or two lines of words, the date and
   the five digits go: `12345` can belong to a heading that was cut off, and
   `05.12.26` can be the first six digits of the number.
-- **A customer number called an ID number.** "Kunde ID nummer" with 10 to 12
-  digits behind it loses them: `id nummer` is a label.
+- **A customer number called an ID number.** "Kunde ID nummer", "Kunde ID nr", "Kunde
+  idnr" and "Customer ID number" with 10 to 12 digits behind them lose these: the end
+  of each is a label. "Kunde-ID-nr" and "KID-nummer" are none.
 - **The edge of a box read as a letter that touches the date** (`01.02.1990ł`,
   22 of 144 test pictures). What stands behind the letter is not directly after
   the date, so the last five digits stay.
