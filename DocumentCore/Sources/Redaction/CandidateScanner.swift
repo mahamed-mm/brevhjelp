@@ -7,8 +7,11 @@ struct Candidate: Equatable, CustomStringConvertible, CustomDebugStringConvertib
   let digits: [Int]
   /// Characters `0`-`9` only; confusable letters are not counted.
   let trueDigitCount: Int
-  /// Read as a number printed in two boxes: a line stands between its first 6 and last 5 digits.
+  /// Read as a number printed in two boxes: a line, or a sign that separates only there, stands
+  /// between its first 6 and last 5 digits.
   var isInTwoBoxes = false
+  /// Read as such a number with a sign of `isMiddleSign`, not a line.
+  var isAroundASign = false
 
   var description: String { "Candidate(digits: \(digits.count), true: \(trueDigitCount))" }
   var debugDescription: String { description }
@@ -137,6 +140,15 @@ enum CandidateScanner {
     }
   }
 
+  /// Signs that separate the first 6 digits of a number from its last 5, and nothing else (P161):
+  /// a bullet also begins each line of a list, and a middle dot stands between a date and a time.
+  static func isMiddleSign(_ c: Character) -> Bool {
+    switch c {
+    case "\u{B7}", "\u{2022}", "\u{2015}", "\u{FE58}", "\u{FE63}", "\u{FF0D}": return true
+    default: return false
+    }
+  }
+
   /// The characters of `text`, where the dash that ends a page marker is no separator. Without
   /// this the page number and the dash would join the number at the top of the page.
   private static func characters(of text: String) -> [Character] {
@@ -181,6 +193,22 @@ extension CandidateScanner {
       .filter { isDate($0.compactMap(\.wholeNumberValue)) }.map(\.indices)
   }
 
+  /// True when the last eight true digits before `end` are ddmmyyyy, whatever separators and lines
+  /// stand between them. No number hides behind this: the century would be its month.
+  static func endsADate(at end: Int, in chars: [Character]) -> Bool {
+    var digits: [Int] = []
+    var i = end - 1
+    while i >= 0, digits.count < 8 {
+      if isTrueDigit(chars[i]), let digit = chars[i].wholeNumberValue {
+        digits.insert(digit, at: 0)
+      } else if !isSeparator(chars[i]), !OCRConfusables.isLine(chars[i]) {
+        return false
+      }
+      i -= 1
+    }
+    return isDate(digits)
+  }
+
   /// True for the digits of ddmmyyyy: day 01 to 31, month 01 to 12, year 1900 to 2099.
   static func isDate(_ digits: [Int]) -> Bool {
     digits.count == 8 && (1...31).contains(digits[0] * 10 + digits[1])
@@ -216,7 +244,8 @@ extension CandidateScanner {
         result.append(
           Candidate(
             range: indices[start]..<indices[window.end], digits: window.digits,
-            trueDigitCount: window.trueDigits, isInTwoBoxes: inTwoBoxes))
+            trueDigitCount: window.trueDigits, isInTwoBoxes: inTwoBoxes,
+            isAroundASign: window.isAroundASign))
       }
     }
     return result
@@ -225,38 +254,45 @@ extension CandidateScanner {
   /// The window that begins at `start`, wherever it ends. Looks at no more than `length`
   /// digit-like characters and 7 separators, so the time for a text grows with its length only.
   ///
-  /// `inTwoBoxes` asks for a number printed as `ddmmyy|nnnnn`: one line-like character before
-  /// the last 5 digits is a separator like the hyphen, not a digit, and it must be there.
+  /// `inTwoBoxes` asks for a number printed as `ddmmyy|nnnnn`: one line-like character or middle
+  /// sign before the last 5 digits is a separator like the hyphen, not a digit, and it must be
+  /// there. Before a middle sign no date may end: `05/02/2027 • 12345`.
   private static func window(
     from start: Int, length: Int, inTwoBoxes: Bool, _ chars: [Character], _ values: [Int?]
-  ) -> (end: Int, digits: [Int], trueDigits: Int)? {
+  ) -> (end: Int, digits: [Int], trueDigits: Int, isAroundASign: Bool)? {
     var digits: [Int] = []
     var trueDigits = 0
     var separators = 0
     var previousNonWhitespace = false
-    var lineIsAhead = inTwoBoxes
+    var borderIsAhead = inTwoBoxes
+    var isAroundASign = false
     var i = start
     while digits.count < length {
       guard i < chars.count else { return nil }
-      let isBetweenBoxes = lineIsAhead && digits.count == length - 5
-      let isLine = isBetweenBoxes && OCRConfusables.isLine(chars[i])
-      if !isLine, let value = values[i] {
+      let isBetweenBoxes = borderIsAhead && digits.count == length - 5
+      let isSign = isBetweenBoxes && isMiddleSign(chars[i])
+      let isBorder = isSign || isBetweenBoxes && OCRConfusables.isLine(chars[i])
+      guard !isSign || !endsADate(at: i, in: chars) else { return nil }
+      if !isBorder, let value = values[i] {
         guard !isBetweenBoxes else { return nil }
         digits.append(value)
         if isTrueDigit(chars[i]) { trueDigits += 1 }
         previousNonWhitespace = false
-      } else if let kind = isLine ? .other : separatorKind(chars[i]) {
+      } else if let kind = isBorder ? .other : separatorKind(chars[i]) {
         separators += 1
         guard separators <= maxSeparators, kind == .whitespace || !previousNonWhitespace else {
           return nil
         }
         previousNonWhitespace = kind != .whitespace
-        if isLine { lineIsAhead = false }
+        if isBorder {
+          borderIsAhead = false
+          isAroundASign = isSign
+        }
       } else {
         return nil
       }
       i += 1
     }
-    return trueDigits >= length - 3 ? (i, digits, trueDigits) : nil
+    return trueDigits >= length - 3 ? (i, digits, trueDigits, isAroundASign) : nil
   }
 }

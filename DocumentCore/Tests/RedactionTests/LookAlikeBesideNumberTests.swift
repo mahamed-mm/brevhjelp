@@ -232,7 +232,8 @@ struct LookAlikeBesideNumberTests {
           if position == 5, Bool.random(using: &rng) {
             text += separators.randomElement(using: &rng)!
           } else if position == 5, Bool.random(using: &rng) {
-            text += ["|", " | ", " I\n", "l "].randomElement(using: &rng)!
+            text += (["|", " | ", " I\n", "l "] + SlowSearch.middleSigns.map { " \($0) " })
+              .randomElement(using: &rng)!
           }
         }
       }
