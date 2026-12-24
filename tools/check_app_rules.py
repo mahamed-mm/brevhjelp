@@ -33,6 +33,18 @@ HISTORY = "App/History/"
 # The only file that reads the phone's languages: the name of Apple's permission button
 # follows the phone, not the app.
 SYSTEM_WORDS = "App/Localization/SystemWords.swift"
+# The only file with an alert that deletes: its red button must not come under the finger that
+# asked for it.
+DELETION_QUESTION = "App/Screens/History/DeletionQuestion.swift"
+# The only screens that delete something saved. Each call is the work of a `Deletion`, so that
+# nothing goes without a question. A new one belongs here only if that is true of it too.
+DELETING_SCREENS = {
+    "App/Screens/History/HistoryView.swift", "App/Screens/History/SavedLetterView.swift",
+    "App/Screens/Result/DeletesResult.swift", "App/Screens/Settings/SettingsView.swift"}
+# Called on something, also on the line before. `.delete(...)` on its own is a case of an enum.
+DELETING_CALL_RE = re.compile(
+    r"(?<=[\w)\]}?!])(?<!\bcase)(?:\s*\n\s*)?"
+    r"\.(?:delete|deleteAll|turnOffAndDelete|deleteEverything)\s*\(")
 PHONE_LANGUAGES_RE = re.compile(r"Locale\s*\.\s*preferredLanguages\b")
 
 # The design system's own files, which name the values everything else refers to.
@@ -387,6 +399,24 @@ def loose_number_hits(code):
     return [i for i in numbers(code, allowed=(0, 1)) if i not in not_sizes]
 
 
+def bracket_end(code, opening):
+    """The index after the bracket that closes the one at `opening`."""
+    stop = opening + 1
+    for i, _ in arguments(code, opening):
+        stop = i + 1
+    return stop + 1
+
+
+def deleting_alert_hits(code):
+    """`.alert(...)` with a destructive button in it or in the closures after it."""
+    for call in re.finditer(r"\.alert\s*\(", code):
+        stop = bracket_end(code, call.end() - 1)
+        while closure := re.compile(r"\s*(?:\w+\s*:\s*)?\{").match(code, stop):
+            stop = bracket_end(code, closure.end() - 1)
+        if re.search(r"\.destructive\b", code[call.start():stop]):
+            yield call.start()
+
+
 def check_source(rel, source, tokens):
     code, literals = scan(source)
     hits = [(i, "literal-string", "show text through L10nKey")
@@ -394,6 +424,12 @@ def check_source(rel, source, tokens):
     if rel not in TOKEN_FILES:
         hits += [(i, "raw-colour", COLOUR_DETAIL) for i in colour_hits(code, tokens)]
     hits += [(i, "raw-size", SIZE_DETAIL) for i in size_hits(code)]
+    hits += [(i, "deleting-alert", "ask through DeletionQuestion before something is deleted")
+             for i in deleting_alert_hits(code)]
+    if rel.startswith("App/Screens/") and rel not in DELETING_SCREENS:
+        hits += [(code.index(".", m.start()), "deleting-call",
+                  "delete only as the work of a Deletion, in the files named in this tool")
+                 for m in DELETING_CALL_RE.finditer(code)]
     for rule, detail, pattern in BANNED:
         hits += [(m.start(), rule, detail) for m in re.finditer(pattern, code)]
 
@@ -412,6 +448,7 @@ def check_source(rel, source, tokens):
             or (rule == "raw-colour" and rel in TOKEN_FILES)
             or (rule == "raw-font" and rel == TYPE_STYLE)
             or (rule == "user-defaults" and rel in USER_DEFAULTS_FILES)
+            or (rule == "deleting-alert" and rel == DELETION_QUESTION)
             or (rule == "letter-result" and rel.startswith(HISTORY))
             or (rule == "phone-locale" and rel == SYSTEM_WORDS
                 and PHONE_LANGUAGES_RE.match(code, index))

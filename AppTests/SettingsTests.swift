@@ -145,7 +145,7 @@ struct SettingsTests {
     ]
   }
 
-  /// Each row is one element with what belongs to it, and what holds now is said last.
+  /// Each row is one element with what belongs to it: its value, then its line.
   @Test(arguments: AppLanguage.allCases, [false, true])
   func theRowsAreInOrder(language: AppLanguage, isOn: Bool) async throws {
     let model = try await model(history: isOn, language)
@@ -319,9 +319,10 @@ struct SettingsTests {
     size: CGSize(width: 375, height: 667), top: 20, bottom: 0)
 
   /// The second half of a double tap on the row must not turn saving on: nobody has read the
-  /// promises by then (P165). Asked is what a finger anywhere on the row would touch, all the time
-  /// from the first tap until the sheet has come to rest: never "Turn on history", and in the end
-  /// not the list under the sheet either.
+  /// promises by then (P165). Checked is that "Turn on history" does not come to rest over the row,
+  /// and that a finger does not touch the list under the sheet in the end. While the sheet slides
+  /// in, its elements tell the place where it will rest, so what is over the row on the way there is
+  /// not checked.
   ///
   /// That the button also takes no tap at first is tested with the sheet, in `FreshResultTests`.
   @Test(

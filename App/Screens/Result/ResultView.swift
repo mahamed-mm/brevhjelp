@@ -15,7 +15,7 @@ struct ResultView: View {
   @State private var isTextShown = false
   /// What saving means, before it is turned on.
   @State private var historySheet = SheetOpening()
-  @State private var deleteQuestion = DeleteQuestion()
+  @State private var deleteQuestion = DeletionQuestion()
   /// The user has asked to keep the letter, and has not been told yet that it is saved.
   @State private var isKeeping = false
 
@@ -64,7 +64,7 @@ struct ResultView: View {
 
   /// None while the letter is being written.
   private var lastButton: ResultPage.LastButton? {
-    if let id = model.savedID { return .delete { deleteQuestion.ask(about: id) } }
+    if let id = model.savedID { return .delete { deleteQuestion.ask(aboutResult: id, of: model) } }
     return model.canKeepLetter ? .keep(keep) : nil
   }
 

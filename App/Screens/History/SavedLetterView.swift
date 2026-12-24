@@ -14,7 +14,7 @@ struct SavedLetterView: View {
   /// nil until it has been read, and from the moment the screen is left: it still slides out.
   @State private var record: HistoryRecord?
   @State private var isTextShown = false
-  @State private var question = DeleteQuestion()
+  @State private var question = DeletionQuestion()
 
   private var isOpen: Bool { model.path.last == .saved(id) }
   private var isSaved: Bool { model.history.rows.contains { $0.id == id } }
@@ -22,10 +22,7 @@ struct SavedLetterView: View {
   var body: some View {
     // Around the page, so that it is still there to go blank with the letter.
     page.fullTextSheet(isShown: $isTextShown, saved: record?.letterText)
-      .deleteLetterAlert(question) { id in
-        // After a failure the letter stays as it is.
-        if await model.history.delete(id) { model.letterDeleted(from: .saved(id)) }
-      }
+      .asksBeforeDeleting(question, endsWith: record == nil)
       .task { await read() }
       .onChange(of: isOpen) {
         if !isOpen { forget() }
@@ -44,7 +41,7 @@ struct SavedLetterView: View {
       SavedLetterPage(
         record: record, onAISheetClosed: { model.settings.aiSheetSeen = true },
         onLetterText: { isTextShown = true }, onLeave: leave,
-        onDelete: { question.ask(about: id) })
+        onDelete: { question.ask(.letter(delete)) })
     } else {
       // The system's button would speak the phone's language.
       Color(.bg).navigationBarBackButtonHidden()
@@ -52,6 +49,11 @@ struct SavedLetterView: View {
   }
 
   private func leave() { model.back(from: .saved(id)) }
+
+  /// After a failure the letter stays as it is.
+  private func delete() async {
+    if await model.history.delete(id) { model.letterDeleted(from: .saved(id)) }
+  }
 
   /// The screen comes again when a cover over it goes, and has its letter then.
   private func read() async {
@@ -64,10 +66,7 @@ struct SavedLetterView: View {
 
   /// The sheet with the text is blank at once and closes itself. Closing it here would let the
   /// text slide out with it.
-  private func forget() {
-    record = nil
-    question.end()
-  }
+  private func forget() { record = nil }
 }
 
 /// A saved letter with the pages of a fresh result, sure or not sure.
