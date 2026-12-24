@@ -36,9 +36,9 @@ Written on 24 December 2026 at phase-10 `59e5f8d`. All reviews read commit `9d60
 |---|---|
 | Major M1: a second slow tap can delete | Fixed, `4ba68b2` (P189), and for a page `3ff568f` |
 | Major M2: a date split in a quote | Fixed, `2455771` (P190) |
-| Major M3: deadline and "not sure" far down at the largest text | **In work**, F6 `4257d1d` (P191) |
+| Major M3: deadline and "not sure" far down at the largest text | Fixed, F6, joined in `b7904a0` (P191, P220) |
 | Major M4: Scan button below the first screen at the largest text | Fixed, `4888f0c` (P191) |
-| Major M5: Done after the whole letter | **In work**, F6 (P206, founder's answer) |
+| Major M5: Done after the whole letter | Fixed, F6, joined in `b7904a0` (P206, founder's answer) |
 | Major M6: Done ends the letter without saying so | Fixed, `84e5ae9` (P192) |
 | Major M7: the deadline is no heading for VoiceOver | Fixed, `646768a` |
 | Major M8: Camera Denied does not say the camera is off | Fixed, `9a45a5b` |
@@ -69,7 +69,7 @@ No flag changed any word. All 25 wait for the founder, the eight that could misl
 | Major: `settings.support` looks unfinished | **Waits for the founder** (suggestion: hide it) |
 | Minor: AI sheet height | Fixed, `8c2eaaa` |
 | Minor: titles of three settings pages | Fixed, `089b239` |
-| Minor: lines of longer texts; paragraphs run together | **In work**, F19 `cb339a1` (P207) |
+| Minor: lines of longer texts; paragraphs run together | Fixed, F19, joined in `b7904a0` (P207) |
 
 ## Final review, core
 
@@ -93,7 +93,7 @@ No flag changed any word. All 25 wait for the founder, the eight that could misl
 | Finding | What happened |
 |---|---|
 | Important I1: a double tap after "Did this help" ends the result | Fixed, `84e5ae9` (P197) |
-| Important I2: no lock in the scan cover | Fixed, `3ff568f` (page prompt) and `d090424` (unreadable, picker). The card form and the picker's page are **not proven** (Task 19-3b) |
+| Important I2: no lock in the scan cover | Fixed, `3ff568f` (page prompt) and `d090424` (unreadable, picker). The locks of the card form and the picker's page are **not proven**: the tests of Task 19-3b are green without them too |
 
 | Minor | Where it goes |
 |---|---|
@@ -115,7 +115,7 @@ No flag changed any word. All 25 wait for the founder, the eight that could misl
 | C3 | Join after two changes | Fixed `e6aacbc` |
 | F1 | Join | 0; three small changes `4ba68b2` |
 | F2 | Join | two changes, `49a2854` |
-| F6 and F19 | Join after three changes | 1 Important: a double tap on the AI sheet's button can hit Done. **In work** |
+| F6 and F19 | Join after three changes | 1 Important: a double tap on the AI sheet's button can hit Done. Fixed, `34af3f9`: a result takes no tap while its sheet goes |
 | F16 | Join | 0 |
 | F3 | First try not joined | Early "Remove this page" not proven; done in `3ff568f` |
 

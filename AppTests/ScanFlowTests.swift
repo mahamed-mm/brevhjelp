@@ -562,7 +562,8 @@ struct ScanFlowTests {
       shown.elements.dropFirst(3).map { $0.spokenLanguages.map { $0.prefix(2) } }
         == [["nb"], ["nb"], ["nb"], ["nb"], ["so"], ["so"], ["so"]])
     let lowest = try #require(shown.elements.dropFirst(3).map(\.frame.height).min())
-    #expect(lowest >= 56, "\(lowest)")
+    // Drawn on a sheet, a row of 56 is measured as 55.99999999999994.
+    #expect(lowest > 55.99, "\(lowest)")
     try shown.element(text(.sheetClose)).activate()
     #expect(taps.closes == 1)
   }

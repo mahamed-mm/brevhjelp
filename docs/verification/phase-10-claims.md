@@ -2,7 +2,7 @@
 
 Written on 24 December 2026 at phase-10 `59e5f8d`, **not pushed**, before the last run. Rows say what is claimed and which test or file proves it. "Simulator" means the iOS Simulator only, never device evidence. A test named here was green in the run of its task; the run on the final commit goes into `phase-10-verification.md`.
 
-Still in work when this was written, not on `59e5f8d`: fixes F6 and F19 (order of a result, more air), F17b (weak tests), F21 (a test of the saved list that fails now and then), F18 (all pictures again), Task 19-3b (user flow 5). Rows that depend on them say so.
+Joined after `59e5f8d`: F6 and F19 (order of a result, more air, `b7904a0`), F17b (weak tests, `bb32a3a`), F21 (a test of the saved list, `a2b5d05`), F18 (all pictures again, `6c6d593`), Task 19-3b (user flow 5, `ae244a5`).
 
 Short names: `App…` suites are in `AppTests/`, `…UITests` in `AppUITests/`, package suites in `DocumentCore/Tests/`.
 
@@ -20,7 +20,7 @@ Short names: `App…` suites are in `AppTests/`, `…UITests` in `AppUITests/`, 
 | "Not sure" shows no AI text; the partial result warns and names no date | `Flow3LowConfidenceUITests` (both tests); `LowConfidenceTests.variantANeverShowsWhatTheAIWrote`, `variantBNamesNoDate` |
 | An unreadable photo: tips, a second tip, a way to the sender | `Flow4UnreadableUITests.testSecondFailureAddsATipAndThePickerLeadsToTheSender` |
 | One blurred page of several is told, the good pages are kept, a blank back page does not block | `ScanSessionTests.blurryUnreadableSecondPageIsUnreadable`, `blankBackPagePasses`, `noPageLeavesTheLetterUnnoticed` |
-| Pages: remove one, start over | Unit: `ScanCoverTests.thePageActionsBelongToTheTappedPage`, `ScanFlowTests.startOverReplacesTakeAgainFromTwoPages`. **Not proven as a UI flow**: flow 5 is not in (Task 19-3b) |
+| Pages: remove one, start over | Unit: `ScanCoverTests.thePageActionsBelongToTheTappedPage`, `ScanFlowTests.startOverReplacesTakeAgainFromTwoPages`. As a UI flow: `Flow5PagesUITests.testPagesCanBeAddedRemovedAndStartedOver` |
 | Saved letters: keep, turn on, list, open, delete one, delete all, turn off | `Flow6HistoryUITests` (4 tests); `FreshResultTests`, `HistoryViewTests`, `OpenedLetterTests` |
 | "Delete all data" asks, then leaves a new app; a stopped deletion goes on at the next start | `DeleteEverythingUITests.testDeleteAllDataAsksAndThenLeavesANewApp`; `DeleteEverythingTests.deleteEverythingRunsAllSevenSteps`, `aStopBeforeTheLettersAreGone`, `lateAnswerAfterDeleteAllSavesNothing` |
 | The app's language changes every screen and stays; the language of the explanation holds for one result | `Flow7LanguageUITests` (2 tests) |
@@ -35,7 +35,7 @@ Short names: `App…` suites are in `AppTests/`, `…UITests` in `AppUITests/`, 
 | 1 No letter in the app switcher | `PrivacyCoverTests.noLetterTextIsInThePicture`. The real switcher on a phone: **not proven** |
 | 3 A date is shown only with its sentence | `ResultContentTests.noLetterShowsADateWithoutItsSentence`; `DeadlineLimitTests.timeLimitVectors` (app; **the server does not have this rule yet**) |
 | 3 A wrong date or length in the AI's text is noticed | `UnprovenDatesTests.aWrongDateIsCaughtInEveryTextAndEveryWay`, `LengthGuardTests.vectors`. Known limits stay (`ai-pipeline.md` 7.2); not on the server yet |
-| 4 The letter's text is on every result | `GuardrailUITests.testEveryResultNamesTheAIAndOpensTheLetterAndQuotesItsDeadline`. As the last block of the page: F6, in work |
+| 4 The letter's text is on every result | `GuardrailUITests.testEveryResultNamesTheAIAndOpensTheLetterAndQuotesItsDeadline`. It is the last block of the page (F6, `b7904a0`) |
 | 5 Safe fallback | `ResultRoutingTests.row2LowOrHumanHelpIsA`, `LowConfidenceTests.schemaInvalidUsesUnknownSender` |
 | 6 Links only from the list | `AllowlistTests.nonCanonicalURLDropsLink`, `LetterComponentTests.safariViewOpensTheListedAddress`, `GuardrailUITests.testTheOfficialLinkOpensSafarisPageInTheAppAndClosesAgain` |
 | 7 AI disclosure on every result | `GuardrailUITests` (first test), `ResultViewTests.theSheetComesWithTheFirstResultOnly` |
@@ -52,7 +52,7 @@ Short names: `App…` suites are in `AppTests/`, `…UITests` in `AppUITests/`, 
 | The AI sheet and the history question cannot be answered by a quick tap | `ResultViewTests.theSheetTakesNoTapWhenItComes`, `FreshResultTests.theSheetsButtonsTakeNoTapAtFirst` |
 | The end of a result takes no tap right after "Did this help" | `ResultViewTests.aFingerWhereAnAnswerWasReachesNoButtonAtFirst` |
 | "I understand" at the first start waits 1.1 s | **Not proven** by any test: a pinned button cannot be told from a locked one by a hit test (phone list) |
-| The unreadable card inside a page, and the page of the sender picker, take no quick tap | **Not proven**: a hit test cannot see a lock on a part of a page (Task 19-3b, phone list) |
+| The unreadable card inside a page, and the page of the sender picker, take no quick tap | **The locks are not proven.** `QuickTapUITests` shows that a double tap does nothing wrong at these two places, but the tests are green without the locks too: the second tap never reached a button (phone list) |
 | The two-finger scrub | Parts by unit test (`SettingsPagesTests.aTwoFingerScrubLeaves`, `FullTextTests.closeAndTheScrubBothCloseIt`). The gesture itself **not proven**: a UI test cannot send it |
 | The swipe back | `WayBackUITests.testTheSwipeFromTheLeadingEdgeGoesBackAndTheOneFromTheTrailingEdgeDoesNot` |
 
@@ -81,7 +81,7 @@ One more Minor difference ran through many screens (lines of longer texts too cl
 | `settings.support`: asks for support, only button "No thanks" | **Open**: founder decides |
 | `result.ai_sheet`: full height, a third empty | As high as its text (`8c2eaaa`) |
 | `settings.policy`, `.ai_info`, `.about`: title in the page | Title in the top bar (`089b239`) |
-| Lines and paragraphs of longer texts too close | F19 (`cb339a1`), in work |
+| Lines and paragraphs of longer texts too close | F19, joined in `b7904a0` |
 
 The fix wave also changed, after the comparisons: the first screens (`4888f0c`, `9a45a5b`), the list and "not sure" results (`7e06c68`, `2827b6f`), the end of a result (`84e5ae9`), small buttons (`93c4d7c`), headings and settings rows (`646768a`), dates in quotes (`2455771`), and F6 when joined (order of a result). **None of these pictures has been recorded again or compared with Figma** until F18 is done.
 
@@ -90,7 +90,7 @@ The fix wave also changed, after the comparisons: the first screens (`4888f0c`, 
 | Criterion | Status |
 |---|---|
 | Every coverage row is `match` or an accepted difference | **Not yet**: `settings.support` waits for the founder; changed pictures wait for F18 |
-| Flows 1 to 7 and the guardrail tests pass | Flows 1, 2, 3, 4, 6, 7 and guardrails written; **flow 5 not in** (19-3b) |
+| Flows 1 to 7 and the guardrail tests pass | All seven flows and the guardrails are written; the result of the last run stands in `phase-10-verification.md` |
 | `check_app_rules.py` clean | Yes at this commit |
 | Accessibility review has no blocker | Yes: 0 blockers |
 | Privacy review does not block | Yes: does not block |

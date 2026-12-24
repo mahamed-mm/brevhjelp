@@ -40,4 +40,4 @@ The cells "commit", "result" and "time" are filled after the run (plan, Task 20,
 
 - `HistoryViewTests.theListTellsVoiceOverThatALetterIsGone` failed now and then (open point 10, F21).
 - `RootViewTests.everyPageHasAScreen` failed twice earlier; the cause was found and fixed (two tests acted before their window had appeared).
-- User flow 5 is not in until Task 19-3b.
+- `Flow5PagesUITests` presses a button within the first second on purpose; a very busy Mac could miss that second.
