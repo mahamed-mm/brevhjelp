@@ -54,7 +54,7 @@ struct ResultContent: Equatable {
     let isExplained = variant != .lowConfidenceA
     let sender = provenSender(of: explanation)
     return ResultContent(
-      senderLine: senderLine(of: explanation, withType: isExplained, l10n),
+      senderLine: senderLine(of: explanation, sender: sender, withType: isExplained, l10n),
       summary: isExplained
         ? l10n.aiText(explanation.summary(in: explanationLanguage), in: explanationLanguage) : "",
       banner: banner(of: explanation, variant: variant, sender: sender, l10n),
@@ -97,15 +97,15 @@ struct ResultContent: Equatable {
   }
 
   @MainActor private static func senderLine(
-    of explanation: LetterExplanation, withType: Bool, _ l10n: LocalizationController
+    of explanation: LetterExplanation, sender: String?, withType: Bool,
+    _ l10n: LocalizationController
   ) -> SenderLine {
-    let isSenderProven = shown(explanation.senderSourceQuote) != nil
-    let sender = shown(explanation.sender).map { name in
+    let sender = sender.map { name in
       Row(
         label: l10n.text(.reviewLabelSender), value: name,
-        isUncertain: explanation.uncertainFields.contains(.sender) || !isSenderProven)
+        isUncertain: explanation.uncertainFields.contains(.sender))
     }
-    guard withType else { return .rows([sender].compactMap { isSenderProven ? $0 : nil }) }
+    guard withType else { return .rows([sender].compactMap(\.self)) }
     let type = Row(
       label: l10n.text(.resultLabelType), value: l10n.text(explanation.letterType.label),
       // "We are not sure of the type" claims nothing that a sentence could prove.
@@ -129,8 +129,8 @@ struct ResultContent: Equatable {
       isUncertain: explanation.uncertainFields.contains(.contact))
   }
 
-  /// The sender when a sentence of the letter names it (R10, P18). Only then does a heading or a
-  /// sentence of the app name it without a mark.
+  /// The sender when a sentence of the letter names it (R10, P18). Nothing else of a result names
+  /// it: an unproven name is free text of the AI, also with a mark (P158).
   private static func provenSender(of explanation: LetterExplanation) -> String? {
     shown(explanation.senderSourceQuote) == nil ? nil : shown(explanation.sender)
   }

@@ -1,6 +1,8 @@
+import DocumentText
 import Foundation
 import LetterPipeline
 import LetterSchema
+import Redaction
 import Testing
 
 @testable import Brevhjelp
@@ -232,13 +234,6 @@ struct ResultContentTests {
   /// A claim without a sentence of the letter behind it is one to check, also when the answer
   /// does not say so.
   @Test func aClaimWithoutItsQuoteIsUncertain() {
-    let sender = content { $0.senderSourceQuote = nil }
-    #expect(
-      sender.senderLine
-        == .rows([
-          .init(label: "From", value: "NAV", isUncertain: true),
-          .init(label: "Letter type", value: "a decision (vedtak)", isUncertain: false),
-        ]))
     let type = content { $0.letterTypeSourceQuote = nil }
     #expect(
       type.senderLine
@@ -268,6 +263,40 @@ struct ResultContentTests {
     guard case .found(nil, _, _, _, _) = content.contact else {
       Issue.record("the contact block has a heading")
       return
+    }
+  }
+
+  /// P158: a name that no sentence of the letter proves is free text of the AI. The line is that
+  /// of a letter without a sender, whether or not the answer marks the name.
+  @Test(arguments: ResultContentTests.blanks as [String?] + [nil])
+  func anUnprovenNameIsNotShown(quote: String?) {
+    for fields in [[], [.sender]] as [[UncertainField]] {
+      let content = content {
+        $0.sender = "CANARY-7Q4Z-NOT-LETTER"
+        $0.senderSourceQuote = quote
+        $0.uncertainFields = fields
+      }
+      #expect(
+        content.senderLine
+          == .rows([.init(label: "Letter type", value: "a decision (vedtak)", isUncertain: false)]))
+      guard case .found(nil, _, _, _, _) = content.contact else {
+        Issue.record("the contact block has a heading")
+        return
+      }
+    }
+  }
+
+  /// P158 takes nothing from these: each name in them has its sentence, also after the guard.
+  @Test func everyLettersNameIsProven() throws {
+    for id in LetterFixtures.ids {
+      let letter = try LetterFixtures.load(id)
+      let page = RecognizedPage(
+        number: 1, lines: [TextLine(string: letter.text, boundingBox: .zero, confidence: 1)])
+      let text = RedactionEngine(rules: [NorwegianIDRule()])
+        .redact(try RecognizedDocument(pages: [page])).text
+      let answer = QuoteGuard.apply(
+        to: try JSONDecoder().decode(LetterExplanation.self, from: letter.json), text: text)
+      #expect(answer.sender == nil || answer.senderSourceQuote?.hasWords == true, "\(id)")
     }
   }
 
