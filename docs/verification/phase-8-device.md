@@ -105,6 +105,7 @@ If a landscape page OCRs badly: record it. The fix (apply orientation when conve
 2. Record the line `Test run with 4 tests ... passed` or the failures. A failure names a scenario, never content.
    - The R37 Metal exemption is matched by its path relative to the runner's home folder, `Library/Caches/<runner folder>/com.apple.metal/functions.list` and `libraries.list`, so it also covers the phone's runner container, whose folder name is not known in advance (review M6). If `noDiskWriteDefaultPath` still fails and the only files it would name are Metal or GPU cache files in another place, do not judge it yourself: record it as "R37 case, other path" and tell Claude. (The failure message lists the paths that changed in every attempt, never content.)
 3. In **SpikeLab S1**, run **"Scan, read every page image, then snapshot (decisive for V-B)"** once more (two pages) and screenshot both "Container diff" sections.
+4. Also, with the app itself: after **Done** and **before the app is started again**, look into its temporary folder and into the scanner's folder (see "Added in Phase 10", B).
 
 **Pass condition:** `PipelineTests` all pass on the phone (4 tests); the SpikeLab S1 "images read" snapshot shows an **empty** diff in both sections (or only system-owned files you name and judge not to be VisionKit content).
 
@@ -170,3 +171,93 @@ If a landscape page OCRs badly: record it. The fix (apply orientation when conve
 ## What happens after
 
 **Since Gate 8 passed on simulator evidence, run these at the start of Phase 11.** Fill the six result templates, keep the files, and tell Claude. Claude records the verdicts in `docs/verification/phase-8-verification.md` and `docs/decisions.md`. Gate 8 needs: item 1 passed (blocking), items 2, 4 and 5 checked on a phone, and your reply "APPROVED". Items 3 and 6 feed Phase 10 and Phase 12 if they surface problems. CI must also be green after your push (Claude never pushes).
+
+---
+
+## Added in Phase 10
+
+Run these in Phase 11, after item 1 (V-C) has passed. **Synthetic letters and made-up forms only.** Use a Debug build of the app; where a send is needed it goes to the mock proxy only, never to a real provider. Write pass, fail or "not tried" beside each line, with the phone and iOS version. The first try is on the oldest iOS you can get (all of Phase 10 ran on iOS 27.2).
+
+### A. Safety and deletion
+
+| What to do | What must happen |
+|---|---|
+| Turn history on, keep a letter, lock the phone while it saves, unlock | The letter is in the list, or it is saved when the app comes back. Never half a letter |
+| Delete a letter just before the phone locks | It is gone, or still whole. No empty row |
+| After a save, make an iCloud or Finder backup, or move to a new phone | No saved letter comes along |
+| Restart the phone, wait, unlock, open the app | Language and saved letters are as before; no first start |
+| Open the app switcher from each screen, also with the camera open, the keyboard up, a sheet and the official website | Only the cover, never letter text or a photo |
+| Start the camera for the first time | The question comes, the screen behind it can be read, and the app is not covered for longer than a blink |
+| Keep a letter open, put the app in the background for a while, come back | Note what is shown (founder's question: end it after an hour?) |
+| Open an official website in the app, then "Delete all data", open the site again | The site does not remember you |
+| Print a made-up form with boxes (two boxes, a heading between them, one box for each digit, wide and narrow) with a number that can never be valid, scan it | Look only at whether the number is marked as removed. This tests the label rule only |
+
+### B. The scanner and what it leaves (V-B)
+
+To look into the folders: Xcode, Devices and Simulators, the app, download its container. Look in `tmp` and in `Library/Caches/com.apple.DocumentCamera/Scans` (this name was seen on the simulator only; if the phone uses another, note it).
+
+| What to do | What must happen |
+|---|---|
+| Scan two pages, look into both folders before Done | Note what is there |
+| Tap Done, look again before the app is started anew | No page picture in either folder |
+| Without a new start, scan and read a second letter | It reads normally |
+| Scan again after a blurred page | The good pages are kept, the new photo takes the bad page's place |
+| Turn the camera off and on in Settings | Note whether "Camera is on." ever shows |
+| Set the phone to Norwegian and refuse, then allow | The hint names the button as iOS writes it ("Tillat") |
+| Set the app's language in iOS Settings (if offered) | The hint still names the right button |
+| Follow the manual camera steps in iOS Settings | The path is right, also with the "Apps" level |
+
+### C. Quick and slow taps
+
+| What to do | What must happen |
+|---|---|
+| "Continue", then a second tap after about 0.8 s | The promise is not accepted unread |
+| Double tap on "Yes, this is right" and on Stop | Nothing is sent without a press on Send |
+| A second tap on "Try again" while the error sheet closes | Sent once |
+| A slow double tap on "Delete", "Delete all", "Turn off and delete" at the default and largest size, once with Reduce Motion, with one and two letters | Nothing is deleted without the question being read and answered |
+| Quick and slow double tap on a photo in the page prompt; then on "Remove this page" | No page goes without a second, deliberate press |
+| Quick double tap on "Save" in Apple's scanner | No button of the page prompt is pressed |
+| Tap impatiently while pages are read and the "could not read" card comes | No tap closes the letter |
+| Double tap on NAV in the sender picker | No website opens by itself |
+| Double tap on "Yes", "Partly" or "No" under a result | The result stays |
+| Double tap on the button of the AI sheet and on Close | Done is not pressed |
+| Double tap on "Keep this letter" | History is not turned on unread |
+| In the page dialog (no visible Cancel on iOS 27) ask a person with low digital confidence to close it | They can; note where it points |
+| Close the page dialog and tap another page at once; the same after "Remove this page" | The dialog opens again |
+
+### D. Text sizes and VoiceOver
+
+| What to do | What must happen |
+|---|---|
+| Largest text on the narrowest phone, with and without Bold Text, through a whole letter | No word is cut; every button can be reached |
+| One very long paragraph at the largest size | It draws without a long wait |
+| A quote with a date written like "23.jan.2027" | Note how it breaks |
+| Scan and camera question at the largest size and with VoiceOver | Both can be used |
+| VoiceOver: Continue, "I understand", Back, a closed sheet, a closed alert, Text Review, a failed send, the unreadable card, the error sheet | The focus lands on something useful, the new heading where there is one |
+| VoiceOver: a new result | It reaches the AI line first; the deadline can be found by headings |
+| VoiceOver: answer "Did this help", change the language, delete a letter, remove a page, watch "Sending…" | Each is spoken |
+| VoiceOver: two-finger scrub on Processing, a sheet, the letter text, Settings pages | It does what Back, Stop or Close does |
+| VoiceOver: a language sheet, then close; the language choice | The new language and the group's name are spoken |
+| VoiceOver: quotes and Somali text | Which voice reads them; whether quotes are read as Norwegian |
+| VoiceOver: a long letter on the preview | Note whether it stops at paragraphs; a table and a tilted page |
+| VoiceOver on: press "Letter text" while the AI sheet is coming | Nothing gets stuck |
+| Switch Control and a keyboard: first screens, "Jump to the Send button", a delete question | Everything can be reached; note the focus ring and the pressed colours |
+| Voice Control, "tap" a button | It works, also right after a screen comes |
+| Finger swipe back on pushed screens; swipe down on the error sheet | Same place as the button |
+
+### E. Speed
+
+| What to do | What must happen |
+|---|---|
+| "Yes, this is right" on a letter of ten to twelve full pages | No noticeable stop |
+| Ten pages in the page prompt on an older phone | The thumbnails do not stall |
+| The reading bar and the text check on a long letter | The app stays responsive |
+
+### F. Tables and real layouts
+
+| What to do | What must happen |
+|---|---|
+| Print a made-up invoice with a table (invoice date, due date, amount, KID), scan it | No wrong date is shown as the deadline |
+| A two-column letterhead with "Faks:" and the number on the next line | No call button for the fax; note if there is one (known) |
+| Made-up letters dated in January or later, with a misread month | The check screen marks the sentence "not sure" |
+| Several made-up letters | The check screen shows a sentence a person would pick |
