@@ -8,6 +8,8 @@ import SecureStore
 struct Dependencies {
   /// For `AppSettings` and `UsageCounters`, and nobody else.
   var defaults: UserDefaults
+  /// The name `defaults` is stored under, for "Delete all data".
+  var defaultsDomain: String
   var recognizer: any LetterRecognizing
   var explainer: any LetterExplaining
   var camera: any CameraPermission
@@ -21,6 +23,7 @@ struct Dependencies {
   static func live() -> Dependencies {
     Dependencies(
       defaults: .standard,
+      defaultsDomain: Bundle.main.bundleIdentifier ?? "",
       recognizer: TextRecognizer(),
       explainer: LiveExplainer(endpoint: AppEndpoint.url(from: Bundle.main.infoDictionary ?? [:])),
       camera: SystemCameraPermission(),
