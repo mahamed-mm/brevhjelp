@@ -5,12 +5,14 @@ import SwiftUI
 struct SupportView: View {
   let model: AppModel
 
+  @Environment(LocalizationController.self) private var l10n
+
   private func back() {
     model.back(from: .support)
   }
 
   var body: some View {
-    ScreenScaffold(title: nil, back: back) {
+    ScreenScaffold(title: l10n.text(.settingsSupport), back: back) {
       SupportPage()
     } buttons: {
       SupportButtons(model: model)
@@ -20,10 +22,14 @@ struct SupportView: View {
 
 struct SupportPage: View {
   @Environment(LocalizationController.self) private var l10n
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
-    SentenceHeading(l10n.text(.settingsSupport))
-      .identified(by: .settingsSupport)
+    // The bar's title stays small, so at these sizes the heading stands in the page too.
+    if dynamicTypeSize.isAccessibilitySize {
+      SentenceHeading(l10n.text(.settingsSupport))
+        .identified(by: .settingsSupport)
+    }
     InfoLine(l10n.text(.settingsSupportLine), key: .settingsSupportLine)
   }
 }

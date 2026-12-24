@@ -35,6 +35,7 @@ struct ScreenScaffold<Content: View, Buttons: View>: View {
 
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(LocalizationController.self) private var localization
+  @Environment(\.flashesScrollIndicators) private var flashesScrollIndicators
 
   var body: some View {
     scroll
@@ -52,8 +53,12 @@ struct ScreenScaffold<Content: View, Buttons: View>: View {
       .toolbar {
         if let back {
           ToolbarItem(placement: .topBarLeading) {
-            Button(action: back) { SymbolImage(symbol: .chevronBackward, style: .headline) }
-              .accessibilityLabel(Text(verbatim: localization.text(.navBack)))
+            Button(action: back) {
+              SymbolImage(symbol: .chevronBackward, style: .headline)
+                .frame(minWidth: Size.backControl, minHeight: Size.backControl)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text(verbatim: localization.text(.navBack)))
           }
         }
       }
@@ -70,6 +75,8 @@ struct ScreenScaffold<Content: View, Buttons: View>: View {
       .padding(.vertical, Space.topInset)
       .frame(maxWidth: .infinity)
     }
+    // P184: someone new to apps may not know that a page goes on.
+    .scrollIndicatorsFlash(onAppear: flashesScrollIndicators)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if pinsButtons {
         ButtonStack(top: Space.s3, bottom: Space.s4) { buttons }
@@ -87,6 +94,12 @@ struct ScreenScaffold<Content: View, Buttons: View>: View {
   }
 
   private var pinsButtons: Bool { !dynamicTypeSize.isAccessibilitySize }
+}
+
+extension EnvironmentValues {
+  /// Off in the recorded pictures, where a bar in the middle of its flash would differ from run
+  /// to run.
+  @Entry var flashesScrollIndicators = true
 }
 
 /// The buttons under each other with room above and below them, or nothing at all when there are

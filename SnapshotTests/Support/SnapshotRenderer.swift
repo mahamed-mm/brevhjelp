@@ -27,6 +27,7 @@ private enum Screen {
       snapshotCase.isRightToLeft ? .rightToLeft : localization.language.layoutDirection
     )
     .localized(by: localization)
+    .environment(\.flashesScrollIndicators, false)
     .transaction { $0.animation = nil }
     // Also makes every good picture opaque, so that one that failed to draw is noticed.
     .background(Color(.bg))

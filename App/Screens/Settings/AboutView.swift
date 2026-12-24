@@ -6,12 +6,14 @@ struct AboutView: View {
   let model: AppModel
   var version = Bundle.main.shortVersion
 
+  @Environment(LocalizationController.self) private var l10n
+
   private func back() {
     model.back(from: .about)
   }
 
   var body: some View {
-    ScreenScaffold(title: nil, back: back) {
+    ScreenScaffold(title: l10n.text(.settingsAbout), back: back) {
       AboutPage(version: version)
     } buttons: {
     }
@@ -22,10 +24,14 @@ struct AboutPage: View {
   let version: String
 
   @Environment(LocalizationController.self) private var l10n
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
-    SentenceHeading(l10n.text(.settingsAbout))
-      .identified(by: .settingsAbout)
+    // The bar's title stays small, so at these sizes the heading stands in the page too.
+    if dynamicTypeSize.isAccessibilitySize {
+      SentenceHeading(l10n.text(.settingsAbout))
+        .identified(by: .settingsAbout)
+    }
     VStack(spacing: Space.s3) {
       InfoLine(l10n.text(.privacyNotOffice), key: .privacyNotOffice)
       InfoLine(l10n.text(.aboutVersion, version), key: .aboutVersion)

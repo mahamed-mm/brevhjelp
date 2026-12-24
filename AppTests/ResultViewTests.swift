@@ -186,7 +186,8 @@ struct ResultViewTests {
     #expect(
       named.map(\.identifier) == [
         "result.disclosure", "original.pill", "result.lang.so", "result.lang.nb", "result.lang.en",
-        "result.summary_label", "result.asks.label", "contact.label", "contact.call", "link.row",
+        "result.summary_label", "deadline.label", "result.asks.label", "contact.label",
+        "contact.call", "link.row",
         "original.heading", "feedback.question", "feedback.yes", "feedback.partly", "feedback.no",
         "feedback.skip", "result.done", "result.keep",
       ])
