@@ -45,10 +45,20 @@ struct BrevhjelpApp: App {
 /// Starts the app when the system has finished launching it. `App.init` is too early: there is no
 /// `UIApplication` yet to ask whether the settings can be read, and the system may run it long
 /// before the user opens the app.
-private final class AppDelegate: NSObject, UIApplicationDelegate {
-  let start = AppStart(
-    isProtectedDataAvailable: { UIApplication.shared.isProtectedDataAvailable },
-    makeModel: BrevhjelpApp.makeModel)
+final class AppDelegate: NSObject, UIApplicationDelegate {
+  let start: AppStart
+
+  /// The system's way. A test gives a start of its own.
+  override convenience init() {
+    self.init(
+      start: AppStart(
+        isProtectedDataAvailable: { UIApplication.shared.isProtectedDataAvailable },
+        makeModel: BrevhjelpApp.makeModel))
+  }
+
+  init(start: AppStart) {
+    self.start = start
+  }
 
   func application(
     _ application: UIApplication,
