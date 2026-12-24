@@ -89,6 +89,90 @@ final class QuickTapUITests: XCTestCase {
     }
   }
 
+  /// The second tap is put where the official page's row comes, if that is on NAV's row, and on
+  /// the middle of NAV's row if not. Only at a size of the first kind can the page's lock be seen,
+  /// so there has to be one.
+  @MainActor func testDoubleTapOnASenderOpensNoPage() throws {
+    var tried = 0
+    for size in ["L", "XXXL", "AccessibilityM", "AccessibilityXXXL"] {
+      let app = try unreadable(textSize: "UICTContentSizeCategory\(size)")
+      app.readyButton("multipage.done").tap()
+      app.readyButton("unread.cant").tap()
+      let row = app.readyButton("picker.nav")
+      let was = row.frame
+      row.tap()
+      let back = app.readyButton("picker.back")
+      let link = app.links["link.row"]
+      XCTAssertTrue(link.waitForExistence(timeout: 10))
+      let comes = link.frame
+      back.tap()
+      let again = app.readyButton("picker.nav").frame
+      let shared = again.intersection(comes)
+      print("picker \(size): NAV \(again), the page's row \(comes), shared \(shared)")
+      let isShared = !shared.isNull && shared.height >= 8
+      if isShared { tried += 1 }
+      point(isShared ? shared : again, in: app).doubleTap()
+      let safari = app.otherElements["TopBrowserBar"]
+      XCTAssertFalse(safari.waitForExistence(timeout: 5), "\(size): a page opened")
+      XCTAssertTrue(back.exists, "\(size): the sender's page is gone")
+      XCTAssertTrue(link.exists, "\(size): the sender's page is gone")
+      app.terminate()
+    }
+    XCTAssertGreaterThan(tried, 0, "at no size does the page's row come to where NAV's was")
+  }
+
+  /// The card "we couldn't read it" comes while the finger is still tapping on Done. Where one of
+  /// its buttons comes to Done's place, the second tap is put there.
+  @MainActor func testQuickTapsOnDonePressNothingOnTheCard() throws {
+    for size in ["XS", "L", "XXXL"] {
+      let first = try unreadable(textSize: "UICTContentSizeCategory\(size)")
+      let done = first.readyButton("multipage.done")
+      let was = done.frame
+      done.tap()
+      _ = first.readyButton("unread.retry")
+      var place = was
+      for name in ["unread.retry", "unread.cant", "unread.close"] {
+        let frame = first.buttons[name].frame
+        let shared = was.intersection(frame)
+        print("card \(size): Done \(was), \(name) \(frame), shared \(shared)")
+        if !shared.isNull && shared.height >= 8 { place = shared }
+      }
+      first.terminate()
+
+      for taps in [2, 5] {
+        let app = try unreadable(textSize: "UICTContentSizeCategory\(size)")
+        let button = app.readyButton("multipage.done")
+        if taps == 2 {
+          point(place, in: app).doubleTap()
+        } else {
+          button.tap(withNumberOfTaps: taps, numberOfTouches: 1)
+        }
+        let which = "\(size), \(taps) taps"
+        let retry = app.buttons["unread.retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 10), "\(which): no card")
+        rest()
+        XCTAssertTrue(retry.isHittable, "\(which): the card does not stand")
+        XCTAssertTrue(app.anyElement("unread.heading").exists, "\(which): the letter has ended")
+        XCTAssertFalse(app.buttons["debug.scanner.all"].exists, "\(which): the scanner is open")
+        XCTAssertFalse(app.buttons["picker.nav"].exists, "\(which): the picker is open")
+        app.terminate()
+      }
+    }
+  }
+
+  /// At the page prompt, with photos in which no text is found.
+  @MainActor private func unreadable(textSize: String) throws -> XCUIApplication {
+    let app = XCUIApplication.brevhjelp(
+      letter: Self.letter, scansAtOnce: true, textSize: textSize, isReadable: false)
+    app.readyButton("debug.scanner.all").tap()
+    return app
+  }
+
+  @MainActor private func point(_ frame: CGRect, in app: XCUIApplication) -> XCUICoordinate {
+    app.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: frame.midX, dy: frame.midY))
+  }
+
   /// At Text Review.
   @MainActor private func launch(
     _ server: CountingServer, textSize: String
