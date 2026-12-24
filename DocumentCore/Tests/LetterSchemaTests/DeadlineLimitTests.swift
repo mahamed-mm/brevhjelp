@@ -66,9 +66,9 @@ private func explanation(
 
   @Test func timeLimitVectors() throws {
     let vectors = try Self.vectors(.timeLimit)
-    #expect(vectors.count == 92)
-    #expect(vectors.filter { $0.known == .wrongDatePasses }.count == 11)
-    #expect(vectors.filter { $0.known == .rightDateLost }.count == 16)
+    #expect(vectors.count == 210)
+    #expect(vectors.filter { $0.known == .wrongDatePasses }.count == 9)
+    #expect(vectors.filter { $0.known == .rightDateLost }.count == 13)
     for v in vectors {
       let r = QuoteGuard.apply(to: v.answer, text: try redacted(v.text))
       if v.expected == "pass" {
@@ -141,6 +141,21 @@ private func explanation(
     let kept = try guarded(one, "2026-12-15", "Pay by 15 December 2026.")
     #expect(kept.deadline == "2026-12-15")
     #expect(kept.confidence == .high)
+  }
+
+  /// Many labels, dates and periods without the end of a sentence.
+  @Test(arguments: [
+    "Fakturadato Forfallsdato 01.12.2026 15.12.2026 ", "Frist for klage Kunde ", "er 3 uker ",
+    "Du har fram til 1. desember 2026 ", "Beløpet må være på konto ",
+  ])
+  func linearOnManyLabels(piece: String) throws {
+    func seconds(_ length: Int) throws -> Double {
+      let quote = "Vi mottok søknaden din 03.11.2026."
+      let text = try redacted(quote + " " + String(repeating: piece, count: length / piece.count))
+      let answer = explanation(deadline: "2026-11-03", deadlineQuote: quote)
+      return processorSeconds { _ = QuoteGuard.apply(to: answer, text: text) }
+    }
+    #expect(try seconds(40_000) < 3)
   }
 
   /// 40 000 characters without a time limit: the letter is read for both kinds.

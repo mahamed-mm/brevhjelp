@@ -34,8 +34,8 @@ enum WrittenDates {
     var standing: Standing
     /// Named as a time limit: "innen 23. januar", "the deadline is 23 January".
     var isTimeLimit = false
-    /// Stands below several labels of which one names a time limit, and it is not clear which
-    /// label is its own: no time limit, but the text has one.
+    /// Stands below or behind several labels of which one names a time limit, and it is not clear
+    /// which label is its own: no time limit, but the text has one.
     var isUntied = false
   }
 
@@ -831,7 +831,7 @@ private struct Finder {
   // MARK: Time limits
 
   private mutating func markTimeLimits() {
-    let ties = tiesToLabelsAbove()
+    let ties = tiesToLabelsAbove().merging(untiedOnOneLine()) { above, _ in above }
     // The date before was reached over a comma, as the last but one of "5, 12, and 19 February".
     var isInList = false
     for n in found.indices {
@@ -845,20 +845,26 @@ private struct Finder {
       if n > 0, found[n - 1].date.isTimeLimit, isJoinedToNext[n - 1] {
         let between = found[n - 1].range.upperBound..<found[n].range.lowerBound
         let startsNewPart = between.contains { sign($0) == "," && word($0 + 1) != nil }
+        // "innen 23. januar, eller 5. februar hvis du bor i utlandet"
+        let isChoice =
+          between.contains { sign($0) == "," && ["eller", "or"].contains(word($0 + 1) ?? "") }
+          && word(found[n].range.upperBound).map(TimeLimit.verbs.contains) != true
         // "…, and 5 February is the meeting", "… and on 5 February come to the meeting"
-        isListed = !between.contains { word($0) == "on" } && (!startsNewPart || isInList)
-        isInList = isListed && between.contains { sign($0) == "," }
+        isListed =
+          !between.contains { word($0) == "on" } && (!startsNewPart || isInList || isChoice)
+        isInList = isListed && !isChoice && between.contains { sign($0) == "," }
       } else {
         isInList = false
       }
       found[n].date.isTimeLimit =
-        isListed || isLimit(before: found[n].range.lowerBound)
+        isListed || isLimit(before: found[n].range)
         || isLimit(behind: found[n].range.upperBound)
     }
   }
 
   /// "innen fredag den 23. januar", "by 5pm on 23 January", "fristen for å svare er 23. januar".
-  private func isLimit(before start: Int) -> Bool {
+  private func isLimit(before date: Range<Int>) -> Bool {
+    let start = date.lowerBound
     var j = start - 1
     while j >= 0, start - j <= 8 {
       switch atoms[j].kind {
@@ -877,7 +883,10 @@ private struct Finder {
           return phrase != ["ka", "hor"]
             || self.word(j - 2).map(TimeLimit.somaliPeriods.contains) != true
         }
-        if isLimitNoun(j) || isTimeLeft(j) { return true }
+        if isLimitNoun(j) || isTimeLeft(j) || isArrival(j) { return true }
+        if word == "til", self.word(j - 1).map(TimeLimit.upTo.contains) == true {
+          return isLimitUpTo(j - 1, end: date.upperBound)
+        }
         if word == "ah" && isLimitNoun(j - 1) { return true }
         if word == "than" || word == "enn" {
           return self.word(j - 1).map(TimeLimit.later.contains) ?? false
@@ -893,7 +902,8 @@ private struct Finder {
       case .sign(":"):
         if hasLimitNoun(before: j) { return true }
       case .sign("-") where atoms[j].isApart:
-        return hasLimitNoun(before: j)
+        // "Deadline: - 5 February", but no list below a heading.
+        guard sign(j - 1) == ":", !atoms[j].startsLine else { return hasLimitNoun(before: j) }
       case .sign(",") where endsDayOrTime(j - 1):
         break
       case .sign(let sign) where ["*", "_", "\"", "(", ")", "[", "]"].contains(sign):
@@ -943,6 +953,73 @@ private struct Finder {
     return TimeLimit.isNoun(word)
       || (["limit", "limits"].contains(word) && self.word(j - 1) == "time")
       || (TimeLimit.somaliNouns.contains(word) && self.word(j - 1) == "kama")
+      || (self.word(j - 1) == "siste" && isLastDay(j))
+  }
+
+  /// "Siste betalingsdag" and "siste dag for å svare". Not "siste dag for å få dagpenger", and
+  /// "siste betalingsdag var" may be the day of a payment.
+  private func isLastDay(_ j: Int) -> Bool {
+    switch word(j) {
+    case "betalingsdag", "betalingsdagen": return word(j + 1) != "var"
+    case "dag", "dagen":
+      return word(j + 1) == "for" && word(j + 2) == "å"
+        && !TimeLimit.receiving.contains(word(j + 3) ?? "")
+    default: return false
+    }
+  }
+
+  /// "Beløpet må være på konto", "Svaret ditt må være hos oss". Not "Du må være hos oss", a
+  /// meeting, nor "Pengene skal være på konto", a promise.
+  private func isArrival(_ j: Int) -> Bool {
+    switch (word(j - 1), word(j)) {
+    case ("hos", "oss"), ("på", "konto"), ("på", "kontoen"): break
+    default: return false
+    }
+    var k = j - 2
+    if ["inne", "framme", "fremme"].contains(word(k) ?? "") { k -= 1 }
+    guard word(k) == "være" || word(k) == "vere", word(k - 1) == "må" else { return false }
+    k -= 2
+    if ["din", "ditt", "dine", "deres"].contains(word(k) ?? "") { k -= 1 }
+    return word(k).map(TimeLimit.sent.contains) == true
+  }
+
+  /// `j` is "fram" in "fram til": the end of a limit only in the shapes named here, because
+  /// "Du får penger fram til" is none.
+  private func isLimitUpTo(_ j: Int, end: Int) -> Bool {
+    guard !startsLabel(j), let before = word(j - 1) else { return false }
+    // "Fristen er forlenget fram til"
+    if TimeLimit.verbs.contains(before) { return hasLimitNoun(before: j) }
+    if before.hasSuffix("frist") {
+      return !["fra", "frå", "etter", "siden", "sidan"].contains(word(j - 2) ?? "")
+    }
+    // "Du kan klage fram til", "kan du klage fram til"
+    if TimeLimit.replies.contains(before) {
+      return word(j - 2) == "kan"
+        || (word(j - 3) == "kan" && ["du", "dere"].contains(word(j - 2) ?? ""))
+    }
+    // "Du har fram til 23. januar på å svare", not "Du har fram til 1. desember fått …"
+    var k = before == "tid" ? j - 2 : j - 1
+    let isTurned = word(k).map(TimeLimit.persons.contains) == true
+    if isTurned { k -= 1 }
+    guard word(k).map(TimeLimit.having.contains) == true else { return false }
+    if isTimeToAct(end) { return true }
+    // "Du beholder plassen du har fram til 31. juli."
+    let hasOwnSubject =
+      !isTurned && word(k - 1).map(TimeLimit.persons.contains) == true
+      && (atoms[k - 1].isCapital || ["at", "og", "så"].contains(word(k - 2) ?? ""))
+    return hasOwnSubject && (atom(end) == nil || sign(end) == "." || sign(end) == "!")
+  }
+
+  /// "[23. januar kl. 12.00] på deg til å svare", "med å svare"
+  private func isTimeToAct(_ end: Int) -> Bool {
+    var j = end
+    if word(j).map(Vocabulary.clockBefore.contains) == true {
+      j += sign(j + 1) == "." ? 2 : 1
+      if isNumber(j) { j += 1 }
+    }
+    guard let first = word(j), let second = word(j + 1) else { return false }
+    return (["på", "med", "til", "for"].contains(first) && second == "å")
+      || (first == "på" && ["deg", "dere"].contains(second))
   }
 
   /// "You have until", "du har til", "du har tid til": without "have" it is no time limit.
@@ -1105,6 +1182,8 @@ extension Finder {
     var hasOtherDate = false
     /// A word with a capital letter beside the label of the limit that may be a label for a date.
     var hasUnknownLabel = false
+    /// "Frist for klage": words behind the label say what it is for.
+    var hasPurpose = false
     var isKnown = true
     var isSentence = false
     var words = 0
@@ -1133,7 +1212,7 @@ extension Finder {
         n += 1
         dates += lines[n].dates
       }
-      if !dates.isEmpty, let isTied = isTied(dates.count, below: head, of: lines) {
+      if !dates.isEmpty, let isTied = isTied(dates, below: head, of: lines) {
         for date in dates { ties[date] = isTied }
       }
       n += 1
@@ -1141,11 +1220,11 @@ extension Finder {
     return ties
   }
 
-  private func isTied(_ dates: Int, below head: Int, of lines: [Line]) -> Bool? {
+  private func isTied(_ dates: [Int], below head: Int, of lines: [Line]) -> Bool? {
     let row = lines[head]
     var labels = labels(in: row.lastPart..<row.range.upperBound)
     if labels.isSentence || row.endsSentence { return nil }
-    if dates == 1, leadsToDate(row.lastPart..<row.range.upperBound) { return nil }
+    if dates.count == 1, leadsToDate(row.lastPart..<row.range.upperBound) { return nil }
     // A line that begins in the middle of a sentence is no label, unless a label wraps.
     if row.lastPart == row.range.lowerBound, atoms[row.lastPart].isCapital || labels.words <= 2 {
       for line in lines[..<head].suffix(Self.longestHead - 1).reversed() {
@@ -1154,13 +1233,87 @@ extension Finder {
         // What stands above the label of the limit may be a heading.
         labels.isKnown = labels.isKnown && (labels.hasLimit || above.isKnown)
         labels.hasLimit = labels.hasLimit || above.hasLimit
+        labels.hasPurpose = labels.hasPurpose || above.hasPurpose
         labels.hasOtherDate = labels.hasOtherDate || above.hasOtherDate
         labels.hasUnknownLabel = labels.hasUnknownLabel || above.hasUnknownLabel
       }
     }
     guard labels.hasLimit else { return nil }
-    if dates > 1 || labels.hasOtherDate || labels.hasUnknownLabel { return false }
+    if dates.count > 1 || labels.hasOtherDate || labels.hasUnknownLabel { return false }
+    // "Frist for klage / 23. januar 2027 er kontoret stengt."
+    if labels.hasPurpose, goesOn(behind: found[dates[0]].range.upperBound) { return nil }
     return labels.isKnown ? true : nil
+  }
+
+  /// A word in small letters that is no value follows on the same line.
+  private func goesOn(behind end: Int) -> Bool {
+    var j = end
+    while let sign = sign(j), sign != ".", !atoms[j].startsLine {
+      if sign == ":" { return true }
+      j += 1
+    }
+    guard let word = word(j), !atoms[j].startsLine else { return false }
+    return !atoms[j].isCapital && !TableWords.values.contains(word)
+  }
+
+  /// "Fakturadato Forfallsdato 01.12.2026 15.12.2026": several labels and then several dates on
+  /// one line are a table too (ruling P210).
+  private func untiedOnOneLine() -> [Int: Bool] {
+    let dateAt = self.dateAt()
+    var ties: [Int: Bool] = [:]
+    var start = 0
+    var j = 0
+    while j < atoms.count {
+      if atoms[j].startsLine { start = j }
+      guard dateAt[j] != nil else {
+        if endsSentence(j) { start = j + 1 }
+        j += 1
+        continue
+      }
+      var dates: [Int] = []
+      var end = j
+      while end < atoms.count, end == j || !atoms[end].startsLine {
+        if let n = dateAt[end] {
+          if found[n].date.day != nil, found[n].date.standing > .notADate { dates.append(n) }
+          end = max(end + 1, found[n].range.upperBound)
+        } else if isValue(end) {
+          end += 1
+        } else {
+          break
+        }
+      }
+      if dates.count > 1, isRowOfLabels(start..<j, isList: isJoinedToNext[dates[0]]) {
+        for date in dates { ties[date] = false }
+      }
+      start = end
+      j = end
+    }
+    return ties
+  }
+
+  private func isRowOfLabels(_ range: Range<Int>, isList: Bool) -> Bool {
+    let labels = labels(in: range)
+    guard labels.hasLimit, !labels.isSentence else { return false }
+    // "Meldekort for perioden har frist 15. og 29. januar" has no label for another date.
+    if range.contains(where: { j in
+      atoms[j].isCapital && !isDateOfLimit(j) && word(j).map(TableWords.isDateLabel) == true
+    }) {
+      return true
+    }
+    // "Viktig frist: 15. januar og 29. januar"
+    if isList { return false }
+    return labels.hasUnknownLabel
+      || range.count(where: { atoms[$0].isCapital && isLimitLabel($0) }) > 1
+  }
+
+  private func isValue(_ j: Int) -> Bool {
+    if let word = word(j) { return TableWords.values.contains(word) }
+    return sign(j) != nil ? !endsSentence(j) : isNumber(j) && !isSpelled(j)
+  }
+
+  private func endsSentence(_ j: Int) -> Bool {
+    guard let sign = sign(j), [".", ";", "!", "?"].contains(sign) else { return false }
+    return !isShortening(j - 1) && atom(j + 1)?.isApart != false
   }
 
   /// "Send meldekort for perioden innen" goes on in the next line. "Fakturadato Beløpet må betales
@@ -1183,9 +1336,15 @@ extension Finder {
     return hasOtherWord
   }
 
-  private func lines() -> [Line] {
+  /// The date that begins at each atom.
+  private func dateAt() -> [Int?] {
     var dateAt = [Int?](repeating: nil, count: atoms.count)
     for n in found.indices { dateAt[found[n].range.lowerBound] = n }
+    return dateAt
+  }
+
+  private func lines() -> [Line] {
+    let dateAt = self.dateAt()
     var lines: [Line] = []
     var start = 0
     for k in atoms.indices.dropFirst() where atoms[k].startsLine {
@@ -1256,10 +1415,18 @@ extension Finder {
           labels.isKnown = false
         }
         // An English label has several words, as in "Complaint Deadline".
-        if atoms[j].isCapital, !TableWords.english.contains(word) { hasCapitalLimit = true }
+        let isCapital =
+          atoms[j].isCapital || (self.word(j - 1) == "siste" && atoms[j - 1].isCapital)
+        if isCapital, !TableWords.english.contains(word) { hasCapitalLimit = true }
       } else if TableWords.isDateLabel(word) {
         labels.hasOtherDate = true
         isInLimit = false
+      } else if isInLimit, !labels.hasPurpose || !atoms[j].isCapital,
+        !TableWords.isOtherLabel(word), !TimeLimit.endings.contains(word)
+      {
+        // One word, and those in small letters behind it: "Utsendt" in "Frist for klage Utsendt"
+        // may be a label of its own.
+        labels.hasPurpose = true
       } else if !TableWords.isOtherLabel(word) {
         labels.isKnown = false
         if atoms[j].isCapital, !isInLimit { hasCapitalUnknown = true }
@@ -1272,7 +1439,7 @@ extension Finder {
   /// "Forfallsdato", "Betales innen", "Forfalls-" with "dato" on the next line.
   private func isLimitLabel(_ j: Int) -> Bool {
     guard let word = word(j) else { return false }
-    return isLimitNoun(j) || TimeLimit.before.contains(word) || word == "forfalls"
+    return isLimitNoun(j) || TimeLimit.before.contains(word) || word == "forfalls" || isArrival(j)
   }
 
   /// "dato" in "Forfalls-dato", "Forfall dato" and "Dato for forfall", "date" in "Due Date".
@@ -1526,6 +1693,18 @@ private enum TimeLimit {
   static let negatable: Set<String> = ["før", "before"]
   static let negations: Set<String> = ["ikke", "ikkje", "not"]
   static let persons: Set<String> = ["du", "dere", "de", "vi", "me"]
+  /// "Fram til"
+  static let upTo: Set<String> = ["fram", "frem"]
+  /// "Du kan klage fram til"
+  static let replies: Set<String> = ["klage", "klaga", "svare", "svara", "søke", "søkja"]
+  /// "Siste dag for å få …" is no limit for the reader.
+  static let receiving: Set<String> = ["få", "ha", "motta"]
+  /// What the reader sends or pays: "Svaret må være hos oss".
+  static let sent: Set<String> = [
+    "beløpet", "betalingen", "betalinga", "innbetalingen", "pengene", "pengane", "svaret",
+    "klagen", "klaga", "søknaden", "skjemaet", "papirene", "papira", "dokumentene",
+    "dokumentasjonen", "opplysningene", "opplysningane",
+  ]
   /// "You have until", "du har til"
   static let having: Set<String> = ["have", "has", "har"]
   static let middays: Set<String> = ["noon", "midnight", "midnatt"]
@@ -1545,16 +1724,16 @@ private enum TimeLimit {
     return ["frist", "fristen", "frister", "fristene", "fristar", "fristane"]
       .contains { word.hasSuffix($0) }
   }
-  private static let nouns: Set<String> = [
-    "deadline", "deadlines", "due", "forfall", "forfallsdato", "forfallsdatoen", "forfaller",
-    "forfell", "forfalt",
+  static let nouns: Set<String> = [
+    "deadline", "deadlines", "due", "forfall", "forfallsdato", "forfallsdatoen", "forfallsdag",
+    "forfallsdagen", "forfaller", "forfell", "forfalt",
   ]
 
   /// May stand between the word and the date.
   static let between: Set<String> = [
     "den", "the", "on", "på", "til", "to", "og", "med", "for", "of", "av", "end", "utgangen",
-    "slutten", "start", "starten", "beginning", "begynnelsen", "early", "late", "mid", "noon",
-    "midnight", "midnatt", "dato", "date", "betaling",
+    "utløpet", "slutten", "start", "starten", "beginning", "begynnelsen", "early", "late", "mid",
+    "noon", "midnight", "midnatt", "dato", "date", "betaling",
   ]
   /// Join the noun and the date: "fristen går ut 23. januar", "the deadline will be …".
   static let verbs = endings.union([
@@ -1649,11 +1828,10 @@ private enum Vocabulary {
     "sunday", "isniin", "isniinta", "talaado", "talaadada", "arbaco", "arbacada", "khamiis",
     "khamiista", "jimco", "jimcaha", "jimce", "sabti", "sabtida", "axad", "axadda",
   ]
-  static let dateBefore: Set<String> = weekdays.union([
-    "den", "innen", "innan", "frist", "fristen", "svarfrist", "svarfristen", "betalingsfrist",
-    "betalingsfristen", "klagefrist", "klagefristen", "forfall", "forfallsdato", "dato", "datoen",
-    "datert", "senest", "seinast", "før", "by", "before", "due", "deadline", "date", "dated",
-    "on", "taariikhda", "hor", "kahor",
+  static let dateBefore = weekdays.union(TimeLimit.before).union(TimeLimit.nouns).union([
+    "den", "frist", "fristen", "svarfrist", "svarfristen", "betalingsfrist", "betalingsfristen",
+    "klagefrist", "klagefristen", "dato", "datoen", "datert", "date", "dated", "on", "taariikhda",
+    "hor", "kahor",
   ])
 
   /// "kr", "%" or a unit stands after token `i`, and does not itself begin "kr 500".

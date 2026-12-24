@@ -137,18 +137,17 @@ public enum QuoteGuard {
       uncertainFields: .set(uncertain))
   }
 
-  /// Rulings P199 and P203: when the letter names a time limit, with a day or counted, `day` must
-  /// be one of those with a day. So it is when the label of a limit stands above dates and none
-  /// is tied to it (P204). A letter without any proves nothing either way. The words are
-  /// those of `WrittenDates` and `DeadlineAnchor`; `evals/deadline-limit-vectors.json` holds the
-  /// cases that are known and not solved.
+  /// Rulings P199, P203 and P208: when the letter names a time limit, with a day, with only a month
+  /// or counted, `day` must be one of those with a day. So it is when the label of a limit stands
+  /// beside dates and none is tied to it (P204, P210). A letter without any proves nothing either
+  /// way. The words are those of `WrittenDates` and `DeadlineAnchor`;
+  /// `evals/deadline-limit-vectors.json` holds the cases that are known and not solved.
   private static func mayBeTimeLimit(_ day: DateComponents, in text: RedactedText) -> Bool {
-    let days = WrittenDates.find(in: text.value).filter {
-      $0.day != nil && $0.standing > .notADate
-    }
-    let limits = days.filter(\.isTimeLimit)
+    let dates = WrittenDates.find(in: text.value).filter { $0.standing > .notADate }
+    let limits = dates.filter { $0.day != nil && $0.isTimeLimit }
     if limits.isEmpty {
-      return !days.contains(where: \.isUntied) && !DeadlineAnchor.namesCountedLimit(in: text)
+      return !dates.contains { $0.isTimeLimit || $0.isUntied }
+        && !DeadlineAnchor.namesCountedLimit(in: text)
     }
     return limits.contains { limit in
       guard limit.day == day.day, limit.month == day.month else { return false }

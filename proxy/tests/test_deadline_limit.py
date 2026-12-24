@@ -47,7 +47,7 @@ class LimitVectors(unittest.TestCase):
 
     def test_time_limit(self):
         vectors = self.vectors("time_limit")
-        self.assertEqual(len(vectors), 92)
+        self.assertEqual(len(vectors), 210)
         self.skipTest(NO_READER)
 
 
