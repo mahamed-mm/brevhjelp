@@ -10,7 +10,7 @@ extension SlowSearch {
   static func printedForms(in text: String) -> Set<Range<Int>> {
     let chars = Array(text)
     return Set(
-      partsAroundAHeading(chars) + rowsOfSingleDigits(text, chars) + boxesAroundASign(chars)
+      partsAroundAHeading(chars) + rowsOfSingleDigits(text, chars) + partsAroundASign(chars)
         + lastFiveAlone(chars))
   }
 
@@ -81,34 +81,148 @@ extension SlowSearch {
     }
   }
 
-  // MARK: P161, eleven boxes with a sign after the sixth
+  // MARK: P161 and P163, a sign after the sixth digit, one part or both in boxes
 
-  private static func boxesAroundASign(_ chars: [Character]) -> [Range<Int>] {
-    let digit = "(?<![0-9])[0-9](?![0-9])"
-    let between = "(?:\(spaceOrBreak)+|\(spaceOrBreak)*\(lineCharacter)\(spaceOrBreak)*)"
-    let onOneLine = "(?:\(space)+|\(space)*\(lineCharacter)\(space)*)"
-    let edge = "\(spaceOrBreak)*\(lineCharacter)?\(spaceOrBreak)*"
-    return chars.indices.compactMap { i in
-      guard boxSigns.contains(chars[i]),
-        let six = String(chars[..<i])
-          .offsets(of: "\(digit)(?:\(between)\(digit)){5}\(edge)\\z").first,
-        let five = String(chars[(i + 1)...])
-          .offsets(of: "\\A\(edge)\(digit)(?:\(between)\(digit)){4}").first,
-        !isBehindADate(i, chars)
-      else { return nil }
-      let places = (six.lowerBound..<i + 1 + five.upperBound).filter { isTrueDigit(chars[$0]) }
-      let last = places[10]
-      // The row behind the sign, up to the end of the line if the five stand on one.
-      let isOnOneLine = !chars[places[6]..<last].contains(where: \.isNewline)
-      let more = "(?:\(isOnOneLine ? onOneLine : between)\(digit))*"
-      let rest = String(chars[(last + 1)...]).offsets(of: "\\A\(more)").first?.count ?? 0
-      let row = String(chars[places[6]..<last + 1 + rest].filter(isTrueDigit))
-      let day = "(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])"
-      guard !row.matches("\\A\(day)(?:[0-9]{2}\\z|(?:19|20)[0-9]{2})"),
-        isNumber(places[...], chars) || hasLabel(before: places[0], chars)
-      else { return nil }
-      return places[0]..<last + 1
+  /// d a single digit, a another digit in a box, D that letter, j a line, s whitespace, n a line
+  /// break, x anything else. The digits of a boxed date with signs between its parts are x.
+  private static func boxKinds(_ chars: [Character]) -> String {
+    let kinds = String(
+      chars.indices.map { i -> Character in
+        func touches(_ beside: Int) -> Bool {
+          chars.indices.contains(beside) && (chars[beside].isLetter || chars[beside].isNumber)
+        }
+        if chars[i].isNewline { return "n" }
+        if chars[i].isWhitespace { return "s" }
+        if lines.contains(chars[i]) { return "j" }
+        if isTrueDigit(chars[i]) { return isTrue(i - 1, chars) || isTrue(i + 1, chars) ? "x" : "d" }
+        guard digitOf[chars[i]] != nil, !touches(i - 1), !touches(i + 1) else { return "x" }
+        return chars[i] == "D" ? "D" : "a"
+      })
+    // The same text with the digit of every box and a sign for every separator that is no space.
+    let read = String(
+      zip(chars, kinds).map { c, kind in
+        if "daD".contains(kind) { return Character(String(digitOf[c] ?? c.wholeNumberValue!)) }
+        if "jsn".contains(kind) { return kind }
+        return (separators.contains(c) ? "-" : "x")
+      })
+    let day = "(?:0\(boxGap)[1-9]|[12]\(boxGap)[0-9]|3\(boxGap)[01])"
+    let month = "(?:0\(boxGap)[1-9]|1\(boxGap)[0-2])"
+    let year = "(?:1\(boxGap)9|2\(boxGap)0)\(boxGap)[0-9]\(boxGap)[0-9]"
+    let mark = "[sn]*-[sn]*"
+    var result = Array(kinds)
+    for start in chars.indices {
+      let rest = String(Array(read)[start...])
+      for date in rest.offsets(of: "\\A\(day)\(mark)\(month)\(mark)\(year)") {
+        for i in date where "daD".contains(result[start + i]) { result[start + i] = "x" }
+      }
     }
+    return String(result)
+  }
+
+  private static let separators: Set<Character> = [
+    ".", "-", "\u{2013}", "/", ":", "\u{2010}", "\u{2011}", "\u{2012}", "\u{2014}", "\u{2212}",
+  ]
+  private static let boxGap = "(?:[sn]+|[sn]*j[sn]*(?:j[sn]*j[sn]*)?)"
+
+  private static func partsAroundASign(_ chars: [Character]) -> [Range<Int>] {
+    guard chars.contains(where: boxSigns.contains) else { return [] }
+    let kinds = Array(boxKinds(chars))
+    let edge = "[sn]*(?:j[sn]*(?:j[sn]*j[sn]*)?)?"
+    let dates = validDates(chars)
+    func digits(_ places: some Sequence<Int>) -> String {
+      places.map { String(digitOf[chars[$0]] ?? chars[$0].wholeNumberValue!) }.joined()
+    }
+    func isDate(_ places: some Sequence<Int>) -> Bool { digits(places).matches(eightDigitDate) }
+    func isSolid(_ range: Range<Int>) -> Bool {
+      range.allSatisfy { value($0, chars) != nil } && !dates.contains { $0.overlaps(range) }
+    }
+    func boxes(_ range: Range<Int>) -> [Int] { range.filter { "daD".contains(kinds[$0]) } }
+
+    return chars.indices.filter { boxSigns.contains(chars[$0]) && !isBehindADate($0, chars) }
+      .flatMap { sign -> [Range<Int>] in
+        // The places of each reading of the two sides.
+        var before = chars.indices.prefix(sign).filter { start in
+          start + 6 <= sign && isSolid(start..<start + 6) && !isTrue(start - 1, chars)
+            && String(kinds[(start + 6)..<sign]).matches("\\A\(edge)\\z")
+        }.map { (places: Array($0..<$0 + 6), isBoxed: false) }
+        if let row = String(kinds[..<sign])
+          .offsets(of: "(?:[daD]\(boxGap))*[daD]\(edge)\\z").first,
+          !isDate(boxes(row).suffix(8))
+        {
+          var places = boxes(row)
+          while isDate(places.prefix(8)) { places.removeFirst(8) }
+          before.append((Array(places.drop { kinds[$0] == "D" }), true))
+        }
+        var behind = chars.indices.dropFirst(sign + 1).filter { start in
+          start + 5 <= chars.count && isSolid(start..<start + 5) && !isTrue(start + 5, chars)
+            && String(kinds[(sign + 1)..<start]).matches("\\A\(edge)\\z")
+        }.map { (places: Array($0..<$0 + 5), isBoxed: false) }
+        if let found = String(kinds[(sign + 1)...])
+          .offsets(of: "\\A\(edge)[daD](?:\(boxGap)[daD])*").first
+        {
+          var places = boxes(sign + 1..<sign + 1 + found.upperBound)
+          // The row up to the end of the line, if five or more stand on one.
+          let line = places.prefix { !kinds[places[0]..<$0].contains("n") }
+          let own = line.count >= 5 ? Array(line) : places
+          let day = "(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])"
+          if !digits(own).matches("\\A\(day)(?:[0-9]{2}\\z|(?:19|20)[0-9]{2})") {
+            while isDate(places.suffix(8)) { places.removeLast(8) }
+            while let last = places.last, kinds[last] == "D" { places.removeLast() }
+            behind.append((places, true))
+          }
+        }
+        return before.flatMap { before in
+          behind.compactMap { behind -> Range<Int>? in
+            let (six, five) = (before.places.suffix(6), behind.places.prefix(5))
+            guard before.isBoxed || behind.isBoxed, let first = six.first, let last = five.last,
+              (six + five).filter({ isTrue($0, chars) }).count >= 8
+            else { return nil }
+            let areBoxed = before.isBoxed && behind.isBoxed
+            let isLabelled =
+              areBoxed || !middleSigns.contains(chars[sign])
+              ? hasLabel(before: first, chars) : isDirectlyAfterALabel(first, chars)
+            if six.count + five.count == 11 {
+              let number = digits(six + five).map { $0.wholeNumberValue! }
+              return isLabelled || NorwegianIDChecksum.isValid(number) ? first..<last + 1 : nil
+            }
+            let all = before.places + behind.places
+            guard areBoxed, isLabelled, six.count > 3, five.count > 2, six.count + five.count > 8
+            else { return nil }
+            guard all.count <= 11 else { return first..<last + 1 }
+            // A 1 at either end that was read as a letter, a word of its own.
+            let start =
+              six.count == 6
+              ? nil
+              : String(chars[..<all[0]]).offsets(of: "(?<=\\A|\(spaceOrBreak))[lI!]\(space)+\\z")
+                .first
+            let end =
+              five.count == 5
+              ? nil
+              : String(chars[(all.last! + 1)...])
+                .offsets(of: "\\A\(space)+[lI!](?=\\z|\(spaceOrBreak))").first
+            return (start?.lowerBound ?? all[0])..<all.last! + 1 + (end?.upperBound ?? 0)
+          }
+        }
+      }
+  }
+
+  private static let eightDigitDate =
+    "\\A(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])(?:19|20)[0-9]{2}\\z"
+
+  private static func isDirectlyAfterALabel(_ start: Int, _ chars: [Character]) -> Bool {
+    labels(pipelineLabels, in: chars).contains { isDirectlyAfterLabel($0.upperBound, start, chars) }
+  }
+
+  /// Only separators, one line break and one line at most stand between a label that ends at `end`
+  /// and `start`, and notes in brackets on the line of the label.
+  private static func isDirectlyAfterLabel(_ end: Int, _ start: Int, _ chars: [Character]) -> Bool {
+    guard end <= start else { return false }
+    let gap = String(chars[end..<start])
+    let notes = gap.offsets(of: note)
+    let rest = gap.enumerated().filter { i, _ in !notes.contains { $0.contains(i) } }.map(\.1)
+    let onTheLine = gap.prefix { !$0.isNewline }.count
+    return notes.allSatisfy { $0.upperBound <= onTheLine } && rest.filter(\.isNewline).count <= 1
+      && String(rest).matches("\\A\(separator)*\(lineCharacter)?\(separator)*\\z")
   }
 
   /// A date with a four-digit year, in whatever way it is written, ends right before `end`.
@@ -159,15 +273,8 @@ extension SlowSearch {
       return gap.filter(\.isNewline).count <= 1
         && String(gap).matches("\\A\(separator)*\(lineCharacter)?\(separator)*\\z")
     }
-    /// The same behind a label, where notes in brackets may stand on the line of the label.
     func isDirectlyAfterLabel(_ end: Int, _ start: Int) -> Bool {
-      guard end <= start else { return false }
-      let gap = String(chars[end..<start])
-      let notes = gap.offsets(of: note)
-      let rest = gap.enumerated().filter { i, _ in !notes.contains { $0.contains(i) } }.map(\.1)
-      let onTheLine = gap.prefix { !$0.isNewline }.count
-      return notes.allSatisfy { $0.upperBound <= onTheLine } && rest.filter(\.isNewline).count <= 1
-        && String(rest).matches("\\A\(separator)*\(lineCharacter)?\(separator)*\\z")
+      Self.isDirectlyAfterLabel(end, start, chars)
     }
     let labelled = labels.flatMap { label in
       chars.indices.dropFirst(label.upperBound)

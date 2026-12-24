@@ -5,7 +5,7 @@ import Testing
 
 /// Forms print a sign between the date of birth and the last five digits: `d d d d d d - d d d d d`.
 /// Privacy: generated numbers stay in memory. Booleans and counts only.
-@Suite("ID number with a sign after the sixth digit (P161)")
+@Suite("ID number with a sign after the sixth digit (P161, P163)")
 struct BoxesWithASignTests {
   private let token = RedactedText.token
   /// Never valid together, so the checksum cannot remove them.
@@ -135,7 +135,167 @@ struct BoxesWithASignTests {
     #expect(try becomes("Fnr \(token)\n2 barn", "Fnr \(boxed(first)) - 0 1 0 2 3\n2 barn"))
   }
 
+  /// With an ID label in the window one digit or two may be missing or read as a letter (P163).
+  @Test(arguments: SlowSearch.boxSigns)
+  func aMisreadOrMissingDigitBehindALabelChangesNothing(_ sign: Character) throws {
+    // Every digit has a look-alike here, and none but the prefix is one of a real number.
+    let digits = (first + last).map(String.init)
+    let letters = [
+      "0": ["O", "o", "Q"], "1": ["l", "I", "!", "í"], "2": ["Z", "z"], "5": ["S", "s"],
+    ]
+    let labels = [
+      "Fødselsnummer: ", "Fødselsnummer oppgis her: ", "Fnr. (11 siffer)\n", "D-nummer søker\n",
+      "Personnummer: ",
+    ]
+    func row(_ boxes: [String], _ gap: String, _ middle: String) -> String {
+      let (six, five) = (boxes.prefix(6), boxes.suffix(5))
+      return six.filter { !$0.isEmpty }.joined(separator: gap) + middle
+        + five.filter { !$0.isEmpty }.joined(separator: gap)
+    }
+    var missed: Set<String> = []
+    for label in labels {
+      for gap in [" ", " | "] {
+        for middle in ["\(sign)", " \(sign) ", " \(sign)\n"] {
+          for i in digits.indices {
+            for seen in [""] + (letters[digits[i]] ?? []) {
+              // Between lines a 1 at the sign or at an end cannot be told from an edge.
+              if gap != " ", "lI!".contains(seen), [0, 5, 6, 10].contains(i) { continue }
+              var boxes = digits
+              boxes[i] = seen
+              let text = "\(label)\(row(boxes, gap, middle)) Oslo"
+              if try !becomes("\(label)\(token) Oslo", text) { missed.insert("\(i) \(seen)") }
+            }
+            for other in digits.indices where other > i {
+              var boxes = digits
+              (boxes[i], boxes[other]) = ("", "")
+              let text = "\(label)\(row(boxes, gap, middle)) Oslo"
+              if try !becomes("\(label)\(token) Oslo", text) { missed.insert("\(i) \(other)") }
+            }
+          }
+        }
+      }
+    }
+    #expect(missed == [])
+    for label in ["Se ", "KID-nummer: ", "Fødselsnummer\nNavn\n"] {
+      #expect(try stays("\(label)0 1 0 2 3 \(sign) 1 2 3 4 5 Oslo"))
+      #expect(try stays("\(label)0 1 O 2 0 3 \(sign) 1 2 3 4 5 Oslo"))
+    }
+    // Eight digits, seven true ones, or a part that is too short.
+    for row in [
+      "0 1 0 2 \(sign) 1 2 3 4", "O 1 O 2 O 3 \(sign) 1 Z 3 4 5", "0 1 0 \(sign) 0 3 1 2 3 4 5",
+      "0 1 0 2 0 3 1 \(sign) 2 3", "0 1 A 2 0 3 \(sign) 1 2 3 4 5",
+    ] {
+      #expect(try stays("Fnr. \(row) Oslo"), "\(row)")
+    }
+    // A 1 at either end that was read as a letter goes too.
+    for one in ["l", "I", "!"] {
+      #expect(
+        try becomes("Fnr \(token) Oslo", "Fnr \(one) 1 0 2 0 3 \(sign) 1 2 3 4 \(one) Oslo"))
+    }
+    // `D` counts as 0 between digits only, and more boxes than eleven leave the nearest.
+    #expect(
+      try becomes("Fnr \(token) Oslo", "Fnr 0 1 D 2 0 3 \(sign) 1 2 3 4 5 Oslo"))
+    #expect(
+      try becomes("Fnr D \(token) D Oslo", "Fnr D 1 0 2 0 3 \(sign) 1 2 3 4 D Oslo"))
+    #expect(
+      try becomes("Fnr 7 7 \(token) Oslo", "Fnr 7 7 0 1 0 2 0 3 \(sign) 1 2 3 4 Oslo"))
+  }
+
+  /// The date stays beside a row with a digit missing as well.
+  @Test(arguments: SlowSearch.boxSigns)
+  func aDateBesideARowWithAMissingDigitStays(_ sign: Character) throws {
+    for row in ["0 1 0 2 \(sign) 1 2 3 4 5", "0 1 0 2 3 \(sign) 1 2 3 4"] {
+      for date in ["05.02.2027", "0 5 . 0 2 . 2 0 2 7", "0 5 / 0 2 / 2 0 2 7"] {
+        // Five boxes behind the year are nine in a row, and those go whole (P100).
+        if row.hasPrefix("0 1 0 2 3"), date.hasPrefix("0 ") { continue }
+        #expect(try becomes("Fnr \(date) \(token) Oslo", "Fnr \(date) \(row) Oslo"), "\(date)")
+      }
+    }
+    for date in ["05.02.2027", "0 5 . 0 2 . 2 0 2 7", "0 5 / 0 2 / 2 0 2 7"] {
+      let row = "0 1 0 2 0 3 \(sign) 1 2 3 4"
+      #expect(try becomes("Fnr \(token) \(date) Oslo", "Fnr \(row) \(date) Oslo"), "\(date)")
+    }
+  }
+
+  // MARK: One part in boxes
+
+  @Test(arguments: SlowSearch.boxSigns)
+  func aNumberWithOnePartInBoxesIsRemoved(_ sign: Character) throws {
+    var rng = SystemRandomNumberGenerator()
+    var missed = 0
+    for kind in GeneratedIDNumbers.Kind.allCases {
+      for middle in around(sign) + ["|\(sign)|", " | \(sign) | "] {
+        for gap in [" ", "|", " | "] {
+          let (a, b) = number(kind, using: &rng)
+          for row in ["\(a)\(middle)\(boxed(b, gap))", "\(boxed(a, gap))\(middle)\(b)"] {
+            for (before, after) in [("Se ", " Oslo"), ("", ""), ("Nr. ", ", 05.12.2026")]
+            where try !becomes("\(before)\(token)\(after)", "\(before)\(row)\(after)") {
+              missed += 1
+            }
+          }
+        }
+      }
+    }
+    #expect(missed == 0)
+    for row in ["\(first) \(sign) \(boxed(last))", "\(boxed(first)) \(sign) \(last)"] {
+      #expect(try stays("Se \(row) Oslo"))
+      #expect(try becomes("Fødselsnummer: \(token) Oslo", "Fødselsnummer: \(row) Oslo"))
+      let far = "Fødselsnummer oppgis her: "
+      if SlowSearch.middleSigns.contains(sign) {
+        #expect(try stays("\(far)\(row) Oslo"))
+      } else {
+        #expect(try becomes("\(far)\(token) Oslo", "\(far)\(row) Oslo"))
+      }
+    }
+    #expect(try becomes("Fnr \(token) Oslo", "Fnr O10203 \(sign) \(boxed(last)) Oslo"))
+    #expect(try becomes("Fnr \(token) Oslo", "Fnr \(boxed(first)) \(sign) 1234S Oslo"))
+    // Around the other signs the label rule takes the ten digits it can reach.
+    if SlowSearch.middleSigns.contains(sign) {
+      #expect(try stays("Fnr 7\(first) \(sign) \(boxed(last)) Oslo"))
+      #expect(try stays("Fnr \(boxed(first)) \(sign) \(last)6 Oslo"))
+    }
+  }
+
   // MARK: Dates
+
+  /// Around a bullet or a middle dot a label means only what stands directly behind it (P163):
+  /// what follows the number in a line or a list stays.
+  @Test(arguments: SlowSearch.middleSigns)
+  func aLabelMeansNothingForWhatStandsFurtherOn(_ sign: Character) throws {
+    var rng = SystemRandomNumberGenerator()
+    let number = first + last
+    for (before, after) in [
+      ("Fnr: \(number) ~ Frist ", "05.12.26 ~ ## ### kr"),
+      ("Fnr: \(number)\nFrist ", "05.12.26 ~ ## ### kr"),
+      ("Fnr: \(first) \(last) ~ ", "05.12.26 ~ #####"),
+      ("Fnr: \(number)\n~ ", "05.12.26\n~ ##### kr"),
+      ("Fødselsnummer: se over\n~ ", "### ###\n~ ## ###"),
+      ("Fnr. sendt. Org.nr. ", "### ### ### ~ ## ###"),
+      ("Fnr: ukjent. Tlf ", "## ## ## ## ~ #####"),
+      ("Fødselsnummer oppgis her: ", "###### ~ #####"),
+    ] {
+      var changed = 0
+      for _ in 0..<200 {
+        var rest = ""
+        repeat {
+          rest = filled(after, using: &rng).replacing("~", with: String(sign))
+        } while !SlowSearch.validNumbers(in: rest).isEmpty
+        let start = before.replacing("~", with: String(sign))
+        let hasNumber = before.contains(last)
+        let expected = start.replacing(number, with: token)
+          .replacing("\(first) \(last)", with: token)
+        if try !becomes(expected + rest, start + rest, count: hasNumber ? 1 : 0) { changed += 1 }
+      }
+      #expect(changed == 0, "\(before)\(after)")
+    }
+    for label in [
+      "Fødselsnummer ", "Fnr.: ", "D-nummer\n", "Fnr. (11 siffer): ", "Pers. nr | ",
+      "rødselsnummer ",
+    ] {
+      let row = "\(first) \(sign) \(last)"
+      #expect(try becomes("\(label)\(token) Oslo", "\(label)\(row) Oslo"), "\(label)")
+    }
+  }
 
   /// Random figures: about 1 in 121 would pass the checksum together with a part of the date.
   /// `~` is the sign.
@@ -144,6 +304,11 @@ struct BoxesWithASignTests {
     var rng = SystemRandomNumberGenerator()
     var forms = [
       "0 5 0 2 2 0 2 7 ~ # # # # #", "0 5 . 0 2 . 2 0 2 7 ~ # # # # #",
+      "0 5 0 2 2 0 2 7 ~ # # # #", "0 5 0 2 2 0 2 7 ~ # # #", "# # ~ 0 5 0 2 2 0 2 7",
+      "0 5 0 2 ~ 2 0 2 7", "O 5 0 2 2 0 2 7 ~ # # # # #",
+      "0 5 0 2 2 0 2 7 ~ #####", "0 5 . 0 2 . 2 0 2 7 ~ #####", "0 5 . 0 2 2 0 2 7 ~ #####",
+      "0 5 . 0 2 . 2 0 2 7 ~ # # . # #", "###### ~ 0 5 . 0 2 . 2 0 2 7",
+      "# # # # # # ~ 05.02.2027",
       "0 5 . 0 2 2 0 2 7 ~ # # # # #", "0 5 0 2 2 0 2 7~1 2 0 2 2 0 2 7",
       "0 5 . 0 2 . 2 0 2 7 ~ 1 2 . 0 2 . 2 0 2 7", "0 5 0 2 2 7 ~ 1 2 0 2 2 7",
       "0 5 0 2 2 # ~ 1 2 0 2 2 0 2 #", "0|5|0|2|2|0|2|7|~|#|#|#|#|#", "0 5 ~ 0 2 ~ 2 0 2 7",
@@ -154,7 +319,8 @@ struct BoxesWithASignTests {
     if SlowSearch.middleSigns.contains(sign) {
       forms += [
         "05 02 2027 ~ #####", "05/02/2027 ~ #####", "05-02-2027 ~ #####", "05.02.27 ~ ##:##",
-        "05022027 ~ ###", "05~02~2027 ###", "05022027 ~ #####",
+        "05/02/2027 ~ # # # # #", "05 02 2027 ~ # # # # #", "05022027 ~ ###",
+        "###### ~ 0 5 0 2 2 0 2 7", "###### ~ 1 2 0 2 2 7", "05~02~2027 ###", "05022027 ~ #####",
       ]
     }
     for form in forms {
@@ -213,7 +379,7 @@ struct BoxesWithASignTests {
       "Konto # # # # ~ # # ~ # # # # #", "Tlf. # # # # # # # #", "Tlf. # # ~ # # ~ # # ~ # #",
       "Org.nr. # # # ~ # # # ~ # # #", "Beløp # # # # # ~ # #", "Sak # # # # ~ # # # # # #",
       "Sak # # # # # ~ # # # # # #", "Rad # # # # # # ~ # # # #", "Rad # # # # # # ~ ~ # # # # #",
-      "Rad # # # # # # ~ ##### ", "Rad # # # # # # / # # # # #", "Rad # # # # # # : # # # # #",
+      "Rad # # # # # # / # # # # #", "Rad # # # # # # : # # # # #",
       "Rad # # # # # # x # # # # #", "Rad ## # # # # ~ # # # # #",
     ] {
       var changed = 0
@@ -284,9 +450,23 @@ struct BoxesWithASignTests {
         "\(number.first)~\(number.last)", "\(number.first)~\(number.last)", "010203~12345",
         "050227~120227", "05022027~#####", "022027~#####", "010203~01023", "#####~######",
         "######~####", "\(number.first)~\(number.last)###", "###\(number.first)~\(number.last)",
+        "010203~1234", "01023~12345", "0102~20271", "010203~123405022027", "050220270102~12345",
       ])
       let sign = pick(["", " ", "\n", " | ", "|"]) + pick(signs) + pick(["", " ", "\n", " | "])
-      text += boxed(filled(digits, using: &rng), gap).replacing("\(gap)~\(gap)", with: sign)
+      let parts = filled(digits, using: &rng).split(separator: "~").map { part -> String in
+        if Int.random(in: 0...3, using: &rng) == 0 { return String(part) }
+        // Now and then a digit is dropped or read as a letter.
+        let read = part.map { c -> String in
+          let letters = SlowSearch.lookAlikes.filter { $0.digit == c.wholeNumberValue }
+          switch Int.random(in: 0...23, using: &rng) {
+          case 0: return ""
+          case 1: return letters.randomElement(using: &rng).map { String($0.seen) } ?? "x"
+          default: return String(c)
+          }
+        }
+        return read.filter { !$0.isEmpty }.joined(separator: gap)
+      }
+      text += parts.joined(separator: sign)
       text += pick([" ", "\n", " 2 barn ", "\n2 barn ", " 05.02.2027 ", " kr ", " | ", "3 "])
     }
     return text

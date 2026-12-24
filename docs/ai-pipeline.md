@@ -432,9 +432,12 @@ needs nothing more; the count is derivable and so adds nothing.
   pass the checksum by chance and lose those digits, the date with them. Same
   safe direction. The same holds with a middle dot or a bullet between them
   (`05.12.26 • 12345`), also when the bullet begins the next line of a list, and
-  for any six digits before one (`22 33 44 55 • 12345`); with an ID label in the
-  window they always go. A time behind the sign (`05.12.26 · 12:00`) does no
-  harm. A date with a four-digit year always stays (2.2, 2.4).
+  for any six digits before one (`22 33 44 55 • 12345`). Around these signs an ID
+  label counts only when it stands directly before the six digits, as before a
+  date of birth in 2.4. So in `Fnr: 010203 12345 · Frist 05.12.26 · 12 345 kr`
+  the date and the amount stay, and `Fødselsnummer oppgis her: 010203•12345`
+  with a misread digit stays too. A time behind the sign (`05.12.26 · 12:00`)
+  does no harm. A date with a four-digit year always stays (2.2, 2.4).
 - **A date with a two-digit year near an ID label** goes when a time or an
   amount stands directly beside it: `05.12.26 12:00`, `05.12.26 1 500` and
   `05.12.26 12 345` are runs of 10 or 11 digits, and the label rule removed all
@@ -505,15 +508,30 @@ needs nothing more; the count is derivable and so adds nothing.
 - **Boxes with a sign in the middle.** Eleven single digits with one sign after
   the sixth (a hyphen or dash, minus, `.`, `·` or `•`, with or without spaces or
   one line character beside it) are removed when the checksum holds or an ID
-  label stands in the window. Without a label another figure printed that way
-  goes in about 1 of 121 cases, a date of six digits before five others
-  (`0 5 1 2 2 6 - 1 2 3 4 5`) with it; with a label both always go. A date of
-  eight digits before or behind the sign stays, and so does one of six digits
-  behind it. The number is missed when a digit is missing or read as a letter,
-  when `/`, `:` or a second sign stands there (`0 1 . 0 2 . 0 3 - 1 2 3 4 5`),
-  when only one part is in boxes, when the date of birth has eight boxes, and,
-  rarely, when one more boxed digit behind the last five makes them look like a
-  date.
+  label stands in the window, and so are six digits in a row with five boxes
+  behind the sign, or six boxes with five digits in a row (there with `·` and `•`
+  the label must stand directly before the number). With a label in the window
+  and both parts in boxes, one digit or two may be missing or read as a letter:
+  9 to 11 boxes around the sign go, at least four before and three behind it.
+  Without a label another figure printed that way goes in about 1 of 121 cases,
+  a date of six digits before five others (`0 5 1 2 2 6 - 1 2 3 4 5`) with it.
+  With a label these always go, and also `0 5 1 2 2 6 - 1 2 0 0`, a boxed case
+  number `2 0 2 6 - 1 2 3 4 5`, a boxed phone number with three boxes behind a
+  sign, and a boxed date that lost its first dot and has one more box beside it
+  (`0 5 0 2 . 2 0 2 7 3`). A date of eight digits before, behind or beside the
+  number stays otherwise, and so does one of six digits behind the sign.
+- **Boxes with a sign that stay**, with a label too unless another rule finds a
+  part: a sign that stands twice (`0 1 0 2 0 3 - - 1 2 3 4 5`,
+  `0 1 . 0 2 . 0 3 - 1 2 3 4 5`); `/` or `:` as the sign; pairs before boxes
+  (`01 02 03 - 1 2 3 4 5`); two boxed parts with a heading between them that is
+  no label, or with a sign at the end of the line above a heading; double lines
+  between the boxes (`| 0 | | 1 |`); a year of birth in four boxes with a sign
+  behind it; three digits missing, or one when only one part is in boxes. Behind
+  a sign, exactly six boxes that begin with a day and a month are taken for a
+  date, so a number whose last five digits look so stays when one more boxed
+  digit follows them on the line.
+- **A full-width digit that touches a number** is an ordinary digit, so the two
+  are a longer number, and it stays as any number with a digit glued to it.
 - **Dates in boxes.** A deadline of eight digits stays readable. Its price: a
   boxed ID number with digits missing stays when its year of birth is written
   19 or 20, about 2 of 100 years (with one digit missing, in about half of

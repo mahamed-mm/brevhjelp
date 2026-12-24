@@ -10,6 +10,8 @@ struct Candidate: Equatable, CustomStringConvertible, CustomDebugStringConvertib
   /// Read as a number printed in two boxes: a line, or a sign that separates only there, stands
   /// between its first 6 and last 5 digits.
   var isInTwoBoxes = false
+  /// Read as such a number with a sign of `isMiddleSign`, not a line.
+  var isAroundASign = false
 
   var description: String { "Candidate(digits: \(digits.count), true: \(trueDigitCount))" }
   var debugDescription: String { description }
@@ -242,7 +244,8 @@ extension CandidateScanner {
         result.append(
           Candidate(
             range: indices[start]..<indices[window.end], digits: window.digits,
-            trueDigitCount: window.trueDigits, isInTwoBoxes: inTwoBoxes))
+            trueDigitCount: window.trueDigits, isInTwoBoxes: inTwoBoxes,
+            isAroundASign: window.isAroundASign))
       }
     }
     return result
@@ -256,12 +259,13 @@ extension CandidateScanner {
   /// there. Before a middle sign no date may end: `05/02/2027 • 12345`.
   private static func window(
     from start: Int, length: Int, inTwoBoxes: Bool, _ chars: [Character], _ values: [Int?]
-  ) -> (end: Int, digits: [Int], trueDigits: Int)? {
+  ) -> (end: Int, digits: [Int], trueDigits: Int, isAroundASign: Bool)? {
     var digits: [Int] = []
     var trueDigits = 0
     var separators = 0
     var previousNonWhitespace = false
     var borderIsAhead = inTwoBoxes
+    var isAroundASign = false
     var i = start
     while digits.count < length {
       guard i < chars.count else { return nil }
@@ -280,12 +284,15 @@ extension CandidateScanner {
           return nil
         }
         previousNonWhitespace = kind != .whitespace
-        if isBorder { borderIsAhead = false }
+        if isBorder {
+          borderIsAhead = false
+          isAroundASign = isSign
+        }
       } else {
         return nil
       }
       i += 1
     }
-    return trueDigits >= length - 3 ? (i, digits, trueDigits) : nil
+    return trueDigits >= length - 3 ? (i, digits, trueDigits, isAroundASign) : nil
   }
 }
