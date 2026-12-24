@@ -12,7 +12,7 @@ NO_READER = ("the proxy has no reader of lengths yet (before Phase 9 Part B); th
 class LengthVectors(unittest.TestCase):
     def test_lengths(self):
         vectors = json.loads(VECTORS.read_text(encoding="utf-8"))
-        self.assertEqual(len(vectors), 104)
+        self.assertEqual(len(vectors), 308)
         self.skipTest(NO_READER)
 
 

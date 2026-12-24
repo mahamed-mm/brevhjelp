@@ -445,7 +445,7 @@
     "language": "en",
     "text": "The rubbish is collected every second week.",
     "expected": "pass",
-    "reason": "an ordinal word in the text is not checked"
+    "reason": "an ordinal word for annenhver"
   },
   {
     "id": "en-every-two",
@@ -525,7 +525,7 @@
     "language": "en",
     "text": "Children under 6 years are free.",
     "expected": "pass",
-    "reason": "years are not checked"
+    "reason": "only one year is read"
   },
   {
     "id": "en-hours",
@@ -533,7 +533,7 @@
     "language": "en",
     "text": "Reply within 24 hours.",
     "expected": "pass",
-    "reason": "hours are not checked"
+    "reason": "24 hours and 24 hours"
   },
   {
     "id": "en-working-days-right",
@@ -688,49 +688,44 @@
     "reason": "the wording of the running example, which is not read"
   },
   {
-    "id": "lost-two-weeks",
+    "id": "solved-two-weeks",
     "letter": "Svar innen 14 dager.",
     "language": "en",
     "text": "Reply within two weeks.",
-    "expected": "fail",
-    "known": "right_length_lost",
-    "reason": "14 days and 2 weeks are not made one (P200)"
+    "expected": "pass",
+    "reason": "14 days are two weeks (P213)"
   },
   {
-    "id": "lost-14-days",
+    "id": "solved-14-days",
     "letter": "Svar innen to uker.",
     "language": "nb",
     "text": "Svar innen 14 dager.",
-    "expected": "fail",
-    "known": "right_length_lost",
-    "reason": "2 weeks and 14 days are not made one (P200)"
+    "expected": "pass",
+    "reason": "two weeks are 14 days (P213)"
   },
   {
-    "id": "lost-every-two-weeks",
+    "id": "solved-every-two-weeks",
     "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
     "language": "en",
     "text": "You must send a report card every two weeks.",
-    "expected": "fail",
-    "known": "right_length_lost",
-    "reason": "14 days and 2 weeks are not made one (P200)"
+    "expected": "pass",
+    "reason": "every 14th day is every two weeks (P213)"
   },
   {
-    "id": "lost-year",
+    "id": "solved-year",
     "letter": "Tillatelsen gjelder i ett år.",
     "language": "en",
     "text": "The permit is valid for 12 months.",
-    "expected": "fail",
-    "known": "right_length_lost",
-    "reason": "a year and 12 months are not made one"
+    "expected": "pass",
+    "reason": "a year is 12 months (P214)"
   },
   {
-    "id": "lost-24-hours",
+    "id": "solved-24-hours",
     "letter": "Svar innen 24 timer.",
     "language": "en",
     "text": "Reply within one day.",
-    "expected": "fail",
-    "known": "right_length_lost",
-    "reason": "24 hours and a day are not made one"
+    "expected": "pass",
+    "reason": "24 hours are a day (P214)"
   },
   {
     "id": "lost-day-before",
@@ -802,7 +797,7 @@
     "text": "Reply within 48 hours.",
     "expected": "pass",
     "known": "wrong_length_passes",
-    "reason": "hours are not checked"
+    "reason": "only 24 hours are read"
   },
   {
     "id": "known-years",
@@ -811,7 +806,7 @@
     "text": "The permit is valid for 3 years.",
     "expected": "pass",
     "known": "wrong_length_passes",
-    "reason": "years are not checked"
+    "reason": "only one year is read"
   },
   {
     "id": "known-no-number",
@@ -848,5 +843,1665 @@
     "expected": "pass",
     "known": "wrong_length_passes",
     "reason": "Somali words for every wait for the founder, so hver 14. dag proves 14 days"
+  },
+  {
+    "id": "review-right-00",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You can complain within six weeks.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-01",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "nb",
+    "text": "Du kan klage innen 6 uker.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-02",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Waxaad cabasho gudbin kartaa 6 toddobaad gudahood.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-03",
+    "letter": "Du må sende meldekort hver 14. dag. Dagpengene utgjør 1 180 kroner per dag. Beløpet er beregnet ut fra inntekten din de siste 12 månedene. Dagpenger utbetales for fem dager i uken.",
+    "language": "en",
+    "text": "You get 1 180 kroner a day.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-04",
+    "letter": "Du må sende meldekort hver 14. dag. Dagpengene utgjør 1 180 kroner per dag. Beløpet er beregnet ut fra inntekten din de siste 12 månedene. Dagpenger utbetales for fem dager i uken.",
+    "language": "en",
+    "text": "You must send a report card every 14 days.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-05",
+    "letter": "Du må sende meldekort hver 14. dag. Dagpengene utgjør 1 180 kroner per dag. Beløpet er beregnet ut fra inntekten din de siste 12 månedene. Dagpenger utbetales for fem dager i uken.",
+    "language": "en",
+    "text": "You must send a report card every two weeks.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-06",
+    "letter": "Du må sende meldekort hver 14. dag. Dagpengene utgjør 1 180 kroner per dag. Beløpet er beregnet ut fra inntekten din de siste 12 månedene. Dagpenger utbetales for fem dager i uken.",
+    "language": "nb",
+    "text": "Du må sende meldekort hver 14. dag.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-07",
+    "letter": "Du må sende meldekort hver 14. dag. Dagpengene utgjør 1 180 kroner per dag. Beløpet er beregnet ut fra inntekten din de siste 12 månedene. Dagpenger utbetales for fem dager i uken.",
+    "language": "nb",
+    "text": "Du må sende meldekort annenhver uke.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-08",
+    "letter": "Du må sende meldekort hver 14. dag. Dagpengene utgjør 1 180 kroner per dag. Beløpet er beregnet ut fra inntekten din de siste 12 månedene. Dagpenger utbetales for fem dager i uken.",
+    "language": "en",
+    "text": "The amount is based on your income in the last 12 months.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-09",
+    "letter": "Du må sende meldekort hver 14. dag. Dagpengene utgjør 1 180 kroner per dag. Beløpet er beregnet ut fra inntekten din de siste 12 månedene. Dagpenger utbetales for fem dager i uken.",
+    "language": "en",
+    "text": "The amount is based on your income in the last year.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-10",
+    "letter": "Du må sende meldekort hver 14. dag. Dagpengene utgjør 1 180 kroner per dag. Beløpet er beregnet ut fra inntekten din de siste 12 månedene. Dagpenger utbetales for fem dager i uken.",
+    "language": "en",
+    "text": "You are paid for five days a week.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-11",
+    "letter": "Du må sende meldekort hver 14. dag. Dagpengene utgjør 1 180 kroner per dag. Beløpet er beregnet ut fra inntekten din de siste 12 månedene. Dagpenger utbetales for fem dager i uken.",
+    "language": "nb",
+    "text": "Du får penger for 5 dager i uka.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-12",
+    "letter": "Du må sende meldekort hver 14. dag. Dagpengene utgjør 1 180 kroner per dag. Beløpet er beregnet ut fra inntekten din de siste 12 månedene. Dagpenger utbetales for fem dager i uken.",
+    "language": "so",
+    "text": "Waa inaad kaarka dirtaa 14 maalmood kasta.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-13",
+    "letter": "Du må sende meldekort hver 14. dag. Dagpengene utgjør 1 180 kroner per dag. Beløpet er beregnet ut fra inntekten din de siste 12 månedene. Dagpenger utbetales for fem dager i uken.",
+    "language": "en",
+    "text": "The money is paid for one day at a time.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-14",
+    "letter": "Du har vært sykmeldt i 3 måneder. Vi har innkalt deg til dialogmøte innen 26 uker.",
+    "language": "en",
+    "text": "You have been on sick leave for three months.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-15",
+    "letter": "Du har vært sykmeldt i 3 måneder. Vi har innkalt deg til dialogmøte innen 26 uker.",
+    "language": "nb",
+    "text": "Etter 3 måneder med sykmelding skal du til et møte.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-16",
+    "letter": "Du har vært sykmeldt i 3 måneder. Vi har innkalt deg til dialogmøte innen 26 uker.",
+    "language": "en",
+    "text": "NAV calls you to a meeting within 26 weeks.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-17",
+    "letter": "Du har vært sykmeldt i 3 måneder. Vi har innkalt deg til dialogmøte innen 26 uker.",
+    "language": "en",
+    "text": "You must go to a meeting before six months have passed.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "26 weeks are not made six months"
+  },
+  {
+    "id": "review-right-18",
+    "letter": "Leien er 9 500 kroner per måned. Du må betale depositum som tilsvarer tre måneders husleie. Oppsigelsestiden er 3 måneder.",
+    "language": "en",
+    "text": "The rent is 9 500 kroner a month.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-19",
+    "letter": "Leien er 9 500 kroner per måned. Du må betale depositum som tilsvarer tre måneders husleie. Oppsigelsestiden er 3 måneder.",
+    "language": "en",
+    "text": "You must pay three months' rent as a deposit.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-20",
+    "letter": "Leien er 9 500 kroner per måned. Du må betale depositum som tilsvarer tre måneders husleie. Oppsigelsestiden er 3 måneder.",
+    "language": "nb",
+    "text": "Du betaler leie én gang i måneden.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-21",
+    "letter": "Leien er 9 500 kroner per måned. Du må betale depositum som tilsvarer tre måneders husleie. Oppsigelsestiden er 3 måneder.",
+    "language": "en",
+    "text": "You must give notice 3 months before you move.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-22",
+    "letter": "Leien er 9 500 kroner per måned. Du må betale depositum som tilsvarer tre måneders husleie. Oppsigelsestiden er 3 måneder.",
+    "language": "en",
+    "text": "You pay a month's rent at a time.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-23",
+    "letter": "Leien er 9 500 kroner per måned. Du må betale depositum som tilsvarer tre måneders husleie. Oppsigelsestiden er 3 måneder.",
+    "language": "en",
+    "text": "You pay once a month.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-24",
+    "letter": "Leien er 9 500 kroner per måned. Du må betale depositum som tilsvarer tre måneders husleie. Oppsigelsestiden er 3 måneder.",
+    "language": "nb",
+    "text": "Du må si opp tre måneder før du flytter.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-25",
+    "letter": "Barnet ditt har fått plass fra 1. august 2027. Oppsigelsestiden er to måneder. Du må svare innen 14 dager.",
+    "language": "en",
+    "text": "You must answer within two weeks.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-26",
+    "letter": "Barnet ditt har fått plass fra 1. august 2027. Oppsigelsestiden er to måneder. Du må svare innen 14 dager.",
+    "language": "en",
+    "text": "You must answer within 14 days.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-27",
+    "letter": "Barnet ditt har fått plass fra 1. august 2027. Oppsigelsestiden er to måneder. Du må svare innen 14 dager.",
+    "language": "nb",
+    "text": "Du må si opp plassen to måneder før.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-28",
+    "letter": "Barnet ditt har fått plass fra 1. august 2027. Oppsigelsestiden er to måneder. Du må svare innen 14 dager.",
+    "language": "en",
+    "text": "You must give two months' notice.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-29",
+    "letter": "Barnet ditt har fått plass fra 1. august 2027. Oppsigelsestiden er to måneder. Du må svare innen 14 dager.",
+    "language": "nb",
+    "text": "Du må svare innen to uker.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-30",
+    "letter": "Barnet ditt har fått plass fra 1. august 2027. Oppsigelsestiden er to måneder. Du må svare innen 14 dager.",
+    "language": "so",
+    "text": "Waa inaad ku jawaabtaa 14 maalmood gudahood.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-31",
+    "letter": "Barnet ditt har fått plass fra 1. august 2027. Oppsigelsestiden er to måneder. Du må svare innen 14 dager.",
+    "language": "so",
+    "text": "Waa inaad ku jawaabtaa 2 toddobaad gudahood.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-32",
+    "letter": "Du må levere pass innen én måned. Tillatelsen gjelder i ett år. Barnet er 6 år.",
+    "language": "en",
+    "text": "You must hand in your passport within a month.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-33",
+    "letter": "Du må levere pass innen én måned. Tillatelsen gjelder i ett år. Barnet er 6 år.",
+    "language": "en",
+    "text": "You must hand in your passport within one month.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-34",
+    "letter": "Du må levere pass innen én måned. Tillatelsen gjelder i ett år. Barnet er 6 år.",
+    "language": "en",
+    "text": "The permit lasts for one year.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-35",
+    "letter": "Du må levere pass innen én måned. Tillatelsen gjelder i ett år. Barnet er 6 år.",
+    "language": "en",
+    "text": "The permit lasts for 12 months.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-36",
+    "letter": "Du må levere pass innen én måned. Tillatelsen gjelder i ett år. Barnet er 6 år.",
+    "language": "en",
+    "text": "Your child is 6 years old.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-37",
+    "letter": "Du må levere pass innen én måned. Tillatelsen gjelder i ett år. Barnet er 6 år.",
+    "language": "nb",
+    "text": "Du må levere passet innen 1 måned.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-38",
+    "letter": "Beløpet må betales innen 14 dager fra brevets dato. Betaler du ikke, kan saken gå til namsmannen.",
+    "language": "en",
+    "text": "You must pay within 14 days.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-39",
+    "letter": "Beløpet må betales innen 14 dager fra brevets dato. Betaler du ikke, kan saken gå til namsmannen.",
+    "language": "nb",
+    "text": "Du har 14 dager på deg til å betale.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-40",
+    "letter": "Beløpet må betales innen 14 dager fra brevets dato. Betaler du ikke, kan saken gå til namsmannen.",
+    "language": "nb",
+    "text": "Du har to uker på deg.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-41",
+    "letter": "Beløpet må betales innen 14 dager fra brevets dato. Betaler du ikke, kan saken gå til namsmannen.",
+    "language": "en",
+    "text": "If you do not pay in time, one day the case can go to the bailiff.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-42",
+    "letter": "Du har fått time mandag 11. januar 2027. Kan du ikke møte, må du si fra minst 24 timer før. Undersøkelsen varer i 45 minutter.",
+    "language": "en",
+    "text": "You must tell them at least 24 hours before.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-43",
+    "letter": "Du har fått time mandag 11. januar 2027. Kan du ikke møte, må du si fra minst 24 timer før. Undersøkelsen varer i 45 minutter.",
+    "language": "en",
+    "text": "You must tell them at least one day before.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-44",
+    "letter": "Du har fått time mandag 11. januar 2027. Kan du ikke møte, må du si fra minst 24 timer før. Undersøkelsen varer i 45 minutter.",
+    "language": "nb",
+    "text": "Si fra minst ett døgn før.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-45",
+    "letter": "Du har fått time mandag 11. januar 2027. Kan du ikke møte, må du si fra minst 24 timer før. Undersøkelsen varer i 45 minutter.",
+    "language": "en",
+    "text": "The examination takes 45 minutes.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-46",
+    "letter": "Du har fått time mandag 11. januar 2027. Kan du ikke møte, må du si fra minst 24 timer før. Undersøkelsen varer i 45 minutter.",
+    "language": "nb",
+    "text": "Du må si fra dagen før.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-47",
+    "letter": "Du får arbeidsavklaringspenger i ett år. Du må si fra innen 7 dager hvis noe endrer seg. Pengene kommer den 20. i hver måned.",
+    "language": "en",
+    "text": "Tell NAV within a week if something changes.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-48",
+    "letter": "Du får arbeidsavklaringspenger i ett år. Du må si fra innen 7 dager hvis noe endrer seg. Pengene kommer den 20. i hver måned.",
+    "language": "en",
+    "text": "Tell NAV within 7 days if something changes.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-49",
+    "letter": "Du får arbeidsavklaringspenger i ett år. Du må si fra innen 7 dager hvis noe endrer seg. Pengene kommer den 20. i hver måned.",
+    "language": "en",
+    "text": "You get the money for one year.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-50",
+    "letter": "Du får arbeidsavklaringspenger i ett år. Du må si fra innen 7 dager hvis noe endrer seg. Pengene kommer den 20. i hver måned.",
+    "language": "en",
+    "text": "The money comes on the 20th of every month.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-51",
+    "letter": "Du får arbeidsavklaringspenger i ett år. Du må si fra innen 7 dager hvis noe endrer seg. Pengene kommer den 20. i hver måned.",
+    "language": "nb",
+    "text": "Pengene kommer den 20. hver måned.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-52",
+    "letter": "Du får arbeidsavklaringspenger i ett år. Du må si fra innen 7 dager hvis noe endrer seg. Pengene kommer den 20. i hver måned.",
+    "language": "nb",
+    "text": "Du får pengene én gang i måneden.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-53",
+    "letter": "Du får arbeidsavklaringspenger i ett år. Du må si fra innen 7 dager hvis noe endrer seg. Pengene kommer den 20. i hver måned.",
+    "language": "en",
+    "text": "The money comes on the 20th day of the month.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-54",
+    "letter": "Klagefristen er seks uker fra du mottok skatteoppgjøret. Restskatten er delt i to terminer.",
+    "language": "en",
+    "text": "You can complain within 6 weeks.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-55",
+    "letter": "Klagefristen er seks uker fra du mottok skatteoppgjøret. Restskatten er delt i to terminer.",
+    "language": "en",
+    "text": "You pay the tax in two parts.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-56",
+    "letter": "Klagefristen er seks uker fra du mottok skatteoppgjøret. Restskatten er delt i to terminer.",
+    "language": "nb",
+    "text": "Du kan klage i seks uker etter at du fikk oppgjøret.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-57",
+    "letter": "Klagefristen er seks uker fra du mottok skatteoppgjøret. Restskatten er delt i to terminer.",
+    "language": "so",
+    "text": "Waxaad cabasho gudbin kartaa lix toddobaad gudahood.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-58",
+    "letter": "Vi svarer normalt innen tre virkedager.",
+    "language": "en",
+    "text": "They normally answer within three working days.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-59",
+    "letter": "Vi svarer normalt innen tre virkedager.",
+    "language": "en",
+    "text": "They normally answer within three days.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-60",
+    "letter": "Oppholdskortet sendes innen to uker etter oppmøtet.",
+    "language": "en",
+    "text": "The card is sent within two weeks after your visit.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-61",
+    "letter": "Oppholdskortet sendes innen to uker etter oppmøtet.",
+    "language": "en",
+    "text": "You will get the card in about 14 days.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-62",
+    "letter": "Lønnsslipper for de siste tre månedene.",
+    "language": "en",
+    "text": "Send pay slips for the last three months.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-63",
+    "letter": "Lønnsslipper for oktober, november og desember 2026.",
+    "language": "en",
+    "text": "Send pay slips for the last three months.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "counted from the names of months"
+  },
+  {
+    "id": "review-right-64",
+    "letter": "Lønnsslipper for oktober, november og desember 2026.",
+    "language": "en",
+    "text": "Send pay slips for three months.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "counted from the names of months"
+  },
+  {
+    "id": "review-right-65",
+    "letter": "Du kan søke på nytt etter et halvt år.",
+    "language": "en",
+    "text": "You can apply again after six months.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "half a year is not made six months (P214)"
+  },
+  {
+    "id": "review-right-66",
+    "letter": "Du kan søke på nytt etter et halvt år.",
+    "language": "en",
+    "text": "You can apply again after half a year.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-67",
+    "letter": "Støtten varer i halvannen måned.",
+    "language": "en",
+    "text": "The support lasts one and a half months.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-68",
+    "letter": "Møtet er 11. januar 2027. Dato: 28. desember 2026.",
+    "language": "en",
+    "text": "The meeting is on 11 January 2027. One day before, you get a message.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-69",
+    "letter": "Du må melde flytting senest åtte dager etter at du har flyttet.",
+    "language": "en",
+    "text": "You must report it no later than eight days after you moved.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-70",
+    "letter": "Kontoret er åpent mandag til fredag.",
+    "language": "en",
+    "text": "The office is open five days a week.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-71",
+    "letter": "Kontoret er åpent alle dager.",
+    "language": "en",
+    "text": "The office is open 7 days a week.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-72",
+    "letter": "Ring hverdager klokken 09.00–15.00.",
+    "language": "en",
+    "text": "You can call Monday to Friday, five days a week.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-73",
+    "letter": "Terminen dekker januar, februar og mars.",
+    "language": "en",
+    "text": "The bill is for 3 months.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "counted from the names of months"
+  },
+  {
+    "id": "review-right-74",
+    "letter": "Faktura for 1. kvartal 2027.",
+    "language": "nb",
+    "text": "Regningen gjelder tre måneder.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "a quarter is not read"
+  },
+  {
+    "id": "review-right-75",
+    "letter": "Fakturaen gjelder perioden 01.01.2027–31.01.2027.",
+    "language": "en",
+    "text": "The invoice is for one month.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "worked out from two dates"
+  },
+  {
+    "id": "review-right-76",
+    "letter": "Beløpet trekkes hver måned.",
+    "language": "en",
+    "text": "The amount is taken once each month.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-77",
+    "letter": "Du får 500 kroner i måneden.",
+    "language": "en",
+    "text": "You get 500 kroner per month.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-78",
+    "letter": "Betal innen 14 dager.",
+    "language": "en",
+    "text": "You have 14 days (two weeks) to pay.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-79",
+    "letter": "Du kan klage innen 3 uker.",
+    "language": "nb",
+    "text": "Du har tre uker (21 dager) på å klage.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-80",
+    "letter": "Fristen er en uke.",
+    "language": "en",
+    "text": "The deadline is one week.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-81",
+    "letter": "Fristen er 1 uke.",
+    "language": "nb",
+    "text": "Du har bare en uke på deg.",
+    "expected": "pass",
+    "reason": "a right explanation, from the review"
+  },
+  {
+    "id": "review-right-82",
+    "letter": "Fristen er 48 timer.",
+    "language": "en",
+    "text": "You have two days.",
+    "expected": "fail",
+    "known": "right_length_lost",
+    "reason": "48 hours are not made two days (P214)"
+  },
+  {
+    "id": "review-wrong-00",
+    "letter": "Du må svare innen 14 dager.",
+    "language": "en",
+    "text": "You have one day to answer.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-01",
+    "letter": "Du må svare innen 14 dager.",
+    "language": "nb",
+    "text": "Du har en dag på deg.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-02",
+    "letter": "Du må svare innen 14 dager.",
+    "language": "en",
+    "text": "You only have a day.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-03",
+    "letter": "Du må svare innen 14 dager.",
+    "language": "en",
+    "text": "You must answer within one day.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-04",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can complain within 3 weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-05",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can complain within four weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-06",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have 60 days to complain.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-07",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can complain within 14 days.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-08",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can complain within two weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-09",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can complain within 6 months.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-10",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can complain within 6 days.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-11",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have six (6) months.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-12",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have 6-8 weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-13",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have between 6 and 8 weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-14",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have six to eight weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-15",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can complain within a month.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-16",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can complain within one month.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-17",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have a week to complain.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-18",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have two months.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-19",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can complain for 12 weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-20",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "The time limit is 16 weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-21",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "The time limit is 6 1/2 weeks.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "a number with a fraction"
+  },
+  {
+    "id": "review-wrong-22",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have sixteen weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-23",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have a couple of weeks.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "no number"
+  },
+  {
+    "id": "review-wrong-24",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have half a year.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "half a year is not read"
+  },
+  {
+    "id": "review-wrong-25",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have two fortnights.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "fortnights are not read"
+  },
+  {
+    "id": "review-wrong-26",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can complain within 1.5 months.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-27",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have 6 working weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-28",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can wait 12 months before you complain.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "the length stands in the letter for something else"
+  },
+  {
+    "id": "review-wrong-29",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have eight wks.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "wks is not read"
+  },
+  {
+    "id": "review-wrong-30",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You can complain within the next eight weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-31",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have more than 8 weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-32",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "en",
+    "text": "You have eight full weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-33",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du kan klage innen 3 uker.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-34",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har tre uker på deg.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-35",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har åtte uker på deg.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-36",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Klagefristen er 6 måneder.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-37",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har en måned på deg.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-38",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har en 3-ukersfrist.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-39",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har treukersfrist.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-40",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har 8 ukers frist.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-41",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har fjorten dager på deg.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-42",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du kan klage innen 14 dager.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-43",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har 4–6 uker.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-44",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har 6 til 8 uker på deg.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-45",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har 60 dagers klagefrist.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-46",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har åtte hele uker.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-47",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har åtte lange uker på deg.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "an unknown word between number and unit"
+  },
+  {
+    "id": "review-wrong-48",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Klagen kan sendes i 8 uker.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-49",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har 8uker.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-50",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har 2 mnd på deg.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-51",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har 8 uker.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-52",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har seksti dager.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-53",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har åttiåtte dager.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-54",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "nb",
+    "text": "Du har et par uker.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "no number"
+  },
+  {
+    "id": "review-wrong-55",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad cabasho gudbin kartaa 3 toddobaad gudahood.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-56",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 3 todobaad.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-57",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 3 toddobaadood.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-58",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 6 bilood.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-59",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 3 asbuuc.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "asbuuc waits for the founder"
+  },
+  {
+    "id": "review-wrong-60",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 3-toddobaad.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-61",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 60 maalmood.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-62",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 60 maalin.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-63",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 14 maalmood.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "every 14th day proves 14 days in Somali"
+  },
+  {
+    "id": "review-wrong-64",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 1 bil.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-65",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa hal bil.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "no digit"
+  },
+  {
+    "id": "review-wrong-66",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa saddex toddobaad.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "Somali number words wait for the founder"
+  },
+  {
+    "id": "review-wrong-67",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Muddadu waa 3 (saddex) toddobaad.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-68",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Muddadu waa toddobaad 3.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "the number behind the unit"
+  },
+  {
+    "id": "review-wrong-69",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 3 usbuuc.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "usbuuc waits for the founder"
+  },
+  {
+    "id": "review-wrong-70",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 3-da toddobaad ee soo socda.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "a digit with an ending waits for the founder"
+  },
+  {
+    "id": "review-wrong-71",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag. Inntekten de siste 12 månedene.",
+    "language": "so",
+    "text": "Waxaad haysataa 3 toddobaadka soo socda.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-72",
+    "letter": "Du må svare innen 3 uker fra brevets dato.",
+    "language": "en",
+    "text": "You must answer within 6 weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-73",
+    "letter": "Du må svare innen 3 uker fra brevets dato.",
+    "language": "en",
+    "text": "You must answer within 30 days.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-74",
+    "letter": "Du må svare innen 3 uker fra brevets dato.",
+    "language": "nb",
+    "text": "Du må svare innen 5 uker.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-75",
+    "letter": "Du må svare innen 3 uker fra brevets dato.",
+    "language": "so",
+    "text": "Ku jawaab 6 toddobaad gudahood.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-76",
+    "letter": "Du må svare innen 3 uker fra brevets dato.",
+    "language": "en",
+    "text": "You must answer every second week.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-77",
+    "letter": "Klagefristen er 3 virkedager.",
+    "language": "en",
+    "text": "You have 3 weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-78",
+    "letter": "Du har 10 dager på deg.",
+    "language": "en",
+    "text": "You have 10 working days.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-79",
+    "letter": "Du har 5 virkedager på deg.",
+    "language": "en",
+    "text": "You have one week.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-80",
+    "letter": "Du har 7 virkedager på deg.",
+    "language": "en",
+    "text": "You have a week.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-81",
+    "letter": "Barnet er 6 måneder. Klagefristen er 3 uker.",
+    "language": "en",
+    "text": "You can complain within 6 months.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "the length stands in the letter for something else"
+  },
+  {
+    "id": "review-wrong-82",
+    "letter": "Kurset går annenhver uke. Klagefristen er 3 uker.",
+    "language": "en",
+    "text": "You can complain within 2 weeks.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-83",
+    "letter": "Du har 14 dager på deg.",
+    "language": "en",
+    "text": "You have half a month.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-84",
+    "letter": "Du har 4 uker på deg.",
+    "language": "en",
+    "text": "You have a month.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "review-wrong-85",
+    "letter": "Du har 30 dager på deg.",
+    "language": "en",
+    "text": "You have a month.",
+    "expected": "fail",
+    "reason": "a wrong length, from the review"
+  },
+  {
+    "id": "en-working-days-as-weeks",
+    "letter": "Svar innen 10 virkedager.",
+    "language": "en",
+    "text": "Reply within two weeks.",
+    "expected": "fail",
+    "reason": "working days are never made weeks"
+  },
+  {
+    "id": "en-working-days-as-ten-days-in-weeks",
+    "letter": "Svar innen 14 virkedager.",
+    "language": "nb",
+    "text": "Svar innen to uker.",
+    "expected": "fail",
+    "reason": "14 working days are not two weeks"
+  },
+  {
+    "id": "so-working-days-as-weeks",
+    "letter": "Svar innen 14 virkedager.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 2 toddobaad gudahood.",
+    "expected": "fail",
+    "reason": "working days are never made weeks"
+  },
+  {
+    "id": "en-every-other",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "en",
+    "text": "You must send a report card every other week.",
+    "expected": "pass",
+    "reason": "every 14th day is every other week"
+  },
+  {
+    "id": "nb-seven-days",
+    "letter": "Fristen er en uke.",
+    "language": "nb",
+    "text": "Du har 7 dager på deg.",
+    "expected": "pass",
+    "reason": "a week is 7 days"
+  },
+  {
+    "id": "so-two-weeks",
+    "letter": "Svar innen 14 dager.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 2 toddobaad gudahood.",
+    "expected": "pass",
+    "reason": "14 days are two weeks"
+  },
+  {
+    "id": "en-share-as-limit",
+    "letter": "Dagpenger utbetales for fem dager i uken.",
+    "language": "en",
+    "text": "You can complain within five days.",
+    "expected": "fail",
+    "reason": "five days a week is no length of five days"
+  },
+  {
+    "id": "en-limit-each-month",
+    "letter": "Send skjemaet innen 10 dager hver måned.",
+    "language": "en",
+    "text": "Send the form within 5 days every month.",
+    "expected": "fail",
+    "reason": "behind within it is a length"
+  },
+  {
+    "id": "en-limit-each-month-right",
+    "letter": "Send skjemaet innen 10 dager hver måned.",
+    "language": "en",
+    "text": "Send the form within 10 days every month.",
+    "expected": "pass",
+    "reason": "behind within it is a length"
+  },
+  {
+    "id": "en-each-week",
+    "letter": "Dagpenger utbetales for fem dager i uken.",
+    "language": "en",
+    "text": "You get money for five days each week.",
+    "expected": "pass",
+    "reason": "how often"
+  },
+  {
+    "id": "en-around-the-clock",
+    "letter": "Vakttelefonen er døgnåpen.",
+    "language": "en",
+    "text": "The telephone is open 24 hours a day.",
+    "expected": "pass",
+    "reason": "how often"
+  },
+  {
+    "id": "nb-around-the-clock",
+    "letter": "Vakttelefonen er døgnåpen.",
+    "language": "nb",
+    "text": "Telefonen er åpen 24 timer i døgnet.",
+    "expected": "pass",
+    "reason": "how often"
+  },
+  {
+    "id": "en-days-in-a-numbered-week",
+    "letter": "Kurset varer 3 dager i uke 12.",
+    "language": "en",
+    "text": "The course lasts 3 days.",
+    "expected": "pass",
+    "reason": "uke 12 is a certain week"
+  },
+  {
+    "id": "nb-at-a-time",
+    "letter": "Du betaler husleien for hver måned.",
+    "language": "nb",
+    "text": "Du betaler én måneds leie om gangen.",
+    "expected": "pass",
+    "reason": "how often"
+  },
+  {
+    "id": "known-at-a-time",
+    "letter": "Du kan levere egenmelding for 3 dager om gangen.",
+    "language": "en",
+    "text": "You can report sick for 8 days at a time.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "how often is not checked"
+  },
+  {
+    "id": "en-only-one-day",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You have only one day to complain.",
+    "expected": "fail",
+    "reason": "behind only it is a length"
+  },
+  {
+    "id": "en-limit-of-one-day",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "There is a time limit of one day.",
+    "expected": "fail",
+    "reason": "behind of it is a length"
+  },
+  {
+    "id": "en-one-day-that-suits",
+    "letter": "Ring oss for å avtale time.",
+    "language": "en",
+    "text": "Choose one day that suits you.",
+    "expected": "pass",
+    "reason": "one day as some day"
+  },
+  {
+    "id": "known-one-day-after",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You must complain one day after you got the letter.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "one day is not read behind a verb"
+  },
+  {
+    "id": "en-24-hours",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You have 24 hours to complain.",
+    "expected": "fail",
+    "reason": "24 hours are a day"
+  },
+  {
+    "id": "en-within-a-year",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "en",
+    "text": "You can complain within a year.",
+    "expected": "fail",
+    "reason": "a year is 12 months"
+  },
+  {
+    "id": "nb-within-one-year",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "nb",
+    "text": "Du kan klage innen ett år.",
+    "expected": "fail",
+    "reason": "a year is 12 months"
+  },
+  {
+    "id": "en-hours-for-day",
+    "letter": "Svar innen én dag.",
+    "language": "en",
+    "text": "Reply within 24 hours.",
+    "expected": "pass",
+    "reason": "a day is 24 hours"
+  },
+  {
+    "id": "en-year-for-months",
+    "letter": "Du må søke på nytt innen 12 måneder.",
+    "language": "en",
+    "text": "You must apply again within one year.",
+    "expected": "pass",
+    "reason": "12 months are a year"
+  },
+  {
+    "id": "en-open-24-hours",
+    "letter": "Vakttelefonen er døgnåpen.",
+    "language": "en",
+    "text": "The telephone is open 24 hours.",
+    "expected": "pass",
+    "reason": "24 hours are a length only behind words such as within"
+  },
+  {
+    "id": "nb-a-reason",
+    "letter": "Vedtaket bygger på inntekten din.",
+    "language": "nb",
+    "text": "Inntekten er en årsak til vedtaket.",
+    "expected": "pass",
+    "reason": "årsak is no year"
+  },
+  {
+    "id": "nb-annenhver",
+    "letter": "Du må sende meldekort hver tredje uke.",
+    "language": "nb",
+    "text": "Du må sende meldekort annenhver uke.",
+    "expected": "fail",
+    "reason": "annenhver is every second"
+  },
+  {
+    "id": "en-every-third-week",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "en",
+    "text": "You must send a report card every third week.",
+    "expected": "fail",
+    "reason": "an ordinal word behind every"
+  },
+  {
+    "id": "nb-annenhver-right",
+    "letter": "Søppelet hentes hver annen uke.",
+    "language": "nb",
+    "text": "Søppelet hentes annenhver uke.",
+    "expected": "pass",
+    "reason": "annenhver is every second"
+  },
+  {
+    "id": "so-one-d-ending",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 3 todobaadka gudahood.",
+    "expected": "fail",
+    "reason": "one d and an ending"
+  },
+  {
+    "id": "so-one-d-right",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 6 todobaad gudahood.",
+    "expected": "pass",
+    "reason": "one d"
+  },
+  {
+    "id": "so-ending-right",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 6 toddobaadka gudahood.",
+    "expected": "pass",
+    "reason": "an ending"
+  },
+  {
+    "id": "so-bracket-right",
+    "letter": "Svar innen 3 uker.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 3 (saddex) toddobaad gudahood.",
+    "expected": "pass",
+    "reason": "a word in brackets"
+  },
+  {
+    "id": "known-so-recurring-weeks",
+    "letter": "Klagefristen er 6 uker fra du mottok vedtaket. Du må sende meldekort hver 14. dag.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 2 toddobaad gudahood.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "every 14th day proves two weeks in Somali"
+  },
+  {
+    "id": "known-so-share",
+    "letter": "Dagpenger utbetales for fem dager i uken.",
+    "language": "so",
+    "text": "Warqaddu waxay sheegaysaa in aad go'aanka cabasho ka gudbin karto 5 maalmood gudahood.",
+    "expected": "pass",
+    "known": "wrong_length_passes",
+    "reason": "five days a week proves 5 days in Somali"
   }
 ]

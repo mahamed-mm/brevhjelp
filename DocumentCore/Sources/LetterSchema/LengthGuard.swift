@@ -2,9 +2,9 @@ import Foundation
 import Redaction
 
 /// Ruling P200: a number of days, weeks or months in the AI's own texts must stand in the letter
-/// with the same number and unit. Any other makes the whole answer low confidence, as a date
-/// without proof does (`DateGuard`). "14 dager" and "2 uker" are not made one. Runs after
-/// `QuoteGuard`, whose removals it depends on.
+/// as the same length. Any other makes the whole answer low confidence, as a date without proof
+/// does (`DateGuard`). Seven days are a week, 24 hours a day and a year 12 months (rulings P213
+/// and P214); nothing else is made equal. Runs after `QuoteGuard`, whose removals it depends on.
 public enum LengthGuard {
   public static func apply(to e: LetterExplanation, text: RedactedText) -> LetterExplanation {
     let somali = ([e.summarySo] + e.whatToDo.map(\.textSo))
@@ -15,47 +15,71 @@ public enum LengthGuard {
     if somali.isEmpty && others.isEmpty { return e }
 
     var lengths: Set<WrittenLengths.Length> = []
-    /// "Hver 14. dag" says how often, and proves no limit of 14 days.
+    /// "Hver 14. dag" says how often, and proves no limit of 14 days or two weeks.
     var intervals: Set<WrittenLengths.Length> = []
+    var shares: Set<WrittenLengths.Length> = []
     for found in WrittenLengths.find(in: text.value) {
-      var length = found.length
-      if found.isInterval { intervals.insert(length) } else { lengths.insert(length) }
-      // "10 virkedager" retold as "10 days" is shorter, never longer.
-      length.isWorkingDays = false
-      if found.isInterval { intervals.insert(length) } else { lengths.insert(length) }
+      switch found.meaning {
+      case .length, .vague: lengths.insert(found.length)
+      case .interval: intervals.insert(found.length)
+      case .share: shares.insert(found.length)
+      }
     }
     let isProven =
       others.allSatisfy {
-        $0.isProofOnly || lengths.contains($0.length)
-          || ($0.isInterval && intervals.contains($0.length))
+        switch $0.meaning {
+        case .length: $0.isProven(by: lengths)
+        case .interval: $0.isProven(by: lengths) || $0.isProven(by: intervals)
+        case .share, .vague: true
+        }
       }
-      // The Somali words for "every" are not known here, so both kinds prove a Somali length.
+      // The Somali words for "every" and "a week" are not known here, so all kinds prove a Somali
+      // length.
       && somali.allSatisfy {
-        $0.isProofOnly || lengths.contains($0.length) || intervals.contains($0.length)
+        $0.meaning == .share || $0.meaning == .vague || $0.isProven(by: lengths)
+          || $0.isProven(by: intervals) || $0.isProven(by: shares)
       }
     return isProven ? e : e.withUnprovenText()
   }
 }
 
 /// Finds the numbers of days, weeks and months that a text names, in Norwegian and English, and
-/// in Somali with digits. Hours and years are not read. A letter that names its length in a way
-/// not listed here proves nothing, so a right explanation of it is lost: the reader is then sent
-/// to the letter, while a wrong length let through can cost them a right.
+/// in Somali with digits. Of hours and years only 24 hours and one year are read. A letter that
+/// names its length in a way not listed here proves nothing, so a right explanation of it is
+/// lost: the reader is then sent to the letter, while a wrong length let through can cost them a
+/// right.
 enum WrittenLengths {
-  enum Unit {
-    case day, week, month
-  }
   struct Length: Hashable {
+    enum Unit {
+      case day, month
+    }
     var count: Double
     var unit: Unit
+    /// Working days last longer and are never made weeks.
     var isWorkingDays = false
+  }
+  enum Meaning {
+    case length
+    /// "Hver 14. dag", "every two weeks"
+    case interval
+    /// "Five days a week", "one day at a time": how often, not how long. Not checked.
+    case share
+    /// "A day" as some day. Not checked, and proof in a letter.
+    case vague
   }
   struct Found {
     var length: Length
-    /// "Hver 14. dag", "every 14 days"
-    var isInterval = false
-    /// Too vague to be checked, and proof in a letter: "a day" as some day, "every second week".
-    var isProofOnly = false
+    var meaning = Meaning.length
+    var isInWeeks = false
+
+    func isProven(by lengths: Set<Length>) -> Bool {
+      if lengths.contains(length) { return true }
+      // "10 virkedager" retold as "10 days" is shorter, never longer.
+      if length.isWorkingDays || isInWeeks { return false }
+      var working = length
+      working.isWorkingDays = true
+      return lengths.contains(working)
+    }
   }
 
   static func find(in text: String, isSomali: Bool = false) -> [Found] {
@@ -87,7 +111,9 @@ enum WrittenLengths {
     fillers: "hele|hel|heile|heil|fulle|full|nye|ekstra|første|fyrste|siste|neste",
     units: #"(?:virke|arbeids|yrkes|bank|kalender|hver)?dag(?:er|ar|en|ene|ane|[ea]rs\p{L}*|s)?"#
       + #"|døgn(?:et|ene|a)?|(?:uk|vek)(?:e|en|a|er|ene|ane|es|[ea]rs\p{L}*)"#
-      + #"|mån[ea]d(?:er|ar|en|ene|ane|[ea]rs\p{L}*|s)?|mnd"#)
+      + #"|mån[ea]d(?:er|ar|en|ene|ane|[ea]rs\p{L}*|s)?|mnd"#
+      // Not "årsak".
+      + #"|tim(?:er|ar|[ea]rs\p{L}*)|år(?:s(?:frist|periode)?)?"#)
 
   private static let english = Language(
     words: compounds(
@@ -104,11 +130,13 @@ enum WrittenLengths {
     ordinals: ["other": 2, "second": 2, "third": 3, "fourth": 4, "sixth": 6, "fourteenth": 14],
     connectors: "to|or|and",
     fillers: "calendar|working|business|banking|full|whole|more|extra|additional|consecutive",
-    units: "days?|weeks?|months?")
+    units: "days?|weeks?|months?|hours?|years?")
 
   /// Digits only: the words for numbers, for "every" and between two numbers wait for the founder.
-  /// Read only in a Somali text, because "1 bil" is one car in Norwegian.
-  private static let somali = Language(units: "toddobaad|maalmood|maalin|bilood|bil")
+  /// Read only in a Somali text, because "1 bil" is one car in Norwegian. The spellings of
+  /// "toddobaad" are provisional (P156). "3 (saddex) toddobaad" has a word between.
+  private static let somali = Language(
+    units: "todd?obaad(?:ood|ka|kii)?|maalmood|maalin|bilood|bil", aside: #"(?: \(\p{L}{2,12}\))?"#)
 
   /// `words` and the tens, alone and with a number below ten: "tjueen", "twenty-one".
   private static func compounds(
@@ -132,7 +160,8 @@ private struct Language {
 
   init(
     words: [String: Double] = [:], articles: Set<String> = [], ordinals: [String: Double] = [:],
-    connectors: String = "(?!)", fillers: String = "(?!)", units: String
+    connectors: String = "(?!)", fillers: String = "(?!)", units: String,
+    aside: String = ""
   ) {
     self.words = words.merging(articles.map { ($0, 1) }) { $1 }
     self.articles = articles
@@ -152,7 +181,7 @@ private struct Language {
         + ")"
         + #"(?<ending>\.|st|nd|rd|th)?"#
         // "3 (tre) uker", "**6** weeks", "14-dagers"
-        + "(?<gap>[)*]*(?: ?\(dash) ?| )?)"
+        + "(?<gap>[)*]*\(aside)(?: ?\(dash) ?| )?)"
         + "(?<fillers>(?:(?:\(fillers))[ -]){0,2})"
         + #"(?<unit>\#(units))(?![\p{L}\p{N}])"#)
   }
@@ -177,39 +206,69 @@ private struct Language {
     guard let count = value(number) else { return [] }
 
     let before = wordBefore(match.range.location, in: s)
-    var found = WrittenLengths.Found(
-      length: WrittenLengths.Length(
-        count: count, unit: Self.kind(of: unit),
-        isWorkingDays: Self.workingDays.contains { unit.hasPrefix($0) }
-          || Self.workingWords.contains { part("fillers").contains($0) }))
-    found.isInterval = before.map(Self.every.contains) ?? false
-    if ordinals[number] != nil {
-      if number.hasSuffix("hver") || number.hasSuffix("kvar") { found.isInterval = true }
-      found.isProofOnly = true
+    let isInterval =
+      number.hasSuffix("hver") || number.hasSuffix("kvar")
+      || (before.map(Self.every.contains) ?? false)
+    // "The 14th day", "14. dag" and "the second week" name one day or week.
+    if ordinals[number] != nil || !part("ending").isEmpty, !isInterval { return [] }
+    // "2 000 kroner a month", "twice a week"
+    if articles.contains(number), let before,
+      before.last?.isNumber == true || Self.rates.contains(before)
+    {
+      return []
     }
-    // "The 14th day" and "14. dag" name one day.
-    if found.isProofOnly || !part("ending").isEmpty, !found.isInterval { return [] }
-    if articles.contains(number) {
-      // "2 000 kroner a month", "twice a week"
-      if let before, before.last?.isNumber == true || Self.rates.contains(before) { return [] }
-      // "Agree on a day"
-      if found.length.unit == .day, !(before.map(Self.spans.contains) ?? false) {
-        found.isProofOnly = true
+
+    // "Agree on a day", "one day the case can go on", "open 24 hours": lengths only behind `spans`.
+    let isLoose =
+      ["tim", "hour", "år", "year"].contains(where: unit.hasPrefix)
+      || ((articles.contains(number) || number == "one") && Self.isDay(unit))
+    let isLimit = before.map(Self.limits.contains) ?? false
+    let meaning: WrittenLengths.Meaning =
+      if !isLimit, isShare(from: NSMaxRange(match.range), in: s) {
+        .share
+      } else if isInterval {
+        .interval
+      } else if isLoose, !(before.map(Self.spans.contains) ?? false) {
+        .vague
+      } else {
+        .length
       }
+    let isWorking =
+      Self.workingDays.contains { unit.hasPrefix($0) }
+      || Self.workingWords.contains { part("fillers").contains($0) }
+    return [value(part("first")), count].compactMap { count in
+      guard let count, var length = Self.length(count, unit) else { return nil }
+      length.isWorkingDays = isWorking
+      return WrittenLengths.Found(length: length, meaning: meaning, isInWeeks: Self.isWeek(unit))
     }
-    guard let first = value(part("first")) else { return [found] }
-    var other = found
-    other.length.count = first
-    return [other, found]
   }
 
   private func value(_ s: String) -> Double? {
     words[s] ?? ordinals[s] ?? Double(s.replacing(",", with: "."))
   }
 
-  private static func kind(of unit: String) -> WrittenLengths.Unit {
-    if ["uk", "vek", "week", "toddobaad"].contains(where: unit.hasPrefix) { return .week }
-    return ["mån", "mnd", "month", "bil"].contains(where: unit.hasPrefix) ? .month : .day
+  private static func length(_ count: Double, _ unit: String) -> WrittenLengths.Length? {
+    func has(_ starts: String...) -> Bool { starts.contains(where: unit.hasPrefix) }
+    if isWeek(unit) { return .init(count: count * 7, unit: .day) }
+    if has("mån", "mnd", "month", "bil") { return .init(count: count, unit: .month) }
+    if has("tim", "hour") { return count == 24 ? .init(count: 1, unit: .day) : nil }
+    if has("år", "year") { return count == 1 ? .init(count: 12, unit: .month) : nil }
+    return .init(count: count, unit: .day)
+  }
+
+  private static func isWeek(_ unit: String) -> Bool {
+    ["uk", "vek", "week", "tod"].contains(where: unit.hasPrefix)
+  }
+
+  /// "Et døgn" is never some day.
+  private static func isDay(_ unit: String) -> Bool {
+    unit.hasPrefix("day") || (unit.contains("dag") && !unit.hasPrefix("døgn"))
+  }
+
+  /// What follows the unit says how often: "a week", "i uken", "at a time".
+  private func isShare(from end: Int, in s: NSString) -> Bool {
+    let rest = NSRange(location: end, length: s.length - end)
+    return Self.share.firstMatch(in: s as String, options: .anchored, range: rest) != nil
   }
 
   /// The word that stands before `end` with only a space, a bracket or a star between them.
@@ -223,15 +282,25 @@ private struct Language {
     return head.split { !$0.isLetter && !$0.isNumber }.last.map(String.init)
   }
 
+  /// "I uke 12" is a certain week. "One month's rent at a time" has a word between.
+  private static let share = try! NSRegularExpression(
+    pattern: "(?: (?:a|per|pr\\.?|each|every|hver|hvert|kvar|kvart) "
+      + "(?:day|week|month|year|dag|døgn|uke|veke|måned|månad|år)"
+      + "| (?:i|om) (?:dagen|døgnet|uk(?:a|en)|vek(?:a|en)|måneden|månaden|året)"
+      + #"|(?:'s?)?(?: \p{L}{2,12})? (?:at a time|om gangen|av gangen|each time|every time|hver gang)"#
+      + #")(?![\p{L}\p{N}])"#)
+  /// Behind these it is a length, whatever follows: "innen 10 dager hver måned".
+  private static let limits: Set<String> = ["within", "innen", "innan", "senest", "seinast"]
   private static let every: Set<String> = ["hver", "hvert", "kvar", "kvart", "every", "each"]
   /// Before "a", these say how often or how much, not how long.
   private static let rates: Set<String> = [
     "kroner", "krone", "kr", "nok", "gang", "ganger", "gong", "gonger", "once", "twice", "time",
     "times", "timer", "hour", "hours", "dag", "dager", "dagar", "day", "days", "week", "weeks",
   ]
-  /// Before "a day", these say how long.
+  /// Before "a day", "one day", "24 hours" and "a year", these say how long.
   private static let spans: Set<String> = [
-    "within", "in", "than", "least", "most", "is", "innen", "innan", "enn", "minst", "er", "i",
+    "within", "in", "of", "than", "least", "most", "is", "have", "has", "only", "innen", "innan",
+    "enn", "minst", "er", "i", "har", "bare", "kun",
   ]
   private static let workingDays = ["virke", "arbeids", "yrkes", "bank", "hver"]
   private static let workingWords = ["working", "business", "banking"]

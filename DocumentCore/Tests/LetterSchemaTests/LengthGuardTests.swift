@@ -46,9 +46,9 @@ private func answer(
 @Suite struct LengthGuardTests {
   @Test func vectors() throws {
     let vectors = try loadVectors("explanation-length-vectors", as: LengthVector.self)
-    #expect(vectors.count == 104)
-    #expect(vectors.filter { $0.known == .wrongLengthPasses }.count == 7)
-    #expect(vectors.filter { $0.known == .rightLengthLost }.count == 11)
+    #expect(vectors.count == 308)
+    #expect(vectors.filter { $0.known == .wrongLengthPasses }.count == 27)
+    #expect(vectors.filter { $0.known == .rightLengthLost }.count == 14)
     for v in vectors {
       for asItem in [false, true] {
         let before = answer(v.text, in: v.language, asItem: asItem)
@@ -76,7 +76,7 @@ private func answer(
   /// 40 000 characters on both sides.
   @Test(arguments: [
     ("3 uker og 14 dager, ", "3 weeks and 14 days, "), ("en to tre fire ", "a one two three "),
-    ("3 til 4 til 5 til ", "3 to 4 to 5 to "), ("ukers", "twenty-"),
+    ("3 til 4 til 5 til ", "3 to 4 to 5 to "), ("ukers", "twenty-"), ("3 uker om ", "3 weeks a "),
   ])
   func linearOnALongLetter(letter: String, text: String) throws {
     func long(_ piece: String) -> String {
