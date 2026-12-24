@@ -40,9 +40,12 @@ struct ComponentTests {
   @Test func quietLinkTarget() {
     let link = size(QuietLink(Self.text(.unreadClose)) {})
     #expect(link.height >= 44)
+    // A short word too is 44 pt wide (P-final, 4.3).
+    #expect(size(QuietLink(Self.text(.sheetClose)) {}).width >= 44)
     // As wide as its text and 8 pt on both sides (4.3).
-    let words = size(Text(verbatim: Self.text(.unreadClose)).typeStyle(.body))
-    #expect(abs(link.width - words.width - 16) < 1)
+    let words = size(Text(verbatim: Self.text(.unreadCant)).typeStyle(.body))
+    let wide = size(QuietLink(Self.text(.unreadCant)) {})
+    #expect(abs(wide.width - words.width - 16) < 1)
     #expect(size(QuietLink(Self.text(.pickerProvenance)) {}).height > 60)
   }
 
@@ -66,7 +69,8 @@ struct ComponentTests {
       ) {}
     }
     let close = try header.element("Xir")
-    #expect(close.frame.width >= 44 && close.frame.height >= 44)
+    // 48 pt: iOS 27 draws a sheet that is not of full height at 0.96.
+    #expect(close.frame.width >= 48 && close.frame.height >= 48, "\(close.frame)")
   }
 
   /// The value goes under the label when they do not fit on one line.
