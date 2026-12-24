@@ -175,6 +175,25 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     ("Du må svara innan 5. februar.", false),
     ("Du må svara seinast 5. februar.", false),
     ("Du må svara innan 23. januar.", true),
+    // P210: a dash behind the colon
+    ("Deadline: - 5 February 2027", false),
+    ("Deadline: - 23 January 2027", true),
+    ("The meeting: - 5 February 2027", true),
+    ("Frist: – 5. februar 2027", false),
+    // P205
+    ("Siste dag for å svare er 5. februar.", false),
+    ("Siste dag på jobb er 5. februar.", true),
+    ("Du har frem til 5. februar med å svare.", false),
+    ("Du får penger fram til 5. februar.", true),
+    ("Siste betalingsdag er 5. februar.", false),
+    ("Beløpet må være på konto 5. februar.", false),
+    ("Pengene er på konto 5. februar.", true),
+    ("You must answer by 23 January, or 5 February if you live abroad.", false),
+    ("You must answer by 23 January, or 5 February you will get a new letter.", true),
+    ("Kontoret har fram til 5. februar med å svare deg.", true),
+    ("Siste dag for å bo i boligen er 5. februar.", true),
+    // P210: all on one line
+    ("Møtedato Frist 5. februar 2027 23. januar 2027", false),
     // P204 and P209: labels above their dates
     ("Frist\n5. februar 2027", false),
     ("Frist Beløp\n5. februar 2027 1 200,00 kr", false),
