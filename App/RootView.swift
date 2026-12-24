@@ -26,8 +26,9 @@ struct RootView: View {
     NavigationStack(path: $model.path) {
       start.navigationDestination(for: Route.self, destination: screen)
     }
-    // Every screen that slides in, comes back or takes the place of another (P91, P127). On the
-    // stack itself, so that no screen can forget it.
+    // Every screen of the stack that slides in, comes back or takes the place of another (P91,
+    // P127). On the stack itself, so that none of them can forget it. It does not reach a cover or a
+    // sheet.
     .tapLock(on: Place(stageChanges: model.stageChanges, path: model.path))
     // Only the letter's step opens and closes it, so that the two cannot disagree.
     .fullScreenCover(isPresented: .constant(model.showsScanner)) { scan }

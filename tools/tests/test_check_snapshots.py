@@ -426,6 +426,11 @@ class CheckSnapshotsTests(unittest.TestCase):
 
 
 class RepositoryTests(unittest.TestCase):
+    def test_ci_accepts_no_state_without_pictures(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("tools/check_snapshots.py", ci)
+        self.assertNotIn("--allow-missing", ci)
+
     def test_repository_passes(self):
         self.assertEqual(snapshots.check(ROOT, allow_missing=True), [])
 
