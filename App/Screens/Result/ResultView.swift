@@ -234,6 +234,7 @@ struct ResultTop: View {
       Text(verbatim: localization.text(.resultSavedOn, localization.date(savedOn)))
         .typeStyle(.body)
         .foregroundStyle(Color(.textSecondary))
+        .identified(by: .resultSavedOn)
         .readEarly(.disclosure)
     }
     LetterTextPill(action: onLetterText).readEarly(.letterPill)
