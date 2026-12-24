@@ -178,8 +178,6 @@ final class Flow6HistoryUITests: XCTestCase {
   /// "Turn on history" on the explanation sheet.
   @MainActor private func turnOn(_ app: XCUIApplication) {
     let button = app.readyButton("hsheet.cta")
-    // The sheet's buttons take no tap for longer than a screen does.
-    pause(0.5)
     button.tap()
     XCTAssertTrue(button.waitForNonExistence(timeout: 10))
   }

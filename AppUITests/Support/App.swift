@@ -43,7 +43,7 @@ extension XCUIApplication {
       button.waitForExistence(timeout: 20), "no button \(identifier)", file: file, line: line)
     // A screen takes no taps for a short while after it has come (App/TapLock.swift), and nothing
     // on it tells when that ends.
-    RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.3))
     var swipes = 0
     while !button.isHittable && swipes < 12 {
       swipeUp()

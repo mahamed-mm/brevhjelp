@@ -552,6 +552,40 @@ struct ResultViewTests {
     #expect(try view.element("I understand").identifier == "aisheet.cta")
   }
 
+  /// It comes by itself and only once: a quick tap meant for the screen before closes nothing.
+  @Test func theSheetTakesNoTapWhenItComes() async throws {
+    let model = try await finishedModel(aiSheetSeen: false)
+    let view = try await HostedView { ResultView(model: model) }
+    func isReached(_ key: L10nKey) -> Bool {
+      guard let place = view.elements.first(where: { $0.identifier == key.rawValue })?.frame
+      else { return false }
+      return view.reachesPage(view.sheet, at: place)
+    }
+    while view.sheet == nil { try await Task.sleep(for: .milliseconds(1)) }
+    let start = ContinuousClock.now
+    var early: [L10nKey] = []
+    while ContinuousClock.now - start < .milliseconds(1_000) {
+      early += [L10nKey.sheetClose, .aisheetCta].filter(isReached)
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(early.isEmpty, "\(early.count) times")
+    try await HostedView.wait(for: "taps") { isReached(.sheetClose) && isReached(.aisheetCta) }
+  }
+
+  @Test func theSheetIsAsHighAsItsText() async throws {
+    let view = try await HostedView {
+      Color.clear.sheet(isPresented: .constant(true)) { AISheetView {} }
+    }
+    func find(_ view: UIView) -> UIScrollView? {
+      view as? UIScrollView ?? view.subviews.lazy.compactMap(find).first
+    }
+    try await HostedView.wait(for: "the sheet") { view.sheet?.isBeingPresented == false }
+    try await Task.sleep(for: .seconds(1))
+    let page = try #require(view.sheet?.view.flatMap(find))
+    let insets = page.adjustedContentInset
+    #expect(abs(page.bounds.height - insets.top - insets.bottom - page.contentSize.height) < 1)
+  }
+
   private func isAISheetShown(in view: HostedView) -> Bool {
     view.sheet?.isBeingPresented == false
       && view.elements.contains { $0.identifier == "aisheet.cta" }
