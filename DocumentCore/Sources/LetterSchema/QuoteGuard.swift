@@ -138,14 +138,18 @@ public enum QuoteGuard {
   }
 
   /// Rulings P199 and P203: when the letter names a time limit, with a day or counted, `day` must
-  /// be one of those with a day. A letter without any proves nothing either way. The words are
+  /// be one of those with a day. So it is when the label of a limit stands above dates and none
+  /// is tied to it (P204). A letter without any proves nothing either way. The words are
   /// those of `WrittenDates` and `DeadlineAnchor`; `evals/deadline-limit-vectors.json` holds the
   /// cases that are known and not solved.
   private static func mayBeTimeLimit(_ day: DateComponents, in text: RedactedText) -> Bool {
-    let limits = WrittenDates.find(in: text.value).filter {
-      $0.isTimeLimit && $0.day != nil && $0.standing > .notADate
+    let days = WrittenDates.find(in: text.value).filter {
+      $0.day != nil && $0.standing > .notADate
     }
-    if limits.isEmpty { return !DeadlineAnchor.namesCountedLimit(in: text) }
+    let limits = days.filter(\.isTimeLimit)
+    if limits.isEmpty {
+      return !days.contains(where: \.isUntied) && !DeadlineAnchor.namesCountedLimit(in: text)
+    }
     return limits.contains { limit in
       guard limit.day == day.day, limit.month == day.month else { return false }
       guard let year = limit.year else { return true }

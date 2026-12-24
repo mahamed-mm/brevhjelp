@@ -66,9 +66,9 @@ private func explanation(
 
   @Test func timeLimitVectors() throws {
     let vectors = try Self.vectors(.timeLimit)
-    #expect(vectors.count == 49)
-    #expect(vectors.filter { $0.known == .wrongDatePasses }.count == 10)
-    #expect(vectors.filter { $0.known == .rightDateLost }.count == 13)
+    #expect(vectors.count == 92)
+    #expect(vectors.filter { $0.known == .wrongDatePasses }.count == 11)
+    #expect(vectors.filter { $0.known == .rightDateLost }.count == 16)
     for v in vectors {
       let r = QuoteGuard.apply(to: v.answer, text: try redacted(v.text))
       if v.expected == "pass" {
@@ -117,6 +117,30 @@ private func explanation(
     let right = guarded("The office got your application on 3 November 2026.")
     #expect(right.deadline == nil)
     #expect(right.confidence == .medium)
+  }
+
+  /// Rulings P204 and P209: the texts of the AI and the deadline are read against the same table.
+  @Test func aTableOfLabelsThroughBothGuards() throws {
+    func guarded(_ letter: String, _ deadline: String, _ english: String) throws
+      -> LetterExplanation
+    {
+      let text = try redacted(letter)
+      let quote = try #require(letter.split(separator: "\n").last.map(String.init))
+      let answer = explanation(deadline: deadline, deadlineQuote: quote, english: english)
+      return DateGuard.apply(to: QuoteGuard.apply(to: answer, text: text), text: text)
+    }
+    let two = "Fakturadato Forfallsdato\n01.12.2026 15.12.2026"
+    for (deadline, english) in [
+      ("2026-12-01", "Pay by 1 December 2026."), ("2026-12-15", "Pay by 15 December 2026."),
+    ] {
+      let refused = try guarded(two, deadline, english)
+      #expect(refused.deadline == nil, "\(deadline)")
+      #expect(refused.confidence == .low, "\(deadline)")
+    }
+    let one = "Forfallsdato Beløp KID\n15.12.2026 1 200,00 1234567"
+    let kept = try guarded(one, "2026-12-15", "Pay by 15 December 2026.")
+    #expect(kept.deadline == "2026-12-15")
+    #expect(kept.confidence == .high)
   }
 
   /// 40 000 characters without a time limit: the letter is read for both kinds.

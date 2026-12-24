@@ -215,6 +215,7 @@ private let sentences: [(String, [String])] = [
     let hard = [
       "1, 2 og 3 ", "1.1, 2.2 og ", "januar og ", "1. januar, ", "2027-01-23 - ", "jjjjjjjanuar ",
       "1.", "1.1.", "- ", "iyo ", "x", "kow iyo ", "23. of the of the ", "januar the the the ",
+      "Dato Frist\n1.1.2027 2.1.2027\n", "Frist\n1.1.2027 1\n", "Frist\n", "Frist ", "1.1.2027\n",
     ]
     for piece in hard {
       func time(_ length: Int) -> Double {
