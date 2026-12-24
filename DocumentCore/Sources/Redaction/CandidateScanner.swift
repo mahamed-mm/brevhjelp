@@ -22,12 +22,85 @@ struct Candidate: Equatable, CustomStringConvertible, CustomDebugStringConvertib
 enum CandidateScanner {
   private static let maxSeparators = 6
 
+  /// What stands between two digits, counted for the limit of 2.2. A blank beside a sign counts
+  /// as part of that sign (P201): `dd. mm. yy - nnnnn` has three separators. A line break always
+  /// counts, or the numbers of a list would be one run. Not every number is read so (`Groups`).
+  private struct Gap {
+    private var signs = 0
+    private var lineBreaks = 0
+    private var blanks = 0
+    private var endsWithASign = false
+
+    /// False when `c` is a second sign directly behind another: no number goes on there.
+    mutating func add(_ c: Character, isSign: Bool) -> Bool {
+      if isSign {
+        guard !endsWithASign else { return false }
+        signs += 1
+      } else if c.isNewline {
+        lineBreaks += 1
+      } else {
+        blanks += 1
+      }
+      endsWithASign = isSign
+      return true
+    }
+
+    func count(everyBlank: Bool = false) -> Int {
+      signs + lineBreaks + (everyBlank || signs == 0 ? blanks : 0)
+    }
+
+    /// What `count` cannot fall below, whatever follows in the gap.
+    var leastCount: Int { signs + lineBreaks }
+  }
+
+  /// How many digits stand together between the gaps of a number: 2, 2, 2 and 5 in
+  /// `dd. mm. yy - nnnnn`.
+  private struct Groups {
+    private var lengths = [0]
+
+    mutating func addDigit(behindAGap: Bool) {
+      if behindAGap { lengths.append(0) }
+      lengths[lengths.count - 1] += 1
+    }
+
+    /// False where every blank counts for the limit: no ID number is printed in such groups.
+    /// - A digit stands alone. Digits in boxes have rules of their own (`PrintedForms`), which
+    ///   spare a boxed date.
+    /// - `dd. mm. yyyy` stands at either end, the time or the sum of a deadline beside it.
+    /// - Two dates `dd. mm. yy` and nothing else: a period.
+    func mayHaveBlanksBesideSigns(_ digits: [Int]) -> Bool {
+      func isShortDate(_ six: ArraySlice<Int>) -> Bool { isDate(six.prefix(4) + [2, 0, 0, 0]) }
+      let date = [2, 2, 4]
+      return !lengths.contains(1)
+        && !(lengths.starts(with: date) && isDate(Array(digits.prefix(8))))
+        && !(lengths.suffix(3) == date[...] && isDate(Array(digits.suffix(8))))
+        && !(lengths == [2, 2, 2, 2, 2, 2] && isShortDate(digits.prefix(6))
+          && isShortDate(digits.suffix(6)))
+    }
+  }
+
   /// Maximal runs. A valid date ends a run and is in none (P114). With `acrossDashes` off, a dash
   /// of `SeparatorKind.dash` ends one too.
+  ///
+  /// Every place is read twice: with each blank counted, and with the blanks beside a sign as part
+  /// of it, where `Groups` allows that. The second reading alone would lose numbers: it goes on
+  /// into the figures behind one, and a run that is too long is no candidate.
   static func candidates(
     in text: String, digitCounts: ClosedRange<Int>, acrossDashes: Bool = true
   ) -> [Candidate] {
-    let (chars, values, indices) = read(text)
+    let characters = read(text)
+    let short = runs(characters, digitCounts, acrossDashes: acrossDashes, everyBlank: true)
+    let known = Set(short.map(\.range))
+    return short
+      + runs(characters, digitCounts, acrossDashes: acrossDashes, everyBlank: false)
+      .filter { !known.contains($0.range) }
+  }
+
+  private static func runs(
+    _ characters: (chars: [Character], values: [Int?], indices: [String.Index]),
+    _ digitCounts: ClosedRange<Int>, acrossDashes: Bool, everyBlank: Bool
+  ) -> [Candidate] {
+    let (chars, values, indices) = characters
     let n = chars.count
     var result: [Candidate] = []
     var i = 0
@@ -40,31 +113,31 @@ enum CandidateScanner {
       var digits = [first]
       var trueDigits = isTrueDigit(chars[i]) ? 1 : 0
       var separators = 0
+      var groups = Groups()
+      groups.addDigit(behindAGap: false)
       var j = i + 1
       while true {
         var k = j
-        var gap = 0
-        var previousNonWhitespace = false
+        var gap = Gap()
         var valid = true
         while k < n, let kind = separatorKind(chars[k]), acrossDashes || kind != .dash {
-          if kind != .whitespace && previousNonWhitespace {
-            valid = false
-            break
-          }
-          previousNonWhitespace = kind != .whitespace
-          gap += 1
+          valid = gap.add(chars[k], isSign: kind != .whitespace)
+          guard valid else { break }
           k += 1
         }
-        guard valid, separators + gap <= maxSeparators, k < n,
+        guard valid, separators + gap.count(everyBlank: everyBlank) <= maxSeparators, k < n,
           let value = values[k]
         else { break }
-        separators += gap
+        separators += gap.count(everyBlank: everyBlank)
+        groups.addDigit(behindAGap: k > j)
         digits.append(value)
         if isTrueDigit(chars[k]) { trueDigits += 1 }
         end = k
         j = k + 1
       }
-      if digitCounts.contains(digits.count), trueDigits >= digits.count - 3 {
+      if digitCounts.contains(digits.count), trueDigits >= digits.count - 3,
+        everyBlank || groups.mayHaveBlanksBesideSigns(digits)
+      {
         result.append(
           Candidate(
             range: indices[i]..<indices[end + 1], digits: digits, trueDigitCount: trueDigits))
@@ -226,9 +299,10 @@ extension CandidateScanner {
   /// look-alike letter: a table border is often read as one (`|`, `!`, `l`, `I`, …). A number
   /// with a true digit glued to it is never split off.
   ///
-  /// The 2.2 limits hold per window: at most 6 separators, never two non-whitespace separators
-  /// in a row, at least `length − 3` true digits. No window crosses a page marker, and none shares
-  /// a character with a valid date (P103). From each place two readings are tried, without and with
+  /// The 2.2 limits hold per window: at most 6 separators, where a blank beside a sign is part of
+  /// it where `Groups` allows that (P201), never two non-whitespace separators in a row, at least
+  /// `length − 3` true digits. No window crosses a page marker, and none shares a character with a
+  /// valid date (P103). From each place two readings are tried, without and with
   /// a line between two boxes. Windows may overlap; nothing is validated here.
   static func windows(in text: String, length: Int) -> [Candidate] {
     let (chars, values, indices) = read(text)
@@ -252,7 +326,8 @@ extension CandidateScanner {
   }
 
   /// The window that begins at `start`, wherever it ends. Looks at no more than `length`
-  /// digit-like characters and 7 separators, so the time for a text grows with its length only.
+  /// digit-like characters and the blanks between them, so no blank is seen from more than
+  /// `length` places and the time for a text grows with its length only.
   ///
   /// `inTwoBoxes` asks for a number printed as `ddmmyy|nnnnn`: one line-like character or middle
   /// sign before the last 5 digits is a separator like the hyphen, not a digit, and it must be
@@ -263,7 +338,9 @@ extension CandidateScanner {
     var digits: [Int] = []
     var trueDigits = 0
     var separators = 0
-    var previousNonWhitespace = false
+    var everySeparator = 0
+    var groups = Groups()
+    var gap = Gap()
     var borderIsAhead = inTwoBoxes
     var isAroundASign = false
     var i = start
@@ -274,16 +351,17 @@ extension CandidateScanner {
       let isBorder = isSign || isBetweenBoxes && OCRConfusables.isLine(chars[i])
       guard !isSign || !endsADate(at: i, in: chars) else { return nil }
       if !isBorder, let value = values[i] {
-        guard !isBetweenBoxes else { return nil }
+        separators += gap.count()
+        guard !isBetweenBoxes, separators <= maxSeparators else { return nil }
+        everySeparator += gap.count(everyBlank: true)
+        groups.addDigit(behindAGap: gap.count() > 0)
         digits.append(value)
         if isTrueDigit(chars[i]) { trueDigits += 1 }
-        previousNonWhitespace = false
+        gap = Gap()
       } else if let kind = isBorder ? .other : separatorKind(chars[i]) {
-        separators += 1
-        guard separators <= maxSeparators, kind == .whitespace || !previousNonWhitespace else {
-          return nil
-        }
-        previousNonWhitespace = kind != .whitespace
+        guard gap.add(chars[i], isSign: kind != .whitespace),
+          separators + gap.leastCount <= maxSeparators
+        else { return nil }
         if isBorder {
           borderIsAhead = false
           isAroundASign = isSign
@@ -292,6 +370,9 @@ extension CandidateScanner {
         return nil
       }
       i += 1
+    }
+    guard everySeparator <= maxSeparators || groups.mayHaveBlanksBesideSigns(digits) else {
+      return nil
     }
     return trueDigits >= length - 3 ? (i, digits, trueDigits, isAroundASign) : nil
   }

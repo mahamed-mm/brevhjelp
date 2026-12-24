@@ -47,6 +47,7 @@ struct ResultView: View {
           }),
         question: question ?? .hidden,
         lastButton: lastButton,
+        isNothingSaved: !model.history.isOn && model.savedID == nil,
         isAISheetDue: !model.settings.aiSheetSeen,
         onAISheetClosed: { model.settings.aiSheetSeen = true },
         onLetterText: {
@@ -150,6 +151,8 @@ struct ResultPage: View {
   let question: Question
   /// nil while nobody can say yet whether the letter is saved.
   let lastButton: LastButton?
+  /// History is off and this letter is not saved, so Done ends it for good.
+  var isNothingSaved = false
   let isAISheetDue: Bool
   let onAISheetClosed: () -> Void
   let onLetterText: () -> Void
@@ -184,25 +187,58 @@ struct ResultPage: View {
       case .thanked: ThanksLine()
       }
       // At the end of what there is to read, not over it (design-system 4.3).
-      VStack(spacing: Space.buttonGap) {
-        PrimaryButton(localization.text(.resultDone), symbol: .checkmarkCircle, action: onDone)
-          .identified(by: .resultDone)
-        switch lastButton {
-        case .keep(let keep):
-          SecondaryButton(
-            localization.text(.resultKeep), symbol: .clockArrowCirclepath, action: keep
-          )
-          .identified(by: .resultKeep)
-        case .delete(let delete):
-          SecondaryButton(
-            localization.text(.resultDelete), symbol: .trash, role: .destructive, action: delete
-          )
-          .identified(by: .resultDelete)
-        case nil: EmptyView()
-        }
-      }
+      LastButtons(
+        question: question, isNothingSaved: isNothingSaved, lastButton: lastButton, onDone: onDone)
     } buttons: {
     }
+  }
+}
+
+/// The end of a sure result: Done, and what else can be done with the letter.
+struct LastButtons: View {
+  /// The question above them.
+  let question: ResultPage.Question
+  let isNothingSaved: Bool
+  let lastButton: ResultPage.LastButton?
+  let onDone: () -> Void
+
+  @Environment(LocalizationController.self) private var localization
+
+  var body: some View {
+    VStack(spacing: Space.buttonGap) {
+      if isNothingSaved { NothingSavedLine() }
+      PrimaryButton(localization.text(.resultDone), symbol: .checkmarkCircle, action: onDone)
+        .identified(by: .resultDone)
+      switch lastButton {
+      case .keep(let keep):
+        SecondaryButton(
+          localization.text(.resultKeep), symbol: .clockArrowCirclepath, action: keep
+        )
+        .identified(by: .resultKeep)
+      case .delete(let delete):
+        SecondaryButton(
+          localization.text(.resultDelete), symbol: .trash, role: .destructive, action: delete
+        )
+        .identified(by: .resultDelete)
+      case nil: EmptyView()
+      }
+    }
+    // An answer takes the question away, and these move up to where the answer was (P197).
+    .tapLock(on: question)
+  }
+}
+
+/// Right above Done, where it ends the letter for good (P192).
+struct NothingSavedLine: View {
+  @Environment(LocalizationController.self) private var localization
+
+  var body: some View {
+    Text(verbatim: localization.text(.settingsHistoryOffLine))
+      .typeStyle(.body)
+      .foregroundStyle(Color(.textSecondary))
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .neverCut()
+      .identified(by: .settingsHistoryOffLine)
   }
 }
 
@@ -234,6 +270,7 @@ struct ResultTop: View {
       Text(verbatim: localization.text(.resultSavedOn, localization.date(savedOn)))
         .typeStyle(.body)
         .foregroundStyle(Color(.textSecondary))
+        .identified(by: .resultSavedOn)
         .readEarly(.disclosure)
     }
     LetterTextPill(action: onLetterText).readEarly(.letterPill)

@@ -28,6 +28,7 @@ struct LowConfidenceView: View {
         content: .make(
           result, explanationLanguage: language ?? model.l10n.language, l10n: model.l10n),
         letterText: letter.text.value, savedOn: model.savedRow?.savedAt,
+        isNothingSaved: !model.history.isOn && model.savedID == nil,
         language: Binding(
           get: { language ?? model.l10n.language },
           set: {
@@ -67,6 +68,8 @@ struct LowConfidencePage: View {
   let letterText: String
   /// While the letter is saved.
   var savedOn: Date?
+  /// History is off and this letter is not saved, so Done ends it for good.
+  var isNothingSaved = false
   /// Of the explanation, not of the app. Variant A has none.
   @Binding var language: AppLanguage
   let isAISheetDue: Bool
@@ -149,6 +152,7 @@ struct LowConfidencePage: View {
     return VStack(spacing: Space.buttonGap) {
       // The filled button stands above the others (design-system 6.2).
       if isDonePrimary {
+        if isNothingSaved { NothingSavedLine() }
         PrimaryButton(localization.text(.resultDone), symbol: .checkmarkCircle, action: onDone)
           .identified(by: .resultDone)
       }
@@ -159,6 +163,7 @@ struct LowConfidencePage: View {
         .identified(by: .lowScanAgain)
       }
       if !isDonePrimary {
+        if isNothingSaved { NothingSavedLine() }
         SecondaryButton(localization.text(.resultDone), symbol: .checkmarkCircle, action: onDone)
           .identified(by: .resultDone)
       }

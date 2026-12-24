@@ -7,23 +7,33 @@ extension XCUIApplication {
   /// `letter` is the text of a made-up letter, for the scanner and the recogniser to stand in with.
   /// `camera` is "notDetermined", "granted" or "denied". `scansAtOnce` starts after the first
   /// launch, in Somali, with the scanner open. `textSize` is the name of a content size category.
+  /// Without `isReadable` no text is found in any photo.
   @MainActor static func brevhjelp(
     reset: Bool = true, letter: String? = nil, camera: String? = nil, endpoint: String? = nil,
-    scansAtOnce: Bool = false, textSize: String? = nil
+    scansAtOnce: Bool = false, textSize: String? = nil, isReadable: Bool = true
   ) -> XCUIApplication {
     let app = XCUIApplication()
     var keys: [String: String] = [:]
     keys["BH_RESET"] = reset ? "1" : nil
     keys["BH_LETTER"] = letter
+    keys["BH_LETTER_MODE"] = isReadable ? nil : "unreadable"
     keys["BH_CAMERA"] = camera
     keys["BH_ENDPOINT"] = endpoint
     keys["BH_SCAN"] = scansAtOnce ? "1" : nil
+    // Each time a test looks at the screen, XCTest logs all texts of it in the app, and the result
+    // bundle keeps that log, also of a test that passes. This turns the app's log off.
+    keys["OS_ACTIVITY_MODE"] = "disable"
     app.launchEnvironment = keys
     if let textSize {
       app.launchArguments = ["-UIPreferredContentSizeCategoryName", textSize]
     }
     app.launch()
     return app
+  }
+
+  /// The element with this identifier, whatever kind it is.
+  @MainActor func anyElement(_ identifier: String) -> XCUIElement {
+    descendants(matching: .any)[identifier]
   }
 
   /// The button with this identifier, once its screen has come and a tap on it counts: it is
@@ -36,7 +46,7 @@ extension XCUIApplication {
       button.waitForExistence(timeout: 20), "no button \(identifier)", file: file, line: line)
     // A screen takes no taps for a short while after it has come (App/TapLock.swift), and nothing
     // on it tells when that ends.
-    RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.3))
     var swipes = 0
     while !button.isHittable && swipes < 12 {
       swipeUp()

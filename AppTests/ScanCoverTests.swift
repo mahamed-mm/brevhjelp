@@ -430,6 +430,27 @@ struct ScanCoverTests {
     #expect(model.counters.total(.unreadable) == 1)
   }
 
+  /// The card comes by itself, while a finger may be tapping what it waited for. Here it is a sheet
+  /// over the cover; `ScanFlowTests` asks the other form.
+  @Test func theCardAsASheetTakesNoTapWhenItComes() async throws {
+    let host = try await app(textSize: .accessibilityMedium)
+    func isReached() -> Bool {
+      let heading = host.elements.first { $0.identifier == L10nKey.unreadHeading.rawValue }
+      guard let place = heading?.frame else { return false }
+      return host.reachesPage(sheet(host), at: place)
+    }
+    let start = ContinuousClock.now
+    scanner.calls?.onFailure()
+    var early = 0
+    while ContinuousClock.now - start < .milliseconds(480) {
+      if isReached() { early += 1 }
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(early == 0)
+    #expect(sheet(host) != nil)
+    try await HostedView.wait(for: "taps") { isReached() }
+  }
+
   // MARK: The sender picker over the card
 
   @Test(arguments: [UIContentSizeCategory.large, .accessibilityMedium])

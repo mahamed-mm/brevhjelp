@@ -69,6 +69,10 @@ import os
   /// Everything written to the settings store.
   var stored: [String: Any] { defaults.persistentDomain(forName: suite) ?? [:] }
   var scratch: URL { folder.appending(path: "Scratch") }
+  /// Not there until a test makes it.
+  var caches: URL { folder.appending(path: "Caches") }
+  /// Where Apple's scanner may leave photos, in `caches`.
+  var scans: URL { caches.appending(path: "Scans") }
   var history: URL { folder.appending(path: "History") }
 
   /// Without a recogniser and an explainer of its own, every read and every send fails.
@@ -78,7 +82,8 @@ import os
   ) -> Dependencies {
     Dependencies(
       defaults: defaults, defaultsDomain: suite, recognizer: recognizer, explainer: explainer,
-      camera: camera, historyDirectory: history, scratchDirectories: [scratch],
+      camera: camera, historyDirectory: history, scratchDirectories: [scratch, caches],
+      letterDirectories: [scratch, scans],
       quality: { _ in .sharp }, now: { [clock] in clock.now })
   }
 }

@@ -4,7 +4,7 @@ import Testing
 
 @testable import Redaction
 
-/// The ID labels of docs/ai-pipeline.md 2.4, verbatim.
+/// The ID labels of docs/ai-pipeline.md 2.4, verbatim, and those of ruling P201.
 let pipelineLabels = [
   "fødselsnummer", "fodselsnummer", "fødselsnr", "fødselsnr.", "f.nr.", "f.nr", "fnr",
   "fnr.", "f-nr", "personnummer", "pers.nr", "personnr", "p.nr", "pnr",
@@ -13,6 +13,8 @@ let pipelineLabels = [
   "fødselsdato og personnummer", "fødselsnummeret", "personnummeret",
   "fødsels nr", "f. nr", "pers. nr", "pers nr", "person nr", "p. nr", "d. nr", "d nummer",
   "id nummer",
+  "fødsels-nr", "føds.nr", "f nr", "identitetsnummer", "id-nr", "d number", "id number",
+  "identity number", "d-number", "id nr", "idnr", "føds. nr",
 ]
 
 /// Each label as listed, with `ø` also as `o`, `0` and `ö`, in lower and upper case.
@@ -114,11 +116,11 @@ struct LabelRuleTests {
   }
 
   @Test func labelListIsComplete() {
-    #expect(pipelineLabels.count == 35)
-    #expect(Set(pipelineLabels).count == 35)
+    #expect(pipelineLabels.count == 47)
+    #expect(Set(pipelineLabels).count == 47)
   }
 
-  @Test(arguments: [" ", "\n", "(", "/", ".", ",", ";", "!", "?", "\t"])
+  @Test(arguments: [" ", "\n", "(", "/", ".", ",", ";", "!", "?", "\t", "|", ":"])
   func labelAfterWordBoundary(_ before: String) {
     #expect(removesTrailingNumber("Ref" + before + "fnr " + number))
   }
@@ -135,6 +137,32 @@ struct LabelRuleTests {
   @Test func idNummerInsideKidNummerIgnored() {
     #expect(rule.ranges(in: "KID-nummer: 01020312345").isEmpty)
     #expect(removesTrailingNumber("ID-nummer: " + number))
+  }
+
+  /// P201: as printed in letters and forms.
+  @Test(arguments: [
+    "Fødsels-nr: ", "Føds.nr.: ", "F nr ", "Identitetsnummer: ", "Norsk ID-nr: ",
+    "National identity number: ", "Personal ID number: ", "D number: ", "|Fødselsnummer| ",
+    "Navn:Fnr: ", "| Navn |Personnr| ", "Navn:Identitetsnumner: ", "ID number: ",
+    "National ID number: ", "Norwegian ID number: ", "Identity number: ",
+    "Personal identity number: ",
+    "D-number: ", "ID nr: ", "IDnr.: ", "Føds. nr.: ",
+  ])
+  func labelsOfLettersAndForms(_ label: String) {
+    #expect(removesTrailingNumber(label + number))
+    #expect(removesTrailingNumber("Se vedlegg.\n" + label + "\n" + number))
+  }
+
+  /// The hyphen is no word boundary, whatever stands before the word.
+  @Test(arguments: [
+    "KID-nummer: ", "|KID-nummer| ", "Betaling:KID-nummer: ", "KID-nr: ", "|KID-nr| ",
+    "Kunde-ID-nr: ", "KID:", "KID|", "Kid number: ", "KID nr: ", "KIDnr: ", "|KIDnr| ",
+    "Kundeidnr: ", "Betaling:KID nr: ", "KID-number: ",
+  ])
+  func otherNumbersAreNoIDNumber(_ words: String) {
+    for run in ["01020312345", number, "01. 02. 03 - 12345"] {
+      #expect(rule.ranges(in: words + run).isEmpty)
+    }
   }
 
   @Test(arguments: ["0102031234", "010203 12345", "010203 123456"])

@@ -454,7 +454,7 @@ extension SlowSearch {
   /// read in more ways than one.
   static func labels(_ labels: [String], in chars: [Character]) -> [Range<Int>] {
     let starts = chars.indices.filter {
-      $0 == 0 || chars[$0 - 1].isWhitespace || "(/.,;!?".contains(chars[$0 - 1])
+      $0 == 0 || chars[$0 - 1].isWhitespace || "(/.,;!?|:".contains(chars[$0 - 1])
     }
     return labels.flatMap { label in
       let isLong = label.count >= 12 && label.allSatisfy(\.isLetter)

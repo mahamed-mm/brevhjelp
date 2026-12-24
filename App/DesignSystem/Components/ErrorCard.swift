@@ -19,7 +19,9 @@ struct ErrorCard<Content: View, Buttons: View>: View {
   /// of `message` is a paragraph under it. `content` stands between them and the buttons.
   ///
   /// With a `lock` the sheet takes no taps in its first half second, nor after `lock` has changed
-  /// (`tapLock`). The lock of the screen under it does not reach it. The card in a page has that one.
+  /// (`tapLock`). The lock of the screen under it does not reach it. A card in a page has the lock
+  /// of that screen. A cover has none, so who shows a card there locks that form too
+  /// (`UnreadableView`).
   ///
   /// `onSwipeAway` is called once when the reader swipes the sheet away. It must lead to the same
   /// place as the card's own way back, because the card is gone then. No button calls it.

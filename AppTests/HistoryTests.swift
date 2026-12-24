@@ -139,6 +139,26 @@ struct HistoryTests {
     #expect(try !file.text(file.index).contains("CANARY"))
   }
 
+  /// The type follows the same rule as the sender: the list shows it only with its sentence.
+  @Test(
+    arguments: [LetterType.vedtak, .annet], [nil, " – "] as [String?])
+  func aTypeWithoutProofIsNotInTheIndex(type: LetterType, quote: String?) async throws {
+    let explanation = RunningExample.with {
+      $0.letterType = type
+      $0.letterTypeSourceQuote = quote
+    }
+    _ = try #require(try await save(LetterResult(alreadyGuarded: explanation)))
+    let row = try #require(store.rows.first)
+    #expect(row.letterType == nil)
+    #expect(row.sender == "NAV")
+    #expect(row.letterDate == "2026-12-12")
+    #expect(await reopened().rows == [row])
+
+    // Also when the index is made again from the letters.
+    try FileManager.default.removeItem(at: file.index)
+    #expect(await reopened().rows == [row])
+  }
+
   @Test func theNewestIsFirst() async throws {
     var ids: [UUID?] = []
     for _ in 1...3 {

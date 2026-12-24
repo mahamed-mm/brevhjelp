@@ -253,7 +253,7 @@ struct SettingsTests {
     #expect(driver.test.stored.keys.sorted() == stored)
     #expect(try file.records().count == (isOn ? 1 : 0))
 
-    try press(.confirmDelete, in: host)
+    try await host.agree(text(.confirmDelete))
     try await HostedView.wait(for: "Language Select") {
       host.sheet == nil && has(.langOptionSo, host) && !model.isDeletingEverything
     }
@@ -500,7 +500,7 @@ struct SettingsTests {
     #expect(host.elements.map { "\($0.label) \($0.value)" } == usual)
     try element(.settingsHistoryTurnOffButton, in: host).activate()
     _ = try await alert(host)
-    try press(.confirmTurnOffCta, in: host)
+    try await host.agree(text(.confirmTurnOffCta))
     try await HostedView.wait(for: "Off") { isOff(host) }
     #expect(!model.history.isOn && !file.folderExists)
   }
@@ -523,7 +523,7 @@ struct SettingsTests {
     #expect(model.history.isOn)
     #expect(try file.records().count == 1)
 
-    try press(.confirmTurnOffCta, in: host)
+    try await host.agree(text(.confirmTurnOffCta))
     try await HostedView.wait(for: "Off") { host.sheet == nil && isOff(host) }
     #expect(!has(.settingsHistoryTurnOffButton, host))
     #expect(!model.settings.historyEnabled && !model.history.isOn)
@@ -566,7 +566,7 @@ struct SettingsTests {
 
     button.activate()
     _ = try await alert(host)
-    try press(.confirmTurnOffCta, in: host)
+    try await host.agree(text(.confirmTurnOffCta))
     try await HostedView.wait(for: "Off") { isOff(host) }
     #expect(!file.folderExists)
   }
@@ -582,7 +582,7 @@ struct SettingsTests {
     for _ in 1...2 {
       try element(.settingsHistoryTurnOffButton, in: host).activate()
       shown = try await alert(host, after: shown)
-      try press(.confirmTurnOffCta, in: host)
+      try await host.agree(text(.confirmTurnOffCta))
       try await HostedView.wait(for: "its end") { host.sheet == nil }
       await settled(model)
       try await Task.sleep(for: .milliseconds(800))
@@ -594,7 +594,7 @@ struct SettingsTests {
     try file.unlock()
     try element(.settingsHistoryTurnOffButton, in: host).activate()
     _ = try await alert(host, after: shown)
-    try press(.confirmTurnOffCta, in: host)
+    try await host.agree(text(.confirmTurnOffCta))
     try await HostedView.wait(for: "Off") { isOff(host) }
     #expect(!file.folderExists)
   }
@@ -620,7 +620,7 @@ struct SettingsTests {
     #expect(try await start())
     try element(.settingsHistoryTurnOffButton, in: host).activate()
     _ = try await alert(host)
-    try press(.confirmTurnOffCta, in: host)
+    try await host.agree(text(.confirmTurnOffCta))
     try await HostedView.wait(for: "Off") { host.sheet == nil && isOff(host) }
     #expect(try await !start())
   }
