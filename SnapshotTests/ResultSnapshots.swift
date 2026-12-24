@@ -10,12 +10,14 @@ struct ResultSnapshots {
   private func result(
     _ explanation: LetterExplanation = RunningExample.explanation,
     letter: String = RunningExample.letter, in language: AppLanguage,
-    question: ResultPage.Question = .asked
+    question: ResultPage.Question = .asked, savedOn: Date? = nil,
+    lastButton: ResultPage.LastButton = .keep {}
   ) -> some View {
     NavigationStack {
       ResultPage(
-        explanation: explanation, letterText: letter, language: .constant(language),
-        question: question, lastButton: .keep {}, isAISheetDue: false, onAISheetClosed: {},
+        explanation: explanation, letterText: letter, savedOn: savedOn,
+        language: .constant(language), question: question, lastButton: lastButton,
+        isAISheetDue: false, onAISheetClosed: {},
         onLetterText: {}, onAnswer: { _ in }, onDone: {})
     }
   }
@@ -111,6 +113,15 @@ struct ResultSnapshots {
   @Test func promptThanks() throws {
     try snapshot("result.prompt_thanks", .somali) { l10n in
       result(in: l10n.language, question: .thanked)
+    }
+  }
+
+  /// History is on: the letter was saved when its result came, on the day after its date.
+  @Test func savedOnArrival() throws {
+    try snapshot("result.saved_on_arrival", .somali) { l10n in
+      result(
+        in: l10n.language, question: .hidden, savedOn: Date(timeIntervalSince1970: 1_797_163_200),
+        lastButton: .delete {})
     }
   }
 

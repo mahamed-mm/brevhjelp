@@ -295,21 +295,18 @@ struct ResultViewTests {
     #expect(lines.filter { !panel.contains($0) } == [], "\(panel)")
   }
 
-  /// "Keep this letter" while nothing is saved, "Delete this" while letters are.
+  /// "Keep this letter" while nothing is saved, "Delete this" while this letter is. What they do is
+  /// in `FreshResultTests`.
   @Test(arguments: [false, true])
-  func theLastButtonFollowsTheSetting(savesLetters: Bool) async throws {
+  func theLastButtonFollowsTheSavedCopy(savesLetters: Bool) async throws {
+    AppSettings(defaults: driver.test.defaults).historyEnabled = savesLetters
     let model = try await finishedModel()
-    model.settings.historyEnabled = savesLetters
-    var calls: [String] = []
-    let view = try await HostedView(on: Self.tall) {
-      ResultView(
-        model: model, onKeep: { calls.append("keep") }, onDelete: { calls.append("delete") })
-    }
+    await model.saving?.value
+    let view = try await HostedView(on: Self.tall) { ResultView(model: model) }
     let (shown, absent): (L10nKey, L10nKey) =
       savesLetters ? (.resultDelete, .resultKeep) : (.resultKeep, .resultDelete)
     #expect(!view.elements.contains { $0.identifier == absent.rawValue })
-    try element(shown, in: view).activate()
-    #expect(calls == [savesLetters ? "delete" : "keep"])
+    _ = try element(shown, in: view)
   }
 
   /// A test can end before the screen it has opened comes, and the screen asks for the time.
