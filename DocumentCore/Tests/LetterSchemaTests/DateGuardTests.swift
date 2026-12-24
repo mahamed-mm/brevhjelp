@@ -175,6 +175,11 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     ("Du må svara innan 5. februar.", false),
     ("Du må svara seinast 5. februar.", false),
     ("Du må svara innan 23. januar.", true),
+    // P204 and P209: labels above their dates
+    ("Frist\n5. februar 2027", false),
+    ("Frist Beløp\n5. februar 2027 1 200,00 kr", false),
+    ("Frist Beløp\n23. januar 2027 1 200,00 kr", true),
+    ("Møtedato Frist\n5. februar 2027 23. januar 2027", true),
   ]
 
   @Test(arguments: limits.indices)
@@ -195,6 +200,7 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     "Du har til 23.01.2027 med å svare.", "Du har tid til 23. januar 2027.",
     "You have until 23 January 2027.", "The time limit is 23 January 2027.",
     "Fristen for å sende\npapirene er 23. januar 2027.",
+    "Forfallsdato Beløp KID\n23.01.2027 1 200,00 1234567", "KID\nForfallsdato\n1234567\n23.01.2027",
   ])
   func aLimitInTheLetterIsProof(letter: String) throws {
     #expect(try isKept("You must answer by 23 January 2027.", letter: letter))
@@ -204,7 +210,9 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     "Dato: 23.01.2027", "Møtet er 23. januar 2027.", "Vedtaket gjelder fra 23.01.2027.",
     "Fristen er ute. Møtet er 23. januar 2027.", "Du får penger til 23. januar 2027.",
     "Forfallsdato\nFakturadato: 23.01.2027", "Frist\nDato: 23.01.2027",
-    "Viktige frister og datoer\nMøtet er 23. januar 2027", "Pengene kommer ikke før 23.01.2027.",
+    "Viktige frister og datoer\nMøtet er 23. januar 2027",
+    "Forfallsdato Fakturadato\n30.01.2027 23.01.2027",
+    "Fakturadato\nForfallsdato\n23.01.2027\n30.01.2027", "Pengene kommer ikke før 23.01.2027.",
     // More than ten words between the noun and the date
     "Etter fristen vil saken bli behandlet av kontoret vårt og det nye møtet ditt blir 23.01.2027.",
   ])

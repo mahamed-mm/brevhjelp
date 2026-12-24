@@ -34,6 +34,9 @@ enum WrittenDates {
     var standing: Standing
     /// Named as a time limit: "innen 23. januar", "the deadline is 23 January".
     var isTimeLimit = false
+    /// Stands below several labels of which one names a time limit, and it is not clear which
+    /// label is its own: no time limit, but the text has one.
+    var isUntied = false
   }
 
   static func find(in text: String) -> [Found] {
@@ -828,9 +831,16 @@ private struct Finder {
   // MARK: Time limits
 
   private mutating func markTimeLimits() {
+    let ties = tiesToLabelsAbove()
     // The date before was reached over a comma, as the last but one of "5, 12, and 19 February".
     var isInList = false
     for n in found.indices {
+      if let isTied = ties[n] {
+        found[n].date.isTimeLimit = isTied || isLimit(behind: found[n].range.upperBound)
+        found[n].date.isUntied = !found[n].date.isTimeLimit
+        isInList = false
+        continue
+      }
       var isListed = false
       if n > 0, found[n - 1].date.isTimeLimit, isJoinedToNext[n - 1] {
         let between = found[n - 1].range.upperBound..<found[n].range.lowerBound
@@ -1067,6 +1077,222 @@ private struct Finder {
     }
     return word(i - 1).map(words.contains) == true
   }
+}
+
+// MARK: - Labels above their dates
+
+/// An invoice often has its labels on one line and the dates on the next, or each on a line of
+/// its own. With two dates, or two labels for a date, the text does not say which belong
+/// together, so no date is tied to a label (ruling P204). One date below labels of which only one
+/// is for a date is tied to that one (ruling P209).
+extension Finder {
+  private struct Line {
+    let range: Range<Int>
+    /// Where the last part of the line begins, after a date or a sentence.
+    var lastPart: Int
+    /// The dates among the values that the line begins with.
+    var dates: [Int] = []
+    var beginsWithValue = false
+    /// Values and signs, no other word.
+    var isOnlyValues = false
+    var hasNumber = false
+    var endsSentence = false
+  }
+
+  private struct Labels {
+    var hasLimit = false
+    /// A label for another date, such as "Fakturadato".
+    var hasOtherDate = false
+    /// A word with a capital letter beside the label of the limit that may be a label for a date.
+    var hasUnknownLabel = false
+    var isKnown = true
+    var isSentence = false
+    var words = 0
+  }
+
+  /// More lines of labels than an invoice has columns.
+  private static let longestHead = 8
+
+  /// For each date below a label that names a time limit: whether it is that limit. Nil when the
+  /// words in the lines above decide as they do on one line.
+  private func tiesToLabelsAbove() -> [Int: Bool] {
+    let lines = self.lines()
+    var ties: [Int: Bool] = [:]
+    var n = 1
+    while n < lines.count {
+      let head = n - 1
+      guard lines[n].beginsWithValue || lines[n].isOnlyValues, !lines[head].isOnlyValues else {
+        n += 1
+        continue
+      }
+      var dates = lines[n].dates
+      while lines[n].isOnlyValues, n + 1 < lines.count,
+        lines[n + 1].beginsWithValue || lines[n + 1].isOnlyValues
+      {
+        n += 1
+        dates += lines[n].dates
+      }
+      if !dates.isEmpty, let isTied = isTied(dates.count, below: head, of: lines) {
+        for date in dates { ties[date] = isTied }
+      }
+      n += 1
+    }
+    return ties
+  }
+
+  private func isTied(_ dates: Int, below head: Int, of lines: [Line]) -> Bool? {
+    let row = lines[head]
+    var labels = labels(in: row.lastPart..<row.range.upperBound)
+    if labels.isSentence || row.endsSentence { return nil }
+    // A line that begins in the middle of a sentence is no label, unless a label wraps.
+    if row.lastPart == row.range.lowerBound, atoms[row.lastPart].isCapital || labels.words <= 2 {
+      for line in lines[..<head].suffix(Self.longestHead - 1).reversed() {
+        let above = self.labels(in: line.range)
+        if line.hasNumber || line.endsSentence || above.isSentence { break }
+        // What stands above the label of the limit may be a heading.
+        labels.isKnown = labels.isKnown && (labels.hasLimit || above.isKnown)
+        labels.hasLimit = labels.hasLimit || above.hasLimit
+        labels.hasOtherDate = labels.hasOtherDate || above.hasOtherDate
+        labels.hasUnknownLabel = labels.hasUnknownLabel || above.hasUnknownLabel
+      }
+    }
+    guard labels.hasLimit else { return nil }
+    if dates > 1 || labels.hasOtherDate || labels.hasUnknownLabel { return false }
+    return labels.isKnown ? true : nil
+  }
+
+  private func lines() -> [Line] {
+    var dateAt = [Int?](repeating: nil, count: atoms.count)
+    for n in found.indices { dateAt[found[n].range.lowerBound] = n }
+    var lines: [Line] = []
+    var start = 0
+    for k in atoms.indices.dropFirst() where atoms[k].startsLine {
+      lines.append(line(start..<k, dateAt))
+      start = k
+    }
+    if start < atoms.count { lines.append(line(start..<atoms.count, dateAt)) }
+    return lines
+  }
+
+  private func line(_ range: Range<Int>, _ dateAt: [Int?]) -> Line {
+    var line = Line(range: range, lastPart: range.lowerBound)
+    var isValue = true
+    var j = range.lowerBound
+    while j < range.upperBound {
+      var next = j + 1
+      if let n = dateAt[j] {
+        next = min(max(next, found[n].range.upperBound), range.upperBound)
+        line.lastPart = next
+        line.hasNumber = true
+        if isValue {
+          line.beginsWithValue = true
+          if found[n].date.day != nil, found[n].date.standing > .notADate { line.dates.append(n) }
+        }
+      } else if isNumber(j), !isSpelled(j) {
+        line.hasNumber = true
+        if isValue { line.beginsWithValue = true }
+      } else if let sign = sign(j) {
+        if [".", ",", ";", "!", "?"].contains(sign), !isShortening(j - 1) {
+          if next == range.upperBound {
+            line.endsSentence = true
+          } else if atoms[next].isApart {
+            isValue = false
+            if sign != "," { line.lastPart = next }
+          }
+        }
+      } else if word(j).map(TableWords.values.contains) != true {
+        isValue = false
+      }
+      j = next
+    }
+    line.isOnlyValues = isValue
+    return line
+  }
+
+  /// "Fakturanr."
+  private func isShortening(_ j: Int) -> Bool {
+    word(j).map { $0.hasSuffix("nr") || $0 == "ref" } == true
+  }
+
+  private func labels(in range: Range<Int>) -> Labels {
+    var labels = Labels()
+    var hasCapitalLimit = false
+    var hasCapitalUnknown = false
+    // "Frist for klage": what follows belongs to the label.
+    var isInLimit = false
+    for j in range {
+      guard let word = word(j) else { continue }
+      labels.words += 1
+      if Vocabulary.verbs.contains(word) || TimeLimit.persons.contains(word) {
+        labels.isSentence = true
+      }
+      if isDateOfLimit(j) { continue }
+      if isLimitLabel(j) {
+        labels.hasLimit = true
+        isInLimit = self.word(j + 1) == "for"
+        if TableWords.amountsDue.contains(word), self.word(j + 1) != "date" {
+          labels.isKnown = false
+        }
+        // An English label has several words, as in "Complaint Deadline".
+        if atoms[j].isCapital, !TableWords.english.contains(word) { hasCapitalLimit = true }
+      } else if TableWords.isDateLabel(word) {
+        labels.hasOtherDate = true
+        isInLimit = false
+      } else if !TableWords.isOtherLabel(word) {
+        labels.isKnown = false
+        if atoms[j].isCapital, !isInLimit { hasCapitalUnknown = true }
+      }
+    }
+    labels.hasUnknownLabel = hasCapitalLimit && hasCapitalUnknown
+    return labels
+  }
+
+  /// "Forfallsdato", "Betales innen", "Forfalls-" with "dato" on the next line.
+  private func isLimitLabel(_ j: Int) -> Bool {
+    guard let word = word(j) else { return false }
+    return isLimitNoun(j) || TimeLimit.before.contains(word) || word == "forfalls"
+  }
+
+  /// "dato" in "Forfalls-dato", "Forfall dato" and "Dato for forfall", "date" in "Due Date".
+  private func isDateOfLimit(_ j: Int) -> Bool {
+    guard let word = word(j), word == "dato" || word == "date" else { return false }
+    if self.word(j + 1) == "for", isLimitNoun(j + 2) { return true }
+    let before = sign(j - 1) == "-" ? j - 2 : j - 1
+    return isLimitLabel(before) && (!atoms[j].isCapital || self.word(before) == "due")
+  }
+}
+
+/// The words of a table (rulings P204 and P209).
+private enum TableWords {
+  /// May stand among the values.
+  static let values = Vocabulary.units.union(Vocabulary.weekdays).union(Vocabulary.clockBefore)
+    .union(Vocabulary.clockAfter).union(["den"])
+
+  /// A label for a date. "Forfallsdato" is looked for first.
+  static func isDateLabel(_ word: String) -> Bool {
+    otherDates.contains(word) || word.hasSuffix("dato") || word.hasSuffix("datoen")
+  }
+  private static let otherDates: Set<String> = [
+    "datert", "date", "dated", "issued", "utstedt", "fakturert", "levert", "mottatt", "periode",
+    "perioden", "period",
+  ]
+
+  /// "Forfalt beløp" and "amount due" are no labels for a date.
+  static let amountsDue: Set<String> = ["forfalt", "due"]
+  static let english: Set<String> = ["deadline", "deadlines", "due", "limit", "limits"]
+
+  /// Names no date, or belongs to the label beside it.
+  static func isOtherLabel(_ word: String) -> Bool {
+    others.contains(word)
+      || ["nummer", "nummeret", "nr", "beløp", "beløpet", "sum", "konto"]
+        .contains { word.hasSuffix($0) }
+  }
+  private static let others = Vocabulary.sections.union(Vocabulary.money).union(TimeLimit.between)
+    .union(TimeLimit.articles).union([
+      "kid", "kunde", "faktura", "fakturaen", "giro", "total", "totalt", "å", "betale", "betales",
+      "mva", "saldo", "gebyr", "purregebyr", "valuta", "id", "ditt", "vår", "vårt", "ny", "amount",
+      "invoice", "account", "payment", "time", "waqtiga", "waqti", "kama", "ah",
+    ])
 }
 
 // MARK: - Words

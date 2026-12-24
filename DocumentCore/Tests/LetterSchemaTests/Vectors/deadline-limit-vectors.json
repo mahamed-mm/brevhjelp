@@ -260,15 +260,304 @@
     "reason": "the same letter as another type"
   },
   {
-    "id": "known-label-row-wrong",
+    "id": "table-invoice-date",
     "check": "time_limit",
     "letter_type": "krav",
     "text": "Fakturadato Forfallsdato\n01.12.2026 15.12.2026",
     "quote": "01.12.2026 15.12.2026",
     "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "labels on one line, dates on the next: no label is tied to a date (P204)"
+  },
+  {
+    "id": "table-order-reversed",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Forfallsdato Fakturadato\n15.12.2026 01.12.2026",
+    "quote": "15.12.2026 01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "the last label is the invoice date: the letter still names a time limit"
+  },
+  {
+    "id": "table-three-labels",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Kundenummer Fakturadato Forfallsdato\n12345 01.12.2026 15.12.2026",
+    "quote": "12345 01.12.2026 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "three labels, a number before the dates"
+  },
+  {
+    "id": "table-sum-between",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Beløp Forfallsdato\n01.12.2026 1 200,00 15.12.2026",
+    "quote": "01.12.2026 1 200,00 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "a sum between the dates"
+  },
+  {
+    "id": "table-kid-between",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato KID Forfallsdato\n01.12.2026 1234567 15.12.2026",
+    "quote": "01.12.2026 1234567 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "a KID number between the dates"
+  },
+  {
+    "id": "table-blanks",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato     Beløp   Forfallsdato\n01.12.2026  kr 1 200,00\t15.12.2026",
+    "quote": "01.12.2026 kr 1 200,00 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "other blanks between the columns"
+  },
+  {
+    "id": "table-bars",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato: | Forfallsdato:\n01.12.2026 | 15.12.2026",
+    "quote": "01.12.2026 | 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "signs between the columns"
+  },
+  {
+    "id": "table-wrapped-label",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Forfalls-\ndato\n01.12.2026 15.12.2026",
+    "quote": "01.12.2026 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "a label that wraps"
+  },
+  {
+    "id": "table-wrapped-words",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Frist for\nbetaling\n01.12.2026 15.12.2026",
+    "quote": "01.12.2026 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "a label of three words that wraps"
+  },
+  {
+    "id": "table-pay-within",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Betales innen\n01.12.2026 15.12.2026",
+    "quote": "01.12.2026 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "'innen' as the end of a label"
+  },
+  {
+    "id": "table-words-behind",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Forfallsdato\n01.12.2026 15.12.2026 Betales til konto",
+    "quote": "01.12.2026 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "words behind the dates on their line"
+  },
+  {
+    "id": "table-one-date-read",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Forfallsdato\n01.12.2026",
+    "quote": "01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "two date labels and one date: it may belong to either"
+  },
+  {
+    "id": "table-unknown-label",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Tilsendt Forfallsdato\n01.12.2026",
+    "quote": "01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "a label of its own that the reader does not know"
+  },
+  {
+    "id": "table-beside-limit",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Forfallsdato\n01.12.2026 15.12.2026\nKlagefristen er 23. januar 2027.",
+    "quote": "01.12.2026 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "beside a limit in a sentence"
+  },
+  {
+    "id": "columns-invoice-date",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato\nForfallsdato\n01.12.2026\n15.12.2026",
+    "quote": "01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "columns read one by one (P209)"
+  },
+  {
+    "id": "columns-reversed",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Forfallsdato\nFakturadato\n15.12.2026\n01.12.2026",
+    "quote": "01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "columns read one by one, the due date first"
+  },
+  {
+    "id": "columns-with-sum",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato\nBeløp\nForfallsdato\n01.12.2026\n1 200,00\n15.12.2026",
+    "quote": "01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "columns read one by one, a sum among them"
+  },
+  {
+    "id": "columns-wrapped-labels",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Faktura-\ndato\nForfalls-\ndato\n01.12.2026\n15.12.2026",
+    "quote": "01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "columns with labels that wrap"
+  },
+  {
+    "id": "columns-text-between",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato\nKunde\nForfallsdato\n01.12.2026\nKari Eksempel\n15.12.2026",
+    "quote": "01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "a cell in words between the dates"
+  },
+  {
+    "id": "one-label-one-date",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Forfallsdato\n15.12.2026\nKlagefristen er 6 uker.",
+    "quote": "15.12.2026",
+    "deadline": "2026-12-15",
     "expected": "pass",
-    "known": "wrong_date_passes",
-    "reason": "labels on one line, dates on the next: the reader ties the last label to the first date (C1d)"
+    "reason": "one label above one date"
+  },
+  {
+    "id": "one-label-wrapped",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Forfalls-\ndato\n15.12.2026\nKlagefristen er 6 uker.",
+    "quote": "15.12.2026",
+    "deadline": "2026-12-15",
+    "expected": "pass",
+    "reason": "one label that wraps above one date"
+  },
+  {
+    "id": "one-label-in-turn",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato\n01.12.2026\nForfallsdato\n15.12.2026",
+    "quote": "15.12.2026",
+    "deadline": "2026-12-15",
+    "expected": "pass",
+    "reason": "label, date, label, date on four lines"
+  },
+  {
+    "id": "one-label-in-turn-invoice",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato\n01.12.2026\nForfallsdato\n15.12.2026",
+    "quote": "01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "label, date, label, date on four lines: the invoice date"
+  },
+  {
+    "id": "one-date-label-first",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Forfallsdato Beløp KID\n15.12.2026 1 200,00 1234567\nKlagefristen er 6 uker.",
+    "quote": "15.12.2026 1 200,00 1234567",
+    "deadline": "2026-12-15",
+    "expected": "pass",
+    "reason": "one date under several labels of which one is a date label (P209)"
+  },
+  {
+    "id": "one-date-label-last",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "KID Beløp Forfallsdato\n1234567 1 200,00 15.12.2026\nKlagefristen er 6 uker.",
+    "quote": "1234567 1 200,00 15.12.2026",
+    "deadline": "2026-12-15",
+    "expected": "pass",
+    "reason": "the same with the date label last"
+  },
+  {
+    "id": "one-date-label-columns",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Forfallsdato\nBeløp å betale\nKID-nummer\n15.12.2026\nkr 1 200,00\n1234567\nKlagefristen er 6 uker.",
+    "quote": "15.12.2026",
+    "deadline": "2026-12-15",
+    "expected": "pass",
+    "reason": "the same as columns read one by one"
+  },
+  {
+    "id": "one-date-label-wrapped",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "KID Frist for\nbetaling\n1234567 15.12.2026\nKlagefristen er 6 uker.",
+    "quote": "1234567 15.12.2026",
+    "deadline": "2026-12-15",
+    "expected": "pass",
+    "reason": "the same with a label that wraps"
+  },
+  {
+    "id": "one-date-under-heading",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Faktura fra Eksempel Strøm\nForfallsdato\n15.12.2026\nKlagefristen er 6 uker.",
+    "quote": "15.12.2026",
+    "deadline": "2026-12-15",
+    "expected": "pass",
+    "reason": "a heading above the label"
+  },
+  {
+    "id": "line-break-after-verb",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Vi viser til vår faktura.\nFristen for å klage er\n23. januar 2027. 5. februar 2027 er kontoret stengt.",
+    "quote": "Fristen for å klage er\n23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "a sentence that goes on below is no table"
+  },
+  {
+    "id": "line-break-after-within",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Du må sende papirene til Eksempel kommune innen\n23. januar 2027. Klagefristen er 6 uker.",
+    "quote": "Du må sende papirene til Eksempel kommune innen\n23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "the same with 'innen'"
   },
   {
     "id": "known-no-answer-before",
@@ -378,7 +667,7 @@
     "deadline": "2026-12-15",
     "expected": "fail",
     "known": "right_date_lost",
-    "reason": "labels on one line, dates on the next (C1d)"
+    "reason": "labels on one line, dates on the next: no label is tied to a date (P204)"
   },
   {
     "id": "lost-last-day",
@@ -511,6 +800,61 @@
     "expected": "fail",
     "known": "right_date_lost",
     "reason": "what the office promises counts as a counted limit (P203)"
+  },
+  {
+    "id": "known-cell-between",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Tilsendt\nKunde\nForfallsdato\n01.12.2026\nKari Eksempel\n15.12.2026",
+    "quote": "01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "columns read one by one, an unknown date label and a cell in words between the dates"
+  },
+  {
+    "id": "known-table-one-line",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Forfallsdato 01.12.2026 15.12.2026",
+    "quote": "Fakturadato Forfallsdato 01.12.2026 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "labels and dates all on one line"
+  },
+  {
+    "id": "lost-columns",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato\nForfallsdato\n01.12.2026\n15.12.2026",
+    "quote": "15.12.2026",
+    "deadline": "2026-12-15",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "columns read one by one (P209)"
+  },
+  {
+    "id": "lost-instalments",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Forfallsdato Beløp\n15.12.2026 1 200,00\n15.01.2027 1 200,00",
+    "quote": "15.12.2026 1 200,00",
+    "deadline": "2026-12-15",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "one date label above two dates"
+  },
+  {
+    "id": "lost-two-limits",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Betalingsfrist Klagefrist\n15.12.2026 15.01.2027",
+    "quote": "15.12.2026 15.01.2027",
+    "deadline": "2026-12-15",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "two labels that both name a limit"
   },
   {
     "id": "date-proven",
