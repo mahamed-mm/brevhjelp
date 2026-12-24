@@ -17,7 +17,8 @@ struct LowConfidenceSnapshots {
         content: .make(
           LetterResult(alreadyGuarded: explanation), explanationLanguage: l10n.language,
           l10n: l10n),
-        letterText: letter, language: .constant(l10n.language), isAISheetDue: false,
+        letterText: letter, isNothingSaved: true, language: .constant(l10n.language),
+        isAISheetDue: false,
         onAISheetClosed: {}, onLetterText: {}, onContact: {}, onScanAgain: {}, onDone: {})
     }
   }

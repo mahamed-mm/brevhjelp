@@ -221,6 +221,7 @@ struct OpenedLetterTests {
     // It would throw the old letter away for a new one.
     #expect(!has(host, .lowScanAgain))
     #expect(!has(host, .feedbackQuestion))
+    #expect(!has(host, .settingsHistoryOffLine))
     #expect(reads(host, "Vi har behandlet"))
     #expect(host.elements.contains { $0.label == "Back" })
     #expect(host.sheet == nil)
