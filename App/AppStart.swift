@@ -48,7 +48,7 @@ import UIKit
       tryNow()
       if model != nil { return }
     }
-    begin()
+    if !Task.isCancelled { begin() }
   }
 
   /// For the test on a phone, which cannot see otherwise that the case has occurred.

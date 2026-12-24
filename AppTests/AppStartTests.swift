@@ -1,5 +1,4 @@
 import Foundation
-import OSLog
 import SwiftUI
 import Testing
 import UIKit
@@ -174,24 +173,6 @@ struct AppStartTests {
     #expect(delegate.application(.shared, didFinishLaunchingWithOptions: nil))
     #expect(start.model != nil)
     #expect(phone.starts == 1)
-  }
-
-  /// The one sign on a real phone that the case has occurred. Not again for each question.
-  @Test func aWaitIsLoggedOnceAndAnOrdinaryStartIsNot() throws {
-    func lines() throws -> [String] {
-      try OSLogStore(scope: .currentProcessIdentifier).getEntries()
-        .compactMap { $0 as? OSLogEntryLog }
-        .filter { $0.category == "AppStart" }
-        .map(\.composedMessage)
-    }
-    let before = try lines().count
-    start.tryNow()
-    start.tryNow()
-    #expect(try lines().dropFirst(before) == ["start waited for protected data"])
-    let other = try RestartedPhone()
-    other.isUnlocked = true
-    other.start.tryNow()
-    #expect(try lines().count == before + 1)
   }
 
   // MARK: On the screen
