@@ -40,8 +40,8 @@ import SecureStore
   @ObservationIgnored private var isResultCounted = false
   /// What was counted for the letter in work.
   @ObservationIgnored private var countedUses: Set<Use> = []
-  /// This run began before the end of the first launch.
-  @ObservationIgnored private let isFirstRun: Bool
+  /// This run began before the end of the first launch, or everything was deleted in it.
+  @ObservationIgnored private var isFirstRun: Bool
   /// When the scanner opened first, in such a run.
   @ObservationIgnored private var firstScan: Date?
 
@@ -140,7 +140,7 @@ import SecureStore
 
   /// Each screen opens only from the one it belongs to.
   func open(_ route: Route) {
-    guard session == nil, cameraRequest == nil else { return }
+    guard session == nil, cameraRequest == nil, !isDeletingEverything else { return }
     let opens =
       switch (route, screens.last) {
       case (.settings, nil): stage == .main
@@ -170,12 +170,16 @@ import SecureStore
 
   /// "Scan a letter": the scanner, the system's question first, or Camera Denied.
   func startScan() {
-    guard stage == .main, session == nil, path.isEmpty, cameraRequest == nil else { return }
+    guard stage == .main, session == nil, path.isEmpty, cameraRequest == nil,
+      !isDeletingEverything
+    else { return }
     cameraWasTurnedOn = false
     cameraStatus = dependencies.camera.status
     guard cameraStatus == .notDetermined else { return openScanner() }
     cameraRequest = Task {
       let isAllowed = await dependencies.camera.request()
+      // Everything was deleted while the question was there.
+      guard !Task.isCancelled else { return }
       cameraRequest = nil
       counters.add(isAllowed ? .cameraAllowed : .cameraRefused)
       cameraStatus = isAllowed ? .granted : .denied
@@ -296,6 +300,59 @@ import SecureStore
     screens = [.history]
   }
 
+  // MARK: Delete all data
+
+  /// From the call until Language Select is there. No letter begins and no screen opens then. While
+  /// it is true a screen must not call `history.turnOn()`: that would come behind the deletion.
+  private(set) var isDeletingEverything = false
+
+  /// Deletes all that the app has kept (architecture 4.5), and leads to Language Select as in a new
+  /// app. When a letter cannot be deleted, `history.isOn` stays true and the app goes on trying.
+  /// A second call while it runs does nothing.
+  func deleteEverything() async {
+    guard !isDeletingEverything else { return }
+    isDeletingEverything = true
+    cameraRequest?.cancel()
+    cameraRequest = nil
+    endSession()
+    let isHistoryGone = await history.turnOffAndDelete()
+    wipe()
+    // It stores "off" again before it tries again. Without that nobody would delete what is left
+    // (P120), and the store would not know what `wipe()` has deleted.
+    if !isHistoryGone, await history.turnOffAndDelete() { wipe() }
+    beginAgain()
+    isDeletingEverything = false
+  }
+
+  /// All that is stored, and the settings in memory. These store each change, so what they are
+  /// stored in goes once more at the end.
+  private func wipe() {
+    ContainerPurge.purgeEverything(
+      historyDirectory: dependencies.historyDirectory,
+      scratchDirectories: dependencies.scratchDirectories,
+      defaultsDomain: dependencies.defaultsDomain)
+    settings.language = nil
+    settings.historyEnabled = false
+    settings.promiseSeen = false
+    settings.aiSheetSeen = false
+    dependencies.defaults.removePersistentDomain(forName: dependencies.defaultsDomain)
+  }
+
+  /// The rest of the memory, as `init` makes it. Not with `enter(_:)`, which would store a count.
+  private func beginAgain() {
+    screens = []
+    l10n.setLanguage(.so)
+    cameraStatus = dependencies.camera.status
+    cameraWasTurnedOn = false
+    isInSettings = false
+    isResultCounted = false
+    countedUses = []
+    firstScan = nil
+    isFirstRun = true
+    stage = .language
+    stageChanges += 1
+  }
+
   // MARK: The saved copy of the letter in work
 
   /// For "Delete this". Also while the letter waits for the phone to be unlocked, so it does not
@@ -321,7 +378,10 @@ import SecureStore
     guard canKeepLetter, let session, let letter = session.letter, let result = session.result
     else { return }
     saving = Task { [weak session] in
-      if turningHistoryOn { await history.turnOn() }
+      if turningHistoryOn {
+        guard !isDeletingEverything else { return }
+        await history.turnOn()
+      }
       let id = await history.save(letter, result)
       // The letter may have ended, and another one begun.
       guard let session, session === self.session else { return }
