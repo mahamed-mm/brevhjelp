@@ -61,7 +61,7 @@ struct LowConfidenceView: View {
 }
 
 /// A result the app is not sure of, of the letter in work or of a saved one, from the disclosure
-/// to the last button.
+/// to the letter's text.
 struct LowConfidencePage: View {
   let content: LowConfidenceContent
   /// Without ID numbers.
@@ -87,26 +87,31 @@ struct LowConfidencePage: View {
   var onBack: (() -> Void)?
 
   @Environment(LocalizationController.self) private var localization
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+  /// Otherwise it would begin on the second screen at these sizes (P191).
+  private var isHeadingFirst: Bool { dynamicTypeSize.isAccessibilitySize }
 
   var body: some View {
     ScreenScaffold(title: nil, back: onBack) {
-      ResultTop(
-        savedOn: savedOn, isAISheetDue: isAISheetDue, onAISheetClosed: onAISheetClosed,
-        onLetterText: onLetterText)
+      ResultTop(savedOn: savedOn, isAISheetDue: isAISheetDue, onAISheetClosed: onAISheetClosed)
+      if isHeadingFirst { heading }
+      LetterTextPill(action: onLetterText).readEarly(.letterPill)
       switch content {
       case .unsure(let content): unsure(content)
       case .partial(let content, let letterType): partial(content, letterType)
       }
+      buttons
+      // All of the letter, open. Last, so that nobody has to pass it to get to Done (P206).
       LetterText(
         text: letterText, chipLabel: localization.text(.redactChip),
         pageLabel: { localization.text(.pageMarker, String($0)) })
-      buttons
     } buttons: {
     }
   }
 
   @ViewBuilder private func unsure(_ content: UnsureContent) -> some View {
-    heading(.lowHeadingA)
+    if !isHeadingFirst { heading }
     SensitiveText(content.subline)
       .typeStyle(.body)
       .foregroundStyle(Color(.textPrimary))
@@ -128,7 +133,7 @@ struct LowConfidencePage: View {
     _ content: ResultContent, _ letterType: LetterType
   ) -> some View {
     LanguageSwitcher(selection: $language).readEarly(.language)
-    heading(.lowHeadingB)
+    if !isHeadingFirst { heading }
     Group {
       SenderLineView(line: content.senderLine, letterType: letterType)
       SummaryCard(paragraphs: content.paragraphs, language: language)
@@ -139,8 +144,13 @@ struct LowConfidencePage: View {
     LetterItemsCard(items: content.items, language: language)
   }
 
-  private func heading(_ key: L10nKey) -> some View {
-    SentenceHeading(localization.text(key)).identified(by: key).readEarly(.heading)
+  private var heading: some View {
+    let key: L10nKey =
+      switch content {
+      case .unsure: .lowHeadingA
+      case .partial: .lowHeadingB
+      }
+    return SentenceHeading(localization.text(key)).identified(by: key).readEarly(.heading)
   }
 
   private var waysToSender: some View {
@@ -150,9 +160,9 @@ struct LowConfidencePage: View {
   private var buttons: some View {
     let isDonePrimary = content.ways.primary == .done
     return VStack(spacing: Space.buttonGap) {
+      if isNothingSaved { NothingSavedLine() }
       // The filled button stands above the others (design-system 6.2).
       if isDonePrimary {
-        if isNothingSaved { NothingSavedLine() }
         PrimaryButton(localization.text(.resultDone), symbol: .checkmarkCircle, action: onDone)
           .identified(by: .resultDone)
       }
@@ -163,7 +173,6 @@ struct LowConfidencePage: View {
         .identified(by: .lowScanAgain)
       }
       if !isDonePrimary {
-        if isNothingSaved { NothingSavedLine() }
         SecondaryButton(localization.text(.resultDone), symbol: .checkmarkCircle, action: onDone)
           .identified(by: .resultDone)
       }
@@ -270,9 +279,9 @@ struct SheetOpening {
   }
 }
 
-/// What VoiceOver reads before the rest of the screen, from the last to the first. On the screen
-/// the heading stands below the pill and the switcher, but it says how far the rest can be
-/// trusted, so it is heard right after the disclosure (ruling P130).
+/// What VoiceOver reads before the rest of the screen, from the last to the first. Below the
+/// accessibility sizes the heading stands under the pill and the switcher, but it says how far the
+/// rest can be trusted, so it is heard right after the disclosure (ruling P130).
 enum ReadEarly: Int {
   case letterPill, known, language, heading, disclosure
 }

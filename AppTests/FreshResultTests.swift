@@ -147,14 +147,15 @@ struct FreshResultTests {
     view.sheet is UIAlertController && !isMoving(view)
   }
 
-  /// The words that nothing is saved, right above Done.
+  /// The words that nothing is saved, right above the last buttons (P206).
   private func saysNothingIsSaved(_ view: HostedView) -> Bool {
     let names = names(view)
     guard let line = names.firstIndex(of: L10nKey.settingsHistoryOffLine.rawValue) else {
       return false
     }
     #expect(view.elements[line].label == l10n.text(.settingsHistoryOffLine))
-    #expect(names.dropFirst(line + 1).first == L10nKey.resultDone.rawValue, "\(names)")
+    let first = names.first { [L10nKey.resultDone, .lowScanAgain].map(\.rawValue).contains($0) }
+    #expect(first != nil && names.dropFirst(line + 1).first == first, "\(names)")
     return true
   }
 
@@ -202,6 +203,21 @@ struct FreshResultTests {
     let view = try await app(try await finished(answer, history: false))
     #expect(shown(view) == [false, false, answer == .sure])
     #expect(saysNothingIsSaved(view))
+  }
+
+  /// Guardrail 4: all of the letter stands on the page, open, after the last button (P206).
+  @Test(arguments: Answer.allCases, [false, true])
+  func theWholeLetterEndsThePage(answer: Answer, isSaved: Bool) async throws {
+    let view = try await app(try await finished(answer, history: isSaved))
+    let all = view.elements
+    let heading = try #require(
+      all.firstIndex { $0.identifier == L10nKey.originalHeading.rawValue })
+    let last: L10nKey = isSaved ? .resultDelete : answer == .sure ? .resultKeep : .resultDone
+    #expect(names(view)[heading - 1] == last.rawValue)
+    let panel = all[(heading + 1)...]
+    #expect(panel.map(\.label).joined(separator: "\n") == ModelDriver.letter)
+    #expect(panel.allSatisfy { $0.traits.isDisjoint(with: [.button, .link]) })
+    #expect(panel.allSatisfy { $0.frame.minY > all[heading].frame.minY && $0.frame.height > 0 })
   }
 
   /// History is off, but a letter of before is still on the disk: "Nothing is saved" is untrue.
@@ -736,7 +752,8 @@ struct FreshResultTests {
     #expect(filled(sheet) == ["hsheet.cta"])
   }
 
-  /// The line comes right after the disclosure, and "Delete this" is the last of all.
+  /// The line comes right after the disclosure, and "Delete this" is the last button. Only the
+  /// letter itself stands below it.
   @Test(arguments: [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge])
   func theLineIsReadEarlyAndDeleteLast(textSize: UIContentSizeCategory) async throws {
     let orders: [(LetterExplanation?, String, [String])] = [
@@ -754,7 +771,8 @@ struct FreshResultTests {
       }
       let read = names(view)
       #expect(Array(read.prefix(3)) == ["result.disclosure", "Saved on 13 December 2026", third])
-      #expect(Array(read.suffix(buttons.count + 1)) == buttons + ["result.delete"])
+      let end = buttons + ["result.delete", "original.heading", "NAV"]
+      #expect(Array(read.suffix(end.count)) == end)
       #expect(try element(.resultDelete, in: view).label == "Delete this")
     }
   }

@@ -324,6 +324,7 @@ struct LowConfidenceViewTests {
     let explanation: LetterExplanation?
     var letter = RunningExample.letter
     var savedOn: Date?
+    var isNothingSaved = false
     @State var language: AppLanguage
     @Environment(LocalizationController.self) private var l10n
 
@@ -331,7 +332,8 @@ struct LowConfidenceViewTests {
       LowConfidencePage(
         content: .make(
           LetterResult(alreadyGuarded: explanation), explanationLanguage: language, l10n: l10n),
-        letterText: letter, savedOn: savedOn, language: $language, isAISheetDue: false,
+        letterText: letter, savedOn: savedOn, isNothingSaved: isNothingSaved,
+        language: $language, isAISheetDue: false,
         onAISheetClosed: {}, onLetterText: {}, onContact: {}, onScanAgain: {}, onDone: {})
     }
   }
@@ -372,12 +374,14 @@ struct LowConfidenceViewTests {
   }()
 
   private func order(
-    _ explanation: LetterExplanation?, _ textSize: UIContentSizeCategory, savedOn: Date? = nil
+    _ explanation: LetterExplanation?, _ textSize: UIContentSizeCategory, savedOn: Date? = nil,
+    isNothingSaved: Bool = false
   ) async throws -> [String] {
     let view = try await HostedView(
       language: .en, textSize: textSize, on: Self.tall(textSize)
     ) {
-      Page(explanation: explanation, savedOn: savedOn, language: .en)
+      Page(
+        explanation: explanation, savedOn: savedOn, isNothingSaved: isNothingSaved, language: .en)
     }
     return names(view)
   }
@@ -389,31 +393,44 @@ struct LowConfidenceViewTests {
       "Contact NAV to be sure.", "low.understood_label", "From NAV.",
       "Letter date: 12 December 2026",
     ]
-    let letter = ["original.pill", "original.heading"] + Self.letter
-    let end = ["low.scan_again", "result.done"]
+    // The letter ends the page (P206).
+    let letter = ["original.heading"] + Self.letter
+    let buttons = ["low.scan_again", "result.done"]
+    let doneFirst = ["result.done", "low.scan_again"]
+    let end = ["original.pill"] + buttons + letter
+    let endWithoutAWay = ["original.pill"] + doneFirst + letter
     let askingWho = ["low.no_contact", "low.pick_sender"]
 
     #expect(
       try await order(Self.low(), textSize)
-        == start + known + Self.called + ["link.row"] + letter + end)
+        == start + known + Self.called + ["link.row"] + end)
     #expect(
       try await order(Self.low { $0.contact = Self.noContact }, textSize)
-        == start + known + ["contact.label", Self.notFound, "link.row"] + letter + end)
+        == start + known + ["contact.label", Self.notFound, "link.row"] + end)
     #expect(
       try await order(
         Self.low {
           $0.contact = Self.noContact
           $0.officialLink = Self.noLink
-        }, textSize) == start + known + askingWho + letter + end.reversed())
+        }, textSize) == start + known + askingWho + endWithoutAWay)
     #expect(
       try await order(nil, textSize)
-        == start + ["Contact the sender to be sure."] + askingWho + letter + end.reversed())
+        == start + ["Contact the sender to be sure."] + askingWho + endWithoutAWay)
+    // That nothing is saved is said above all the buttons, whichever comes first.
+    let line = ["original.pill", "settings.history.off_line"]
+    let (unsaved, unsavedWithoutAWay) = (line + buttons + letter, line + doneFirst + letter)
+    #expect(
+      try await order(Self.low(), textSize, isNothingSaved: true)
+        == start + known + Self.called + ["link.row"] + unsaved)
+    #expect(
+      try await order(nil, textSize, isNothingSaved: true)
+        == start + ["Contact the sender to be sure."] + askingWho + unsavedWithoutAWay)
     // The day it was saved on belongs to the disclosure.
     #expect(
       try await order(
         Self.low(), textSize, savedOn: Date(timeIntervalSince1970: 1_797_163_200))
         == ["result.disclosure", "Saved on 13 December 2026", "low.heading.a"] + known
-        + Self.called + ["link.row"] + letter + end)
+        + Self.called + ["link.row"] + end)
   }
 
   @Test(arguments: [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge])
@@ -432,12 +449,17 @@ struct LowConfidenceViewTests {
         the letter or ask NAV.
         """
       ]
-    let end =
+    let items =
       ["original.pill", "result.asks.label"]
       + explanation.whatToDo.map { "\($0.textEn) From the letter: \($0.sourceQuote)" }
-      + ["original.heading"] + Self.letter + ["result.done"]
+    let end = items + ["result.done", "original.heading"] + Self.letter
+    let line = ["settings.history.off_line"]
+    let unsaved = items + line + ["result.done", "original.heading"] + Self.letter
     #expect(
       try await order(explanation, textSize) == start + Self.called + ["link.row"] + end)
+    #expect(
+      try await order(explanation, textSize, isNothingSaved: true)
+        == start + Self.called + ["link.row"] + unsaved)
     #expect(
       try await order(Self.partial { $0.contact = Self.noContact }, textSize)
         == start + ["contact.label", Self.notFound, "link.row"] + end)
@@ -449,30 +471,43 @@ struct LowConfidenceViewTests {
         }, textSize) == start + ["low.no_contact", "low.pick_sender"] + end)
   }
 
-  /// What is seen has the order of the design: the pill and the switcher stand above the heading.
-  @Test func whatIsSeenHasTheOrderOfTheDesign() async throws {
-    for (explanation, keys) in [
-      (
-        Self.low(),
-        [
-          .resultDisclosure, .originalPill, .lowHeadingA, .lowUnderstoodLabel, .contactCall,
-          .linkRow, .originalHeading, .lowScanAgain, .resultDone,
-        ]
-      ),
-      (
-        Self.partial(),
-        [
-          .resultDisclosure, .originalPill, .resultLangSo, .lowHeadingB, .resultSummaryLabel,
-          .contactCall, .linkRow, .resultAsksLabel, .originalHeading, .resultDone,
-        ]
-      ),
-    ] as [(LetterExplanation, [L10nKey])] {
-      let view = try await HostedView(on: Self.tall()) {
-        Page(explanation: explanation, language: .so)
+  /// What is seen has the order of the design: the pill and the switcher stand above the heading,
+  /// and under it at the accessibility sizes (P191). Where they stand is printed for the report.
+  @Test(
+    arguments: [
+      UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityMedium,
+      .accessibilityExtraExtraExtraLarge,
+    ])
+  func whatIsSeenHasTheOrderOfTheDesign(textSize: UIContentSizeCategory) async throws {
+    let isHeadingFirst = textSize.isAccessibilityCategory
+    let restOfA: [L10nKey] = [
+      .lowUnderstoodLabel, .contactCall, .linkRow, .settingsHistoryOffLine, .lowScanAgain,
+      .resultDone, .originalHeading,
+    ]
+    let restOfB: [L10nKey] = [
+      .resultSummaryLabel, .deadlineLabel, .contactCall, .linkRow, .resultAsksLabel,
+      .settingsHistoryOffLine, .resultDone, .originalHeading,
+    ]
+    let variants: [(LetterExplanation, L10nKey, [L10nKey])] = [
+      (Self.low(), .lowHeadingA, restOfA), (Self.partial(), .lowHeadingB, restOfB),
+    ]
+    for (explanation, heading, rest) in variants {
+      let view = try await HostedView(textSize: textSize, on: Self.tall(textSize)) {
+        Page(explanation: explanation, isNothingSaved: true, language: .so)
       }
+      // Where the names have no room beside each other, only the header is left of the switcher.
+      let switcher = [L10nKey.resultLangSo, .resultLangHeader].first { key in
+        view.elements.contains { $0.identifier == key.rawValue }
+      }
+      #expect((switcher == nil) == (heading == .lowHeadingA))
+      var top: [L10nKey] = [.originalPill]
+      if let switcher { top.append(switcher) }
+      top.insert(heading, at: isHeadingFirst ? 0 : top.count)
+      let keys: [L10nKey] = [.resultDisclosure] + top + rest
       let tops = try keys.map { try element($0, in: view).frame.minY }
-      #expect(tops == tops.sorted(), "\(tops)")
-      #expect(Set(tops).count == tops.count)
+      let places = zip(keys, tops).map { "\($0.rawValue) \(Int($1))" }.joined(separator: ", ")
+      print("F6 low so \(textSize.rawValue): \(places)")
+      #expect(zip(tops, tops.dropFirst()).allSatisfy { $0 < $1 }, "\(tops)")
     }
   }
 

@@ -15,6 +15,9 @@ struct ResultViewTests {
   /// High enough for all of a result.
   private static let tall = HostedView.Screen(
     size: CGSize(width: 402, height: 6000), top: 62, bottom: 34)
+  /// The same at every text size.
+  private static let tallest = HostedView.Screen(
+    size: CGSize(width: 402, height: 24_000), top: 62, bottom: 34)
 
   private let driver: ModelDriver
 
@@ -46,16 +49,23 @@ struct ResultViewTests {
     element.spokenLanguages.map { String($0.prefix(2)) }
   }
 
+  /// The last of what is read before the letter's own text, which ends the page.
+  private func lastBeforeTheLetter(_ read: [String], _ count: Int) -> [String] {
+    Array(read.prefix { $0 != "Letter text, as we read it" }.suffix(count))
+  }
+
   // MARK: What is read, in its order
 
   @Test func theBlocksAreReadInTheirOrder() async throws {
     let page = Page(
-      explanation: RunningExample.explanation, language: .en, question: .asked)
+      explanation: RunningExample.explanation, language: .en, question: .asked,
+      isNothingSaved: true)
     let view = try await HostedView(language: .en, on: Self.tall) { page }
     let explanation = RunningExample.explanation
     let read = labels(view)
     let summary = explanation.summaryEn.components(separatedBy: "\n\n")
     let quote = "Klagefristen er 6 uker fra datoen på dette brevet."
+    let nothingSaved = LocalizationController(language: .en).text(.settingsHistoryOffLine)
     let expected =
       [
         "Made by AI. It can be wrong. Compare it with the letter text below.", "Letter text",
@@ -68,19 +78,46 @@ struct ResultViewTests {
       + explanation.whatToDo.map { "\($0.textEn) From the letter: \($0.sourceQuote)" } + [
         "Contact NAV", "Call 12 34 56 78",
         "From the letter: Har du spørsmål, kan du ringe oss på 12 34 56 78.", "Open nav.no",
-        "Letter text, as we read it",
+        "Did this help you understand the letter?", "Yes", "Partly", "No", "Not now",
+        nothingSaved, "Done", "Keep this letter", "Letter text, as we read it",
       ]
     #expect(Array(read.prefix(expected.count)) == expected)
-    // All of the letter comes next, and after it the question and the buttons.
-    let letter = read.dropFirst(expected.count).dropLast(7)
-    #expect(letter.first == "NAV")
-    #expect(letter.last == "Med vennlig hilsen\nNAV")
-    #expect(
-      read.suffix(7) == [
-        "Did this help you understand the letter?", "Yes", "Partly", "No", "Not now", "Done",
-        "Keep this letter",
-      ])
+    // All of the letter comes next, and it ends the page (P206).
+    let letter = RunningExample.letter.replacing("[ID number removed]", with: "ID number removed")
+    #expect(Array(read.dropFirst(expected.count)) == letter.components(separatedBy: "\n\n"))
     #expect(view.elements.first?.traits.contains(.button) == true)
+  }
+
+  /// What is seen and what is read have one order. Only at the accessibility sizes the deadline
+  /// stands before the explanation (P191).
+  @Test(
+    arguments: [
+      UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityMedium,
+      .accessibilityExtraExtraExtraLarge,
+    ], [false, true])
+  func theBlocksStandInTheOrderTheyAreRead(
+    textSize: UIContentSizeCategory, isSaved: Bool
+  ) async throws {
+    let page = Page(
+      language: .so, savedOn: isSaved ? .now : nil, question: isSaved ? .hidden : .asked,
+      lastButton: isSaved ? .delete({}) : .keep({}), isNothingSaved: !isSaved)
+    let view = try await HostedView(textSize: textSize, on: Self.tallest) { page }
+    var blocks: [L10nKey] = [.resultDisclosure, .originalPill]
+    blocks +=
+      textSize.isAccessibilityCategory
+      ? [.deadlineLabel, .resultSummaryLabel] : [.resultSummaryLabel, .deadlineLabel]
+    blocks += [.resultAsksLabel, .contactLabel, .contactCall, .linkRow]
+    blocks +=
+      isSaved
+      ? [.resultDone, .resultDelete]
+      : [.feedbackQuestion, .settingsHistoryOffLine, .resultDone, .resultKeep]
+    blocks.append(.originalHeading)
+    let shown = view.elements.filter { element in
+      blocks.contains { $0.rawValue == element.identifier }
+    }
+    #expect(shown.map(\.identifier) == blocks.map(\.rawValue))
+    let tops = shown.map(\.frame.minY)
+    #expect(zip(tops, tops.dropFirst()).allSatisfy { $0 < $1 }, "\(tops)")
   }
 
   @Test func onlyWhatIsThereIsShown() async throws {
@@ -101,7 +138,7 @@ struct ResultViewTests {
     #expect(
       read.contains("Deadline. We did not find a deadline in this letter. Check the letter."))
     #expect(!read.contains("Did this help you understand the letter?"))
-    #expect(read.suffix(2) == ["Done", "Delete this"])
+    #expect(lastBeforeTheLetter(read, 2) == ["Done", "Delete this"])
   }
 
   /// P149: the number stays, because the letter has it.
@@ -186,8 +223,8 @@ struct ResultViewTests {
       named.map(\.identifier) == [
         "result.disclosure", "original.pill", "result.lang.so", "result.lang.nb", "result.lang.en",
         "result.summary_label", "result.asks.label", "contact.label", "contact.call", "link.row",
-        "original.heading", "feedback.question", "feedback.yes", "feedback.partly", "feedback.no",
-        "feedback.skip", "result.done", "result.keep",
+        "feedback.question", "feedback.yes", "feedback.partly", "feedback.no", "feedback.skip",
+        "result.done", "result.keep", "original.heading",
       ])
     // Nothing of the letter is in one.
     let names = view.elements.compactMap(\.identifier).filter { !$0.isEmpty }
@@ -197,7 +234,7 @@ struct ResultViewTests {
   @Test func thanksTakeThePlaceOfTheQuestion() async throws {
     let page = Page(explanation: RunningExample.explanation, language: .en, question: .thanked)
     let read = labels(try await HostedView(language: .en, on: Self.tall) { page })
-    #expect(read.suffix(3) == ["Thank you.", "Done", "Keep this letter"])
+    #expect(lastBeforeTheLetter(read, 3) == ["Thank you.", "Done", "Keep this letter"])
     #expect(!read.contains("Did this help you understand the letter?"))
   }
 
@@ -211,7 +248,10 @@ struct ResultViewTests {
         explanation: RunningExample.explanation, language: .en, lastButton: lastButton,
         onDone: { calls.append("done") })
       let view = try await HostedView(language: .en, on: Self.tall) { page }
-      for button in view.elements.suffix(2) { button.activate() }
+      let keys: [L10nKey] = [.resultDone, .resultKeep, .resultDelete]
+      for button in view.elements where keys.contains(where: { $0.rawValue == button.identifier }) {
+        button.activate()
+      }
     }
     #expect(calls == ["done", "keep", "done", "delete"])
   }
@@ -283,16 +323,17 @@ struct ResultViewTests {
       "\(key.rawValue): \(view.elements.map(\.identifier))")
   }
 
-  /// Guardrail 4: the letter itself stands under what is said about it, all of it.
+  /// Guardrail 4: the letter itself stands under what is said about it, all of it. Nobody has to
+  /// pass it to get to Done.
   @Test func theLetterStandsUnderItsExplanation() async throws {
     let model = try await finishedModel()
     let view = try await HostedView(on: Self.tall) { ResultView(model: model) }
     let elements = view.elements
     let heading = try #require(
       elements.firstIndex { $0.identifier == L10nKey.originalHeading.rawValue })
-    let end = try #require(
-      elements.firstIndex { $0.identifier == L10nKey.feedbackQuestion.rawValue })
-    let panel = elements[heading..<end].map(\.label).joined(separator: "\n")
+    let done = try #require(elements.firstIndex { $0.identifier == L10nKey.resultDone.rawValue })
+    #expect(done < heading)
+    let panel = elements[heading...].map(\.label).joined(separator: "\n")
     let lines = ModelDriver.letter.components(separatedBy: "\n")
     #expect(lines.count == 4)
     #expect(lines.filter { !panel.contains($0) } == [], "\(panel)")
@@ -547,8 +588,8 @@ struct ResultViewTests {
     var question = ResultPage.Question.asked
   }
 
-  /// The question and the last buttons under it, as they end a result. Not in a scroll view: in
-  /// one, UIKit gives the same view for a button and for the empty paper beside it.
+  /// The question, the last buttons under it and the letter's text, as they end a result. Not in a
+  /// scroll view: in one, UIKit gives the same view for a button and for the empty paper beside it.
   private struct End: View {
     let asking: Asking
     @Environment(LocalizationController.self) private var localization
@@ -562,6 +603,7 @@ struct ResultViewTests {
         }
         LastButtons(
           question: asking.question, isNothingSaved: true, lastButton: .keep {}, onDone: {})
+        LetterText(text: RunningExample.letter, chipLabel: "", pageLabel: { "\($0)" })
         Spacer(minLength: 0)
       }
       .padding(.horizontal, Space.screenMargin)
@@ -609,32 +651,97 @@ struct ResultViewTests {
     }
   }
 
-  /// Where the answers, Done and "Keep this letter" lie on the page before and after an answer,
-  /// printed for the report. Done moves up by what the page loses.
+  /// A whole result whose question is answered while it is shown.
+  private struct AskingPage: View {
+    let asking: Asking
+    let language: AppLanguage
+
+    var body: some View {
+      Page(language: language, question: asking.question, isNothingSaved: true)
+    }
+  }
+
+  private static let answers: [L10nKey] = [
+    .feedbackYes, .feedbackPartly, .feedbackNo, .feedbackSkip,
+  ]
+
+  /// The page loses the question, and what is under it moves up to where the answers were. Of that
+  /// only the last buttons can be pressed, and they are locked. Where they lie, where the deadline
+  /// begins and where the page ends is printed for the report.
   @Test(
     arguments: AppLanguage.allCases,
-    [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityLarge])
-  func theLastButtonsMoveUpAfterAnAnswer(
+    [
+      UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityLarge,
+      .accessibilityExtraExtraExtraLarge,
+    ])
+  func onlyTheLastButtonsComeWhereAnAnswerWas(
     language: AppLanguage, textSize: UIContentSizeCategory
   ) async throws {
-    func frames(_ question: ResultPage.Question, _ keys: [L10nKey]) async throws -> [CGRect] {
-      let page = Page(
-        explanation: RunningExample.explanation, language: language, question: question,
-        isNothingSaved: true)
-      let view = try await HostedView(language: language, textSize: textSize, on: Self.tall) {
-        page
+    for after in [ResultPage.Question.thanked, .hidden] {
+      let asking = Asking()
+      let view = try await HostedView(language: language, textSize: textSize, on: Self.tallest) {
+        AskingPage(asking: asking, language: language)
       }
-      return try keys.map { try element($0, in: view).frame }
+      func frame(_ key: L10nKey) throws -> CGRect { try element(key, in: view).frame }
+      func span(_ key: L10nKey) throws -> String {
+        let frame = try frame(key)
+        return "\(Int(frame.minY))-\(Int(frame.maxY))"
+      }
+      func measures() throws -> String {
+        let end = view.elements.map(\.frame.maxY).max() ?? 0
+        return try "deadline \(span(.deadlineLabel)), Done \(span(.resultDone)), "
+          + "Keep \(span(.resultKeep)), end \(Int(end))"
+      }
+      let answers = try Self.answers.map(frame).reduce(CGRect.null) { $0.union($1) }
+      let done = try frame(.resultDone)
+      let name = "\(language.rawValue) \(textSize.rawValue)"
+      let asked = try measures()
+      print("F6 \(name) asked: answers \(Int(answers.minY))-\(Int(answers.maxY)), \(asked)")
+
+      asking.question = after
+      try await HostedView.wait(for: "the buttons to move") {
+        view.elements.first { $0.identifier == L10nKey.resultDone.rawValue }
+          .map { $0.frame.minY < done.minY } == true
+      }
+      let answered = try measures()
+      print("F6 \(name) \(after): \(answered)")
+      let under = view.elements.filter {
+        !$0.traits.isDisjoint(with: [.button, .link]) && $0.frame.intersects(answers)
+      }
+      let locked: [L10nKey] = [.resultDone, .resultKeep]
+      #expect(!under.isEmpty)
+      #expect(
+        under.allSatisfy { button in locked.contains { $0.rawValue == button.identifier } },
+        "\(under.map(\.identifier))")
     }
-    let before = try await frames(
-      .asked, [.feedbackYes, .feedbackPartly, .feedbackNo, .resultDone, .resultKeep])
-    let after = try await frames(.thanked, [.resultDone, .resultKeep])
-    func span(_ frame: CGRect) -> String { "\(Int(frame.minY))-\(Int(frame.maxY))" }
-    print(
-      "F5 \(language.rawValue) \(textSize.rawValue): yes \(span(before[0])), partly "
-        + "\(span(before[1])), no \(span(before[2])), Done \(span(before[3])) -> \(span(after[0])), "
-        + "Keep \(span(before[4])) -> \(span(after[1]))")
-    #expect(after[0].minY < before[3].minY)
+  }
+
+  /// With the letter below the buttons the page is long enough to stay where it is after an answer,
+  /// so on a phone too it is the last buttons that come to the finger.
+  @Test(
+    arguments: AppLanguage.allCases,
+    [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge])
+  func thePageStaysUnderTheFingerAfterAnAnswer(
+    language: AppLanguage, textSize: UIContentSizeCategory
+  ) async throws {
+    let asking = Asking()
+    let view = try await HostedView(language: language, textSize: textSize) {
+      NavigationStack { AskingPage(asking: asking, language: language) }
+    }
+    let page = try #require(view.page)
+    func frame(_ key: L10nKey) throws -> CGRect { try element(key, in: view).frame }
+    let middle = HostedView.size.height / 2
+    page.contentOffset.y += try frame(.feedbackNo).midY - middle
+    try await HostedView.wait(for: "the answer under the finger") {
+      (try? frame(.feedbackNo)).map { abs($0.midY - middle) < 1 } == true
+    }
+    let (offset, done) = (page.contentOffset.y, try frame(.resultDone))
+
+    asking.question = .thanked
+    try await HostedView.wait(for: "the buttons to move") {
+      (try? frame(.resultDone)).map { $0.minY < done.minY } == true
+    }
+    #expect(abs(page.contentOffset.y - offset) < 1)
   }
 
   // MARK: The AI sheet

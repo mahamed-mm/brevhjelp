@@ -127,7 +127,7 @@ struct ResultView: View {
   }
 }
 
-/// A result, of the letter in work or of a saved one, from the disclosure to the last button.
+/// A result, of the letter in work or of a saved one, from the disclosure to the letter's text.
 struct ResultPage: View {
   /// Whether the explanation helped.
   enum Question {
@@ -163,38 +163,41 @@ struct ResultPage: View {
   var onBack: (() -> Void)?
 
   @Environment(LocalizationController.self) private var localization
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
     let content = ResultContent.make(
       explanation, variant: .result, explanationLanguage: language, l10n: localization)
+    // The explanation alone fills several screens at these sizes (P191).
+    let isDeadlineFirst = dynamicTypeSize.isAccessibilitySize
     ScreenScaffold(title: nil, back: onBack) {
-      ResultTop(
-        savedOn: savedOn, isAISheetDue: isAISheetDue, onAISheetClosed: onAISheetClosed,
-        onLetterText: onLetterText)
+      ResultTop(savedOn: savedOn, isAISheetDue: isAISheetDue, onAISheetClosed: onAISheetClosed)
+      LetterTextPill(action: onLetterText).readEarly(.letterPill)
       LanguageSwitcher(selection: $language)
       SenderLineView(line: content.senderLine, letterType: explanation.letterType)
+      if isDeadlineFirst { DeadlineBanner(content.banner) }
       SummaryCard(paragraphs: content.paragraphs, language: language)
-      DeadlineBanner(content.banner)
+      if !isDeadlineFirst { DeadlineBanner(content.banner) }
       LetterItemsCard(items: content.items, language: language)
       ContactBlock(content.contact, isPrimary: false)
       if let domain = content.link { LinkRow(domain: domain, isPrimary: false) }
-      LetterText(
-        text: letterText, chipLabel: localization.text(.redactChip),
-        pageLabel: { localization.text(.pageMarker, String($0)) })
       switch question {
       case .hidden: EmptyView()
       case .asked: UnderstandingPrompt(onAnswer: onAnswer)
       case .thanked: ThanksLine()
       }
-      // At the end of what there is to read, not over it (design-system 4.3).
       LastButtons(
         question: question, isNothingSaved: isNothingSaved, lastButton: lastButton, onDone: onDone)
+      // All of the letter, open. Last, so that nobody has to pass it to get to Done (P206).
+      LetterText(
+        text: letterText, chipLabel: localization.text(.redactChip),
+        pageLabel: { localization.text(.pageMarker, String($0)) })
     } buttons: {
     }
   }
 }
 
-/// The end of a sure result: Done, and what else can be done with the letter.
+/// The buttons of a sure result: Done, and what else can be done with the letter.
 struct LastButtons: View {
   /// The question above them.
   let question: ResultPage.Question
@@ -228,7 +231,7 @@ struct LastButtons: View {
   }
 }
 
-/// Right above Done, where it ends the letter for good (P192).
+/// Right above the last buttons, where Done ends the letter for good (P192, P206).
 struct NothingSavedLine: View {
   @Environment(LocalizationController.self) private var localization
 
@@ -242,15 +245,14 @@ struct NothingSavedLine: View {
   }
 }
 
-/// What every result begins with, sure or not: that an AI made it, and the way to the letter's
-/// own text. Both sheets belong to it.
+/// What every result begins with, sure or not: that an AI made it, and when it was saved. The
+/// sheet about the AI belongs to it.
 struct ResultTop: View {
   /// While the letter is saved.
   let savedOn: Date?
   /// The AI sheet has never been closed on this phone, so it comes by itself.
   let isAISheetDue: Bool
   let onAISheetClosed: () -> Void
-  let onLetterText: () -> Void
 
   @Environment(LocalizationController.self) private var localization
   @State private var hasCome = false
@@ -273,7 +275,6 @@ struct ResultTop: View {
         .identified(by: .resultSavedOn)
         .readEarly(.disclosure)
     }
-    LetterTextPill(action: onLetterText).readEarly(.letterPill)
   }
 
   private func arrive() {
