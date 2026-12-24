@@ -237,6 +237,15 @@ struct OnboardingTests {
     for key in wanted { #expect(try element(view, key).label == text(key, language)) }
   }
 
+  /// P184: in Somali, the longest, the link stands above the pinned button without scrolling.
+  @Test func theLinkOfThePromiseShowsInSomali() async throws {
+    let view = try await app(promise(.so))
+    try await shows(view, text(.privacyHeading, .so))
+    let link = try element(view, .privacyPolicyLink).frame
+    let button = try element(view, .privacyCta).frame
+    #expect(link.maxY <= button.minY, "\(link) under \(button)")
+  }
+
   @Test func iUnderstandLeadsToThePrimer() async throws {
     let model = promise()
     let view = try await app(model)
@@ -604,7 +613,10 @@ struct OnboardingTests {
     settings.language = language
     let unread = driver.model()
     #expect(unread.stage == .promise)
-    try await reachesAll(try await largest(unread), [.privacyPolicyLink, .privacyCta])
+    let promised = try await largest(unread)
+    // "I understand" takes no finger at first (P196).
+    try await Task.sleep(for: .milliseconds(1_300))
+    try await reachesAll(promised, [.privacyPolicyLink, .privacyCta])
 
     let asking = primer(camera: .notDetermined, history: true)
     asking.l10n.setLanguage(language)

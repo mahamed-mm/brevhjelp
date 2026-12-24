@@ -51,6 +51,32 @@ struct FirstScreenTests {
     #expect(app.takesTaps)
   }
 
+  /// P196: "I understand" comes to about the place of "Continue", and waits longer than a screen
+  /// does, so that a second tap does not accept what nobody has read.
+  @Test func iUnderstandWaitsLongerAtTheFirstLaunch() async throws {
+    let driver = try ModelDriver()
+    let model = driver.model()
+    model.chooseLanguage(.so)
+    let start = clock.now
+    let view = try await HostedView { RootView(model: model).environment(\.scenePhase, .active) }
+    try await HostedView.wait(for: "the button") {
+      view.elements.contains { $0.identifier == L10nKey.privacyCta.rawValue }
+    }
+    // The button is pinned over the scrolling page: a finger that it does not take falls through
+    // to the page.
+    let page = try #require(view.page)
+    func isTouched() -> Bool {
+      guard
+        let button = view.elements.first(where: { $0.identifier == L10nKey.privacyCta.rawValue }),
+        let hit = view.touched(x: button.frame.midX, y: button.frame.midY)
+      else { return false }
+      return !hit.isDescendant(of: page)
+    }
+    #expect(!isTouched())
+    try await HostedView.wait(for: "taps") { isTouched() }
+    #expect(clock.now - start >= .milliseconds(1_100))
+  }
+
   // MARK: Without a finger
 
   @MainActor @Observable final class Pressed {
