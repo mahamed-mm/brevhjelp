@@ -3,11 +3,15 @@ import Redaction
 
 /// Ruling P123: a date in the AI's own texts must be printed in the letter or be the deadline
 /// that `QuoteGuard` kept. Ruling P132: one named as a time limit must be that deadline or a time
-/// limit in the letter too. Any other makes the whole answer low confidence, which shows none of
+/// limit in the letter too, and so must one that stands below the label of a limit without being
+/// tied to it (P204). Any other makes the whole answer low confidence, which shows none of
 /// these texts. Runs after `QuoteGuard`, whose removals it depends on.
 public enum DateGuard {
   public static func apply(to e: LetterExplanation, text: RedactedText) -> LetterExplanation {
-    let named = e.ownTexts.flatMap(WrittenDates.find).filter { $0.standing > .notADate }
+    let somali = Set([e.summarySo] + e.whatToDo.map(\.textSo))
+    let named = e.ownTexts
+      .flatMap { WrittenDates.find(in: $0, isSomali: somali.contains($0)) }
+      .filter { $0.standing > .notADate }
     guard !named.isEmpty else { return e }
     var printed = DateProof()
     var limits = DateProof()
@@ -24,13 +28,10 @@ public enum DateGuard {
       limits.add(kept)
     }
     // A time limit of the letter is printed there, so `limits` asks for more, never less.
-    if named.allSatisfy({ ($0.isTimeLimit ? limits : printed).covers($0) }) { return e }
-
-    var reasons = e.confidenceReasons
-    reasons.add(.quoteNotFound)
-    // Schema 4.1: low confidence implies that help is needed.
-    return e.replacing(
-      confidence: .set(.low), confidenceReasons: .set(reasons), needsHumanHelp: .set(true))
+    let isProven = named.allSatisfy { date in
+      (date.isTimeLimit || date.isUntied ? limits : printed).covers(date)
+    }
+    return isProven ? e : e.withUnprovenText()
   }
 }
 

@@ -317,6 +317,53 @@ NAMES = {
 }
 
 
+# Only what the rule about App/Debug reads.
+PROJECT = """targets:
+  Brevhjelp:
+    settings:
+      configs:
+        Debug:
+          INFOPLIST_FILE: Config/App-Debug.plist
+        Release:
+          INFOPLIST_FILE: Config/App-Release.plist
+          # A comment.
+          EXCLUDED_SOURCE_FILE_NAMES: "$(SRCROOT)/App/Debug/*"
+  AppTests:
+    type: bundle.unit-test
+"""
+
+# Each line is one violation, in the app and in the package.
+LEAKS = {
+    "pasteboard": (
+        "UIPasteboard.general.string = text", "PasteButton(payloadType: String.self) { _ in }",
+        "view.textSelection(.enabled)", "view.copyable([text])", "view.cuttable(for: String.self) { [] }",
+        "view.onCopyCommand { [] }"),
+    "spotlight": (
+        "import CoreSpotlight", "CSSearchableIndex.default()",
+        "let a = CSSearchableItemAttributeSet()", "import AppIntents", "import Intents"),
+    "sharing": (
+        "ShareLink(item: text)", "UIActivityViewController(activityItems: [], applicationActivities: nil)",
+        "UIDocumentInteractionController(url: file)", "view.fileExporter(isPresented: $on)",
+        "view.draggable(text)", "view.onDrag { provider }", "MFMailComposeViewController()",
+        "MFMessageComposeViewController()", "UIPrintInteractionController.shared"),
+    "user-activity": (
+        "NSUserActivity(activityType: type)", "view.userActivity(type) { _ in }",
+        "view.onContinueUserActivity(type) { _ in }"),
+    "photo-library": (
+        "import PhotosUI", "import Photos", "PhotosPicker(selection: $items) {}",
+        "PHPhotoLibrary.shared()", "PHPickerViewController(configuration: c)",
+        "UIImagePickerController()", "UIImageWriteToSavedPhotosAlbum(image, nil, nil, nil)"),
+}
+OPENINGS = (
+    "openURL(address)", "@Environment(\\.openURL) private var open",
+    "UIApplication.shared.open(address)", "Link(destination: address) { label }",
+    "text.link = address")
+OPENING_FILES = (
+    "App/DesignSystem/Components/ContactBlock.swift",
+    "App/Screens/Onboarding/CameraDeniedView.swift",
+    "DocumentCore/Sources/PrivacyUI/SensitiveText.swift")
+
+
 class Base(unittest.TestCase):
     def root(self):
         tmp = tempfile.TemporaryDirectory()
@@ -324,6 +371,7 @@ class Base(unittest.TestCase):
         root = Path(tmp.name)
         self.write(root, "App/DesignSystem/ColorToken.swift", TOKENS)
         self.plists(root)
+        self.write(root, "project.yml", PROJECT)
         return root
 
     def write(self, root, path, text):
@@ -535,6 +583,87 @@ class ReviewRuleTests(Base):
         for name in ("Metrics", "TypeStyle", "Symbol"):
             self.assertEqual(
                 self.found("let c: Color = .primary\n", f"App/DesignSystem/{name}.swift"), [])
+
+
+class LeakRuleTests(Base):
+    PATHS = ("App/Screens/X.swift", "App/Debug/X.swift", "DocumentCore/Sources/PrivacyUI/X.swift")
+
+    def test_nothing_leaves_by_another_door(self):
+        for rule, lines in LEAKS.items():
+            for line in lines:
+                for path in self.PATHS:
+                    with self.subTest(line=line, path=path):
+                        self.assertEqual(self.found(line + "\n", path), [(path, 1, rule)])
+
+    def test_an_address_is_opened_only_in_the_named_files(self):
+        for line in OPENINGS:
+            for path in self.PATHS:
+                with self.subTest(line=line, path=path):
+                    self.assertEqual(self.found(line + "\n", path), [(path, 1, "open-url")])
+            for path in OPENING_FILES:
+                with self.subTest(line=line, path=path):
+                    self.assertEqual(self.found(line + "\n", path), [])
+
+    def test_the_opening_files_exist_and_open_something(self):
+        self.assertEqual(rules.OPENING_FILES, set(OPENING_FILES))
+        for path in OPENING_FILES:
+            self.assertIn("openURL", (ROOT / path).read_text(encoding="utf-8"), path)
+
+    def test_what_only_looks_like_a_leak_is_allowed(self):
+        for line in ("view.textSelection(.disabled)", "QuietLink(title) { model.open(.settings) }",
+                     "picker.open()", "view.onOpenURL { _ in }", "// UIPasteboard, openURL",
+                     'log.write("ShareLink")', "let linked = a.link == b"):
+            with self.subTest(line=line):
+                self.assertEqual(self.found(line + "\n", "App/Model/X.swift"), [])
+
+    def test_screens_do_not_turn_history_on_by_themselves(self):
+        for line in ("await model.history.turnOn()", "await history\n  .turnOn()",
+                     "Button(action: model.history.turnOn) {}",
+                     "model.settings.historyEnabled = true", "settings.historyEnabled.toggle()"):
+            with self.subTest(line=line):
+                path = "App/Screens/X.swift"
+                self.assertEqual([(p, r) for p, _, r in self.found(line + "\n", path)],
+                                 [(path, "history-turn-on")])
+                self.assertEqual(self.found(line + "\n", "App/Model/X.swift"), [])
+        for line in ("await model.turnOnHistory()", "if model.settings.historyEnabled { save() }",
+                     "let off = settings.historyEnabled == false"):
+            with self.subTest(line=line):
+                self.assertEqual(self.found(line + "\n"), [])
+
+    def test_a_settings_store_is_written_only_in_the_named_files(self):
+        calls = ("dependencies.defaults.set(true, forKey: key)",
+                 "model.defaults\n  .removeObject(forKey: key)",
+                 "defaults?.defaults.removePersistentDomain(forName: name)",
+                 "live.defaults.setValue(1, forKey: key)")
+        allowed = ("App/Model/AppSettings.swift", "App/Model/UsageCounters.swift",
+                   "App/Model/Dependencies.swift", "App/Model/AppModel.swift",
+                   "App/Debug/DebugLaunch.swift")
+        for call in calls:
+            with self.subTest(call=call):
+                self.assertEqual([r for _, _, r in self.found(call + "\n", "App/Model/X.swift")],
+                                 ["defaults-write"])
+                for path in allowed:
+                    self.assertEqual(self.found(call + "\n", path), [])
+        self.assertEqual(self.found("let on = a.defaults.bool(forKey: key)\n"), [])
+
+    def test_release_leaves_the_debug_folder_out(self):
+        line = '          EXCLUDED_SOURCE_FILE_NAMES: "$(SRCROOT)/App/Debug/*"\n'
+        for name, text in (
+                ("gone", PROJECT.replace(line, "")),
+                ("commented", PROJECT.replace(line, "          # " + line.strip() + "\n")),
+                ("in Debug", PROJECT.replace(line, "").replace("        Debug:\n", "        Debug:\n" + line)),
+                ("another folder", PROJECT.replace("App/Debug/*", "App/Other/*")),
+                ("another target", PROJECT.replace(line, "") + "    settings:\n      configs:\n        Release:\n" + line)):
+            with self.subTest(name=name):
+                self.assertNotEqual(text, PROJECT)
+                root = self.root()
+                self.write(root, "project.yml", text)
+                self.assertEqual([(v.path, v.rule) for v in rules.check(root)],
+                                 [("project.yml", "debug-in-release")])
+        root = self.root()
+        (root / "project.yml").rename(root / "other.yml")
+        self.assertEqual([(v.path, v.rule) for v in rules.check(root)],
+                         [("project.yml", "debug-in-release")])
 
 
 class PlistRuleTests(Base):

@@ -341,7 +341,10 @@ struct LowConfidenceViewTests {
   /// The identifier where there is one, else the words.
   private func names(_ view: HostedView) -> [String] {
     view.elements.map { element in
-      element.identifier.flatMap { $0.isEmpty ? nil : $0 } ?? element.label
+      // Of these two the words count: a deadline or none, and the day.
+      let said: [L10nKey] = [.deadlineLabel, .resultSavedOn]
+      if said.contains(where: { $0.rawValue == element.identifier }) { return element.label }
+      return element.identifier.flatMap { $0.isEmpty ? nil : $0 } ?? element.label
     }
   }
 
