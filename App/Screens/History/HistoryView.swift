@@ -7,8 +7,13 @@ struct HistoryView: View {
   @Environment(LocalizationController.self) private var l10n
   @Environment(\.tellVoiceOver) private var tellVoiceOver
   @Environment(\.moveVoiceOver) private var moveVoiceOver
+  @Environment(\.scenePhase) private var scenePhase
   @AccessibilityFocusState private var isEmptySentenceFocused: Bool
   @State private var question = AlertTurns()
+  /// About a letter that cannot be read.
+  @State private var letterQuestion = DeleteQuestion()
+  /// From a tap on a row until its letter opens, or is asked about. Other taps do nothing then.
+  @State private var opening: Task<Void, Never>?
   /// The letters there were when the list was last left. nil until then.
   @State private var before: Set<UUID>?
 
@@ -25,14 +30,15 @@ struct HistoryView: View {
         // Lazy: there can be hundreds of letters.
         LazyVStack(spacing: Space.cardGap) {
           ForEach(history.rows) { row in
-            HistoryCard(row: row) { model.open(.saved(row.id)) }
+            HistoryCard(row: row) { open(row.id) }
           }
         }
         SecondaryButton(l10n.text(.historyDeleteAll), symbol: nil, role: .destructive) {
           question.ask()
         }
         .identified(by: .historyDeleteAll)
-      } else if history.isOn && history.isLoaded {
+      } else if model.settings.historyEnabled && history.isLoaded {
+        // Without the setting history ends with its last letter, a moment after the row is gone.
         EmptyState(symbol: .tray, text: l10n.text(.historyEmpty))
           .neverCut()
           .accessibilityElement(children: .combine)
@@ -45,8 +51,15 @@ struct HistoryView: View {
     .deletionAlert(
       $question, title: .confirmDeleteAllTitle, action: .confirmDeleteAllCta, onDelete: deleteAll
     )
+    .deleteLetterAlert(letterQuestion, onDelete: deleteLetter)
     .onAppear(perform: arrive)
-    .onDisappear { before = ids }
+    .onDisappear {
+      before = ids
+      opening?.cancel()
+    }
+    .onChange(of: scenePhase) {
+      if scenePhase != .active { opening?.cancel() }
+    }
     // The app has ended a deletion that had failed, or the last letter without its setting is gone.
     .onChange(of: history.isOn) { leaveIfOff() }
   }
@@ -66,13 +79,58 @@ struct HistoryView: View {
     leaveIfOff()
   }
 
+  /// The letter is read here first, so that its screen comes only when there is something to show,
+  /// and the question about a letter that cannot be read stands on the list, where Cancel leaves
+  /// the user in the place they know.
+  ///
+  /// Its "Delete" can come right under the finger that tapped on the row, so the question waits
+  /// until the second tap of a quick finger is over (P175). It is not asked any more when the list
+  /// or the app has gone away meanwhile.
+  private func open(_ id: UUID) {
+    guard opening == nil else { return }
+    let tapped = ContinuousClock.now
+    opening = Task {
+      defer { opening = nil }
+      let opened = await history.load(id)
+      if case .unreadable = opened {
+        try? await Task.sleep(until: tapped + .milliseconds(500))
+        if Task.isCancelled { return }
+      }
+      // "Delete all" may have been pressed meanwhile. Its question is not left behind, nor joined
+      // by another one.
+      guard model.path.last == .history, question.open == nil else { return }
+      switch opened {
+      case .letter: model.open(.saved(id))
+      case .unreadable: letterQuestion.ask(about: id)
+      // The letter may be whole, so nobody offers to delete it.
+      case .locked: break
+      // Its row went while it was read, and VoiceOver was on it.
+      case .gone: tellVoiceOver(.screenChanged)
+      }
+    }
+  }
+
+  private func deleteLetter(_ id: UUID) async {
+    guard await history.delete(id) else { return }
+    Task { await moveVoiceOverAfterAlert() }
+  }
+
   private func deleteAll() {
     Task {
       // What is left after a failure stays in the list, and there are no words for it.
       guard await history.deleteAll() else { return }
-      // The alert is still closing, and VoiceOver goes back to a button that is gone.
-      try? await Task.sleep(for: .milliseconds(600))
-      if model.path.last == .history { moveVoiceOver($isEmptySentenceFocused) }
+      await moveVoiceOverAfterAlert()
+    }
+  }
+
+  /// The alert is still closing, and VoiceOver goes back to a button that is gone.
+  private func moveVoiceOverAfterAlert() async {
+    try? await Task.sleep(for: .milliseconds(600))
+    guard model.path.last == .history else { return }
+    if history.rows.isEmpty {
+      moveVoiceOver($isEmptySentenceFocused)
+    } else {
+      tellVoiceOver(.screenChanged)
     }
   }
 }

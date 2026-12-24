@@ -84,6 +84,37 @@ struct HistorySnapshots {
     }
   }
 
+  private func saved(
+    _ explanation: LetterExplanation
+  ) throws -> some View {
+    let record = HistoryRecord(
+      id: UUID(), savedAt: Date(timeIntervalSince1970: 1_797_163_200),
+      letter: LetterPipeline.prepare(try RunningExample.document([RunningExample.letter])),
+      result: LetterResult(alreadyGuarded: explanation))
+    return NavigationStack {
+      SavedLetterPage(
+        record: record, onAISheetClosed: {}, onLetterText: {}, onLeave: {}, onDelete: {})
+    }
+  }
+
+  @Test func savedCopy() throws {
+    let page = try saved(RunningExample.explanation)
+    try snapshot("result.saved_copy", .somali) { _ in page }
+  }
+
+  @Test func savedCopyNotSure() throws {
+    let page = try saved(RunningExample.with { $0.confidence = .low })
+    try snapshot("low.a.saved", .somali) { _ in page }
+  }
+
+  /// The text alone: no photo is ever saved.
+  @Test func savedText() throws {
+    let text = FullText(saved: try RunningExample.redacted([RunningExample.letter]).value)
+    try snapshot("fulltext.saved", .somali) { _ in
+      FullTextView(text: text) {}.background(Color(.surfaceElevated))
+    }
+  }
+
   /// What saving means, before it is turned on (2.13).
   @Test func sheet() throws {
     try snapshot("history.sheet", .somali) { _ in
