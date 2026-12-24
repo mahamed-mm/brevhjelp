@@ -9,9 +9,7 @@ plain edits), and revised again with the Phase 6 review fixes
 Owner: ui-designer (this Phase 6 pass by the screens.md owner; the original
 author was not active).
 Updated 2026-12-24 (Phase 10) to say what the app does. "P…" is a ruling
-of the Phase 10 ledger, "R…" one of `docs/plans/phase-10.md`. Some of the
-last rulings (P184 to P198, P206, P207) are written as decided while the
-code is still being joined.
+of the Phase 10 ledger, "R…" one of `docs/plans/phase-10.md`.
 Inputs: `design/screens.md` (sections 3 and 4), `research/summary.md`,
 `docs/decisions.md` (Privacy Cover, `SFSafariViewController`, amber "Check
 this" rows, Multi-page prompt once after the scanner returns).
@@ -313,8 +311,8 @@ Rule: nothing the user reads is below Body. No exceptions.
   widen text beyond the card on larger phones; cap paragraph width at 560 pt.
 - Line height: system defaults for single lines and buttons. For paragraphs
   that run three lines or more (explanation summary, letter text, quotes,
-  Icon Row sentences) the lines stand 25 pt apart at default size (about
-  4.7 pt of extra line spacing), growing with the text style (P207).
+  Icon Row sentences) the lines stand 25 pt from line to line at default size (4.7 pt of extra
+  line spacing), growing with the text style (P207).
 - Paragraph spacing inside the explanation card: 24 pt, on Result and Low
   Confidence, live and saved. It does not grow with the text, so the page at
   the largest size does not get much longer (P207). In the letter text,
@@ -425,7 +423,7 @@ spacing stays constant.
 | Gap between content blocks | 24 |
 | Gap between cards in a list | 16 |
 | Card padding | 16 all sides |
-| Row padding (Option, Settings, Icon Row) | 16 vertical, 16 horizontal; on the Privacy Promise the four rows stand 8 pt apart from their neighbours (P184) |
+| Row padding (Option, Settings, Icon Row) | 16 vertical, 16 horizontal; on the Privacy Promise the four rows have 8 pt above and below (P184) |
 | Icon-to-text gap in rows | 12 |
 | Gap between stacked buttons | 12 |
 | Button block bottom inset | safe area + 16 |
@@ -459,11 +457,12 @@ corner. Nothing is a pill except those circles.
 | Thumbnail (Thumbnail Strip) | 72 wide × 96 tall image (portrait page) plus label; cell width is max(72, label width); 44 hit area guaranteed | — |
 | Redaction Chip, Confidence Badge | Not interactive; no target | — |
 | AI Disclosure Line (tappable) | 56 | Full width |
-| Sheet Close / Cancel control | 44 × 44 (at least 48 pt after the final wave, see below) | — |
+| Sheet Close / Cancel control | 44 × 44 as drawn, laid out at 48 | — |
 
-Final wave: Close and Cancel get at least 48 pt, because a fitted sheet
-drew them 42 pt high; a Quiet Link gets at least 44 pt in width too ("Xir"
-was 37 pt wide); the Back button's touch area is widened.
+Sheet Close and Cancel are laid out at 48 × 48 and drawn at least 44: a
+sheet that is not of full height is drawn at 0.96. A Quiet Link is at least
+44 wide ("Xir" was 37). The Back button's frame is 48 × 36 (the system's
+bar sets the height); its touch area is at least 44 × 44.
 
 All heights grow with text. Buttons are always stacked, full width, never
 side by side. Up to xxxLarge a screen's buttons are pinned below the
@@ -918,7 +917,7 @@ including `relative_unanchored`, until founder question F-9 is answered.
 `uncertain-accent`.
 
 **Place.** At accessibility sizes the banner stands before the explanation
-card (P191).
+card (P191), on Low Confidence B too (P220).
 
 **States.** Found absolute (one quote); found relative_anchored (two
 quotes); not found; uncertain. There is no pressed state: the banner is not
@@ -1567,8 +1566,8 @@ leading.
 
 **Tokens.** Card tokens; Secondary Button tokens; Quiet Link tokens.
 
-**Lock.** After an answer the last buttons of the result take no tap for half
-a second, because the page moves up (P197).
+**Lock.** After an answer the last buttons of the result take no tap for
+0.6 s, because the page moves up (P197).
 
 **States.** Shown (at most weekly); hidden; answered (the card disappears
 with no thank-you animation; a one-line "Thank you." in Body may replace it
