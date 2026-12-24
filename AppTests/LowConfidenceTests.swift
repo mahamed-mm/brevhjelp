@@ -341,7 +341,9 @@ struct LowConfidenceViewTests {
   /// The identifier where there is one, else the words.
   private func names(_ view: HostedView) -> [String] {
     view.elements.map { element in
-      element.identifier.flatMap { $0.isEmpty ? nil : $0 } ?? element.label
+      // Of the banner its words count: they tell a deadline from none.
+      if element.identifier == L10nKey.deadlineLabel.rawValue { return element.label }
+      return element.identifier.flatMap { $0.isEmpty ? nil : $0 } ?? element.label
     }
   }
 
