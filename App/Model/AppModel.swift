@@ -73,7 +73,7 @@ import SecureStore
   /// Once, when the app starts. The camera's and the system's leftovers go; one that cannot be
   /// deleted does not keep the user out.
   func launch() {
-    emptyWorkingFolders()
+    try? ContainerPurge.purgeScratch(directories: dependencies.scratchDirectories)
     // The key together with history on: the user has gone on after a start that could not read the
     // key, and has agreed to keep what a deletion would take now (P183).
     if settings.historyEnabled {
@@ -93,7 +93,7 @@ import SecureStore
   /// so never for one page, and never in the background: the next scanner can open right after the
   /// call, and what it writes must stay.
   private func emptyWorkingFolders() {
-    try? ContainerPurge.purgeScratch(directories: dependencies.scratchDirectories)
+    try? ContainerPurge.purgeScratch(directories: dependencies.letterDirectories)
   }
 
   private func enter(_ stage: Stage) {
@@ -382,7 +382,7 @@ import SecureStore
   /// All that is stored, `deletionKey` too, and the settings in memory. These store each change, so
   /// what they are stored in goes once more at the end.
   private func wipe() {
-    // First, while `deletionKey` is still stored. Nobody waits for its end.
+    // The app does not wait, so nobody knows if it was cut short.
     clearWebsiteData()
     ContainerPurge.purgeEverything(
       historyDirectory: dependencies.historyDirectory,

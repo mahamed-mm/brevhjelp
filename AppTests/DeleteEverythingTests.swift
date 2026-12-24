@@ -168,7 +168,7 @@ struct DeleteEverythingTests {
   }
 
   /// Of the official pages that were open in the app (P10-3). Not when the app starts or a letter
-  /// ends, and before the key goes: a deletion that is cut short there goes on at the next start.
+  /// ends.
   @Test func theWebsiteDataIsCleared() async throws {
     let settings = AppSettings(defaults: test.defaults)
     settings.language = .nb

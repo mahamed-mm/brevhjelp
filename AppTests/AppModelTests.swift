@@ -641,6 +641,21 @@ struct AppModelTests {
     driver.answerAll()
   }
 
+  /// The rest of Caches is the system's, and the next letter is read with it.
+  @Test func onlyTheScansGoFromCachesWithALetter() async throws {
+    let model = try await driver.model(in: .finished)
+    try FileManager.default.createDirectory(at: test.scans, withIntermediateDirectories: true)
+    let scan = test.scans.appending(path: "scan.jpg")
+    let other = test.caches.appending(path: "other")
+    for file in [scan, other] { try Data("x".utf8).write(to: file) }
+    model.endSession()
+    #expect(!FileManager.default.fileExists(atPath: scan.path))
+    #expect(FileManager.default.fileExists(atPath: test.scans.path))
+    #expect(FileManager.default.fileExists(atPath: other.path))
+    driver.model().launch()
+    #expect(!FileManager.default.fileExists(atPath: other.path))
+  }
+
   /// No view has seen the new step when the call returns, so no scanner is open yet.
   @Test(arguments: [Step.pages, .review, .finished])
   func aNewScannerFindsEmptyWorkingFolders(step: Step) async throws {
@@ -709,6 +724,8 @@ struct AppModelTests {
     #expect(!isPhotoThere)
     disk.release()
     await saving.value
+    // Returns when all that was asked of the store before is done.
+    _ = await model.history.load(UUID())
     #expect(model.history.rows.count == 1)
     #expect(try SavedFiles(folder: test.history).records() == Set(model.history.rows.map(\.id)))
   }
