@@ -954,6 +954,7 @@ struct ScanSessionTests {
     let request: ExplainRequest?
     let isBodySent: Bool
     let mayHaveBeenSent: Bool
+    let failedSends: Int
     let result: LetterResult?
 
     @MainActor init(_ session: ScanSession) {
@@ -966,6 +967,7 @@ struct ScanSessionTests {
       request = session.letter?.request
       isBodySent = session.isBodySent
       mayHaveBeenSent = session.mayHaveBeenSent
+      failedSends = session.failedSends
       result = session.result
     }
   }
@@ -1119,6 +1121,7 @@ struct ScanSessionTests {
     #expect(session.letter == nil)
     #expect(!session.isBodySent)
     #expect(!session.mayHaveBeenSent)
+    #expect(session.failedSends == 0)
     #expect(session.result == nil)
   }
 
