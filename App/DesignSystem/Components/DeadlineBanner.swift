@@ -70,6 +70,7 @@ struct DeadlineBanner: View {
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(spoken.text))
+    .identified(by: .deadlineLabel)
   }
 
   private func label(_ symbol: Symbol, symbolColor: ColorToken? = nil) -> some View {

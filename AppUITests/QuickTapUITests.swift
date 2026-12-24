@@ -19,11 +19,9 @@ final class QuickTapUITests: XCTestCase {
   /// With the smallest text, Send comes to where "Yes, this is right" was.
   @MainActor func testQuickTapsOnYesSendNothing() throws {
     let server = try CountingServer()
-    let app = try launch(server, textSize: "UICTContentSizeCategoryXS")
+    let app = launch(server, textSize: "UICTContentSizeCategoryXS")
     for taps in [2, 3, 5] {
-      let yes = app.buttons["review.yes"]
-      XCTAssertTrue(yes.waitForExistence(timeout: 10))
-      rest()
+      let yes = app.readyButton("review.yes")
       let place = yes.frame
       yes.tap(withNumberOfTaps: taps, numberOfTouches: 1)
       let send = app.buttons["redact.cta"]
@@ -39,23 +37,13 @@ final class QuickTapUITests: XCTestCase {
   /// With the largest text, Send is where Stop was. The letter was sent once, by the press.
   @MainActor func testQuickTapsOnStopDoNotSendAgain() throws {
     let server = try CountingServer()
-    let app = try launch(server, textSize: "UICTContentSizeCategoryAccessibilityXXXL")
-    let yes = app.buttons["review.yes"]
-    XCTAssertTrue(yes.waitForExistence(timeout: 10))
-    rest()
-    while !yes.isHittable { app.swipeUp() }
-    yes.tap()
+    let app = launch(server, textSize: "UICTContentSizeCategoryAccessibilityXXXL")
+    app.readyButton("review.yes").tap()
     let send = app.buttons["redact.cta"]
-    XCTAssertTrue(app.buttons["redact.jump"].waitForExistence(timeout: 10))
-    rest()
-    app.buttons["redact.jump"].tap()
+    app.readyButton("redact.jump").tap()
     for (number, taps) in [2, 3, 5].enumerated() {
-      XCTAssertTrue(send.waitForExistence(timeout: 10))
-      rest()
-      send.tap()
-      let stop = app.buttons["processing.stop"]
-      XCTAssertTrue(stop.waitForExistence(timeout: 10))
-      rest()
+      app.readyButton("redact.cta").tap()
+      let stop = app.readyButton("processing.stop")
       XCTAssertEqual(server.requests, number + 1)
       let place = stop.frame
       stop.tap(withNumberOfTaps: taps, numberOfTouches: 1)
@@ -70,21 +58,11 @@ final class QuickTapUITests: XCTestCase {
   /// At Text Review.
   @MainActor private func launch(
     _ server: CountingServer, textSize: String
-  ) throws -> XCUIApplication {
-    let app = XCUIApplication()
-    app.launchEnvironment = [
-      "BH_RESET": "1", "BH_SCAN": "1", "BH_LETTER": Self.letter, "BH_ENDPOINT": server.address,
-    ]
-    app.launchArguments = ["-UIPreferredContentSizeCategoryName", textSize]
-    app.launch()
-    let photos = app.buttons["debug.scanner.all"]
-    XCTAssertTrue(photos.waitForExistence(timeout: 20))
-    photos.tap()
-    let done = app.buttons["multipage.done"]
-    XCTAssertTrue(done.waitForExistence(timeout: 10))
-    rest()
-    while !done.isHittable { app.swipeUp() }
-    done.tap()
+  ) -> XCUIApplication {
+    let app = XCUIApplication.brevhjelp(
+      letter: Self.letter, endpoint: server.address, scansAtOnce: true, textSize: textSize)
+    app.readyButton("debug.scanner.all").tap()
+    app.readyButton("multipage.done").tap()
     return app
   }
 
