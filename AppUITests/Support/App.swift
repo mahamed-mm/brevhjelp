@@ -7,14 +7,16 @@ extension XCUIApplication {
   /// `letter` is the text of a made-up letter, for the scanner and the recogniser to stand in with.
   /// `camera` is "notDetermined", "granted" or "denied". `scansAtOnce` starts after the first
   /// launch, in Somali, with the scanner open. `textSize` is the name of a content size category.
+  /// Without `isReadable` no text is found in any photo.
   @MainActor static func brevhjelp(
     reset: Bool = true, letter: String? = nil, camera: String? = nil, endpoint: String? = nil,
-    scansAtOnce: Bool = false, textSize: String? = nil
+    scansAtOnce: Bool = false, textSize: String? = nil, isReadable: Bool = true
   ) -> XCUIApplication {
     let app = XCUIApplication()
     var keys: [String: String] = [:]
     keys["BH_RESET"] = reset ? "1" : nil
     keys["BH_LETTER"] = letter
+    keys["BH_LETTER_MODE"] = isReadable ? nil : "unreadable"
     keys["BH_CAMERA"] = camera
     keys["BH_ENDPOINT"] = endpoint
     keys["BH_SCAN"] = scansAtOnce ? "1" : nil
@@ -24,6 +26,11 @@ extension XCUIApplication {
     }
     app.launch()
     return app
+  }
+
+  /// The element with this identifier, whatever kind it is.
+  @MainActor func anyElement(_ identifier: String) -> XCUIElement {
+    descendants(matching: .any)[identifier]
   }
 
   /// The button with this identifier, once its screen has come and a tap on it counts: it is
