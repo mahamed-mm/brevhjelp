@@ -49,6 +49,13 @@ enum SlowSearch {
   static let lines: [Character] = ["|", "I", "l", "!"]
   /// Read like the hyphen (P84).
   static let dashes: [Character] = ["\u{2010}", "\u{2011}", "\u{2012}", "\u{2014}", "\u{2212}"]
+  /// Separators between the first 6 and the last 5 digits only (P161): the middle dot, the bullet
+  /// and the rare dashes.
+  static let middleSigns: [Character] = [
+    "\u{B7}", "\u{2022}", "\u{2015}", "\u{FE58}", "\u{FE63}", "\u{FF0D}",
+  ]
+  /// Every sign that may stand after the sixth of eleven digits in boxes (P161).
+  static let boxSigns: [Character] = [".", "-", "\u{2013}"] + dashes + middleSigns
 
   struct Window {
     /// Character offsets.
@@ -80,7 +87,7 @@ enum SlowSearch {
     uniqueKeysWithValues: lookAlikes.map { ($0.seen, $0.digit) })
   private static let marks: Set<Character> = [".", "-", "\u{2013}", "/", ":"]
 
-  /// `inTwoBoxes`: with a line as a separator between the first 6 and the last 5.
+  /// `inTwoBoxes`: with a line or a middle sign as a separator between the first 6 and the last 5.
   private static func window(
     from start: Int, inTwoBoxes: Bool, in chars: [Character], _ dashes: Set<Int>
   ) -> Window? {
@@ -90,7 +97,7 @@ enum SlowSearch {
     var separators: [(at: Int, isSpace: Bool)] = []
     var line: Int?
     for i in start..<chars.count {
-      if inTwoBoxes, line == nil, digits.count == 6, lines.contains(chars[i]) {
+      if inTwoBoxes, line == nil, digits.count == 6, (lines + middleSigns).contains(chars[i]) {
         line = i
         separators.append((i, false))
       } else if let value = value(i, chars) {
@@ -108,7 +115,8 @@ enum SlowSearch {
     }
     guard digits.count == 11, separators.count <= 6, !hasTwoMarksInARow,
       (line != nil) == inTwoBoxes,
-      positions.filter({ isTrueDigit(chars[$0]) }).count >= 8, let last = positions.last
+      positions.filter({ isTrueDigit(chars[$0]) }).count >= 8, let last = positions.last,
+      line.map({ middleSigns.contains(chars[$0]) && isBehindADate($0, chars) }) != true
     else { return nil }
     let before = chars.indices.prefix(start).reversed().prefix { value($0, chars) != nil }
     let after = chars.indices.dropFirst(last + 1).prefix { value($0, chars) != nil }

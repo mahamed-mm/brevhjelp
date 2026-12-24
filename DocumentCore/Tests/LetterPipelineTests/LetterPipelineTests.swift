@@ -48,6 +48,34 @@ import Testing
     #expect(letter.text.value == text)
   }
 
+  /// What the preview shows is what is sent, also where a form is printed in boxes, in full-width
+  /// digits or with blank braille cells (P161).
+  @Test func anIDNumberInBoxesIsNeverInTheRequest() throws {
+    var rng = SystemRandomNumberGenerator()
+    let zero = try #require("\u{FF10}".unicodeScalars.first).value
+    for gap in [" ", "\u{2800}"] {
+      for isFullWidth in [false, true] {
+        let number = GeneratedIDNumbers.fodselsnummer(using: &rng).filter(\.isNumber)
+        let boxes = number.compactMap(\.wholeNumberValue).map { digit in
+          isFullWidth
+            ? Unicode.Scalar(zero + UInt32(digit)).map { String($0) } ?? "" : String(digit)
+        }
+        let row =
+          boxes.prefix(6).joined(separator: gap) + "\(gap)-\(gap)"
+          + boxes.suffix(5).joined(separator: gap)
+        let page = "NAV\nSe \(row) i saken\nFrist \u{FF10}5.02.2027"
+        let letter = LetterPipeline.prepare(try Letter.document(pages: [page]))
+        let text = try #require(try sentObject(letter)["text"] as? String)
+        // Bools only, so a failure can never print the number.
+        let isRemoved = text == "NAV\nSe \(RedactedText.token) i saken\nFrist 05.02.2027"
+        let isShown = letter.text.value == text
+        #expect(isRemoved)
+        #expect(isShown)
+        #expect(letter.removedCount == 1)
+      }
+    }
+  }
+
   // The proxy refuses more than 40 000 code points or 49 152 bytes for good: "Try again" sends
   // the same bytes. A removed number grows the text: the token is longer than an ID number.
 

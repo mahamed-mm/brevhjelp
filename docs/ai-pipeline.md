@@ -430,7 +430,11 @@ needs nothing more; the count is derivable and so adds nothing.
 - **Short dates beside other figures.** `010203 12345`, `05.12.26 12 345` and
   `12 500 05.12.26` have the form of an ID number. About 8 of 1 000 such texts
   pass the checksum by chance and lose those digits, the date with them. Same
-  safe direction. A date with a four-digit year always stays (2.2, 2.4).
+  safe direction. The same holds with a middle dot or a bullet between them
+  (`05.12.26 • 12345`), also when the bullet begins the next line of a list, and
+  for any six digits before one (`22 33 44 55 • 12345`); with an ID label in the
+  window they always go. A time behind the sign (`05.12.26 · 12:00`) does no
+  harm. A date with a four-digit year always stays (2.2, 2.4).
 - **A date with a two-digit year near an ID label** goes when a time or an
   amount stands directly beside it: `05.12.26 12:00`, `05.12.26 1 500` and
   `05.12.26 12 345` are runs of 10 or 11 digits, and the label rule removed all
@@ -498,6 +502,18 @@ needs nothing more; the count is derivable and so adds nothing.
   date with a four-digit year, and so do the last five when OCR returns them as
   `12 345`, which is how an amount is written (5 of 480 pictures). `/` is not
   accepted as a line because rows of dates look the same.
+- **Boxes with a sign in the middle.** Eleven single digits with one sign after
+  the sixth (a hyphen or dash, minus, `.`, `·` or `•`, with or without spaces or
+  one line character beside it) are removed when the checksum holds or an ID
+  label stands in the window. Without a label another figure printed that way
+  goes in about 1 of 121 cases, a date of six digits before five others
+  (`0 5 1 2 2 6 - 1 2 3 4 5`) with it; with a label both always go. A date of
+  eight digits before or behind the sign stays, and so does one of six digits
+  behind it. The number is missed when a digit is missing or read as a letter,
+  when `/`, `:` or a second sign stands there (`0 1 . 0 2 . 0 3 - 1 2 3 4 5`),
+  when only one part is in boxes, when the date of birth has eight boxes, and,
+  rarely, when one more boxed digit behind the last five makes them look like a
+  date.
 - **Dates in boxes.** A deadline of eight digits stays readable. Its price: a
   boxed ID number with digits missing stays when its year of birth is written
   19 or 20, about 2 of 100 years (with one digit missing, in about half of
@@ -552,7 +568,10 @@ needs nothing more; the count is derivable and so adds nothing.
   0 only between digit-like characters.
 - **A comma between the parts**, or another sign that 2.2 does not list, is
   no separator, and the number is missed. In rare cases OCR reads the line
-  between two boxes as `(` or `•`. Two lines between the parts are too many
+  between two boxes as `(`. A middle dot, a bullet and the dashes U+2015, U+FE58,
+  U+FE63 and U+FF0D separate the first six digits from the last five and nothing
+  else: `01•02•03 12345` stays, and with a label `010203•1234` does too, where a
+  dot would remove it. Two lines between the parts are too many
   as well (`| 010203 | | 12345 |`).
 - **Amounts between table lines** can form a candidate: a line glued to an
   amount may be read as 1, and `123 456 | 12 345` has the form of a number in

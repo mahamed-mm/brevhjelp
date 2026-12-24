@@ -10,7 +10,8 @@ extension SlowSearch {
   static func printedForms(in text: String) -> Set<Range<Int>> {
     let chars = Array(text)
     return Set(
-      partsAroundAHeading(chars) + rowsOfSingleDigits(text, chars) + lastFiveAlone(chars))
+      partsAroundAHeading(chars) + rowsOfSingleDigits(text, chars) + boxesAroundASign(chars)
+        + lastFiveAlone(chars))
   }
 
   // The classes of characters of 2.2, for regular expressions.
@@ -78,6 +79,47 @@ extension SlowSearch {
       }
       return left.count >= 9 ? left.first!..<left.last! + 1 : nil
     }
+  }
+
+  // MARK: P161, eleven boxes with a sign after the sixth
+
+  private static func boxesAroundASign(_ chars: [Character]) -> [Range<Int>] {
+    let digit = "(?<![0-9])[0-9](?![0-9])"
+    let between = "(?:\(spaceOrBreak)+|\(spaceOrBreak)*\(lineCharacter)\(spaceOrBreak)*)"
+    let onOneLine = "(?:\(space)+|\(space)*\(lineCharacter)\(space)*)"
+    let edge = "\(spaceOrBreak)*\(lineCharacter)?\(spaceOrBreak)*"
+    return chars.indices.compactMap { i in
+      guard boxSigns.contains(chars[i]),
+        let six = String(chars[..<i])
+          .offsets(of: "\(digit)(?:\(between)\(digit)){5}\(edge)\\z").first,
+        let five = String(chars[(i + 1)...])
+          .offsets(of: "\\A\(edge)\(digit)(?:\(between)\(digit)){4}").first,
+        !isBehindADate(i, chars)
+      else { return nil }
+      let places = (six.lowerBound..<i + 1 + five.upperBound).filter { isTrueDigit(chars[$0]) }
+      let last = places[10]
+      // The row behind the sign, up to the end of the line if the five stand on one.
+      let isOnOneLine = !chars[places[6]..<last].contains(where: \.isNewline)
+      let more = "(?:\(isOnOneLine ? onOneLine : between)\(digit))*"
+      let rest = String(chars[(last + 1)...]).offsets(of: "\\A\(more)").first?.count ?? 0
+      let row = String(chars[places[6]..<last + 1 + rest].filter(isTrueDigit))
+      let day = "(?:0[1-9]|[12][0-9]|3[01])(?:0[1-9]|1[0-2])"
+      guard !row.matches("\\A\(day)(?:[0-9]{2}\\z|(?:19|20)[0-9]{2})"),
+        isNumber(places[...], chars) || hasLabel(before: places[0], chars)
+      else { return nil }
+      return places[0]..<last + 1
+    }
+  }
+
+  /// A date with a four-digit year, in whatever way it is written, ends right before `end`.
+  static func isBehindADate(_ end: Int, _ chars: [Character]) -> Bool {
+    let mark = "(?:\(separator)|\(lineCharacter))*"
+    let digits = ["(?:0", "[1-9]|[12]", "[0-9]|3", "[01])", "(?:0", "[1-9]|1", "[0-2])"]
+    let day = digits[..<4].joined(separator: mark)
+    let month = digits[4...].joined(separator: mark)
+    let year = "(?:1\(mark)9|2\(mark)0)\(mark)[0-9]\(mark)[0-9]"
+    return String(chars[..<end])
+      .matches("\(day)\(mark)\(month)\(mark)\(year)\(mark)\\z")
   }
 
   private static func isDate(_ positions: ArraySlice<Int>, _ chars: [Character]) -> Bool {

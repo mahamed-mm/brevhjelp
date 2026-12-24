@@ -1,8 +1,9 @@
 import DocumentText
 
 /// The printed forms of an ID number that are not one run of 11 digits (docs/ai-pipeline.md 2.2
-/// and 2.4, rulings P98 to P104, P113, P116, P119 and P125): the two parts with a heading between
-/// them, a box for each digit, and the last five digits alone. `CandidateScanner` cannot see these.
+/// and 2.4, rulings P98 to P104, P113, P116, P119, P125 and P161): the two parts with a heading
+/// between them, a box for each digit, and the last five digits alone. `CandidateScanner` cannot
+/// see these.
 ///
 /// What is returned is to be removed: the checksum or the label is already checked. Ranges may
 /// overlap.
@@ -11,7 +12,7 @@ enum PrintedForms {
     let (chars, values, indices) = CandidateScanner.read(text)
     let found =
       partsAroundAHeading(chars, values) + rowsOfSingleDigits(chars, values)
-      + lastFiveAlone(chars, values)
+      + boxesAroundASign(chars, values) + lastFiveAlone(chars, values)
     return found.map { indices[$0.lowerBound]..<indices[$0.upperBound] }
   }
 
@@ -67,7 +68,18 @@ enum PrintedForms {
 
   /// Nine or more single digits, whatever their checksum. Dates at either end are spared.
   private static func rowsOfSingleDigits(_ chars: [Character], _ values: [Int?]) -> [Range<Int>] {
-    var result: [Range<Int>] = []
+    singleDigits(chars, values).compactMap { row in
+      guard row.count >= 9 else { return nil }
+      let rest =
+        IDLabel.isInWindow(before: row[0], in: chars) ? row[...] : sparingDates(row[...], chars)
+      guard rest.count >= 9, let first = rest.first, let last = rest.last else { return nil }
+      return first..<last + 1
+    }
+  }
+
+  /// The places of the single digits, row by row, each row as long as it can be.
+  private static func singleDigits(_ chars: [Character], _ values: [Int?]) -> [[Int]] {
+    var rows: [[Int]] = []
     var i = 0
     while i < chars.count {
       guard isSingleDigit(i, chars) else {
@@ -79,14 +91,9 @@ enum PrintedForms {
         isSingleDigit(next, chars)
       { row.append(next) }
       i = row[row.count - 1] + 1
-      guard row.count >= 9 else { continue }
-      let rest =
-        IDLabel.isInWindow(before: row[0], in: chars) ? row[...] : sparingDates(row[...], chars)
-      if rest.count >= 9, let first = rest.first, let last = rest.last {
-        result.append(first..<last + 1)
-      }
+      rows.append(row)
     }
-    return result
+    return rows
   }
 
   private static func isSingleDigit(_ i: Int, _ chars: [Character]) -> Bool {
@@ -133,6 +140,46 @@ enum PrintedForms {
         return row
       }
     }
+  }
+
+  // MARK: One box for each digit, a sign after the sixth (P161)
+
+  /// Six single digits, one sign and five single digits, with a valid checksum or an ID label in the
+  /// window. No part of a date is taken, whether it ends at the sign or begins behind it.
+  private static func boxesAroundASign(_ chars: [Character], _ values: [Int?]) -> [Range<Int>] {
+    let rows = singleDigits(chars, values)
+    return zip(rows, rows.dropFirst()).compactMap { before, after in
+      let six = before.suffix(6)
+      let five = Array(after.prefix(5))
+      guard six.count == 6, five.count == 5, let first = six.first, let sixth = six.last,
+        isASign(sixth + 1..<five[0], chars), !CandidateScanner.endsADate(at: sixth + 1, in: chars),
+        !beginsWithADate(after, chars),
+        IDLabel.isInWindow(before: first, in: chars)
+          || NorwegianIDChecksum.isValid((six + five).compactMap { chars[$0].wholeNumberValue })
+      else { return nil }
+      return first..<five[4] + 1
+    }
+  }
+
+  /// One sign and nothing else but whitespace, and one line at most on either side of it.
+  private static func isASign(_ gap: Range<Int>, _ chars: [Character]) -> Bool {
+    let sides = chars[gap].filter { !$0.isWhitespace }
+      .split(omittingEmptySubsequences: false) { c in
+        CandidateScanner.isMiddleSign(c) || CandidateScanner.isSeparator(c) && c != "/" && c != ":"
+      }
+    return sides.count == 2
+      && sides.allSatisfy { $0.count <= 1 && $0.allSatisfy(OCRConfusables.isLine) }
+  }
+
+  /// The first eight digits of `row` are ddmmyyyy, or it is the six of ddmmyy. A line break ends the
+  /// row when five digits or more stand on one line before it: a list number can follow.
+  private static func beginsWithADate(_ row: [Int], _ chars: [Character]) -> Bool {
+    let firstBreak = row.indices.dropLast()
+      .first { chars[row[$0]..<row[$0 + 1]].contains(where: \.isNewline) }
+    let onOneLine = firstBreak.map { $0 >= 4 ? $0 + 1 : row.count } ?? row.count
+    let digits = row.prefix(min(onOneLine, 8)).compactMap { chars[$0].wholeNumberValue }
+    return CandidateScanner.isDate(digits)
+      || onOneLine == 6 && CandidateScanner.isDate(digits.prefix(4) + [2, 0, 0, 0])
   }
 
   // MARK: The last five digits alone (P99, P101, P104, P113, P116, P119, P125)

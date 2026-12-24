@@ -13,7 +13,8 @@ public protocol RedactionRule: Sendable {
 ///   found, unless another true digit is glued to it.
 /// - Label rule: every 10–12 digit-like run, and every number printed in two
 ///   boxes (P84), with an ID label in its window, whatever its checksum.
-/// - The forms that are not one run of digits (`PrintedForms`, P98 to P104, P113, P116, P119, P125).
+/// - The forms that are not one run of digits (`PrintedForms`, P98 to P104, P113, P116, P119, P125,
+///   P161).
 ///
 /// None of them removes any part of a valid `dd.mm.yyyy` (P103, P114).
 ///
