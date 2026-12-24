@@ -396,10 +396,14 @@ All three MVP languages are LTR, so this is preparation, not visible today.
   2026". Somali: the system's long form, "Janaayo 23, 2027" (R12,
   superseding the numeric form "12.12.2026"). Never a relative form ("in 5
   weeks") in MVP (F-6).
-- Dates wrap at their spaces. A numeric date inside a quote of the letter
-  ("12.12.2026") begins on a new line rather than be split; if it is still
-  too wide it breaks only before the year, never inside a digit group (P190,
-  3.2). Monthly names and Somali forms are still the founder's to check.
+- A date with a year, in digits or written out, is never split when one line
+  can hold it, at any text size: it begins on a new line instead. When it is
+  wider than the line it breaks before the year. Only when the day and the
+  month together have no room on a line does it also break between them, at a
+  space, and never inside a digit group (P190, 3.2). Month names and Somali
+  forms are still the founder's to check.
+- No line begins with a comma or a full stop, except where the word before it
+  fills the line: a word is never broken in its middle for a mark (P218).
 - Phone numbers are shown grouped exactly as printed in the letter's quote,
   so the user can match them.
 
