@@ -251,14 +251,17 @@ struct ResultContentTests {
   }
 
   @Test(arguments: ResultContentTests.blanks as [String?] + [nil])
-  func noSenderShowsTypeRowOnly(sender: String?) {
+  func noSenderSaysNotFound(sender: String?) {
     let content = content {
       $0.sender = sender
       $0.uncertainFields = [.sender]
     }
     #expect(
       content.senderLine
-        == .rows([.init(label: "Letter type", value: "a decision (vedtak)", isUncertain: false)]))
+        == .rows([
+          .init(label: "From", value: nil, isUncertain: false),
+          .init(label: "Letter type", value: "a decision (vedtak)", isUncertain: false),
+        ]))
     // No "Contact ." either.
     guard case .found(nil, _, _, _, _) = content.contact else {
       Issue.record("the contact block has a heading")
@@ -267,7 +270,8 @@ struct ResultContentTests {
   }
 
   /// P158: a name that no sentence of the letter proves is free text of the AI. The line is that
-  /// of a letter without a sender, whether or not the answer marks the name.
+  /// of a letter without a sender, whether or not the answer marks the name: the row "From" stays
+  /// and says that nothing was found (P186).
   @Test(arguments: ResultContentTests.blanks as [String?] + [nil])
   func anUnprovenNameIsNotShown(quote: String?) {
     for fields in [[], [.sender]] as [[UncertainField]] {
@@ -278,12 +282,29 @@ struct ResultContentTests {
       }
       #expect(
         content.senderLine
-          == .rows([.init(label: "Letter type", value: "a decision (vedtak)", isUncertain: false)]))
+          == .rows([
+            .init(label: "From", value: nil, isUncertain: false),
+            .init(label: "Letter type", value: "a decision (vedtak)", isUncertain: false),
+          ]))
       guard case .found(nil, _, _, _, _) = content.contact else {
         Issue.record("the contact block has a heading")
         return
       }
     }
+  }
+
+  @Test(arguments: AppLanguage.allCases)
+  func theRowOfAnUnprovenSenderIsInTheAppsLanguage(language: AppLanguage) {
+    let l10n = LocalizationController(language: language)
+    let line = content(app: language) { $0.senderSourceQuote = nil }.senderLine
+    guard case .rows(let rows) = line else {
+      Issue.record("no rows")
+      return
+    }
+    #expect(
+      rows.first
+        == .init(label: l10n.text(.reviewLabelSender), value: nil, isUncertain: false))
+    #expect(rows.count == 2)
   }
 
   /// P158 takes nothing from these: each name in them has its sentence, also after the guard.
@@ -481,7 +502,7 @@ struct ResultContentTests {
         #expect(content.items.count == answer.explanation.whatToDo.count, "\(answer.id)")
         switch content.senderLine {
         case .sentence(let sentence): texts.append(sentence)
-        case .rows(let rows): texts += rows.flatMap { [$0.label, $0.value] }
+        case .rows(let rows): texts += rows.flatMap { [$0.label, $0.value ?? ""] }
         }
         switch content.banner {
         case .found(let date, let quote, let anchorQuote):
