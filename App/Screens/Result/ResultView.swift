@@ -6,20 +6,28 @@ import SwiftUI
 /// it reads from the model and tells it.
 struct ResultView: View {
   let model: AppModel
-  /// "Keep this letter", while saving is off.
-  var onKeep: () -> Void = {}
-  /// "Delete this", while saving is on.
-  var onDelete: () -> Void = {}
 
+  @Environment(\.tellVoiceOver) private var tellVoiceOver
   /// Another language than the app's, for this letter only.
   @State private var language: AppLanguage?
   /// nil before the screen has come.
   @State private var question: ResultPage.Question?
   @State private var isTextShown = false
+  /// What saving means, before it is turned on.
+  @State private var historySheet = SheetOpening()
+  @State private var deleteQuestion = DeleteQuestion()
+  /// The user has asked to keep the letter, and has not been told yet that it is saved.
+  @State private var isKeeping = false
 
   var body: some View {
     // Around the page, so that it is still there to go blank when the letter ends.
     page.fullTextSheet(isShown: $isTextShown, of: model.session)
+      .sheet(isPresented: $historySheet.isOpen, onDismiss: historySheetHasGone) {
+        HistorySheetView(onTurnOn: turnOnHistory) { historySheet.close() }
+          .onAppear { historySheet.hasCome = true }
+      }
+      .deletesResult(of: model, deleteQuestion)
+      .onChange(of: model.session == nil) { historySheet.close() }
   }
 
   @ViewBuilder private var page: some View {
@@ -30,6 +38,7 @@ struct ResultView: View {
     {
       ResultPage(
         explanation: explanation, letterText: letter.text.value,
+        savedOn: model.savedRow?.savedAt,
         language: Binding(
           get: { language ?? model.l10n.language },
           set: {
@@ -37,7 +46,7 @@ struct ResultView: View {
             model.explanationSwitched(to: $0)
           }),
         question: question ?? .hidden,
-        lastButton: model.settings.historyEnabled ? .delete(onDelete) : .keep(onKeep),
+        lastButton: lastButton,
         isAISheetDue: !model.settings.aiSheetSeen,
         onAISheetClosed: { model.settings.aiSheetSeen = true },
         onLetterText: {
@@ -51,6 +60,53 @@ struct ResultView: View {
     } else {
       Color(.bg)
     }
+  }
+
+  /// None while the letter is being written.
+  private var lastButton: ResultPage.LastButton? {
+    if let id = model.savedID { return .delete { deleteQuestion.ask(about: id) } }
+    return model.canKeepLetter ? .keep(keep) : nil
+  }
+
+  /// With history on, saving has failed: the user has agreed to it before.
+  private func keep() {
+    // The copy is gone a moment before the result is, and must not be written again.
+    guard !deleteQuestion.isDeleting else { return }
+    if model.settings.historyEnabled { save() } else { historySheet.open() }
+  }
+
+  private func turnOnHistory() {
+    // The second half of a double tap, or a tap after "Not now".
+    guard historySheet.isOpen else { return }
+    historySheet.close()
+    save()
+  }
+
+  private func save() {
+    isKeeping = true
+    Task {
+      await model.keepLetter()
+      tellWhenSaved()
+    }
+  }
+
+  private func historySheetHasGone() {
+    historySheet.hasGone()
+    tellWhenSaved()
+  }
+
+  /// The button that VoiceOver was on is gone, and the line stands far above it. Not before the
+  /// sheet has gone, because its end would cut the words off. An announcement gets no language from
+  /// the screen.
+  private func tellWhenSaved() {
+    guard isKeeping, !historySheet.hasCome, let row = model.savedRow else { return }
+    isKeeping = false
+    let l10n = model.l10n
+    tellVoiceOver(
+      .announcement(
+        NSAttributedString(
+          string: l10n.text(.resultSavedOn, l10n.date(row.savedAt)),
+          attributes: [.accessibilitySpeechLanguage: l10n.language.rawValue])))
   }
 
   /// Once for a result. A screen comes again when a cover over it goes.
@@ -80,19 +136,20 @@ struct ResultPage: View {
   enum LastButton {
     /// Nothing is saved.
     case keep(() -> Void)
-    /// This letter is.
+    /// This letter is, or waits for the phone to be unlocked.
     case delete(() -> Void)
   }
 
   let explanation: LetterExplanation
   /// Without ID numbers.
   let letterText: String
-  /// For a saved letter only.
+  /// While the letter is saved.
   var savedOn: Date?
   /// Of the explanation, not of the app.
   @Binding var language: AppLanguage
   let question: Question
-  let lastButton: LastButton
+  /// nil while nobody can say yet whether the letter is saved.
+  let lastButton: LastButton?
   let isAISheetDue: Bool
   let onAISheetClosed: () -> Void
   let onLetterText: () -> Void
@@ -139,6 +196,7 @@ struct ResultPage: View {
             localization.text(.resultDelete), symbol: .trash, role: .destructive, action: delete
           )
           .identified(by: .resultDelete)
+        case nil: EmptyView()
         }
       }
     } buttons: {
@@ -149,7 +207,7 @@ struct ResultPage: View {
 /// What every result begins with, sure or not: that an AI made it, and the way to the letter's
 /// own text. Both sheets belong to it.
 struct ResultTop: View {
-  /// For a saved letter only.
+  /// While the letter is saved.
   let savedOn: Date?
   /// The AI sheet has never been closed on this phone, so it comes by itself.
   let isAISheetDue: Bool

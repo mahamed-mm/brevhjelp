@@ -83,4 +83,11 @@ struct HistorySnapshots {
       screen(model, $0)
     }
   }
+
+  /// What saving means, before it is turned on (2.13).
+  @Test func sheet() throws {
+    try snapshot("history.sheet", .somali) { _ in
+      HistorySheetView(onTurnOn: {}, onClose: {}).background(Color(.surfaceElevated))
+    }
+  }
 }
