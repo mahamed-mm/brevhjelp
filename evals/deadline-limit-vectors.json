@@ -2122,6 +2122,487 @@
     "reason": "words between 'frist' and the date without a colon"
   },
   {
+    "id": "up-to-office-1",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "NAV har frem til 5. februar 2027 med å avgjøre saken.\nKlagefristen er 10. januar 2027.",
+    "quote": "NAV har frem til 5. februar 2027 med å avgjøre saken.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "the time the office has"
+  },
+  {
+    "id": "up-to-office-2",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Kommunen har fram til 5. februar 2027 på å svare deg.\nKlagefristen er 10. januar 2027.",
+    "quote": "Kommunen har fram til 5. februar 2027 på å svare deg.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "the time the office has"
+  },
+  {
+    "id": "up-to-office-3",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi har fram til 5. februar 2027 med å behandle saken.\nKlagefristen er 10. januar 2027.",
+    "quote": "Vi har fram til 5. februar 2027 med å behandle saken.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "the time the office has"
+  },
+  {
+    "id": "up-to-office-4",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi har fram til 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Vi har fram til 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "the time the office has"
+  },
+  {
+    "id": "up-to-reader-1",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Dere har fram til 5. februar 2027 på å svare.\nKlagefristen er 10. januar 2027.",
+    "quote": "Dere har fram til 5. februar 2027 på å svare.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "reason": "the time the reader has"
+  },
+  {
+    "id": "up-to-reader-2",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Da har du fram til 5. februar 2027 med å svare.\nKlagefristen er 10. januar 2027.",
+    "quote": "Da har du fram til 5. februar 2027 med å svare.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "reason": "the time the reader has"
+  },
+  {
+    "id": "choice-clause-1",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Svar innen 10. januar 2027, eller 5. februar 2027 stopper pengene.",
+    "quote": "Svar innen 10. januar 2027, eller 5. februar 2027 stopper pengene.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "a new part of the sentence begins with the second date"
+  },
+  {
+    "id": "choice-clause-2",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Svar innen 10. januar 2027, eller 5. februar 2027 kommer vi hjem til deg.",
+    "quote": "Svar innen 10. januar 2027, eller 5. februar 2027 kommer vi hjem til deg.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "a new part of the sentence begins with the second date"
+  },
+  {
+    "id": "choice-clause-3",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Svar innen 10. januar 2027, eller 5. februar 2027 ved møtet.",
+    "quote": "Svar innen 10. januar 2027, eller 5. februar 2027 ved møtet.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "a new part of the sentence begins with the second date"
+  },
+  {
+    "id": "choice-clause-4",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Svar innen 10. januar 2027, eller 5. februar 2027 møter du hos oss.",
+    "quote": "Svar innen 10. januar 2027, eller 5. februar 2027 møter du hos oss.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "a new part of the sentence begins with the second date"
+  },
+  {
+    "id": "choice-clause-5",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Svar innen 10. januar 2027, eller 5. februar 2027 får du et nytt brev.",
+    "quote": "Svar innen 10. januar 2027, eller 5. februar 2027 får du et nytt brev.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "a new part of the sentence begins with the second date"
+  },
+  {
+    "id": "choice-clause-6",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Reply by 10 January 2027, or 5. februar 2027 you will get a new letter.",
+    "quote": "Reply by 10 January 2027, or 5. februar 2027 you will get a new letter.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "a new part of the sentence begins with the second date"
+  },
+  {
+    "id": "choice-end-1",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Svar innen 10. januar 2027, eller 5. februar 2027.",
+    "quote": "Svar innen 10. januar 2027, eller 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "reason": "the second date ends the sentence"
+  },
+  {
+    "id": "last-day-no-act-1",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Siste dag for å bruke gavekortet er 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Siste dag for å bruke gavekortet er 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "nothing the reader must do"
+  },
+  {
+    "id": "last-day-no-act-2",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Siste dag for å bo i boligen er 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Siste dag for å bo i boligen er 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "nothing the reader must do"
+  },
+  {
+    "id": "last-day-no-act-3",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Siste dag for å være ansatt er 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Siste dag for å være ansatt er 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "nothing the reader must do"
+  },
+  {
+    "id": "last-day-no-act-4",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Siste dag for å jobbe i prøvetiden er 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Siste dag for å jobbe i prøvetiden er 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "nothing the reader must do"
+  },
+  {
+    "id": "last-day-no-act-5",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Siste dag for å\n5. februar 2027\nKlagefristen er 10. januar 2027.",
+    "quote": "Siste dag for å\n5. februar 2027",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "nothing the reader must do"
+  },
+  {
+    "id": "pay-day-paid-out-1",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Siste betalingsdag for sykepenger er 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Siste betalingsdag for sykepenger er 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "the day money is paid out"
+  },
+  {
+    "id": "pay-day-paid-out-2",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Siste betalingsdag fra NAV er 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Siste betalingsdag fra NAV er 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "the day money is paid out"
+  },
+  {
+    "id": "pay-day-paid-out-3",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Pengene kommer på siste betalingsdag 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Pengene kommer på siste betalingsdag 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "the day money is paid out"
+  },
+  {
+    "id": "pay-day-paid-out-4",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Siste betalingsdag for sykepenger\n5. februar 2027\nKlagefristen er 10. januar 2027.",
+    "quote": "Siste betalingsdag for sykepenger\n5. februar 2027",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "the day money is paid out"
+  },
+  {
+    "id": "purpose-capital-1",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Frist for klage\n5. februar 2027 Møte med kommunen\nKlagefristen er 10. januar 2027.",
+    "quote": "Frist for klage\n5. februar 2027 Møte med kommunen",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "the line goes on with a capital letter"
+  },
+  {
+    "id": "counted-time-limit-1",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Betalingstiden er 14 dager.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a counted time to act without 'frist' (P211)"
+  },
+  {
+    "id": "counted-time-limit-2",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Svartiden er 2 uker.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a counted time to act without 'frist' (P211)"
+  },
+  {
+    "id": "counted-time-limit-3",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Tiden for å klage er 3 uker.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a counted time to act without 'frist' (P211)"
+  },
+  {
+    "id": "counted-time-limit-4",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Du har 3 uker med å svare.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a counted time to act without 'frist' (P211)"
+  },
+  {
+    "id": "counted-time-limit-5",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Du har 14 dager til å betale.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a counted time to act without 'frist' (P211)"
+  },
+  {
+    "id": "counted-time-limit-6",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Dere har 14 dager til å svare.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a counted time to act without 'frist' (P211)"
+  },
+  {
+    "id": "counted-time-limit-7",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Du har 3 uker på å svare.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a counted time to act without 'frist' (P211)"
+  },
+  {
+    "id": "counted-time-limit-8",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Du har 3 uker for å klage.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a counted time to act without 'frist' (P211)"
+  },
+  {
+    "id": "counted-time-limit-9",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Du har 3 uker å svare på.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a counted time to act without 'frist' (P211)"
+  },
+  {
+    "id": "counted-time-limit-10",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Du har 6 uker til rådighet.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a counted time to act without 'frist' (P211)"
+  },
+  {
+    "id": "counted-time-limit-11",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Du har 14 dager\ntil å betale.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a counted time to act without 'frist' (P211)"
+  },
+  {
+    "id": "counted-time-other-1",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Oppsigelsestiden er 3 måneder. Har vi ikke hørt fra deg 23. januar 2027, stopper vi pengene.",
+    "quote": "Har vi ikke hørt fra deg 23. januar 2027, stopper vi pengene.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "no limit, so all stays as before the rule"
+  },
+  {
+    "id": "counted-time-other-2",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Behandlingstiden er 4 uker for å få svar. Har vi ikke hørt fra deg 23. januar 2027, stopper vi pengene.",
+    "quote": "Har vi ikke hørt fra deg 23. januar 2027, stopper vi pengene.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "no limit, so all stays as before the rule"
+  },
+  {
+    "id": "known-apply-free",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Du kan søke fram til 5. februar 2027 uten gebyr.\nKlagefristen er 10. januar 2027.",
+    "quote": "Du kan søke fram til 5. februar 2027 uten gebyr.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "may be a real limit"
+  },
+  {
+    "id": "known-interest-from",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Renter regnes fra forfallsdagen 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Renter regnes fra forfallsdagen 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "interest from the due day, as with 'forfallsdato'"
+  },
+  {
+    "id": "known-first-due-day",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Første forfallsdag var 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Første forfallsdag var 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "an old due day, as with 'forfallsdato'"
+  },
+  {
+    "id": "known-next-due-day",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Neste forfallsdag er 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Neste forfallsdag er 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "a later due day, as with 'forfallsdato'"
+  },
+  {
+    "id": "known-had-due-day",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Kravet hadde forfallsdag 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Kravet hadde forfallsdag 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "an old due day, as with 'forfallsdato'"
+  },
+  {
+    "id": "known-paid-on-due-day",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Du betalte på forfallsdagen 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Du betalte på forfallsdagen 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "a payment that is made, as with 'forfallsdato'"
+  },
+  {
+    "id": "known-answer-before-expiry",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Du får svar fra oss før utløpet av 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Du får svar fra oss før utløpet av 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "what the office promises, as with 'før' alone"
+  },
+  {
+    "id": "known-entitled-until-expiry",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Du har til utløpet av 5. februar 2027 rett til støtte.\nKlagefristen er 10. januar 2027.",
+    "quote": "Du har til utløpet av 5. februar 2027 rett til støtte.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "'du har til' without a time to act"
+  },
+  {
+    "id": "known-money-or-call",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Pengene dine må være på konto 5. februar 2027, ellers ringer du oss.\nKlagefristen er 10. januar 2027.",
+    "quote": "Pengene dine må være på konto 5. februar 2027, ellers ringer du oss.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "may be a real limit"
+  },
+  {
+    "id": "known-with-us-before-move",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Søknaden må være hos oss 5. februar 2027 før vi flytter.\nKlagefristen er 10. januar 2027.",
+    "quote": "Søknaden må være hos oss 5. februar 2027 før vi flytter.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "may be a real limit"
+  },
+  {
+    "id": "known-old-limit-moved",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Den gamle fristen ble utsatt fram til 5. februar 2027.\nKlagefristen er 10. januar 2027.",
+    "quote": "Den gamle fristen ble utsatt fram til 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "may be a real limit"
+  },
+  {
     "id": "date-proven",
     "check": "letter_date",
     "text": "NAV Eksempel\nDato: 10.12.2026\nVedtak om dagpenger",

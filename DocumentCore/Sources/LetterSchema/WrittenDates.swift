@@ -845,10 +845,12 @@ private struct Finder {
       if n > 0, found[n - 1].date.isTimeLimit, isJoinedToNext[n - 1] {
         let between = found[n - 1].range.upperBound..<found[n].range.lowerBound
         let startsNewPart = between.contains { sign($0) == "," && word($0 + 1) != nil }
-        // "innen 23. januar, eller 5. februar hvis du bor i utlandet"
+        // "innen 23. januar, eller 5. februar hvis du bor i utlandet", not "…, eller 5. februar
+        // stopper pengene"
+        let end = found[n].range.upperBound
         let isChoice =
           between.contains { sign($0) == "," && ["eller", "or"].contains(word($0 + 1) ?? "") }
-          && word(found[n].range.upperBound).map(TimeLimit.verbs.contains) != true
+          && (endsText(end) || word(end).map(TimeLimit.conditions.contains) == true)
         // "…, and 5 February is the meeting", "… and on 5 February come to the meeting"
         isListed =
           !between.contains { word($0) == "on" } && (!startsNewPart || isInList || isChoice)
@@ -956,14 +958,15 @@ private struct Finder {
       || (self.word(j - 1) == "siste" && isLastDay(j))
   }
 
-  /// "Siste betalingsdag" and "siste dag for å svare". Not "siste dag for å få dagpenger", and
-  /// "siste betalingsdag var" may be the day of a payment.
+  /// "Siste betalingsdag" and "siste dag for å svare". Not "siste dag for å bo i boligen", nor the
+  /// day of a payment: "siste betalingsdag for sykepenger", "på siste betalingsdag".
   private func isLastDay(_ j: Int) -> Bool {
     switch word(j) {
-    case "betalingsdag", "betalingsdagen": return word(j + 1) != "var"
+    case "betalingsdag", "betalingsdagen":
+      return !["var", "for", "fra", "frå"].contains(word(j + 1) ?? "") && word(j - 2) != "på"
     case "dag", "dagen":
       return word(j + 1) == "for" && word(j + 2) == "å"
-        && !TimeLimit.receiving.contains(word(j + 3) ?? "")
+        && word(j + 3).map(TimeLimit.acts.contains) == true
     default: return false
     }
   }
@@ -997,17 +1000,23 @@ private struct Finder {
       return word(j - 2) == "kan"
         || (word(j - 3) == "kan" && ["du", "dere"].contains(word(j - 2) ?? ""))
     }
-    // "Du har fram til 23. januar på å svare", not "Du har fram til 1. desember fått …"
-    var k = before == "tid" ? j - 2 : j - 1
-    let isTurned = word(k).map(TimeLimit.persons.contains) == true
-    if isTurned { k -= 1 }
-    guard word(k).map(TimeLimit.having.contains) == true else { return false }
+    // "Du har fram til 23. januar på å svare", not "Du har fram til 1. desember fått …" and not
+    // the time the office has: "Kommunen har fram til 23. januar på å svare deg".
+    let k = before == "tid" ? j - 2 : j - 1
+    let isTurned = word(k - 1) == "har"
+    let person = isTurned ? k : k - 1
+    guard isTurned || word(k) == "har", ["du", "dere"].contains(word(person) ?? "") else {
+      return false
+    }
     if isTimeToAct(end) { return true }
     // "Du beholder plassen du har fram til 31. juli."
-    let hasOwnSubject =
-      !isTurned && word(k - 1).map(TimeLimit.persons.contains) == true
-      && (atoms[k - 1].isCapital || ["at", "og", "så"].contains(word(k - 2) ?? ""))
-    return hasOwnSubject && (atom(end) == nil || sign(end) == "." || sign(end) == "!")
+    return !isTurned && endsText(end)
+      && (atoms[person].isCapital || ["at", "og", "så"].contains(word(person - 1) ?? ""))
+  }
+
+  /// The sentence or the text ends at `j`.
+  private func endsText(_ j: Int) -> Bool {
+    atom(j) == nil || sign(j) == "." || sign(j) == "!"
   }
 
   /// "[23. januar kl. 12.00] på deg til å svare", "med å svare"
@@ -1245,7 +1254,7 @@ extension Finder {
     return labels.isKnown ? true : nil
   }
 
-  /// A word in small letters that is no value follows on the same line.
+  /// A word follows on the same line that is no value and does not begin with another limit.
   private func goesOn(behind end: Int) -> Bool {
     var j = end
     while let sign = sign(j), sign != ".", !atoms[j].startsLine {
@@ -1253,7 +1262,7 @@ extension Finder {
       j += 1
     }
     guard let word = word(j), !atoms[j].startsLine else { return false }
-    return !atoms[j].isCapital && !TableWords.values.contains(word)
+    return !TableWords.values.contains(word) && !isLimitNoun(j)
   }
 
   /// "Fakturadato Forfallsdato 01.12.2026 15.12.2026": several labels and then several dates on
@@ -1697,8 +1706,13 @@ private enum TimeLimit {
   static let upTo: Set<String> = ["fram", "frem"]
   /// "Du kan klage fram til"
   static let replies: Set<String> = ["klage", "klaga", "svare", "svara", "søke", "søkja"]
-  /// "Siste dag for å få …" is no limit for the reader.
-  static let receiving: Set<String> = ["få", "ha", "motta"]
+  /// What the reader must do: "Siste dag for å svare".
+  static let acts = replies.union([
+    "betale", "betala", "innbetale", "sende", "levere", "melde", "uttale", "anke", "takke", "gi",
+    "si", "fylle", "rette",
+  ])
+  /// Behind the second date of a choice.
+  static let conditions: Set<String> = ["hvis", "dersom", "om", "når", "for", "if", "when"]
   /// What the reader sends or pays: "Svaret må være hos oss".
   static let sent: Set<String> = [
     "beløpet", "betalingen", "betalinga", "innbetalingen", "pengene", "pengane", "svaret",

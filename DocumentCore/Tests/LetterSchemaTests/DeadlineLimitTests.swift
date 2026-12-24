@@ -66,8 +66,8 @@ private func explanation(
 
   @Test func timeLimitVectors() throws {
     let vectors = try Self.vectors(.timeLimit)
-    #expect(vectors.count == 210)
-    #expect(vectors.filter { $0.known == .wrongDatePasses }.count == 9)
+    #expect(vectors.count == 257)
+    #expect(vectors.filter { $0.known == .wrongDatePasses }.count == 20)
     #expect(vectors.filter { $0.known == .rightDateLost }.count == 13)
     for v in vectors {
       let r = QuoteGuard.apply(to: v.answer, text: try redacted(v.text))

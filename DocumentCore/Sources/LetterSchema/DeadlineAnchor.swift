@@ -249,8 +249,8 @@ enum DeadlineAnchor {
   }
 }
 
-/// Whether a letter names a counted time limit at all, wherever it starts (rulings P203, P208 and
-/// P209). This gives no date, so the proxy's `anchor.py` has no part of it yet.
+/// Whether a letter names a counted time limit at all, wherever it starts (rulings P203, P208,
+/// P209 and P211). This gives no date, so the proxy's `anchor.py` has no part of it yet.
 extension DeadlineAnchor {
   /// Straight before the period: "innen 3 uker", "Klagefrist: 6 uker".
   private static let limitBefore = regex(
@@ -258,8 +258,14 @@ extension DeadlineAnchor {
       + "|(?:frist(?:en|er|a)?|klagetid(?:en|a)?) ?[:-]?) ?" + textEnd)
   /// Straight before the period, and a limit only with more: "Saksbehandlingstiden er 4 uker".
   private static let linkBefore = regex(wordStart + "(?:er|på|har) " + textEnd)
-  /// "Du har 3 uker på deg"
-  private static let onYou = regex("^ på (?:deg|dere|dykk)" + wordEnd)
+  /// "Du har 3 uker på deg", "Du har 14 dager til å betale"
+  private static let have = regex(wordStart + "har " + textEnd)
+  private static let toAct = regex(
+    "^ (?:på (?:deg|dere|dykk)|(?:(?:til|med|på|for) )?å|til rådighet)" + wordEnd)
+  /// Counts like "frist": "Betalingstiden er 14 dager", "Tiden for å klage er 3 uker". Not
+  /// "saksbehandlingstiden" or "oppsigelsestiden".
+  private static let timeToAct = regex(
+    wordStart + "(?:(?:svar|betalings)tid(?:en|a)?|ti(?:d|den|da) for å)" + wordEnd)
   private static let english = regex(
     wordStart + "within (?:[0-9]{1,3}|one|two|three|four|five|six|eight|ten|fourteen|thirty) "
       + "(?:calendar |working |business )?(?:day|week|month)s?" + wordEnd)
@@ -284,12 +290,14 @@ extension DeadlineAnchor {
       if has(limitBefore, before) { return true }
       guard has(linkBefore, before) else { continue }
       let end = NSMaxRange(period)
-      if has(onYou, part(nt, NSRange(location: end, length: min(12, nt.length - end)))) {
-        return true
+      // Longer than any of the words of `toAct`.
+      let behind = part(nt, NSRange(location: end, length: min(16, nt.length - end)))
+      if has(have, before), has(toAct, behind) { return true }
+      if namesLimit == nil {
+        let sentence = part(nt, sentences[own])
+        namesLimit = has(limitName, sentence) || has(timeToAct, sentence)
       }
-      let isNamed = namesLimit ?? has(limitName, part(nt, sentences[own]))
-      if isNamed { return true }
-      namesLimit = isNamed
+      if namesLimit == true { return true }
     }
     return false
   }

@@ -189,6 +189,9 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     ("Beløpet må være på konto 5. februar.", false),
     ("Pengene er på konto 5. februar.", true),
     ("You must answer by 23 January, or 5 February if you live abroad.", false),
+    ("You must answer by 23 January, or 5 February you will get a new letter.", true),
+    ("Kontoret har fram til 5. februar med å svare deg.", true),
+    ("Siste dag for å bo i boligen er 5. februar.", true),
     // P210: all on one line
     ("Møtedato Frist 5. februar 2027 23. januar 2027", false),
     // P204 and P209: labels above their dates
