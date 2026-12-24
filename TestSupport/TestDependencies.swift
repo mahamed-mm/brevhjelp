@@ -24,6 +24,7 @@ import os
   }
 
   init(camera: CameraStatus = .granted) throws {
+    Self.cleanUp
     self.camera = TestCamera(camera)
     try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
   }
@@ -31,6 +32,37 @@ import os
   deinit {
     UserDefaults.standard.removePersistentDomain(forName: suite)
     try? FileManager.default.removeItem(at: folder)
+  }
+
+  /// A run that crashed has never come to `deinit`, and the store of any run leaves an empty file.
+  /// Once in a process, before its first test makes anything, so all there is came from earlier ones
+  /// (P177).
+  private static let cleanUp: Void = removeLeftovers(
+    in: FileManager.default.temporaryDirectory,
+    preferences: URL.libraryDirectory.appending(path: "Preferences"), before: .now)
+
+  /// Removes the folders and the settings stores with the names from above that were last changed
+  /// before `start`, and nothing else.
+  static func removeLeftovers(in temporary: URL, preferences: URL, before start: Date) {
+    let files = FileManager.default
+    func remove(in place: URL, prefix: String, suffix: String) {
+      let found = try? files.contentsOfDirectory(
+        at: place, includingPropertiesForKeys: [.contentModificationDateKey])
+      for url in found ?? [] {
+        let name = url.lastPathComponent
+        guard name.hasPrefix(prefix), name.hasSuffix(suffix),
+          UUID(uuidString: String(name.dropFirst(prefix.count).dropLast(suffix.count))) != nil,
+          let changed = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+            .contentModificationDate, changed < start
+        else { continue }
+        // A test that stands for a locked phone may have crashed.
+        try? files.setAttributes(
+          [.posixPermissions: 0o700], ofItemAtPath: url.appending(path: "History").path)
+        try? files.removeItem(at: url)
+      }
+    }
+    remove(in: temporary, prefix: "BrevhjelpTests-", suffix: "")
+    remove(in: preferences, prefix: "BrevhjelpTests.", suffix: ".plist")
   }
 
   var defaults: UserDefaults { UserDefaults(suiteName: suite)! }
