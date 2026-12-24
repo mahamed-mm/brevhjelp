@@ -8,7 +8,10 @@ struct PrivacyPromiseView: View {
     ScreenScaffold(title: nil, back: model.backToLanguage) {
       PrivacyPromisePage(model: model)
     } buttons: {
+      // "Continue" was where this button is now, and a second tap would accept what nobody has
+      // read (P196).
       PrivacyPromiseButtons(model: model)
+        .tapLock(on: true, lockedAtFirst: true, for: .milliseconds(1_100))
     }
   }
 }
@@ -21,7 +24,8 @@ struct PrivacyPromisePage: View {
   var body: some View {
     SentenceHeading(l10n.text(.privacyHeading))
       .identified(by: .privacyHeading)
-    PrivacyPromiseLines()
+    // Closer than elsewhere, so that the link under them shows in Somali too (P184).
+    PrivacyPromiseLines(rowPadding: Space.s2)
     QuietLink(l10n.text(.privacyPolicyLink)) { model.open(.privacyPolicy) }
       .identified(by: .privacyPolicyLink)
   }
@@ -29,6 +33,8 @@ struct PrivacyPromisePage: View {
 
 /// The Promise's lines, here and on the privacy policy.
 struct PrivacyPromiseLines: View {
+  var rowPadding = Space.s4
+
   @Environment(LocalizationController.self) private var l10n
 
   var body: some View {
@@ -45,7 +51,8 @@ struct PrivacyPromiseLines: View {
   }
 
   private func row(_ symbol: Symbol, _ key: L10nKey) -> some View {
-    IconRow(symbol: symbol, text: l10n.text(key)).identified(by: key)
+    IconRow(symbol: symbol, text: l10n.text(key), verticalPadding: rowPadding)
+      .identified(by: key)
   }
 }
 

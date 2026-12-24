@@ -54,7 +54,8 @@ extension View {
 
 /// Words that are a button without looking like one: Quiet Link and the Close of a sheet.
 struct QuietButtonStyle: ButtonStyle {
-  var minWidth: CGFloat?
+  /// At least this wide and this high.
+  var minSide = Size.quietLink
 
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.accessibilityShowBorders) private var showsBorders
@@ -63,7 +64,7 @@ struct QuietButtonStyle: ButtonStyle {
     configuration.label
       .foregroundStyle(Color(configuration.isPressed ? .primaryPressed : .primary))
       .padding(Space.s2)
-      .frame(minWidth: minWidth, minHeight: Size.quietLink)
+      .frame(minWidth: minSide, minHeight: minSide)
       .controlSurface(
         RoundedRectangle(cornerRadius: Radius.chip), fill: nil,
         edge: contrast == .increased || showsBorders ? .primary : nil)

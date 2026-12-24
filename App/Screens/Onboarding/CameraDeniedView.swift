@@ -45,14 +45,15 @@ struct CameraDeniedPage: View {
 
   @Environment(LocalizationController.self) private var l10n
 
-  private static let steps: [(symbol: Symbol, key: L10nKey)] = [
-    (.chevronForward, .deniedStep1), (.camera, .deniedStep2), (.switch2, .deniedStep3),
+  static let steps: [(symbol: Symbol, key: L10nKey)] = [
+    (.gearshape, .deniedStep1), (.camera, .deniedStep2), (.switch2, .deniedStep3),
   ]
 
   var body: some View {
-    let heading: L10nKey = form == .manual ? .deniedManualHeading : .deniedSentence
-    SentenceHeading(l10n.text(heading))
-      .identified(by: heading)
+    SentenceHeading(l10n.text(.deniedSentence))
+      .identified(by: .deniedSentence)
+    // What to do where there is no button for it (P194).
+    if form == .manual { InfoLine(l10n.text(.deniedManualHeading), key: .deniedManualHeading) }
     VStack(spacing: 0) {
       ForEach(Array(Self.steps.enumerated()), id: \.offset) { index, step in
         row(number: index + 1, step.symbol, step.key)

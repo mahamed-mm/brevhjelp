@@ -56,6 +56,8 @@ struct LetterComponentTests {
         """)
     #expect(languages(anchored) == ["en", "nb", "en", "nb"])
     #expect(!anchored.traits.contains(.button))
+    // P193: it is found by those who move from heading to heading.
+    #expect(anchored.traits.contains(.header))
 
     let absolute = try await HostedView {
       DeadlineBanner(.found(date: "Janaayo 23, 2027", quote: Self.quote, anchorQuote: nil))
@@ -71,9 +73,11 @@ struct LetterComponentTests {
   @Test func bannerWithoutADateIsOneElement() async throws {
     let none = try await HostedView(language: .en) { DeadlineBanner(.notFound) }.onlyElement()
     #expect(none.label == "Deadline. We did not find a deadline in this letter. Check the letter.")
+    #expect(none.traits.contains(.header))
     let uncertain = try await HostedView(language: .en) {
       DeadlineBanner(.uncertain(sender: "NAV"))
     }.onlyElement()
+    #expect(uncertain.traits.contains(.header))
     #expect(
       uncertain.label == """
         Deadline. We could not find a deadline sentence. Letters like this often have one. \

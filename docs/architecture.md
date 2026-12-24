@@ -4,7 +4,10 @@ Status: Phase 4 draft, 2026-12-20, revised the same day to apply the Phase
 4 privacy review (`docs/privacy-review-phase4.md` P4-1 to P4-5, P4-11 to
 P4-14 and "Answers to the architect"). Owner: ios-architect. Documentation only:
 no Swift, no package manifest, no Xcode change. The existing Xcode template
-is frozen until Gate 6.
+is frozen until Gate 6. Sections 2 to 5 and 7 were brought up to the code on
+2026-12-24 (Phase 10); what is decided but not joined yet says so. P and a number
+above 17 is a ruling of Phase 10 (`docs/decisions.md`), P10-n a finding of
+`docs/privacy-review-phase10.md`; P1 to P17 are the proxy rules of pipeline section 9.
 
 Inputs: `docs/ai-pipeline.md` (the specification this document implements),
 `docs/privacy-review-phase4.md`, `CLAUDE.md` (guardrails G1 to G8), `docs/decisions.md`,
@@ -99,9 +102,9 @@ flowchart TB
             PrivacyUI["PrivacyUI<br/>Privacy Cover, Redaction Chip renderer,<br/>SensitiveText"]
         end
         subgraph LET["Letter-specific targets (Brevhjelp only)"]
-            LetterSchema["LetterSchema<br/>LetterExplanation (Codable), quote guard,<br/>allowlist guard, confidence routing"]
+            LetterSchema["LetterSchema<br/>LetterExplanation (Codable), quote, date,<br/>length and allowlist guards, confidence routing"]
             LetterReview["LetterReview<br/>on-device read-back matchers:<br/>sender, letter date, date sentence"]
-            LetterPipeline["LetterPipeline<br/>the one safety order: page limit, redaction,<br/>request; then quote guard, link guard, routing"]
+            LetterPipeline["LetterPipeline<br/>the one safety order: page limit, redaction,<br/>request; then quote, date, length and link guards,<br/>routing"]
         end
     end
 
@@ -168,18 +171,20 @@ diagram is the contract.
 |---|---|---|---|---|
 | `Capture` | Wraps `VNDocumentCameraViewController` (VisionKit) in a `UIViewControllerRepresentable`; returns an ordered array of `CapturedPage` (an in-memory image plus page index); `QualityCheck` producing a per-page verdict (sharp / blurry / too little content) using Accelerate or Core Image on the returned image; `isSupported` check for devices and the simulator. | VisionKit, UIKit, Accelerate or Core Image | Foundation networking, Vision text types | Yes |
 | `DocumentText` | `RecognizedDocument`, `RecognizedPage`, `TextLine` (not `Codable`, counts-only description) and `PageMarker`, the page-marker literal and page join defined in `docs/ai-pipeline.md`. Pure Swift, so `Redaction` and `LetterReview` can read the text model without linking Vision. | Foundation | Vision, VisionKit, UIKit, networking | Yes |
-| `Recognition` | Runs `VNRecognizeTextRequest` (accurate level, language correction on, recognition languages Norwegian bokmål and English, nynorsk if supported, see section 12) per page; returns the `DocumentText` model (`RecognizedDocument` = ordered `RecognizedPage`s, each with `TextLine`s: string, normalised bounding box, confidence), joining pages with `PageMarker`; computes `textDensity` for the "too little text" decision. | Vision, `Capture` (for `CapturedPage`), `DocumentText` | Networking, `Schema` | Yes |
-| `Redaction` | `RedactionEngine` applying an ordered list of `RedactionRule`s to a `RecognizedDocument` and producing `RedactedText` plus a `RedactionReport` (count, and the token spans for Redaction Preview highlighting; spans are memory-only and never logged or persisted, R-7); `NorwegianIDRule`, which implements `docs/ai-pipeline.md` section 2 exactly (section 3.4); the `RedactedText` type with a non-public initialiser so only the engine can mint it; the fixed replacement token `[ID number removed]`. Pure Swift, no UI, no I/O. | `DocumentText` | UIKit, networking, file system, Vision, VisionKit | Yes (engine); `NorwegianIDRule` optional |
+| `Recognition` | Runs `VNRecognizeTextRequest` (accurate level, language correction on, recognition languages Norwegian bokmål and English, nynorsk if supported, see section 12) per page; returns the `DocumentText` model (`RecognizedDocument` = ordered `RecognizedPage`s, each with `TextLine`s: string, normalised bounding box, confidence), joining pages with `PageMarker`; computes `textDensity` for the "too little text" decision. The places where a new paragraph starts come from the positions of the lines; the empty lines there are added by `Redaction`, after the removal (pipeline 3.2). | Vision, `Capture` (for `CapturedPage`), `DocumentText` | Networking, `Schema` | Yes |
+| `Redaction` | `RedactionEngine` applying an ordered list of `RedactionRule`s to a `RecognizedDocument` and producing `RedactedText` (with an empty line between paragraphs when the letter then still fits both limits; never before the removal, because the rules count line breaks) plus a `RedactionReport` (count, and the token spans, which only tests read; spans are memory-only and never logged or persisted, R-7); `NorwegianIDRule`, which implements `docs/ai-pipeline.md` section 2 exactly (section 3.4); the `RedactedText` type with a non-public initialiser so only the engine can mint it; the fixed replacement token `[ID number removed]`. Pure Swift, no UI, no I/O. | `DocumentText` | UIKit, networking, file system, Vision, VisionKit | Yes (engine); `NorwegianIDRule` optional |
 | `Schema` | `Envelope` (schema_version, confidence enum, needs_human_help), `Validated` protocol (a decoded response must pass semantic checks before use), strict `JSONDecoder` configuration (unknown enum case fails closed), fixture loading for tests. Generic over the payload type. | Foundation | Everything else | Yes |
 | `DiagnosticLog` | The only logging facade (`Log.swift` is the single file allowed to construct a `Logger`); fixed-vocabulary events, no free text, no letter content. | Foundation, os | Vision, VisionKit, UIKit, networking | Yes |
 | `ExplainClient` | Builds an `ExplainRequest` from `RedactedText` plus `DocumentMeta` (page count only; `ui_language` was removed, pipeline 3.1); sends it once over an ephemeral `URLSession` with `urlCache` nil, cookies off, foreground only; every send failure is a service failure (no offline class: superseded by the V-G fallback, decisions 2026-12-20; section 3.6); validates the response via `Schema`; holds the built request in memory for a user-tapped retry; exposes cancel. Generic over request and response payload. | Foundation, `Redaction` (for `RedactedText`), `Schema`, `DiagnosticLog` | UIKit, Vision, VisionKit, `Capture`, `Recognition`, `DocumentText`, `SecureStore` | Yes |
 | `SecureStore` | A record store for small `Codable` values under Application Support with Data Protection Complete, backup exclusion, an index file carrying only list-row fields, `deleteRecord`, `deleteAll`, and `purgeEverything` (the R-20 enumeration helper). Knows nothing about letters. | Foundation, `DiagnosticLog` | `Recognition`, `Capture`, `DocumentText`, networking | Yes |
 | `PrivacyUI` | `PrivacyCover` modifier (scene-phase driven overlay); `RedactionChipText` renderer that turns the sentinel in `RedactedText` into an inline chip in the UI language with its own accessibility element; `SensitiveText` wrapper that disables selection, context menus and copy. | SwiftUI, `Redaction` (for the sentinel) | Networking | Yes |
-| `LetterSchema` | `LetterExplanation` `Codable` type mirroring the JSON schema in `docs/ai-pipeline.md`; `QuoteGuard` (verbatim check with the normalisation set in section 3.7); `AllowlistGuard` with the shipped allowlist data (domains, and sender contact numbers if Q18 is accepted); `ResultRouting` (high/medium → Result, low or needs_human_help → Low Confidence A, failed deadline on a date-bearing type → Low Confidence B); letter-type label keys. | `Schema`, `Redaction` (for `RedactedText` in the quote guard) | UIKit, networking, Vision, VisionKit | No |
+| `LetterSchema` | `LetterExplanation` `Codable` type mirroring the JSON schema in `docs/ai-pipeline.md`; `QuoteGuard` (verbatim check with the normalisation set in section 3.7; an absolute deadline must also be a time limit of the letter); `DateGuard` and `LengthGuard` (every date, and every number of days, weeks or months, in the AI's own texts must stand in the letter); `AllowlistGuard` with the shipped allowlist data (domains, and sender contact numbers if Q18 is accepted); `ResultRouting` (high/medium → Result, low or needs_human_help → Low Confidence A, failed deadline on a date-bearing type → Low Confidence B); letter-type label keys. | `Schema`, `Redaction` (for `RedactedText` in the quote guard) | UIKit, networking, Vision, VisionKit | No |
 | `LetterReview` | On-device pattern matchers that fill Text Review: sender string from letterhead lines against a small sender name list, letter date, one date-bearing sentence. Returns candidates with a confidence tag for the amber "Check this" state. Never computes or labels a deadline. | `DocumentText` | Vision, VisionKit, UIKit, networking | No |
-| `LetterPipeline` | The one safety order. `prepare`: `PageLimits`, then `RedactionEngine` with `NorwegianIDRule`, then the `ExplainRequest`; all three again with a smaller budget while the request is over the proxy's character or body size limit. Returned as a `PreparedLetter` (redacted text, removed count, request, truncated flag). `conclude`: `QuoteGuard`, then `AllowlistGuard`, then `ResultRouting`, returned as a `LetterResult` whose variant is always derived from its explanation. Adds one rule to routing: a missing sender, or one whose quote is not verified, never leads to Low Confidence B, whose heading says the sender is understood. The app sends the request itself through `ExplainClient`. Both types describe themselves without letter text. | `DocumentText`, `Redaction`, `Schema`, `ExplainClient`, `LetterSchema` | UIKit, networking, Vision, VisionKit | No |
+| `LetterPipeline` | The one safety order. `prepare`: `PageLimits`, then `RedactionEngine` with `NorwegianIDRule`, then the `ExplainRequest`; all three again with a smaller budget while the request is over the proxy's character or body size limit. Returned as a `PreparedLetter` (redacted text, removed count, request, truncated flag). `conclude`: `QuoteGuard`, `DateGuard`, `LengthGuard`, `AllowlistGuard`, then `ResultRouting`, returned as a `LetterResult` whose variant is always derived from its explanation. Adds one rule to routing: a missing sender, or one whose quote is not verified, never leads to Low Confidence B, whose heading says the sender is understood. The app sends the request itself through `ExplainClient`. Both types describe themselves without letter text. | `DocumentText`, `Redaction`, `Schema`, `ExplainClient`, `LetterSchema` | UIKit, networking, Vision, VisionKit | No |
 | App: screens | The 13 screens and sheets in `design/screens.md`, navigation stack, confirm dialogs. | all of the above | | |
-| App: `ScanSession` | One object per scan that owns `[CapturedPage]`, `RecognizedDocument`, the `PreparedLetter` (`RedactedText` and the built `ExplainRequest`), and the `LetterResult` (with the `LetterExplanation`); set to nil on Done, "No, scan again", "Start over", Cancel from the Scanner, or process termination. The only place letter data is held. | | | |
+| App: `ScanSession` | One object per scan that owns `[CapturedPage]`, `RecognizedDocument`, the `PreparedLetter` (`RedactedText` and the built `ExplainRequest`), and the `LetterResult` (with the `LetterExplanation`); let go on Done and wherever else the letter ends (3.2, 3.8). The only place where the letter in work is held. | | | |
+| App: `HistoryStore`, `HistoryRecord` | The saved letters over `SecureStore` (4.2): one queue for all calls, so that a save never ends behind a deletion asked for after it. Holds a letter in memory that could not be written because the phone was locked. | | | |
+| App: `AppStart` | Makes the app's model only when the settings can be read. Before the first unlock after a restart they read as empty, and the app would write over the user's choices. After three seconds in front it starts all the same (P171). | | | |
 | App: `LocalizationController` | In-app language choice, bundle and locale injection, layout direction (section 6). | | | |
 | App: Settings, `UsageCounters` | `UserDefaults`-backed settings and integer totals (section 4.3). | | | |
 | App: hand-offs | `tel:` via `UIApplication.open` (system confirmation shows the number), `SFSafariViewController` for allowlisted links, `openSettingsURLString` for Camera Denied. | | | |
@@ -192,8 +197,9 @@ nine generic targets unchanged (`Capture`, `DocumentText`, `Recognition`,
 `PrivacyUI`). It adds its own `ChecklistSchema` (built
 on `Schema`), `SpeechCapture` (Speech framework; a second capture source
 feeding the same `ExplainClient`), and `PDFRender`. It does not import
-`LetterSchema` or `LetterReview` and therefore has no Norwegian letter
-types, no allowlist, no quote guard and no Brevhjelp strings. If
+`LetterSchema`, `LetterReview` or `LetterPipeline` and therefore has no Norwegian letter
+types, no allowlist, no quote guard and no Brevhjelp strings. Without `LetterPipeline` it
+has to keep the safety order (page limit, redaction, request) in its own code. If
 Egenkontroll chooses not to redact, it must still obtain a `RedactedText`
 by running the `RedactionEngine` with an empty rule list; that makes "no
 redaction" an explicit, reviewable line of code rather than a bypass.
@@ -232,8 +238,8 @@ sequenceDiagram
     S->>REV: readBack(RecognizedDocument)
     REV-->>S: sender?, letterDate?, dateSentence? → Text Review
     U->>S: Yes, this is right
-    S->>RED: redact(RecognizedDocument, rules: [NorwegianIDRule])
-    RED-->>S: RedactedText + RedactionReport(count) → Redaction Preview
+    S->>RED: LetterPipeline.prepare: page limit, NorwegianIDRule, request
+    RED-->>S: PreparedLetter (RedactedText, count, request) → Redaction Preview
     U->>S: Send for explanation
     S->>EC: explain(RedactedText, DocumentMeta)
     Note over EC: ExplainRequest built once and kept in memory<br/>for a user-tapped "Try again"; never rebuilt from pages
@@ -242,7 +248,8 @@ sequenceDiagram
     AI-->>PX: JSON
     PX-->>EC: JSON, Cache-Control: no-store
     EC-->>S: decoded + Validated LetterExplanation
-    S->>S: QuoteGuard, AllowlistGuard, ResultRouting
+    S->>S: LetterPipeline.conclude: QuoteGuard, DateGuard, LengthGuard, AllowlistGuard, ResultRouting
+    S->>S: unredacted text and read-back released
     alt history on
         S->>ST: save(HistoryRecord: explanation + RedactedText + dates)
     end
@@ -256,18 +263,18 @@ Mapped to the DPIA data inventory.
 
 | DPIA item | Type | Created in | Held by | Released when | Can reach disk? | Can reach network? |
 |---|---|---|---|---|---|---|
-| D1 image | `CapturedPage` | `Capture` | `ScanSession` | Done, rescan, Start over, Cancel, termination | No (not `Codable`; no target with file access can name it) | No (`ExplainClient` cannot name it) |
-| D2 unredacted text | `RecognizedDocument` | `Recognition` | `ScanSession` | as D1 | No (not `Codable`) | No |
-| D3 ID matches | internal to `NorwegianIDRule`; only the count and the token spans leave it, in `RedactionReport` | `Redaction` | `ScanSession`, for the count line and chip highlighting; the matched digits never leave the rule | as D1 | No (not `Codable`; never logged, R-7) | No |
-| D4 read-back fields | `ReadBack` value | `LetterReview` | `ScanSession` | as D1 | No | No |
+| D1 image | `CapturedPage` | `Capture` | `ScanSession` | When the letter ends: Done, "No, scan again", Start over, Cancel, Delete all data, termination. A replaced or removed page goes at once. No time limit: a letter that is left open stays in memory until iOS ends the app (P10-5, founder to decide) | No by our code (not `Codable`; no target with file access can name it). Whether Apple's scanner writes page pictures to tmp/ is open until a phone test (L21) | No (`ExplainClient` cannot name it) |
+| D2 unredacted text | `RecognizedDocument` | `Recognition` | `ScanSession` | As soon as there is a result; else as D1 | No (not `Codable`) | No |
+| D3 ID matches | internal to `NorwegianIDRule`; only the count and the token spans leave it, in `RedactionReport` | `Redaction` | Only the count, in the `PreparedLetter` of `ScanSession`; the chips are drawn from the tokens in the text. The matched digits never leave the rule | When the text is prepared; the count as D1 | No (not `Codable`; never logged, R-7) | No |
+| D4 read-back fields | `ReadBack` value | `LetterReview` | `ScanSession` | As D2 | No | No |
 | D5 redacted text | `RedactedText` | `Redaction` | `ScanSession`, `ExplainRequest`, optionally `HistoryRecord` | as D1, or until deleted if saved | Only via `SecureStore` when history is on | Yes, once, via `ExplainClient` |
 | D6 page count | `DocumentMeta` | `Recognition` | `ExplainRequest` | as D1 | No | Yes, with D5 |
 | D7 UI language | removed from the request (pipeline 3.1; DPIA R-8 closed); exists only as a setting | app | `UserDefaults` | Delete all data | Yes (no content) | **No** |
 | D10 response | `LetterExplanation` | `ExplainClient` → `LetterSchema` | `ScanSession`, optionally `HistoryRecord` | as D5 | Only via `SecureStore`; never `URLCache` | No (never re-sent) |
-| D11 history record | `HistoryRecord` | app | `SecureStore` | delete one / all / history off / Delete all data | Yes, protected and backup-excluded | No |
+| D11 history record | `HistoryRecord` | app | `SecureStore`; `HistoryStore` in memory while the phone is locked | delete one / all / history off / Delete all data; one that waits also when the app ends | Yes, protected and backup-excluded | No |
 | D12 settings | `UserDefaults` keys | app | system | Delete all data | Yes (contains no content) | No |
-| D13 counters | integer totals | app | `UserDefaults` | Delete all data | Yes (no content, no timestamps except one last-asked date) | No in MVP |
-| D14 snapshot | system | iOS | iOS | iOS-managed | Yes, by iOS, but shows the Privacy Cover | No |
+| D13 counters | integer totals | app | `UserDefaults` | Delete all data | Yes, and into the backup (no text; the totals for each letter type and confidence come from the answer, 4.3; no timestamps except one last-asked date) | No in MVP |
+| D14 snapshot | system | iOS | iOS | iOS-managed | Yes, by iOS, but shows the Privacy Cover. One exception: while the system's camera question stands over Camera Primer, when no letter can be on the screen | No |
 
 ### 3.3 Type-level boundaries
 
@@ -311,26 +318,29 @@ are not touched (Q6 remains open and is not needed for this).
 
 What the rule does, by reference:
 
-- **Candidates (pipeline 2.2).** Runs of 11 digit-like characters with
-  the allowed separators (space, NBSP, narrow NBSP, tab, full stop,
-  hyphen, en dash, slash, colon, and a line break with following
-  indentation), at most 6 separators per candidate, never two
-  non-whitespace separators in a row, never across a page marker, bounded
-  by non-digit-like characters. Confusable letters (O, o, Q, D to 0; I, l,
-  |, !, í, ì to 1; S, s to 5; B to 8; Z, z to 2; G to 6) are mapped
-  **before** the checksum, and only when at least 8 of the 11 characters
-  are true digits.
+- **Candidates (pipeline 2.2).** Runs of 11 digit-like characters with the
+  separators listed there: every kind of blank, a line break, full stop, slash,
+  colon, the hyphen and the dashes OCR returns for it. At most 6 separators in a
+  candidate, never two that are no blanks in a row, never across a page marker,
+  and never a part of a valid `dd.mm.yyyy`. Confusable letters are mapped
+  **before** the checksum, only in a word that holds a true digit, and only when
+  at least 8 of the 11 characters are true digits. No true digit may touch a
+  candidate; a look-alike letter may.
+- **Printed forms (pipeline 2.2 and 2.4).** What is not one run of digits:
+  numbers in two boxes with a line between them, with a heading between the
+  parts, with one box for each digit, with a sign in the middle, and the last
+  five digits alone. `PrintedForms` finds these.
 - **Checksum (pipeline 2.3).** The two mod-11 check digits with the weight
   vectors written there; a computed check digit of 10 is invalid; 11 maps
   to 0. **There is no day or month range check.** D-numbers and H-numbers
   pass the same checksum and need no special case; a range check would
   turn an OCR-corrupted day or month digit into a miss, the wrong trade for
   guardrail 1.
-- **Label rule (pipeline 2.4; R-18 adopted as a working assumption, founder
-  to confirm).** Any run of 10 to 12 digit-like characters is removed
+- **Label rule (pipeline 2.4; R-18, confirmed by the founder 2026-12-21).** Any
+  run of 10 to 12 digit-like characters is removed
   regardless of checksum when an ID label from the pipeline's list appears
   in the 40 characters before it on the same or the previous line, matched
-  on word boundaries (P4-7). An unlabelled run that fails the checksum
+  at the start of a word (P4-7). An unlabelled run that fails the checksum
   stays in the text.
 - **Replacement (pipeline 2.5).** Each removed candidate, separators
   included, becomes the fixed English token `[ID number removed]`, one
@@ -339,21 +349,19 @@ What the rule does, by reference:
 - **Output (pipeline 2.5).** `redacted_text`, `count`, and `spans` (ranges
   of the tokens in the redacted text). The count drives the Redaction
   Preview count line and the Processing reassurance line and is not sent.
-  The spans drive chip highlighting; they live in `ScanSession` memory
-  only, are not `Codable`, and are never logged, cached or persisted in
-  any build configuration (R-7). The matched digits never leave the rule.
+  The app does not use the spans: the chips are drawn from the tokens in the
+  text, and only tests read the spans. They are not `Codable`, and are never
+  logged, cached or persisted in any build configuration (R-7). The matched
+  digits never leave the rule.
 
 Architectural guarantees around the rule: it is pure (no I/O, no access to
 the logging facade, no UIKit); it runs after "Yes, this is right" and
 before Redaction Preview; the unredacted `RecognizedDocument` it consumes
-is released with the session on Done; everything from Redaction Preview
-onward, including Result and history, shows only the redacted text. The
-known limits and accepted trade-offs (two misread digits with no label are
-missed; account numbers collide with the double mod-11 about 1 in 121 and
-are then removed, the safe direction; a DDMMYY date followed by a 5-digit
-number can form a candidate) are those of pipeline 2.6 and are not
-re-decided here. The recall set is `evals/README.md` section 6 (section
-9.1 below).
+is released as soon as there is a result, or with the letter; everything
+from Redaction Preview onward, including Result and history, shows only the redacted text. The
+known limits and accepted trade-offs are those of pipeline 2.6, which begins with
+a table of the forms that are still sent, and are not re-decided
+here. The recall set is `evals/README.md` section 6 (section 9.1 below).
 
 ### 3.5 What the proxy sees and what comes back
 
@@ -369,6 +377,9 @@ authorisation header, no device identifier, no client-generated request
 ID, no UI language, no timestamp, no redaction count, no idempotency key.
 Transport metadata the proxy necessarily sees: client IP, TLS parameters,
 timestamp, size.
+
+The empty lines between paragraphs are added after the removal, and left out, all
+of them, when the text would be too long with them. They never cost text.
 
 Client-enforced limits before sending (pipeline 3.2): page soft cap 6 with
 the `multipage.softcap` sentence, hard cap 10, text hard cap 40 000
@@ -399,15 +410,20 @@ logged.
   failure must surface immediately; it is shown as a service failure, since
   the offline sentence is superseded by the V-G fallback, see below), TLS as enforced by App Transport Security defaults. Never a
   background session configuration, which persists bodies to disk.
-- Timeouts: `timeoutIntervalForRequest` is URLSession's idle timer, not a
-  connect timeout: it restarts whenever data arrives and also runs while the
-  client waits for the first response byte, so a proxy that buffers its
-  answer for up to 50 s would be cut by today's 15 s. Phase 10's first
-  `ExplainClient` task raises it to 58 s, with its test (ruling R50,
-  decisions 2026-12-21). The total stays 60 s (`timeoutIntervalForResource`),
-  matching the "usually under a minute" copy. The proxy's own budget is
-  shorter (50 s, section 8) so the client normally receives a status, not a
-  timeout.
+- Address: HTTPS with a host and without a user name or password; plain HTTP
+  only to the same device, for the local mock. Anything else is refused before
+  a client exists. The app that ships has an empty address until the proxy is
+  deployed (`Config/App-Release.plist`), so it can send nothing.
+- Timeouts: `timeoutIntervalForRequest` is 58 s and `timeoutIntervalForResource`
+  60 s (ruling R50, decisions 2026-12-21), matching the "usually under a minute"
+  copy. The first is URLSession's idle timer, not a connect timeout: it also runs
+  while the client waits for the first byte of the answer, and the proxy holds
+  its answer back for up to 50 s. The proxy's own budget is shorter (50 s,
+  section 8), so the client normally receives a status, not a timeout.
+- Body sent: the client reports once when the whole body has been handed over, at
+  the latest when the answer arrives, and not when the send fails before that.
+  Processing uses it for its progress lines. The report can come just after the
+  send has ended, so `ScanSession` ignores one that belongs to an older send.
 - **Superseded by the V-G fallback (decisions 2026-12-20):** there is no
   offline-before-send class. `ExplainFailure` has no offline case, every
   send failure is a service failure, and `processing.error.offline` ("has
@@ -435,10 +451,11 @@ logged.
   discards them with the session.
 - Stop: cancels the task. The copy never claims the text did not leave
   (F9).
-- Redirects (R34): the session delegate refuses every HTTP redirect, because a 307/308 would re-send the POST body to another host. A redirect response counts as a service failure, is never followed and never decoded (leak row L32).
+- Redirects (R34): the session delegate refuses every HTTP redirect, because a 307/308 would re-send the POST body to another host. A redirect response counts as a service failure, is never followed and never decoded (leak row L32). Login questions from a server are refused for the same reason: answering one sends the body a second time.
 - Validation (pipeline 7.3): decode with the strict decoder from `Schema`;
   run the payload's `Validated` checks (schema 4.1, known
-  `schema_version`, body at most 64 KB). A response that fails is not an
+  `schema_version`, body at most 64 KB; the size is asked when the whole answer is
+  in memory). A response that fails is not an
   error to the user: the client substitutes a minimal low-confidence object
   (`confidence = low`, `needs_human_help = true`, `confidence_reasons =
   ["schema_invalid"]`, every other field null or empty) and routes to
@@ -468,6 +485,13 @@ the guard runs on `RedactedText`, a quote spanning a redaction token fails
 safe; that is required, not merely acceptable (privacy review Phase 4,
 answer 2).
 
+Two more guards run after it, on the same text: `DateGuard` for the dates in the
+AI's own texts and `LengthGuard` for the numbers of days, weeks and months in them
+(pipeline 7.2). One failure makes the whole answer low confidence. These two, and
+the rule that an absolute deadline must be a time limit of the letter, exist only
+in the app. The proxy gets them before Phase 9 Part B (pipeline 9.1), so until then
+the two sides are not equal.
+
 Both implementations are tested against one shared vector file,
 `evals/quote-normalisation-vectors.json` (raw string and expected
 normalised string pairs), with its companion `evals/quote-match-vectors.json`
@@ -475,17 +499,28 @@ normalised string pairs), with its companion `evals/quote-match-vectors.json`
 exist since Phase 8 and are copied into the `LetterSchemaTests` bundle by
 `tools/sync_fixtures.py`, which CI checks; they are run by the client test
 target and, from Phase 9, by the proxy repository's CI, so the two cannot
-drift apart (P4-5).
+drift apart (P4-5). `evals/deadline-anchor-vectors.json` and
+`evals/sender-phone-vectors.json` are run by both as well.
+`evals/deadline-limit-vectors.json` and `evals/explanation-length-vectors.json` are
+run by the app; the proxy's tests skip them by name until pipeline 9.1 is done.
 
 ### 3.8 Concurrency and memory
 
-`Recognition` and `Redaction` run off the main actor; results are
-`Sendable` values delivered to `ScanSession` on the main actor. Page images
-are kept for the whole live session, because the Full text viewer shows
-each page's text beside its photo on Text Review and again on Result
-(screens.md 2.6, 2.9, S8). They are released at exactly one point: when
-`ScanSession` is set to nil (Done, "No, scan again", Start over, Cancel
-from the Scanner, process termination). A saved copy opened from History
+`Recognition`, the quality check and the read-back run off the main actor; results
+are `Sendable` values delivered to `ScanSession` on the main actor.
+`LetterPipeline.prepare` (page limit, redaction, request) stays on the main actor,
+because it took 19 ms for 12 very full pages on a Mac (P75). The final review of
+Phase 10 measured more, also on a Mac: 31 to 77 ms for 12 000 characters and 110 to
+255 ms for 40 000. P75 holds until it is measured on a phone at the start of
+Phase 11.
+
+Page images are kept for the whole live session, because the Full text viewer shows
+each page's text beside its photo on Text Review and again on Result (screens.md 2.6,
+2.9, S8). They are released when the letter ends (Done, "No, scan again", Start over,
+Cancel on the page prompt, Cancel in the Scanner when no page has been taken, Delete
+all data, process termination); a page that is replaced or removed goes at once. The
+unredacted text goes earlier, as soon as there is a result. A read or a send that
+ends after the letter is thrown away. A saved copy opened from History
 has no photo (P4-14). Memory release is deterministic through ownership
 but not a wipe; iOS does not page anonymous memory to disk (verify), and
 this residual is recorded in the leak audit.
@@ -498,12 +533,17 @@ this residual is recorded in the leak audit.
 
 With history off, the scan loop writes nothing. Concretely: no file under
 Documents, Library, Application Support, Caches or tmp; no `UserDefaults`
-key whose value derives from letter content; no `URLCache` entry; no
+key that holds text, a name, a date or an amount of a letter; no `URLCache` entry; no
 `SceneStorage` or state-restoration archive; no pasteboard write; no
 Spotlight item; no `NSUserActivity`. Section 9.4 is the test.
 
-Settings and counters are the only things written by default, and none of
-them derives from a letter.
+Settings and counters are the only things written by default. The settings do not
+derive from a letter. Some counters do: the totals for each letter type, for each
+confidence level and for a missing deadline are counted from the AI's answer. They are
+bare totals (P83), nothing sends them, no screen shows them, and like all settings they
+go into the phone's iCloud backup. The privacy review of Phase 10 (P10-6) advises
+leaving the letter types out until the moderated sessions need them; the founder decides
+at Gate 10.
 
 ### 4.2 Opt-in history (`SecureStore`)
 
@@ -516,18 +556,27 @@ them derives from a letter.
   side files, and makes "delete all" a directory removal. The frozen
   template's SwiftData model is therefore not reused (the project decision
   itself stays with the post-Gate-6 plan).
-- Record content (`HistoryRecord`): schema_version, the `LetterExplanation`
-  as received (all three summaries, so the local language switch works on
-  a saved copy), the `RedactedText` with page markers, letter date if
-  found, saved-at date, low-confidence flag. Never an image, never
-  unredacted text, never a user label (Q16 open).
-- Index content: record id, sender string, letter-type key, letter date,
-  saved date, low-confidence flag. Exactly the History list row; no
-  summary text, so the list can render without opening records.
+- Record content (`HistoryRecord`): record version, id, saved-at time, the text
+  that was sent with its page markers, and the `LetterExplanation` after all
+  guards (all three summaries, so the local language switch works on a saved
+  copy). The result variant is not stored but worked out again. Never an image,
+  never unredacted text, never a user label (Q16 open).
+- Index content: record id, sender, letter-type key, letter date, saved time,
+  "not sure" flag. Exactly the History list row; no summary text, so the list can
+  render without opening records. The sender stands there only when a sentence of
+  the letter proves it (P157). The letter type gets the same rule (decided, fix
+  F20, not joined on 2026-12-24). When index and records disagree, the records
+  count and the index is made again.
 - Protection: every file written with `completeFileProtection`
   (`NSFileProtectionComplete`, R-11). Files are unreadable while the device
-  is locked; a save that races with a lock fails and is retried on the
-  next foreground, never queued to a background task.
+  is locked; a save that races with a lock fails, waits in memory only, and is
+  retried on the next foreground, never queued to a background task. If the app
+  ends first, that letter is not saved.
+- A deletion that fails: nothing more is saved, history goes on showing "On" with
+  the letters that are left, and it is tried again each time the app comes to the
+  front (P117, P120). The app does not tell the user yet; the sentence is the
+  founder's (P10-4).
+- A saved letter that cannot be read keeps its row, so that the user can delete it.
 - Backup exclusion: `isExcludedFromBackup` set on the History directory
   and on each file (belt and braces; whether the directory attribute alone
   covers new children is to be verified, R-6). A test asserts the
@@ -544,53 +593,83 @@ them derives from a letter.
 
 `UserDefaults` standard suite, app-owned keys only:
 
-- language (so / nb / en), historyEnabled, promiseSeen, aiSheetSeen,
-  settingsVersion.
+- `language` (so / nb / en), `historyEnabled`, `promiseSeen`, `aiSheetSeen`,
+  `settingsVersion`.
+- `deletionAsked`: stored when "Delete all data" begins and gone with the wipe. When
+  a start finds it, the app goes on with the deletion before it draws a screen
+  (4.5, P180, P183).
 - `UsageCounters`: integer totals for the PRD section 6 metrics (screens
-  reached, retakes, unreadable, confidence enum tallies, letter_type
-  tallies, switch-target tallies, original-text-viewed, delete taps,
-  phone taps), one `Double` for time-to-first-result, three integers for
+  reached, letters begun, results, retakes, unreadable, confidence tallies,
+  letter-type tallies, missing deadlines, switch-target tallies,
+  original-text-viewed, letters saved and deleted, contact taps), one `Double` for time-to-first-result, three integers for
   the understanding question and one date for last-asked (R-13, S12).
   Increments only; no event list; no timestamps other than that one date.
   Nothing leaves the device in MVP (Q17).
 
-`UserDefaults` is backed up by default; that is acceptable because it holds
-no content. It is removed in full by Delete all data.
+`UserDefaults` is backed up by default. It holds no text of a letter, but the totals
+for each letter type go into that backup too (4.1, P10-6). It is removed in full by
+Delete all data.
 
 ### 4.4 Explicitly empty locations
 
 Documents/ (no file sharing, nothing written), Caches/ and tmp/ (purged on
-every launch and on Delete all data; the no-disk-write test asserts they
-stay empty after a scan), Keychain (nothing in MVP; attestation is not
-adopted), iCloud (no entitlement, no CloudKit, no key-value store).
+every launch and on Delete all data; the no-disk-write test asserts they stay
+empty after a scan), Keychain (nothing in MVP; attestation is not adopted), iCloud (no entitlement, no CloudKit, no key-value store).
+
+Decided and not joined on 2026-12-24 (P215, which corrects P185; fix F2): when a letter
+ends, and before a rescan that drops all pages, the app empties tmp/ and
+`Caches/com.apple.DocumentCamera/Scans` only. The rest of Caches/ stays then, because
+the system's text reader seems to keep its models there. At launch and on Delete all
+data everything goes, as above.
 
 ### 4.5 "Delete all data" enumeration (R-20)
 
 Executed in this order, each step independent of the previous one's
-success, then the app resets to Language Select:
+success. While it runs no letter begins, no screen opens and history cannot be
+turned on.
 
-1. Cancel any in-flight explain task; set `ScanSession` to nil.
-2. Remove Application Support/History/ recursively (records and index).
-3. Remove everything under Caches/ and tmp/.
-4. Call `URLCache.shared.removeAllCachedResponses()` even though the
+1. Store "off" for history, then the key `deletionAsked` (4.3).
+2. End the letter in work: cancel a send or a read, let `ScanSession` go.
+3. Drop letters that wait in memory, and remove Application Support/History/
+   recursively (records and index).
+4. Remove everything under Caches/ and tmp/.
+5. Call `URLCache.shared.removeAllCachedResponses()` even though the
    explain session has no cache, in case any other system component wrote
    there.
-5. Remove the app's `UserDefaults` persistent domain (settings, counters,
-   flags, last-asked date).
-6. Remove any Keychain items under the app's access group (none expected
+6. Remove the app's `UserDefaults` persistent domain (settings, counters,
+   flags, last-asked date, `deletionAsked`).
+7. Remove any Keychain items under the app's access group (none expected
    in MVP; the step exists so the list stays complete if attestation is
    ever adopted).
-7. Reset in-memory state: language back to Somali default, history off,
+8. Reset in-memory state: language back to Somali default, history off,
    promise not seen; present Language Select.
+
+Decided and not joined on 2026-12-24 (P10-3, fix F2): the wipe also clears the
+website data of the page inside the app, where official sites open.
+
+**When the app is stopped in the middle.** The next start finds `deletionAsked`, shows
+Language Select at once and goes on; "Continue" does nothing until it has ended. Three
+limits:
+
+- The key together with history "on" means that the user has turned history on since
+  then: the key goes and nothing is deleted (P183).
+- After a restart of the phone the app waits until the settings can be read. If that
+  takes more than three seconds in front, it starts without seeing the key (P171), and
+  the deletion goes on at a later start.
+- If the letters cannot be deleted, the wipe takes the key all the same, "off" is stored,
+  and only the store goes on trying. The letters stay listed under "Saved letters". The
+  user is not told (P10-4).
+
+A real stop by the system was not tried; the tests start a second model on the same
+files.
 
 Not covered, and said in copy (`confirm.delete_everything.note`): the
 user's screenshots, Safari history from allowlisted links, the Phone app
 call log, Apple crash reports already sent, and the iOS app-switcher
 snapshot, which the Privacy Cover keeps neutral.
 
-"Delete all saved letters" and "Turn off history" run steps 1 to 2 only
-(plus flipping the flag). "Delete this" removes one record and its index
-row.
+"Delete all saved letters" runs step 3 only, and "Turn off and delete" the same after
+storing "off". "Delete this" removes one record and its index row.
 
 ---
 
@@ -616,26 +695,26 @@ controlled.
 | L10 | Handoff | Activity with content on another device | No `NSUserActivity`, no `userActivity` modifiers | high |
 | L11 | Widgets, Live Activities | Content rendered outside the app | None in MVP; a future widget must show no letter data | high |
 | L12 | iCloud / Finder backup | History store in the user's iCloud | `isExcludedFromBackup` on directory and files; test asserts it; History sheet copy says so (R-6) | medium (verify directory inheritance) |
-| L13 | iCloud sync | Any | No iCloud entitlement, no CloudKit, no `NSUbiquitousKeyValueStore`; `UserDefaults` holds no content | high |
-| L14 | App-switcher snapshot (D14) | Screen with letter text written to disk by iOS and visible in the switcher | Privacy Cover applied when `scenePhase` becomes inactive, removed on active (R-14); consider also `ignoreSnapshotOnNextApplicationLaunch`. On Face ID iPhones a slow swipe up from the home indicator can trigger resign-active and the snapshot in quick succession, so the cover must be in place synchronously on resign-active, not after an animation | medium (verify the cover is in place before iOS captures, including for incoming-call banners, Control Centre and the slow swipe-up case) |
+| L13 | iCloud sync | Any | No iCloud entitlement, no CloudKit, no `NSUbiquitousKeyValueStore`; `UserDefaults` holds no text of a letter, but it is part of the phone's backup, with the totals for each letter type (4.1) | high |
+| L14 | App-switcher snapshot (D14) | Screen with letter text written to disk by iOS and visible in the switcher | Privacy Cover applied when `scenePhase` becomes inactive, removed on active (R-14); consider also `ignoreSnapshotOnNextApplicationLaunch`. On Face ID iPhones a slow swipe up from the home indicator can trigger resign-active and the snapshot in quick succession, so the cover must be in place synchronously on resign-active, not after an animation. One exception: the system's camera question over Camera Primer, which the user has to see beside the hint; no letter can be on the screen then | medium (verify the cover is in place before iOS captures, including for incoming-call banners, Control Centre and the slow swipe-up case) |
 | L15 | State restoration / `SceneStorage` / `AppStorage` | View state archived to disk | Not used for any letter data; the Processing screen and results are not restorable; a cold start always opens Camera Primer | high |
 | L16 | Clipboard (D15) | Universal Clipboard to other devices | No copy action (R-15); SwiftUI `Text` is unselectable by default; any UIKit text renderer used for chips has selection and editing off, no edit menu, `dataDetectorTypes` empty, and no `ImageAnalysisInteraction` on the page photo (see L31); `SensitiveText` wrapper enforces this | high |
 | L17 | Share sheet / export / Files | Content leaves via another app | No share sheet, no `Transferable`, no file-sharing entitlement, no Documents writes | high |
 | L18 | Screenshots and screen recording | User's own capture | Cannot be prevented and should not be. Result shows redaction chips, so a screenshot never carries an ID number. Copy on Delete all data says screenshots are the user's own | low (accepted) |
 | L19 | Keyboard autocorrect learning, predictive text | Typed letter content learned by the keyboard | There is no text field in the scan loop and none elsewhere in MVP (non-goals 7 and 11). If one is ever added, autocorrection is disabled | high |
 | L20 | Photos library | Image saved | Never calls the Photos API; no Photos entitlement or usage string; VisionKit's document camera returns images to the delegate and does not save to Photos (verify) | medium |
-| L21 | VisionKit document camera internals | Temporary files or caches written by the system view controller | Not documented; the no-disk-write test inspects tmp/ and Caches/ after a scan on device (verify); if VisionKit writes temporaries, Delete all data and launch purge remove them and this table is updated | medium |
+| L21 | VisionKit document camera internals | Temporary files or caches written by the system view controller | Not documented; the no-disk-write test inspects tmp/ and Caches/ after a scan on device (verify); if VisionKit writes temporaries, Delete all data and launch purge remove them and this table is updated. After a letter the app is to empty tmp/ and `Caches/com.apple.DocumentCamera/Scans` (P215, fix F2, not joined on 2026-12-24); until then such a picture would stay after Done until the next start. A picture elsewhere in Caches/ would stay until then in any case | medium |
 | L22 | Vision text recognition | Server-side processing | `VNRecognizeTextRequest` is on-device; the Vision framework offers no cloud mode for text recognition (R-5). Evidence standard DPIA R-27, accepted by the privacy reviewer: (a) a citation of current Apple documentation stating this; (b) an airplane-mode device test in which OCR succeeds on the recall fixtures; (c) a network-observation run (Instruments network template or the iOS App Privacy Report) showing no connection opened between capture and Redaction Preview; (d) (b) and (c) repeated on every supported iOS major version at each release. Failure of any is a G1 blocker and the OCR engine must change | medium |
 | L23 | Provider error bodies | Prompt echoed in an error | Proxy returns status and error code only; client never displays or logs the body of a non-2xx response | high |
 | L24 | Proxy logs, CDN or WAF | Body logged upstream of our code | Section 8 and R-2 to R-4; test with a canary string | high for our code, medium for platform defaults (verify per chosen host) |
 | L25 | `tel:` hand-off | Phone number leaves the app | Intended; the number is the letter's, the system shows a confirmation; nothing else is passed | high |
-| L26 | `SFSafariViewController` / Safari | URL leaves the app | Intended; only allowlisted hosts; no query parameters derived from the letter; never `WKWebView` (S7) | high |
+| L26 | `SFSafariViewController` / Safari | URL leaves the app | Intended; only allowlisted hosts; no query parameters derived from the letter; never `WKWebView` (S7). The page inside the app can keep website data for our app; "Delete all data" does not clear it yet (P10-3, 4.5) | high for the letter, medium for website data |
 | L27 | Memory after release | Freed memory read by a later allocation or forensic tool | Not controllable from Swift; iOS does not swap app memory to disk (verify); accepted residual | low (accepted) |
 | L28 | Debug tooling | Xcode console, `CFNETWORK_DIAGNOSTICS`, network proxies | Debug-only; release configuration strips them; the no-body-in-logs test runs in release configuration too | high |
 | L29 | Hostname and DNS metadata | The proxy hostname is visible to the local network operator and DNS resolver (a mosque's or café's Wi-Fi), revealing that someone is using the app, though never what | Non-descriptive proxy hostname that does not contain the app name or "brev"; encrypted DNS and Encrypted Client Hello where the platform and iOS version allow (verify per host); never a hostname per sender or per letter type | medium (platform-dependent) |
 | L30 | TestFlight feedback screenshots | Testers can attach screenshots to TestFlight feedback, which goes to App Store Connect | TestFlight instructions tell testers to scan only the synthetic eval letters, never a real letter; feedback screenshots are reviewed and deleted after triage | high for our process, low for tester behaviour |
 | L31 | Data detectors and Live Text | A UIKit text renderer with data detectors on makes addresses and numbers tappable (address → Maps hand-off, number → call sheet); an image view with `ImageAnalysisInteraction` offers Live Text, copy and look-up on the page photo | `dataDetectorTypes` empty on every text renderer in the Original Text Panel and Full text viewer; no `ImageAnalysisInteraction` on any page image; both enforced in `SensitiveText` and the viewer's image component; a release-checklist tap test confirms no detector menus appear | high |
-| L32 | HTTP redirect from the proxy or an impostor | A 307/308 makes `URLSession` re-send the POST with the redacted text to another host | The session delegate refuses every redirect; a redirect is a service failure and is never followed or decoded (ruling R34) | high |
+| L32 | HTTP redirect from the proxy or an impostor | A 307/308 makes `URLSession` re-send the POST with the redacted text to another host | The session delegate refuses every redirect; a redirect is a service failure and is never followed or decoded (ruling R34). A login question is refused too, because answering it sends the body again | high |
 
 Least certain controls, for the privacy-reviewer: L14 (snapshot timing,
 including the slow swipe-up case), L21 (VisionKit temporaries), L22
@@ -719,8 +798,9 @@ and iOS version), L27 (memory residual).
   saved." are posted as accessibility announcements; the Error Card also
   moves focus to its heading. No transition happens on a timer (screens.md
   rule 4).
-- **Reduce Motion.** The Processing indicator becomes static or a slow
-  fade when Reduce Motion is on; sheet transitions follow the system.
+- **Reduce Motion.** The Processing indicator keeps moving when Reduce
+  Motion is on, very slowly and evenly, one crossing in about 4 s: a still bar
+  looks stuck (P71, design-system 6.18). Sheet transitions follow the system.
 - **Privacy Cover and VoiceOver.** The cover is a single element labelled
   with the app name; on return focus is restored to the element that had
   it, so a VoiceOver user does not lose their place after an interruption.
@@ -734,7 +814,8 @@ and iOS version), L27 (memory residual).
 
 One page; the provider is chosen by the founder from
 `docs/provider-comparison.md`. The proxy is provider-agnostic by design so
-the provider can be switched behind it (PRD risk 6).
+the provider can be switched behind it (PRD risk 6). What it does not check yet,
+and the app does, is listed in pipeline 9.1.
 
 - **Shape.** A single stateless HTTPS function, `POST /v1/explain`, in an
   EU/EEA region (a Norwegian host qualifies pending DPIA question 17).
@@ -883,7 +964,9 @@ hyphenated across a line break fails (safe side); an absolute-deadline
 quote whose parsed date does not equal `deadline` is nulled; an anchored
 relative deadline recomputes from `letter_date` and is nulled unless the
 letter names its own date as the start (`evals/deadline-anchor-vectors.json`); contact digits must
-appear in the contact quote. The same vectors serve every `*_source_quote`
+appear in the contact quote; an absolute deadline must be a time limit of the letter
+(`evals/deadline-limit-vectors.json`); the lengths in the AI's own texts
+(`evals/explanation-length-vectors.json`). The same quote vectors serve every `*_source_quote`
 field.
 
 ### 9.4 No disk write on the default path (integration, on device and simulator)
@@ -918,6 +1001,10 @@ while collecting the process's `OSLogStore` entries; assert the canary and
 the fixture's redacted number appear in no entry. Run in release
 configuration.
 
+The results of UI tests no longer keep the texts of the screen: the app's log is off
+in every UI test that starts the app through `XCUIApplication.brevhjelp(...)`, and
+`tools/app-tests.sh` collects no diagnostics after a failure (Task 19-2).
+
 ### 9.8 Manual release checklist (device)
 
 Privacy Cover visible in the app switcher from every covered screen,
@@ -951,7 +1038,7 @@ shows the number; the official link opens in `SFSafariViewController`.
    H-numbers and the label rule? The privacy reviewer thinks yes.
 6. **R-18 label rule.** The pipeline adopts removal of any labelled 10 to
    12 digit run that fails the checksum as a working assumption (its
-   question 1). Confirm, or restrict to exactly 11 digits.
+   question 1). **Confirmed by the founder, 2026-12-21.**
 7. **Face ID gate on History (R-19).** Wanted in MVP?
 8. **Official links.** This document proposes `SFSafariViewController`
    (the user stays anchored, "Done" returns) over handing off to Safari.

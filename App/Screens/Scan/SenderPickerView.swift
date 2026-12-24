@@ -89,7 +89,12 @@ struct SenderPage: View {
       SheetHeader(
         l10n.text(title), languageTag: picked?.nameLanguage, titleKey: title,
         closeTitle: l10n.text(.sheetClose), closeKey: .sheetClose, onClose: onClose)
-      if let picked { contact(picked) } else { list }
+      // What takes the place of the other comes under a finger. Close stays as it is.
+      VStack(alignment: .leading, spacing: Space.blockGap) {
+        if let picked { contact(picked) } else { list }
+      }
+      .neverCut()
+      .tapLock(on: picked)
     }
   }
 

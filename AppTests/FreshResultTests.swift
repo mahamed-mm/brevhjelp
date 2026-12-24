@@ -147,6 +147,17 @@ struct FreshResultTests {
     view.sheet is UIAlertController && !isMoving(view)
   }
 
+  /// The words that nothing is saved, right above Done.
+  private func saysNothingIsSaved(_ view: HostedView) -> Bool {
+    let names = names(view)
+    guard let line = names.firstIndex(of: L10nKey.settingsHistoryOffLine.rawValue) else {
+      return false
+    }
+    #expect(view.elements[line].label == l10n.text(.settingsHistoryOffLine))
+    #expect(names.dropFirst(line + 1).first == L10nKey.resultDone.rawValue, "\(names)")
+    return true
+  }
+
   /// `saved`, `deletedOne` and `deletedAll`.
   private func counts(_ model: AppModel) -> [Int] {
     [UsageCounters.Counter.saved, .deletedOne, .deletedAll].map(model.counters.total)
@@ -164,6 +175,7 @@ struct FreshResultTests {
     let view = try await app(model)
     #expect(has(.resultDone, view))
     #expect(shown(view) == [false, false, false])
+    #expect(!saysNothingIsSaved(view))
     disk.release()
     try await HostedView.wait(for: "the line") { shown(view) == [true, true, false] }
     // Nobody asked for it, so nobody is interrupted.
@@ -179,6 +191,7 @@ struct FreshResultTests {
     await model.saving?.value
     let view = try await app(model)
     #expect(shown(view) == [false, true, false])
+    #expect(!saysNothingIsSaved(view))
     try file.unlock()
     model.becameActive()
     try await HostedView.wait(for: "the line") { shown(view) == [true, true, false] }
@@ -188,6 +201,32 @@ struct FreshResultTests {
   func withHistoryOffOnlyASureLetterCanBeKept(answer: Answer) async throws {
     let view = try await app(try await finished(answer, history: false))
     #expect(shown(view) == [false, false, answer == .sure])
+    #expect(saysNothingIsSaved(view))
+  }
+
+  /// History is off, but a letter of before is still on the disk: "Nothing is saved" is untrue.
+  @Test(arguments: Answer.allCases)
+  func nothingIsSaidWhileAnOldLetterIsOnTheDisk(answer: Answer) async throws {
+    let model = try await model(history: true)
+    let letter = LetterPipeline.prepare(try driver.document(ModelDriver.letter + "\nAnnet brev"))
+    _ = try #require(await model.history.save(letter, ModelDriver.result))
+    model.settings.historyEnabled = false
+    try await bring(answer, to: model)
+    let view = try await app(model)
+    #expect(model.history.isOn)
+    #expect(!saysNothingIsSaved(view))
+  }
+
+  @Test func theLineGoesWhenTheLetterIsSaved() async throws {
+    let view = try await app(try await finished(history: false))
+    #expect(saysNothingIsSaved(view))
+    try element(.resultKeep, in: view).activate()
+    try await HostedView.wait(for: "the sheet") { isSheetShown(view) }
+    try element(.hsheetCta, in: view).activate()
+    try await HostedView.wait(for: "the line") {
+      view.sheet == nil && shown(view) == [true, true, false]
+    }
+    #expect(!saysNothingIsSaved(view))
   }
 
   // MARK: "Keep this letter"
@@ -200,6 +239,7 @@ struct FreshResultTests {
     await model.saving?.value
     let view = try await app(model)
     #expect(shown(view) == [false, false, answer == .sure])
+    #expect(!saysNothingIsSaved(view))
     guard answer == .sure else { return try file.mendFolder() }
 
     // It fails once more, and nothing is said.
@@ -384,7 +424,7 @@ struct FreshResultTests {
     #expect(alert.actions.map(\.style) == [.destructive, .cancel])
     #expect(alert.preferredAction?.style != .destructive)
     #expect(try file.records().count == 1)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the list") { model.path == [.history] && !isMoving(view) }
     #expect(view.sheet == nil)
     #expect(model.session == nil)
@@ -405,7 +445,7 @@ struct FreshResultTests {
     #expect(try file.records().count == 2)
     let view = try await app(model)
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the list") { model.path == [.history] }
     #expect(try file.records() == [older])
     #expect(model.history.rows.map(\.id) == [older])
@@ -422,7 +462,7 @@ struct FreshResultTests {
     #expect(await model.history.delete(id))
     let disk = await HeldDisk(model.history)
     defer { disk.release() }
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the button") { view.sheet == nil && has(.resultKeep, view) }
     try element(.resultKeep, in: view).activate()
     await disk.settle()
@@ -442,7 +482,7 @@ struct FreshResultTests {
     await model.saving?.value
     let view = try await app(model)
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the list") { model.path == [.history] }
     try file.unlock()
     model.becameActive()
@@ -480,7 +520,7 @@ struct FreshResultTests {
     #expect(counts(model) == [1, 0, 0])
     #expect(shown(view) == [true, true, false])
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the list") { model.path == [.history] }
     #expect(counts(model) == [1, 1, 0])
   }
@@ -508,7 +548,7 @@ struct FreshResultTests {
     let id = try #require(model.savedID)
     try file.lock()
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "its end") { view.sheet == nil }
     try await Task.sleep(for: .milliseconds(300))
     await settled(model)
@@ -521,7 +561,7 @@ struct FreshResultTests {
     // And it can be tried again.
     try file.unlock()
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "the list") { model.path == [.history] }
     #expect(try file.records().isEmpty)
   }
@@ -534,7 +574,7 @@ struct FreshResultTests {
     let disk = await HeldDisk(model.history)
     defer { disk.release() }
     try await openAlert(view)
-    try press(.confirmDelete, in: view)
+    try await view.agree(l10n.text(.confirmDelete))
     try await HostedView.wait(for: "its end") { view.sheet == nil }
     delete.activate()
     try await Task.sleep(for: .milliseconds(700))

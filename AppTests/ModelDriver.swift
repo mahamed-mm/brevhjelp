@@ -29,7 +29,7 @@ import Testing
   func model(camera: (any CameraPermission)? = nil) -> AppModel {
     var dependencies = test.dependencies(recognizer: recognizer, explainer: explainer)
     if let camera { dependencies.camera = camera }
-    return AppModel(dependencies: dependencies)
+    return AppModel(dependencies: dependencies, clearWebsiteData: {})
   }
 
   /// Launched by someone who has been through the first launch.

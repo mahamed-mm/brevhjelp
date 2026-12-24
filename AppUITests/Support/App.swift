@@ -20,6 +20,9 @@ extension XCUIApplication {
     keys["BH_CAMERA"] = camera
     keys["BH_ENDPOINT"] = endpoint
     keys["BH_SCAN"] = scansAtOnce ? "1" : nil
+    // Each time a test looks at the screen, XCTest logs all texts of it in the app, and the result
+    // bundle keeps that log, also of a test that passes. This turns the app's log off.
+    keys["OS_ACTIVITY_MODE"] = "disable"
     app.launchEnvironment = keys
     if let textSize {
       app.launchArguments = ["-UIPreferredContentSizeCategoryName", textSize]
@@ -43,7 +46,7 @@ extension XCUIApplication {
       button.waitForExistence(timeout: 20), "no button \(identifier)", file: file, line: line)
     // A screen takes no taps for a short while after it has come (App/TapLock.swift), and nothing
     // on it tells when that ends.
-    RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+    RunLoop.current.run(until: Date(timeIntervalSinceNow: 1.3))
     var swipes = 0
     while !button.isHittable && swipes < 12 {
       swipeUp()

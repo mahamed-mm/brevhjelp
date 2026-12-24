@@ -87,13 +87,13 @@ struct TwoBoxesTests {
   }
 
   @Test func theOtherLimitsHold() throws {
-    // Six separators with the line, then seven.
+    // Six separators with the line, then seven. The blanks beside the line are part of it (P201).
     let six = try text {
-      "Se \($0.prefix(2)) \($0.dropFirst(2)) | \($1.prefix(3)) \($1.suffix(2)) i dag"
+      "Se \($0.prefix(2))  \($0.dropFirst(2)) | \($1.prefix(3))   \($1.suffix(2)) i dag"
     }
     #expect(try becomes("Se \(token) i dag", six))
     let writings: [(Substring, Substring) -> String] = [
-      { "Se \($0.prefix(2)) \($0.dropFirst(2))  | \($1.prefix(3))  \($1.suffix(2)) i dag" },
+      { "Se \($0.prefix(2))   \($0.dropFirst(2)) | \($1.prefix(3))   \($1.suffix(2)) i dag" },
       { "Se \($0)-| \($1) i dag" },
       { "Se 7\($0) | \($1) i dag" },
       { "Se \($0) | \($1)7 i dag" },

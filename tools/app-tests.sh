@@ -141,9 +141,11 @@ $suite: $verdict"
     continue
   fi
   result="$results/$suite.xcresult"
+  # No diagnostics after a failure: they are about 2000 files with the logs of the whole simulator,
+  # and nobody can look through all of them for an ID number.
   status=0
   xcodebuild test -quiet -project Brevhjelp.xcodeproj -scheme "$suite" \
-    -destination "$destination" -parallel-testing-enabled NO \
+    -destination "$destination" -parallel-testing-enabled NO -collect-test-diagnostics never \
     -resultBundlePath "$result" || status=$?
   numbers="$(read_result "$result")"
   count="${numbers% *}"

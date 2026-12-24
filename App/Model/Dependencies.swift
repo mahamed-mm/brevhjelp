@@ -16,8 +16,11 @@ struct Dependencies {
   var camera: any CameraPermission
   /// Where saved letters are, when the user turns saving on.
   var historyDirectory: URL
-  /// Emptied at every launch.
+  /// Emptied at every launch and for "Delete all data".
   var scratchDirectories: [URL]
+  /// Emptied when all pages of a letter are dropped: what Apple's scanner may leave. Not all of
+  /// Caches, where the system keeps what it reads and draws with.
+  var letterDirectories: [URL]
   var quality: @Sendable (CGImage) -> QualityVerdict
   var now: () -> Date
 
@@ -30,6 +33,10 @@ struct Dependencies {
       camera: SystemCameraPermission(),
       historyDirectory: .applicationSupportDirectory.appending(path: "History"),
       scratchDirectories: ContainerPurge.scratchDirectories(),
+      // The name of Apple's folder was seen on the simulator. It is not documented.
+      letterDirectories: [
+        .temporaryDirectory, .cachesDirectory.appending(path: "com.apple.DocumentCamera/Scans"),
+      ],
       quality: QualityCheck.verdict,
       now: { Date() })
   }

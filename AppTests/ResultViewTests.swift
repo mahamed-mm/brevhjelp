@@ -27,12 +27,15 @@ struct ResultViewTests {
     var savedOn: Date?
     var question = ResultPage.Question.hidden
     var lastButton = ResultPage.LastButton.keep {}
+    var isNothingSaved = false
     var onDone: () -> Void = {}
 
     var body: some View {
       ResultPage(
         explanation: explanation, letterText: RunningExample.letter, savedOn: savedOn,
-        language: $language, question: question, lastButton: lastButton, isAISheetDue: false,
+        language: $language, question: question, lastButton: lastButton,
+        isNothingSaved: isNothingSaved,
+        isAISheetDue: false,
         onAISheetClosed: {}, onLetterText: {}, onAnswer: { _ in }, onDone: onDone)
     }
   }
@@ -113,7 +116,8 @@ struct ResultViewTests {
     #expect(read.contains("Call 12 34 56 78"))
     // P158: the name is not shown either.
     #expect(read.contains("Letter type: a decision (vedtak)"))
-    #expect(!read.contains { $0.contains("From: ") || $0 == "Contact NAV" })
+    #expect(read.contains("From: Not found"))
+    #expect(!read.contains { $0.contains("From: NAV") || $0.hasPrefix("Contact ") })
     #expect(!read.contains { $0.hasPrefix("Open ") })
   }
 
@@ -182,7 +186,8 @@ struct ResultViewTests {
     #expect(
       named.map(\.identifier) == [
         "result.disclosure", "original.pill", "result.lang.so", "result.lang.nb", "result.lang.en",
-        "result.summary_label", "result.asks.label", "contact.label", "contact.call", "link.row",
+        "result.summary_label", "deadline.label", "result.asks.label", "contact.label",
+        "contact.call", "link.row",
         "original.heading", "feedback.question", "feedback.yes", "feedback.partly", "feedback.no",
         "feedback.skip", "result.done", "result.keep",
       ])
@@ -530,6 +535,110 @@ struct ResultViewTests {
     #expect(!model.counters.shouldAskUnderstanding)
   }
 
+  // MARK: The end of a result (P197, P192)
+
+  /// What a finger touches where nothing above it takes the tap.
+  private final class Backdrop: UIView {}
+
+  private struct BackdropView: UIViewRepresentable {
+    func makeUIView(context: Context) -> Backdrop { Backdrop() }
+    func updateUIView(_ view: Backdrop, context: Context) {}
+  }
+
+  @MainActor @Observable fileprivate final class Asking {
+    var question = ResultPage.Question.asked
+  }
+
+  /// The question and the last buttons under it, as they end a result. Not in a scroll view: in
+  /// one, UIKit gives the same view for a button and for the empty paper beside it.
+  private struct End: View {
+    let asking: Asking
+    @Environment(LocalizationController.self) private var localization
+
+    var body: some View {
+      VStack(spacing: Space.blockGap) {
+        switch asking.question {
+        case .hidden: EmptyView()
+        case .asked: UnderstandingPrompt { _ in }
+        case .thanked: Text(verbatim: localization.text(.feedbackThanks))
+        }
+        LastButtons(
+          question: asking.question, isNothingSaved: true, lastButton: .keep {}, onDone: {})
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, Space.screenMargin)
+      .background(BackdropView())
+    }
+  }
+
+  /// The buttons move up where an answer was. The second half of a double tap must not press one.
+  @Test(
+    arguments: AppLanguage.allCases,
+    [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityLarge])
+  func aFingerWhereAnAnswerWasReachesNoButtonAtFirst(
+    language: AppLanguage, textSize: UIContentSizeCategory
+  ) async throws {
+    for after in [ResultPage.Question.thanked, .hidden] {
+      let asking = Asking()
+      let view = try await HostedView(language: language, textSize: textSize, on: Self.tall) {
+        End(asking: asking)
+      }
+      func frame(_ key: L10nKey) throws -> CGRect { try element(key, in: view).frame }
+      let answers = try [L10nKey.feedbackYes, .feedbackPartly, .feedbackNo, .feedbackSkip]
+        .map(frame).reduce(CGRect.null) { $0.union($1) }
+      let before = try [L10nKey.resultDone, .resultKeep].map(frame)
+
+      asking.question = after
+      let clock = ContinuousClock()
+      let start = clock.now
+      try await HostedView.wait(for: "the buttons to move") {
+        view.elements.first { $0.identifier == L10nKey.resultDone.rawValue }
+          .map { $0.frame.minY < before[0].minY } == true
+      }
+      let buttons = try [L10nKey.resultDone, .resultKeep].map(frame)
+      #expect(buttons.contains { $0.intersects(answers) }, "\(answers) \(buttons)")
+      /// Whether a finger reaches each of the two.
+      func open() -> [Bool] {
+        buttons.map { !(view.touched(x: $0.midX, y: $0.midY) is Backdrop) }
+      }
+      var looks: [[Bool]] = []
+      while clock.now - start < .milliseconds(480) {
+        looks.append(open())
+        try await Task.sleep(for: .milliseconds(4))
+      }
+      #expect(looks.allSatisfy { $0 == [false, false] }, "\(after): \(looks)")
+      try await HostedView.wait(for: "taps") { open() == [true, true] }
+    }
+  }
+
+  /// Where the answers, Done and "Keep this letter" lie on the page before and after an answer,
+  /// printed for the report. Done moves up by what the page loses.
+  @Test(
+    arguments: AppLanguage.allCases,
+    [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityLarge])
+  func theLastButtonsMoveUpAfterAnAnswer(
+    language: AppLanguage, textSize: UIContentSizeCategory
+  ) async throws {
+    func frames(_ question: ResultPage.Question, _ keys: [L10nKey]) async throws -> [CGRect] {
+      let page = Page(
+        explanation: RunningExample.explanation, language: language, question: question,
+        isNothingSaved: true)
+      let view = try await HostedView(language: language, textSize: textSize, on: Self.tall) {
+        page
+      }
+      return try keys.map { try element($0, in: view).frame }
+    }
+    let before = try await frames(
+      .asked, [.feedbackYes, .feedbackPartly, .feedbackNo, .resultDone, .resultKeep])
+    let after = try await frames(.thanked, [.resultDone, .resultKeep])
+    func span(_ frame: CGRect) -> String { "\(Int(frame.minY))-\(Int(frame.maxY))" }
+    print(
+      "F5 \(language.rawValue) \(textSize.rawValue): yes \(span(before[0])), partly "
+        + "\(span(before[1])), no \(span(before[2])), Done \(span(before[3])) -> \(span(after[0])), "
+        + "Keep \(span(before[4])) -> \(span(after[1]))")
+    #expect(after[0].minY < before[3].minY)
+  }
+
   // MARK: The AI sheet
 
   @Test func theSheetSaysFourThings() async throws {
@@ -550,6 +659,40 @@ struct ResultViewTests {
     try view.element("I understand").activate()
     #expect(closed == 2)
     #expect(try view.element("I understand").identifier == "aisheet.cta")
+  }
+
+  /// It comes by itself and only once: a quick tap meant for the screen before closes nothing.
+  @Test func theSheetTakesNoTapWhenItComes() async throws {
+    let model = try await finishedModel(aiSheetSeen: false)
+    let view = try await HostedView { ResultView(model: model) }
+    func isReached(_ key: L10nKey) -> Bool {
+      guard let place = view.elements.first(where: { $0.identifier == key.rawValue })?.frame
+      else { return false }
+      return view.reachesPage(view.sheet, at: place)
+    }
+    while view.sheet == nil { try await Task.sleep(for: .milliseconds(1)) }
+    let start = ContinuousClock.now
+    var early: [L10nKey] = []
+    while ContinuousClock.now - start < .milliseconds(1_000) {
+      early += [L10nKey.sheetClose, .aisheetCta].filter(isReached)
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(early.isEmpty, "\(early.count) times")
+    try await HostedView.wait(for: "taps") { isReached(.sheetClose) && isReached(.aisheetCta) }
+  }
+
+  @Test func theSheetIsAsHighAsItsText() async throws {
+    let view = try await HostedView {
+      Color.clear.sheet(isPresented: .constant(true)) { AISheetView {} }
+    }
+    func find(_ view: UIView) -> UIScrollView? {
+      view as? UIScrollView ?? view.subviews.lazy.compactMap(find).first
+    }
+    try await HostedView.wait(for: "the sheet") { view.sheet?.isBeingPresented == false }
+    try await Task.sleep(for: .seconds(1))
+    let page = try #require(view.sheet?.view.flatMap(find))
+    let insets = page.adjustedContentInset
+    #expect(abs(page.bounds.height - insets.top - insets.bottom - page.contentSize.height) < 1)
   }
 
   private func isAISheetShown(in view: HostedView) -> Bool {
