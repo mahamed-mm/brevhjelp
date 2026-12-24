@@ -309,6 +309,52 @@ struct FlowComponentTests {
     #expect(progress.elements.allSatisfy { !$0.traits.contains(.button) })
   }
 
+  /// P111: the plane means "is sent". So it stands beside a sentence that says so, and not before.
+  @available(iOS 18, *)
+  @Test(arguments: [DynamicTypeSize.large, .accessibility5])
+  func thePlaneStandsBesideWhatIsSent(size: DynamicTypeSize) throws {
+    /// Everything black under the bar.
+    func ink(isBodySent: Bool, removedCount: Int) throws -> CGRect {
+      let drawing = try Drawing(width: 362) {
+        SendProgress(isBodySent: isBodySent, removedCount: removedCount)
+          .dynamicTypeSize(size).localized(by: LocalizationController(language: .so))
+      }
+      let line = CGRect(x: 0, y: 10, width: 24, height: drawing.size.height - 10)
+      return try #require(drawing.box(.black, in: line))
+    }
+    // The same first letters without a symbol: "Q" is at the edge.
+    let sending = try ink(isBodySent: false, removedCount: 1)
+    #expect(sending.minX < 3)
+    for removedCount in [0, 1] {
+      let sent = try ink(isBodySent: true, removedCount: removedCount)
+      #expect(sent != sending)
+      let words = try Drawing(width: 362) {
+        SymbolLabel(
+          text: text(removedCount > 0 ? .processingReassureSome : .processingReassureNone),
+          symbol: .paperplane, style: .paragraph
+        )
+        .foregroundStyle(Color(.textPrimary))
+        .dynamicTypeSize(size)
+      }
+      let own = try #require(words.box(.black, in: CGRect(x: 0, y: 0, width: 24, height: 1000)))
+      #expect(abs(own.height - sent.height) < 1 && abs(own.minX - sent.minX) < 1)
+    }
+  }
+
+  /// What stands under it must not move when one sentence takes the place of another.
+  @Test(arguments: DynamicTypeSize.allCases, AppLanguage.allCases)
+  func sendProgressKeepsItsHeight(size: DynamicTypeSize, language: AppLanguage) throws {
+    for width in [335.0, 362, 400] {
+      let heights = try [(false, 0), (false, 1), (true, 0), (true, 1)].map { isBodySent, removed in
+        try Drawing(width: width, scale: 1) {
+          SendProgress(isBodySent: isBodySent, removedCount: removed)
+            .dynamicTypeSize(size).localized(by: LocalizationController(language: language))
+        }.size.height
+      }
+      #expect(Set(heights).count == 1, "\(width): \(heights)")
+    }
+  }
+
   /// While the pages are read nothing is explained or sent yet, and nothing says so (6.18).
   @Test func readingHasASmallBarAndOneLine() async throws {
     let line = "Warqadda ayaa la akhrinayaa…"

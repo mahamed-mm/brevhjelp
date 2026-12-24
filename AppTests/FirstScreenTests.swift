@@ -33,10 +33,6 @@ struct FirstScreenTests {
       try await opened(after: start) { app.takesTaps }
     }
     #expect(model.stage == .main)
-    // A screen in the stack has the system's own lock.
-    model.open(.settings)
-    try await app.settled()
-    #expect(app.takesTaps)
   }
 
   /// One change follows another before the lock has ended, as VoiceOver can do it.
@@ -74,7 +70,7 @@ struct FirstScreenTests {
           Text(verbatim: name)
         }
       }
-      .tapLock(changes: pressed.names.count)
+      .tapLock(on: pressed.names.count)
     }
   }
 

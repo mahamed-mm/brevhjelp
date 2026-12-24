@@ -20,6 +20,59 @@ import Testing
     #expect(LineBreaks.betweenDigitGroups(text) == expected.replacing("|", with: "\u{200B}"))
   }
 
+  @Test(arguments: [
+    ("en\nto\ntre\nfire\nfem", 2, ["en\nto", "tre\nfire", "fem"]),
+    // A line that needs three lines counts as three.
+    ("Vi har behandlet saken\nto\ntre", 3, ["Vi har behandlet saken", "to\ntre"]),
+    // Not at the space that comes first.
+    ("en\nto ord\ntre", 2, ["en\nto ord", "tre"]),
+    ("Vi har behandlet saken din", 2, ["Vi har behandlet ", "saken din"]),
+    ("Beløpet er 1 180 200 kroner nå", 1, ["Beløpet ", "er 1 180 200 ", "kroner nå"]),
+    ("en\n\n\nto\n", 2, ["en\n", "\nto\n"]), ("en\nto", 2, ["en\nto"]), ("", 1, [""]),
+    (String(repeating: "x", count: 100), 1, [String(repeating: "x", count: 100)]),
+  ])
+  func aLongTextIsCutAtTheEndOfALine(text: String, limit: Int, blocks: [String]) {
+    #expect(LineBreaks.drawnBlocks(of: text, lines: limit) == blocks)
+  }
+
+  /// Where it is cut nobody sees it: the same lines at the same places.
+  @Test(arguments: [DynamicTypeSize.large, .accessibility5], [2, 3] as [CGFloat])
+  @MainActor func theCutIsNotSeen(size: DynamicTypeSize, scale: CGFloat) throws {
+    let text = """
+      Vi har behandlet søknaden din om dagpenger.
+      Beløp: 1 180 kroner fra 01.12.2026
+      Kari
+
+      Klagefristen er 6 uker fra dagens dato.
+      Du kan klage til NAV.
+      Hilsen
+      NAV Oslo
+      """
+    for spacing in [0, 4.3] as [CGFloat] {
+      func draw(_ limit: Int) throws -> Drawing {
+        try Drawing(width: 322, scale: scale) {
+          SensitiveText(text, linesInOneText: limit).font(.body.monospacedDigit())
+            .foregroundStyle(.black).lineSpacing(spacing).dynamicTypeSize(size)
+        }
+      }
+      let whole = try draw(.max)
+      for limit in [6, 9] {
+        let blocks = LineBreaks.drawnBlocks(of: text, lines: limit).count
+        #expect(blocks > 1)
+        let cut = try draw(limit)
+        let (lines, expected) = (cut.rows(.black), whole.rows(.black))
+        #expect(lines.count == expected.count)
+        // The height of each text is rounded up to a pixel.
+        let pixels = CGFloat(blocks - 1) * 2 / scale + 0.01
+        #expect(abs(cut.size.height - whole.size.height) <= pixels)
+        for (line, other) in zip(lines, expected) {
+          #expect(abs(line.minY - other.minY) <= pixels, "\(line) \(other)")
+          #expect(line.minX == other.minX && line.maxX == other.maxX)
+        }
+      }
+    }
+  }
+
   @available(iOS 18, *)
   @MainActor private func lines(
     of text: String, size: DynamicTypeSize, width: CGFloat, height: CGFloat? = nil

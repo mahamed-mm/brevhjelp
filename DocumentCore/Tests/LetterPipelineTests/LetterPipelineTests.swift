@@ -37,6 +37,17 @@ import Testing
     #expect(!leaksNumber)
   }
 
+  /// The request has nothing that the text on the screen does not show (P128).
+  @Test func unseenCharactersAreNeverInTheRequest() throws {
+    let page = "NAV\u{200B} Oslo\u{202E}\nKlage\u{AD}fristen er\u{A0}6 uker\u{E0041}.\u{FEFF}"
+    let letter = LetterPipeline.prepare(try Letter.document(pages: [page]))
+    let text = try #require(try sentObject(letter)["text"] as? String)
+    #expect(
+      text.unicodeScalars.map(\.value)
+        == "NAV Oslo\nKlagefristen er\u{A0}6 uker.".unicodeScalars.map(\.value))
+    #expect(letter.text.value == text)
+  }
+
   // The proxy refuses more than 40 000 code points or 49 152 bytes for good: "Try again" sends
   // the same bytes. A removed number grows the text: the token is longer than an ID number.
 
