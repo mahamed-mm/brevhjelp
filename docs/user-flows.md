@@ -1,6 +1,10 @@
 # Brevhjelp — User flows (MVP)
 
 Status: Phase 3 draft, 2026-12-20. Awaiting Gate 3.
+Updated 2026-12-24 (Phase 10) to say what the app does. "P…" is a ruling
+of the Phase 10 ledger, "R…" one of `docs/plans/phase-10.md`. Some of the
+last rulings (P184 to P198, P206) are written as decided while the code is
+still being joined.
 Owner: product-planner. Screens are designed by ui-designer in
 `design/screens.md` using the screen names below, unchanged.
 
@@ -53,10 +57,9 @@ flowchart TD
     A["Language Select<br/>Soomaali pre-selected"] -->|Continue| B["Privacy Promise<br/>3 promises + AI can be wrong"]
     B -->|I understand| C["Camera Primer<br/>start screen"]
     C -->|Scan a letter| D["iOS camera dialog<br/>system, phone language"]
-    C -->|Not now| C
     D -->|Allow| E["Scanner"]
     D -->|Don't Allow| F["Camera Denied<br/>explain + Open Settings"]
-    F -->|Open Settings| G["iOS Settings app"]
+    F -->|the user opens Settings| G["iOS Settings app"]
     G -->|returns to app| C
     F -->|Not now| C
 ```
@@ -83,22 +86,24 @@ Steps:
    text in all three languages, no browser needed. Primary action:
    **I understand**.
    ⇢ stored (device): promise-seen flag, so this screen is not shown again.
-3. **Camera Primer.** This is the start screen from now on. One icon, one
-   sentence: "To read a letter, Brevhjelp needs the camera. The photo stays
-   on your phone." A second line only on first use: "Your phone will ask
+3. **Camera Primer.** This is the start screen from now on. One sentence:
+   "To read a letter, Brevhjelp needs the camera. The photo stays on your
+   phone." On first use a second line stands above it: "Your phone will ask
    you. Tap **Allow**." The word shown is the one iOS will display in the
-   phone's language, even if the app is in Somali. Primary action: **Scan
-   a letter**. Secondary: **Not now** (stays here). Quiet links: Settings;
-   History (only when history is on).
+   phone's language, even if the app is in Somali; the line is shown only
+   when the phone is in Norwegian or English (R9). Primary action: **Scan a
+   letter**. There is no "Not now" (P195). Quiet links: Settings; Saved
+   letters (only when history is on).
 4. **iOS camera dialog.** System screen. The app cannot change its words.
 5. **Allow → Scanner.** Flow 2 begins.
-6. **Don't Allow → Camera Denied.** One sentence: "Brevhjelp can't open the
-   camera yet. You can allow it in Settings." Three short numbered rows
-   with icons: Open Settings → Camera → turn on. Primary action: **Open
-   Settings** (deep link to the app's page in iOS Settings). Secondary:
-   **Not now** → Camera Primer. On return from iOS Settings the app lands
-   on Camera Primer; if permission is now granted, "Scan a letter" opens
-   the Scanner directly.
+6. **Don't Allow → Camera Denied.** "Brevhjelp can't open the camera yet.
+   You can allow it in Settings." Under it: "Open the Settings app yourself
+   and find Brevhjelp." Three short numbered rows with symbols: Open
+   Settings → Camera → turn on. Action: **Not now** → Camera Primer. A button
+   that opens the app's page in iOS Settings is built but not shown until a
+   check on a phone has passed (R8). When the user comes back and the camera
+   is allowed, the app shows Camera Primer with "Camera is on.", and "Scan a
+   letter" opens the Scanner.
 7. **Later launches.** The app opens on Camera Primer. If camera permission
    is granted, the dialog sentence is hidden and "Scan a letter" goes
    straight to Scanner. If permission is denied, "Scan a letter" goes to
@@ -112,43 +117,46 @@ No network in this flow.
 
 ```mermaid
 flowchart TD
-    A["Scanner<br/>system scanner, auto-capture"] -->|page captured| B{"Blur check<br/>on device"}
-    B -->|blurry| A
-    B -->|ok| C["Multi-page prompt<br/>Does the letter have more pages?"]
+    A["Scanner<br/>system scanner, auto-capture"] -->|pages returned| C["Multi-page prompt<br/>Does the letter have more pages?"]
     C -->|Add page| A
+    C -->|Cancel| K["Camera Primer"]
     C -->|Done| D["OCR on device<br/>memory only"]
-    D -->|too little text| X["Error Unreadable<br/>see Flow 4"]
+    D -->|a page cannot be read| X["Error Unreadable<br/>see Flow 4"]
     D -->|text found| E["Text Review<br/>Did we read this right?"]
+    E -->|Back, pages kept| C
     E -->|No, scan again| A
     E -->|Yes, this is right| F["Redaction on device<br/>fødselsnummer, D-number"]
     F --> G["Redaction Preview<br/>We removed N ID numbers"]
     G -->|Back| E
     G -->|Send for explanation| H["Processing<br/>⇢ network"]
     H -->|Stop| G
-    H -->|no connection / timeout / error| G
+    H -->|send failed, Back to the letter| G
+    H -->|send failed, Try again| H
     H -->|confidence high or medium| I["Result"]
-    H -->|confidence low or needs_human_help| J["Result Low Confidence<br/>see Flow 3"]
-    I -->|Done| K["Camera Primer"]
+    H -->|not sure or partial| J["Result Low Confidence<br/>see Flow 3"]
+    I -->|Done| K
 ```
 
 Steps:
 
 1. **Scanner.** System document scanner opens full screen. Live edge
-   outline, auto-capture when the outline is stable, one shutter, one
-   exit. Our own banner appears over it when the last frame was blurry:
-   "The photo is blurry. Hold still and try more light." Primary action:
-   **shutter** (or auto-capture). Secondary: **Cancel** → Camera Primer.
-   The photo is held in memory only. It is never written to the Photos
+   outline, auto-capture when the outline is stable, one shutter, one exit.
+   The app puts nothing over it (no blur banner). Primary action:
+   **shutter** (or auto-capture). Secondary: **Cancel** → Camera Primer when
+   no page has been taken, otherwise back to
+   the prompt with the pages (P74). The photo is held in memory only. It is
+   never written to the Photos
    library.
-2. **Multi-page prompt.** Immediately after the first captured page, a
-   sheet in words: "Does the letter have more pages?" with a thumbnail of
-   the page just taken. Primary action: **Done** (one page is the common
-   case, so Done is primary). Secondary: **Add page** → Scanner for the
-   next page; **Take again** → Scanner, replacing this page. Details in
-   Flow 5.
+2. **Multi-page prompt.** After the system scanner returns, a sheet in
+   words: "Does the letter have more pages?" with a thumbnail of each page.
+   Primary action: **Done** (one page is the
+   common case, so Done is primary). Secondary: **Add page** → Scanner for
+   the next page; **Take again** → Scanner, replacing this page; **Cancel**
+   ends the letter. Details in Flow 5.
 3. **OCR on device.** Vision runs over all pages in order. A short "Reading
-   the letter…" indicator; no new screen. If almost no text is found, go
-   to Error Unreadable (Flow 4). (memory only)
+   the letter…" indicator; no new screen. If the whole letter has too little
+   text, or a page is blurry and has too little, go to Error Unreadable
+   (Flow 4). (memory only)
 4. **Text Review.** Heading: "Did we read this right?" A card reads back:
    - Sender, as recognised: "NAV" (from the letterhead text).
    - Letter date: "12 December 2026".
@@ -158,10 +166,12 @@ Steps:
      the sentence only, never a computed date. No deadline is shown to the
      user before the guard in step 8 has run.
    A field the OCR is unsure about is shown as an amber row: "Check this".
-   A pill at the top opens the **full recognised text**, page by page,
-   with the photo of each page beside it so the user can compare. Primary
-   action: **Yes, this is right**. Secondary: **No, scan again** → Scanner,
-   discarding all pages. There is no text editing in MVP.
+   A pill opens the **full recognised text**, one page at a time, with the
+   photo of that page under it so the user can compare. Primary action:
+   **Yes, this is right**. Secondary: **No, scan again** →
+   Scanner, discarding all pages. **Back** → the prompt with all pages kept
+   (P82). "Nothing has been sent yet." stands at the top, but not once "Send"
+   has been tapped for this letter (P73). There is no text editing in MVP.
    Note: the read-back fields on this screen come from on-device pattern
    matching only. The AI has not been called yet.
 5. **Redaction on device.** The redactor removes every fødselsnummer and
@@ -183,7 +193,7 @@ Steps:
    proxy; the proxy forwards to the EU/EEA-region AI provider and returns
    the structured JSON. No device identifier and no UI language are sent.
    The client pins the HTTP headers Accept-Language to "*" and User-Agent
-   to "Brevhjelp/<version>" so the device locale and OS build do not leak
+   to "Brevhjelp/1" so the device locale and OS build do not leak
    (`docs/ai-pipeline.md` 3.1). The proxy
    sees the phone's internet address, as any website does; it is not
    stored with the letter and is kept only in short-lived operational logs.
@@ -191,62 +201,68 @@ Steps:
    a calm progress indicator and one reassurance line: "Sent without your
    ID number." or "Sent. No ID number was found in this letter." Then a
    second line after a few seconds: "This usually takes under a minute."
-   Secondary action: **Stop** → stops waiting for the answer and returns
-   to Redaction Preview. Stop copy must never say "not sent" or "your
+   Secondary action: **Stop and go back** → stops waiting for the answer and
+   returns to Redaction Preview. Stop copy must never say "not sent" or "your
    letter stayed on your phone": once the request has started, the text
    may already have reached the provider. Acceptable: "Stopped. Nothing
-   was saved." States:
-   - No connection (request never started): "No internet connection. Your
-     letter has not left your phone. Try again when you are connected."
-     → Redaction Preview. This is the only state allowed to say the text
-     did not leave.
-   - Timeout or server error (request may have started): "We couldn't
-     reach the service. Nothing was saved. Try again." → Redaction
-     Preview. Never claims the text was not sent.
+   was saved." State:
+   - Send failed, for any reason, offline too: "We couldn't reach the
+     service. Nothing was saved." with **Try again** (sends the same text
+     again) and **Back to the letter** → Redaction Preview. The app never
+     claims the text was not sent. (The separate offline message is
+     superseded.)
    Nothing is stored at this step. The proxy keeps no request or response
    body. The app never writes the AI response to a disk cache.
 8. **Routing on the response.**
    - `confidence` high or medium → Result.
    - `confidence` low or `needs_human_help` true → Result Low Confidence.
    - `deadline` present but `deadline_source_quote` null, or the quote not
-     found verbatim in the recognised text → the deadline is treated as not
+     found verbatim in the recognised text, or an exact date that is no time
+     limit of a letter that names one (P199) → the deadline is treated as not
      found (guardrail 3). If `letter_type` is vedtak, varsel, krav or
      innkalling, this becomes the partial case in Flow 3.
-   - `official_link` not on the allowlist → link dropped (guardrail 6).
+   - `official_link` not on the allowlist, or a sender the letter does not
+     prove → no link (guardrail 6).
+   - A date or a length of time in the AI's texts that is not in the letter →
+     Result Low Confidence, variant A.
 9. **Result.** Order from top:
    1. **AI disclosure line**, body size, always visible, not dismissible:
       "Made by AI. It can be wrong. Check it against the letter text
       below." On the very first result a one-time sheet explains it with
-      icon rows, including "This is not legal advice."
-   2. **Original text pill**, persistent at the top: "Letter text".
+      numbered rows, including "This is not legal advice."
+   2. **Original text pill**: "Letter text".
    3. **Result language switch**: Soomaali | Norsk | English. Local; see
       Flow 7.
    4. **Sender and letter type**: "From NAV. This is a decision (vedtak)."
+      A sender that the letter does not prove is shown as "From: Not found".
    5. **Summary** in the chosen language, in a card visibly labelled as
       the AI explanation.
    6. **Deadline card**, its own visual treatment: the date in large
       type, then the exact letter sentence in a quoted block directly
       beneath it: "Klagefristen er 6 uker fra datoen på dette brevet." If no
       deadline: "We did not find a deadline in this letter. Check the
-      letter."
+      letter." At accessibility text sizes it stands before the summary.
    7. **What the letter asks**: vertical list, one item per row, each a
       restatement of something the letter itself says, never a
       recommendation. Example: "The letter says you can complain within
       6 weeks." Not: "You should complain."
-   8. **Contact**: "[sender]: [number]" as a tappable call button, with the
-      letter sentence it came from beneath it.
-   9. **Official link**: one button, allowlisted domain only, opens Safari.
-      ⇢ network (leaves the app; the letter is not sent anywhere).
-   10. **Original recognised text**, full, page by page, redaction markers
-       visible.
-   11. Optional one-tap question, at most once a week: "Did this help you
+   8. **Contact**: a call button with the number, under "Contact [sender]",
+      with the letter sentence it came from beneath it.
+   9. **Official link**: one row, allowlisted domain only, opens an in-app
+      browser view. ⇢ network (the letter is not sent anywhere).
+   10. Optional one-tap question, at most once a week: "Did this help you
        understand the letter? Yes / Partly / No." Skippable. ⇢ stored
        (device): three counters only.
+   11. While history is off and the letter is not saved: "Nothing is saved.
+       Each letter is forgotten when you close it."
+   12. **Done**, then **Keep this letter** or **Delete this**.
+   13. **Original recognised text**, full, page by page, redaction markers
+       visible. It is the last block (P206).
    Primary action: **Done** → Camera Primer. Secondary: **Keep this
-   letter** (only when history is off; opens the history explanation sheet
-   from Flow 6). When history is on, the result is saved on arrival:
-   ⇢ stored (device): result JSON plus redacted recognised text, never the
-   photo. A quiet "Delete this" appears on the result.
+   letter** (when the letter is not saved; with history off it opens the
+   history explanation sheet from Flow 6). When history is on, the result is
+   saved on arrival: ⇢ stored (device): result JSON plus redacted recognised
+   text, never the photo. "Delete this" then stands in its place.
 10. **Session end.** Photos and unredacted text in memory are discarded
     when the user leaves Result, taps Done, or the app is terminated.
 
@@ -287,14 +303,18 @@ the AI has set `needs_human_help`.
    sentence, large type: "We're not sure what this letter means." Second
    line: "Contact [sender] to be sure." Then, in this order:
    - What we did understand, kept minimal and factual: "From [sender]." and
-     the letter date if found. No summary, no letter type if unsure.
+     the letter date if found. No summary, no letter type. A sender that the
+     letter does not prove is shown as "From: Not found".
    - **Call [number]** as the primary action, with the source sentence
      from the letter beneath it ("Har du spørsmål, ring oss på …").
    - **Official link** for [sender], allowlisted domain only; if the sender
-     is a bank or debt collector, no link (Assumption A2).
-   - **Letter text** pill and the full recognised text, as on Result.
-   Secondary actions: **Scan again** (if the photo may have been the
-   problem; goes to Scanner), **Done**.
+     is a bank or debt collector, or the sender is not proven, no link
+     (Assumption A2).
+   - **Letter text** pill; the full recognised text stands last, below the
+     buttons.
+   Secondary actions: **Scan again** (if the photo may have been the problem;
+   goes to Scanner; not on a saved copy), **Done**, **Delete this** when
+   saved.
    If neither a phone number nor an allowlisted sender was found, the
    screen says: "The phone number is usually printed at the top of the
    letter." and offers the sender picker described in Flow 4, step 4
@@ -307,7 +327,8 @@ the AI has set `needs_human_help`.
 
 The AI is confident about the sender and type but the deadline is missing
 or failed the source-quote guard, and `letter_type` is one where a date
-matters (vedtak, varsel, krav, innkalling).
+matters (vedtak, varsel, krav, innkalling). The sender must be proven by the
+letter; otherwise the user gets variant A (R10, P18).
 
 1. **Result Low Confidence, partial variant.** Same AI disclosure line.
    Heading: "We understood who sent this, but not the deadline." Then:
@@ -317,7 +338,8 @@ matters (vedtak, varsel, krav, innkalling).
      deadline sentence. Letters like this often have one. Check the
      letter or ask [sender]." No date is shown. Never a guessed date.
    - **Call [number]** primary, with source sentence.
-   - Official link, what the letter asks, original text, as on Result.
+   - Official link, what the letter asks, as on Result; then the buttons,
+     then the original text.
    Primary action: **Call [number]**. Secondary: **Done**.
    A partial result never says "there is no deadline". It says "we could
    not find one".
@@ -335,52 +357,49 @@ shown. No separate screen.
 
 ```mermaid
 flowchart TD
-    A["Scanner"] -->|captured| B{"Blur check"}
-    B -->|blurry| A
-    B -->|ok| C["OCR on device"]
-    C -->|too little text<br/>or garbage| D["Error Unreadable<br/>over the camera"]
+    A["Scanner"] -->|pages| C["Multi-page prompt, Done<br/>OCR on device"]
+    C -->|a page cannot be read| D["Error Unreadable"]
     C -->|text found| E["Text Review"]
     D -->|Try again| A
     D -->|I can't take a better photo| F["Sender picker sheet<br/>Who sent the letter?"]
-    F -->|pick sender| G["Contact card<br/>link + main number from allowlist"]
-    G -->|Call| H["Phone app"]
-    G -->|Open link| I["Safari ⇢ network"]
+    F -->|pick sender| G["Contact card<br/>official link from allowlist"]
+    G -->|Open link| I["In-app browser ⇢ network"]
     D -->|Close| J["Camera Primer"]
 ```
 
 Steps:
 
-1. **Trigger.** Either the on-device blur check fails twice in a row, or
-   OCR returns too little usable text (threshold set in Phase 4), or the
-   text is mostly unrecognisable characters.
-2. **Error Unreadable.** Shown as a card over the dimmed camera, so the
-   user has not lost their place. Blame-free heading: "We couldn't read
+1. **Trigger.** One photo that cannot be read is enough (P78): OCR returns
+   too little usable text for the letter, or a page is blurry and has too
+   little text (R7); also when the scanner fails.
+2. **Error Unreadable.** Shown as a card (a full sheet at large text) on a
+   dark background; the camera is closed. With several pages it names the
+   pages to take again. Blame-free heading: "We couldn't read
    this photo." Three icon rows, one sentence each:
    - "Use more light. Near a window or a lamp."
-   - "Hold the phone still until the outline turns green."
+   - "Hold the phone still until the outline locks onto the page."
    - "Keep the whole page in the picture."
-   Primary action: **Try again** → Scanner, same session; pages already
-   captured are kept unless the user chooses "Start over" in the multi-page
-   prompt.
+   Primary action: **Try again** → Scanner for the pages that must be taken
+   again, or the multi-page prompt when there are none; the pages that could
+   be read are kept.
    Secondary, visually quieter: **I can't take a better photo**.
    Tertiary: **Close** → Camera Primer.
-3. **Second attempt fails.** The same screen, with one more row: "You can
+3. **Second attempt fails.** The same screen, with a fourth row: "You can
    also ask someone to hold the letter flat while you take the photo."
 4. **Sender picker sheet** (Assumption A14, Open question 18). "Who sent the
    letter? Look at the logo at the top." A short vertical list of
    allowlisted official senders with their names as printed on letters
    (NAV, Skatteetaten, UDI, Helfo, "my kommune", "a bank or debt
-   collector", "I don't know"). Choosing one shows a contact card with the
-   official link and the main phone number from the allowlist, never from
-   the AI. "My kommune", "A bank or debt collector" and "I don't know" show
+   collector", "I don't know"). Choosing one shows the official link from
+   the allowlist, never from the
+   AI. There is no phone number yet: the list has no checked numbers (R5,
+   question 18). "My kommune", "A bank or debt collector" and "I don't know"
+   show
    the generic sentence: "The phone number is usually printed at the top of
    the letter. You can also ask someone you trust to read it with you."
-   The app never asks which kommune; if a kommune choice is added later,
-   it is not stored and not sent anywhere, because it is location data.
-   Primary action on the card:
-   **Call**. Secondary: **Open link** (Safari ⇢ network).
-   If the founder answers no to question 18, step 4 reduces to the
-   sentence above with no picker.
+   The app never asks which kommune; if a kommune choice is added later, it
+   is not stored and not sent anywhere, because it is location data. Primary
+   action on the card: **Open link** (⇢ network).
 
 No letter data leaves the device in this flow. Nothing is stored.
 
@@ -390,43 +409,39 @@ No letter data leaves the device in this flow. Nothing is stored.
 
 ```mermaid
 flowchart TD
-    A["Scanner<br/>page 1"] -->|captured| B["Multi-page prompt<br/>1 page so far"]
+    A["Scanner<br/>one or more pages"] -->|returns| B["Multi-page prompt<br/>n pages so far, thumbnails in order"]
     B -->|Done| F["OCR on device, all pages in order"]
-    B -->|Add page| C["Scanner<br/>page 2"]
-    B -->|Take again| A
-    C -->|captured| D["Multi-page prompt<br/>2 pages so far, thumbnails in order"]
-    D -->|Add page| E["Scanner<br/>page 3 …"]
-    D -->|Done| F
-    D -->|tap a thumbnail| G["Page actions<br/>Take again / Remove"]
-    G --> D
-    D -->|Start over| A
+    B -->|Add page| A
+    B -->|Take again, 1 page| A
+    B -->|tap a thumbnail| G["Page actions<br/>Take again / Remove"]
+    G --> B
+    B -->|Start over, 2+ pages| A
+    B -->|Cancel| J["Camera Primer"]
     F --> H["Text Review<br/>text combined, page markers"]
 ```
 
 Steps:
 
-1. **Scanner, page 1.** As Flow 2.
-2. **Multi-page prompt, 1 page.** In words, not just a thumbnail: "Does the
-   letter have more pages?" Count line: "1 page so far." Thumbnail of page
-   1. Primary action: **Done**. Secondary: **Add page**, **Take again**.
-3. **Scanner, page 2.** The system scanner's own "ready for next page"
-   state is visible, but our prompt returns after each capture so the
-   choice is always in words.
-4. **Multi-page prompt, 2 or more pages.** Count line: "2 pages so far."
-   Thumbnails in capture order, numbered 1, 2, 3. Tapping a thumbnail
-   opens **Page actions**: **Take again** (replaces that page in place) or
-   **Remove**. Reordering by drag is not in MVP; order is capture order,
-   and the instruction says "Take the pages in order, front page first."
-   Secondary: **Start over** discards all pages → Scanner. Primary: **Done**.
-5. **OCR on device, all pages.** Text from each page is recognised
-   separately and joined in page order with a visible marker between
-   pages: "— Page 2 —". The marker is shown in Text Review, Redaction
-   Preview and in the original text on Result, so the user can match text
-   to paper. The combined text, with markers, is what the redactor runs
-   over and what is sent. The page count is sent alongside so the AI knows
-   the structure. (memory only)
-6. **Text Review.** As Flow 2. The read-back card draws from all pages. The
-   full-text view shows each page's text beside that page's photo.
+1. **Scanner.** As Flow 2. The system scanner takes one or more pages and
+   then returns them all.
+2. **Multi-page prompt.** In words, not just a thumbnail: "Does the letter
+   have more pages?" Count line: "1 page so far." or "2 pages so far."
+   Thumbnails in capture order, numbered 1, 2, 3. Primary action: **Done**.
+   Secondary: **Add page**; **Take again** (1 page) or **Start over** (2 or
+   more, discards all pages → Scanner); **Cancel** (ends the letter).
+3. Tapping a thumbnail opens **Page actions**: **Take again** (replaces that
+   page in place) or **Remove**. A removal in the first second after the
+   actions opened does nothing and asks again (P198). Reordering by drag is
+   not in MVP; order is capture order, and the instruction says "Take the
+   pages in order, front page first."
+4. **OCR on device, all pages.** Text from each page is recognised
+   separately and joined in page order with a visible marker between pages:
+   "— Page 2 —". The marker is shown in Redaction Preview and in the original
+   text on Result, so the user can match text to paper. The combined text,
+   with markers, is what the redactor runs over and what is sent. The page
+   count is sent alongside so the AI knows the structure. (memory only)
+5. **Text Review.** As Flow 2. The read-back card draws from all pages. The
+   full-text view shows one page at a time, its text and its photo.
 
 Limits in MVP: a soft cap on pages (set in Phase 4, likely around six) with
 a plain message: "That is a lot of pages. Brevhjelp works best with the
@@ -462,13 +477,15 @@ Steps:
    explanation: "Nothing is saved. Each letter is forgotten when you
    close it."
 2. **History explanation sheet.** Reached from Settings → History, or from
-   the quiet "Keep this letter" link on Result when history is off. Three
+   the quiet "Keep this letter" link on Result when history is off. Four
    icon rows:
    - "Saved letters stay on this phone only. We cannot see them. Not
      included in iCloud backup. A new phone starts empty."
    - "We save the explanation and the letter text with ID numbers removed.
      We never save the photo."
    - "You can delete one letter or all of them at any time."
+   - "Saved letters are not included in your phone's backup. A new phone
+     starts with no saved letters."
    Primary action: **Turn on history**. Secondary: **Not now**.
    Requirements that make the first row true (PRD feature 18; ios-architect
    implements in Phase 4): the history store uses iOS Data Protection
@@ -477,8 +494,9 @@ Steps:
    disables disk caching of AI responses whether history is on or off.
    ⇢ stored (device): the toggle state. If reached from Result, the
    current result is saved at this moment. ⇢ stored (device).
-3. **Settings, History: On.** The row now reads "History: On" with a quiet
-   "Turn off" that asks: "Turn off history? Saved letters will be deleted."
+3. **Settings, History: On.** The row now reads "On" and is not tappable;
+   under it a button "Turn off and delete saved letters" asks: "Turn off
+   history? Saved letters will be deleted."
    with **Delete and turn off** / **Cancel**. Turning off always deletes;
    there is no "keep but stop saving" in MVP.
 4. **Camera Primer.** The quiet History link appears.
@@ -486,13 +504,18 @@ Steps:
    date, saved date, and a small "Not sure" tag for low-confidence results.
    No summary text in the list, so a glance over someone's shoulder shows
    little. Empty state (history on, nothing saved yet): "No saved letters
-   yet. The next letter you scan will appear here." Primary action: tap a
-   row. Secondary: **Delete all** (confirm sheet).
+   yet. The next letter you scan will appear here." Sender, type and letter
+   date stand only when the letter proves them. A
+   saved letter that cannot be read asks "Delete this letter?". Primary
+   action: tap a row. Secondary: **Delete all** (confirm alert). Every delete
+   question opens half a second after the tap, and a red button pressed
+   within 1 s asks again (P182, P189).
 6. **Result, saved copy.** Identical to Result, including the disclosure
    line, the deadline quote and the original text. The language switch
    works because all three summaries were saved. A line at the top: "Saved
-   on 20 December 2026." Secondary action: **Delete this** → confirm →
-   History list.
+   on 20 December 2026." It has Back, and Done goes
+   back to the list. Secondary action: **Delete this** → confirm → History
+   list. "Delete this" on a fresh result also leads to the list (P95).
 7. **Delete all data (Settings).** Separate from "Delete all saved letters".
    Deletes everything the app wrote: the history store and its side files,
    all UserDefaults (settings, language, promise-seen flag, counters,
@@ -501,7 +524,9 @@ Steps:
    freshly installed. The confirm sheet names what will be deleted and
    adds one line on what the app cannot delete: the user's own
    screenshots, Safari history and the phone's call log. The row is
-   visible even when history is off, so the user can always reset.
+   visible even when history is off, so the user can always reset. If the
+   app is closed in the middle of it, the
+   deletion goes on at the next start.
 
 No network in this flow. Everything here is device-only.
 
@@ -536,8 +561,10 @@ flowchart TD
 ### 7b — Result language on the Result screen
 
 1. **Result language switch** at the top of Result and Result Low
-   Confidence (partial variant): Soomaali | Norsk | English. It changes
-   the summary and every "what the letter asks" item, because each
+   Confidence (partial variant): Soomaali | Norsk | English (at large text
+   sizes one row that opens a
+   sheet). It changes the summary and every "what the letter asks" item,
+   because each
    `what_to_do` item arrives with `text_so`, `text_nb_easy` and `text_en`
    and its own source quote. It does not change the UI language, the
    letter text, the deadline quote or the per-item source quotes, which
@@ -560,13 +587,13 @@ No network in this flow.
 |---|---|---|---|
 | 1 | Language Select | ⇢ stored (device) | Language code |
 | 1 | Privacy Promise | ⇢ stored (device) | Promise-seen flag |
-| 2 | Processing | **⇢ network** | Redacted recognised text and page count ({schema_version, text, page_count}). Nothing else in the request: no UI language, no device ID, no attestation token, no photo, no name. HTTP headers pinned: Accept-Language "*", User-Agent "Brevhjelp/<version>", so device locale and OS build do not leak. Transport metadata: the proxy sees the phone's internet address, kept only in short-lived operational logs, never with the letter; the AI provider sees only the proxy's address. |
+| 2 | Processing | **⇢ network** | Redacted recognised text and page count ({schema_version, text, page_count}). Nothing else in the request: no UI language, no device ID, no attestation token, no photo, no name. HTTP headers pinned: Accept-Language "*", User-Agent "Brevhjelp/1", so device locale and OS build do not leak. Transport metadata: the proxy sees the phone's internet address, kept only in short-lived operational logs, never with the letter; the AI provider sees only the proxy's address. |
 | 2 | Result, official link | ⇢ network (Safari) | Opens an allowlisted URL. The letter is not sent. |
 | 2 | Result, understanding question | ⇢ stored (device) | Three counters |
 | 2 | Result, history on | ⇢ stored (device) | Result JSON, redacted text, timestamps. Never the photo. |
 | 3 | Result Low Confidence, link | ⇢ network (Safari) | Allowlisted URL |
 | 3 | Result Low Confidence, history on | ⇢ stored (device) | As above, tagged low confidence |
-| 4 | Sender picker, link | ⇢ network (Safari) | Allowlisted URL |
+| 4 | Sender picker, link | ⇢ network (in-app browser) | Allowlisted URL |
 | 6 | History toggle | ⇢ stored (device) | Toggle state |
 | 6 | Delete one / all / everything | removes device storage | |
 | 7 | Language change | ⇢ stored (device) | Language code |
@@ -601,8 +628,8 @@ only by the "Send for explanation" action on Redaction Preview.
 ## Open items for other agents
 
 - **ui-designer:** Camera Primer is the start screen; design its
-  returning-user state. Processing needs three state variants (sending,
-  no connection, error). Redaction Preview needs two (found, none found).
+  returning-user state. Processing has two state variants (sending, error).
+  Redaction Preview needs two (found, none found).
   Result Low Confidence has two variants (A and B). Error Unreadable has a
   sender picker sheet. History needs an empty state.
 - **ai-pipeline-designer:** the client enforces the verbatim source-quote
@@ -616,8 +643,7 @@ only by the "Send for explanation" action on Redaction Preview.
   pinned to fixed values), the history storage rule (Assumption A12), the
   counters (Assumption A13) and the third-party-letter question (Open
   question 19).
-- **accessibility-reviewer:** multi-page thumbnails, the result language
-  switch pill and the blur banner over the camera are the three elements
+- **accessibility-reviewer:** multi-page thumbnails and the result language switch are the two elements
   most at risk at large Dynamic Type and with VoiceOver.
 - **somali-language-reviewer:** nothing to review yet; no Somali copy is
   written in this document.
