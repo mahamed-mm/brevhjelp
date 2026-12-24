@@ -4,14 +4,15 @@ import SwiftUI
 /// app (screens.md 2.13).
 struct SettingsView: View {
   let model: AppModel
-  let onDeleteAll: () -> Void
 
   @Environment(LocalizationController.self) private var l10n
   /// One for everything that can be deleted here.
   @State private var question = DeletionQuestion()
 
   var body: some View {
-    ScreenScaffold(title: l10n.text(.settingsTitle), back: back) {
+    // The swipe from the edge does not call `back`, so there is none while everything is deleted.
+    let wayBack: (() -> Void)? = model.isDeletingEverything ? nil : { back() }
+    return ScreenScaffold(title: l10n.text(.settingsTitle), back: wayBack) {
       SettingsGroup {
         SettingsRow(
           l10n.text(.settingsLanguage), value: l10n.text(l10n.language.endonym), line: nil,
@@ -23,7 +24,7 @@ struct SettingsView: View {
       SettingsGroup {
         SettingsRow(
           l10n.text(.settingsDeleteAll), value: nil, line: l10n.text(.settingsDeleteAllLine),
-          style: .destructive, action: onDeleteAll
+          style: .destructive, action: askToDeleteEverything
         )
         .identified(by: .settingsDeleteAll)
       }
@@ -37,10 +38,18 @@ struct SettingsView: View {
       }
     } buttons: {
     }
+    .disabled(model.isDeletingEverything)
     .asksBeforeDeleting(question, endsWith: model.path)
   }
 
   private func back() { model.back(from: .settings) }
+
+  private func askToDeleteEverything() {
+    question.ask(
+      Deletion(
+        title: .confirmDeleteEverythingTitle, note: .confirmDeleteEverythingNote,
+        action: .confirmDelete, work: model.deleteEverything))
+  }
 
   private func page(
     _ route: Route, _ title: L10nKey, line: L10nKey? = nil, symbol: Symbol
@@ -90,6 +99,7 @@ private struct SavedLettersSetting: View {
     .sheet(isPresented: $sheet.isOpen, onDismiss: sheetHasGone) {
       HistorySheetView(onTurnOn: turnOn) { sheet.close() }
         .onAppear { sheet.hasCome = true }
+        .disabled(model.isDeletingEverything)
     }
   }
 
@@ -98,7 +108,7 @@ private struct SavedLettersSetting: View {
     guard sheet.isOpen else { return }
     sheet.close()
     Task {
-      await model.history.turnOn()
+      await model.turnOnHistory()
       await focusRow()
     }
   }

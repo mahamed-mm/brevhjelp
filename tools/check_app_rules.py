@@ -44,7 +44,7 @@ DELETING_SCREENS = {
 # Called on something, also on the line before. `.delete(...)` on its own is a case of an enum.
 DELETING_CALL_RE = re.compile(
     r"(?<=[\w)\]}?!])(?<!\bcase)(?:\s*\n\s*)?"
-    r"\.(?:delete|deleteAll|turnOffAndDelete|deleteEverything)\s*\(")
+    r"\.(?:delete|deleteAll|turnOffAndDelete|deleteEverything)\b")
 PHONE_LANGUAGES_RE = re.compile(r"Locale\s*\.\s*preferredLanguages\b")
 
 # The design system's own files, which name the values everything else refers to.

@@ -429,6 +429,7 @@ struct DeletionQuestionTests {
 
   enum Place: CaseIterable {
     case deleteAll, unreadable, savedSure, savedUnsure, resultSure, resultUnsure, turnOff
+    case everything
 
     var opener: L10nKey {
       switch self {
@@ -436,6 +437,7 @@ struct DeletionQuestionTests {
       case .unreadable: .historyRowSaved
       case .savedSure, .savedUnsure, .resultSure, .resultUnsure: .resultDelete
       case .turnOff: .settingsHistoryTurnOffButton
+      case .everything: .settingsDeleteAll
       }
     }
 
@@ -443,9 +445,14 @@ struct DeletionQuestionTests {
       switch self {
       case .deleteAll: .confirmDeleteAllTitle
       case .turnOff: .confirmTurnOffTitle
+      case .everything: .confirmDeleteEverythingTitle
       default: .confirmDeleteOneTitle
       }
     }
+
+    /// On the red button. Only for the places of the settings list.
+    var red: L10nKey { self == .turnOff ? .confirmTurnOffCta : .confirmDelete }
+    var isSettings: Bool { self == .turnOff || self == .everything }
 
     var isUnsure: Bool { self == .savedUnsure || self == .resultUnsure }
     var isResult: Bool { self == .resultSure || self == .resultUnsure }
@@ -488,7 +495,7 @@ struct DeletionQuestionTests {
     if place == .unreadable {
       try Data("x".utf8).write(to: SavedFiles(folder: driver.test.history).record(id))
     }
-    model.open(place == .turnOff ? .settings : .history)
+    model.open(place.isSettings ? .settings : .history)
     if place.isSaved { model.open(.saved(id)) }
     return model
   }
@@ -607,22 +614,35 @@ struct DeletionQuestionTests {
   /// shows that this test looks in the right place.
   @Test(arguments: DynamicTypeSize.allCases, [true, false])
   func theRedButtonIsNotUnderTheFinger(size: DynamicTypeSize, isSmall: Bool) async throws {
+    try await measureRedButton(.turnOff, size: size, isSmall: isSmall)
+  }
+
+  @Test(arguments: DynamicTypeSize.allCases, [true, false])
+  func theRedButtonOfDeleteAllIsNotUnderTheFinger(
+    size: DynamicTypeSize, isSmall: Bool
+  ) async throws {
+    try await measureRedButton(.everything, size: size, isSmall: isSmall)
+  }
+
+  private func measureRedButton(
+    _ place: Place, size: DynamicTypeSize, isSmall: Bool
+  ) async throws {
     let screen = isSmall ? Self.small : .iPhone17
     let driver = try ModelDriver()
-    let model = try await model(driver, at: .turnOff)
+    let model = try await model(driver, at: place)
     let host = try await app(model, textSize: UIContentSizeCategory(size), on: screen)
     let page = try #require(host.page)
     var shown: UIAlertController?
     for language in AppLanguage.allCases {
       model.l10n.setLanguage(language)
       try await HostedView.wait(for: "\(language)") {
-        host.elements.contains { $0.label == text(.settingsHistoryTurnOffButton, language) }
+        host.elements.contains { $0.label == text(place.opener, language) }
       }
       // Where the red button comes.
-      try await opener(.turnOff, in: host).activate()
+      try await opener(place, in: host).activate()
       shown = try await alert(host, after: shown)
       let red = try #require(
-        host.elements.last { $0.label == text(.confirmTurnOffCta, language) }
+        host.elements.last { $0.label == text(place.red, language) }
       ).frame
       try press(text(.confirmCancel, language), in: host)
       try await isGone(host)
@@ -631,10 +651,10 @@ struct DeletionQuestionTests {
       let end = max(
         start, page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.height)
       let offset =
-        page.contentOffset.y + (try await opener(.turnOff, in: host)).frame.midY - red.midY
+        page.contentOffset.y + (try await opener(place, in: host)).frame.midY - red.midY
       page.contentOffset.y = min(max(offset, start), end)
       try await Task.sleep(for: .milliseconds(100))
-      let button = try await opener(.turnOff, in: host)
+      let button = try await opener(place, in: host)
       let shared = button.frame.intersection(red).intersection(screen.room)
       // Else this would be a test of nothing.
       if size.isAccessibilitySize { #expect(!shared.isEmpty, "\(language)") }

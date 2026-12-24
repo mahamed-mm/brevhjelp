@@ -448,7 +448,8 @@ class SourceRuleTests(Base):
         path = "App/Screens/X.swift"
         calls = ("await model.history.delete(id)", "await history.deleteAll()",
                  "await model.history.turnOffAndDelete()", "await model.deleteEverything()",
-                 "await store?.delete(id)", "await stores[0].delete (id)")
+                 "await store?.delete(id)", "await stores[0].delete (id)",
+                 "Button(action: model.deleteEverything) {}")
         for call in calls:
             with self.subTest(call=call):
                 self.assertEqual(self.found(f"{call}\n"), [(path, 1, "deleting-call")])
