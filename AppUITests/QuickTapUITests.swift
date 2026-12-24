@@ -55,6 +55,40 @@ final class QuickTapUITests: XCTestCase {
     }
   }
 
+  /// "Scan a letter" stands below "Not now", with its links under it.
+  @MainActor func testQuickTapsOnNotNowPressNothingOnThePrimer() {
+    let app = XCUIApplication.brevhjelp(camera: "denied")
+    app.readyButton("lang.continue").tap()
+    app.readyButton("privacy.cta").tap()
+    for taps in [2, 3, 5] {
+      app.readyButton("primer.cta").tap()
+      app.readyButton("denied.not_now").tap(withNumberOfTaps: taps, numberOfTouches: 1)
+      XCTAssertTrue(app.buttons["primer.cta"].waitForExistence(timeout: 10), "\(taps) taps")
+      rest()
+      XCTAssertTrue(app.buttons["primer.cta"].isHittable, "\(taps) taps")
+      XCTAssertFalse(app.buttons["denied.not_now"].exists, "\(taps) taps")
+    }
+  }
+
+  /// Each "Try again" sends once, and nothing was sent before the press on Send.
+  @MainActor func testQuickTapsOnTryAgainSendOnce() throws {
+    let server = try CountingServer(isFailing: true)
+    let app = launch(server, textSize: "UICTContentSizeCategoryL")
+    app.readyButton("review.yes").tap()
+    rest()
+    XCTAssertEqual(server.requests, 0, "sent before the press on Send")
+    app.readyButton("redact.cta").tap()
+    _ = app.readyButton("processing.error.retry")
+    XCTAssertEqual(server.requests, 1)
+    for (number, taps) in [2, 3, 5].enumerated() {
+      app.readyButton("processing.error.retry")
+        .tap(withNumberOfTaps: taps, numberOfTouches: 1)
+      rest()
+      XCTAssertTrue(app.buttons["processing.error.retry"].waitForExistence(timeout: 10))
+      XCTAssertEqual(server.requests, number + 2, "\(taps) taps")
+    }
+  }
+
   /// At Text Review.
   @MainActor private func launch(
     _ server: CountingServer, textSize: String
@@ -72,7 +106,7 @@ final class QuickTapUITests: XCTestCase {
   }
 }
 
-/// Counts the letters it gets and never answers.
+/// Counts the letters it gets. It never answers, or fails each one when `isFailing`.
 private final class CountingServer: Sendable {
   let address: String
   private let listener: NWListener
@@ -80,7 +114,7 @@ private final class CountingServer: Sendable {
 
   var requests: Int { count.withLock { $0 } }
 
-  init() throws {
+  init(isFailing: Bool = false) throws {
     let parameters = NWParameters.tcp
     parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
     let listener = try NWListener(using: parameters)
@@ -89,8 +123,15 @@ private final class CountingServer: Sendable {
       connection.start(queue: .global())
       connection.receive(minimumIncompleteLength: 5, maximumLength: 65_536) { data, _, _, _ in
         if data?.starts(with: Data("POST ".utf8)) == true { count.withLock { $0 += 1 } }
-        // Held, so that the app goes on waiting.
-        connection.stateUpdateHandler = { _ in _ = connection }
+        guard isFailing else {
+          // Held, so that the app goes on waiting.
+          connection.stateUpdateHandler = { _ in _ = connection }
+          return
+        }
+        let answer = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n"
+        connection.send(
+          content: Data("\(answer)Connection: close\r\n\r\n".utf8),
+          completion: .contentProcessed { _ in connection.cancel() })
       }
     }
     let isReady = DispatchSemaphore(value: 0)
