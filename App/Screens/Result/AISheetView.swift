@@ -9,7 +9,7 @@ struct AISheetView: View {
   @Environment(LocalizationController.self) private var localization
 
   var body: some View {
-    SheetPage {
+    FittedSheet {
       VStack(alignment: .leading, spacing: Space.blockGap) {
         SheetHeader(
           localization.text(.aisheetHeading), titleKey: .aisheetHeading,
@@ -21,6 +21,9 @@ struct AISheetView: View {
         .identified(by: .aisheetCta)
       }
     }
+    // It comes by itself and only once, so no quick tap may close it unread: Close is locked too
+    // (rulings P10-10 and P173).
+    .tapLock(on: true, lockedAtFirst: true, for: .milliseconds(1_100))
   }
 }
 
