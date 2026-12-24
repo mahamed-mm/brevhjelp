@@ -311,11 +311,18 @@ import SecureStore
     screens = [.history]
   }
 
+  /// "Turn on history" in Settings. Nothing while everything is being deleted: `history.turnOn()`
+  /// waits in the store's queue, so it would come behind the deletion (P181).
+  func turnOnHistory() async {
+    guard !isDeletingEverything else { return }
+    await history.turnOn()
+  }
+
   // MARK: Delete all data
 
   /// From the call, or from the start that goes on with it, until the deletion has ended. No letter
-  /// begins and no screen opens then. While it is true a screen must not call `history.turnOn()`:
-  /// that would come behind the deletion.
+  /// begins and no screen opens then. While it is true a screen turns history on only through
+  /// `turnOnHistory()`.
   private(set) var isDeletingEverything = false
 
   /// Stored from the call until `wipe()`, so that `launch()` goes on with a deletion that the end of

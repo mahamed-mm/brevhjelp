@@ -20,7 +20,7 @@ struct SettingsSnapshots {
 
   private func screen(_ model: AppModel, _ l10n: LocalizationController) -> some View {
     model.l10n.setLanguage(l10n.language)
-    return NavigationStack { SettingsView(model: model, onDeleteAll: {}) }
+    return NavigationStack { SettingsView(model: model) }
   }
 
   @Test func off() throws {

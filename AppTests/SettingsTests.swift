@@ -222,27 +222,127 @@ struct SettingsTests {
 
   // MARK: Delete all data
 
-  /// The row is there whether letters are saved or not. What it does is the caller's.
+  /// The row is there whether letters are saved or not.
   @Test(arguments: [false, true])
   func deleteAllVisibleWhenHistoryOff(isOn: Bool) async throws {
     let model = try await model(history: isOn)
-    var taps = 0
-    let page = try await HostedView(language: .en, on: Self.tall) {
-      NavigationStack { SettingsView(model: model) { taps += 1 } }
-    }
-    try element(.settingsDeleteAll, in: page).activate()
-    #expect(taps == 1)
-
-    // In the app nothing is connected yet, so nothing may look as if it were deleted.
-    let stored = driver.test.stored.keys.sorted()
     let host = try await app(model)
-    let before = host.elements.map(\.label)
     try element(.settingsDeleteAll, in: host).activate()
-    try await Task.sleep(for: .milliseconds(700))
-    #expect(host.sheet == nil && model.path == [.settings])
-    #expect(host.elements.map(\.label) == before)
+    let alert = try await alert(host)
+    #expect(alert.title == text(.confirmDeleteEverythingTitle))
+    try press(.confirmCancel, in: host)
+  }
+
+  /// Cancel deletes nothing, and the row asks again at once. Then the app is a new one.
+  @Test(arguments: [false, true])
+  func deleteAllAsksAndBeginsAgain(isOn: Bool) async throws {
+    let model = try await model(history: isOn)
+    let host = try await app(model)
+    let stored = driver.test.stored.keys.sorted()
+    let row = try element(.settingsDeleteAll, in: host)
+    row.activate()
+    let first = try await alert(host)
+    #expect(first.title == text(.confirmDeleteEverythingTitle))
+    #expect(first.message == text(.confirmDeleteEverythingNote))
+    #expect(first.actions.map(\.title) == [text(.confirmDelete), text(.confirmCancel)])
+    #expect(first.actions.map(\.style) == [.destructive, .cancel])
+    try press(.confirmCancel, in: host)
+    row.activate()
+    _ = try await alert(host, after: first)
+    #expect(model.path == [.settings] && model.stage == .main)
     #expect(driver.test.stored.keys.sorted() == stored)
     #expect(try file.records().count == (isOn ? 1 : 0))
+
+    try press(.confirmDelete, in: host)
+    try await HostedView.wait(for: "Language Select") {
+      host.sheet == nil && has(.langOptionSo, host) && !model.isDeletingEverything
+    }
+    #expect(model.stage == .language && model.path == [])
+    #expect(model.l10n.language == .so && model.settings.language == nil)
+    #expect(!model.history.isOn && model.history.rows.isEmpty && !file.folderExists)
+    #expect(driver.test.stored.keys.sorted() == [])
+  }
+
+  // MARK: While everything is deleted
+
+  private func isDimmed(_ element: HostedView.Element) -> Bool {
+    element.traits.contains(.notEnabled)
+  }
+
+  @Test(arguments: [false, true])
+  func noControlWorksWhileEverythingIsDeleted(isOn: Bool) async throws {
+    let model = try await model(history: isOn)
+    let host = try await app(model)
+    let disk = await HeldDisk(model.history)
+    defer { disk.release() }
+    let deleting = Task { await model.deleteEverything() }
+    try await HostedView.wait(for: "the start") { model.isDeletingEverything }
+    // The button has no identifier, only its name.
+    try await HostedView.wait(for: "no way back") {
+      !host.elements.contains { $0.label == text(.navBack) }
+    }
+    let keys: [L10nKey] = [
+      .settingsLanguage, isOn ? .settingsHistoryTurnOffButton : .settingsHistory,
+      .settingsDeleteAll, .settingsSupport, .settingsPrivacy, .settingsAiInfo, .settingsAbout,
+    ]
+    for key in keys {
+      let control = try element(key, in: host)
+      #expect(isDimmed(control), "\(key)")
+      control.activate()
+    }
+    try await Task.sleep(for: .milliseconds(700))
+    #expect(host.sheet == nil && model.path == [.settings])
+    disk.release()
+    await deleting.value
+  }
+
+  /// The sheet was opened just before.
+  @Test func theSheetDoesNothingWhileEverythingIsDeleted() async throws {
+    let model = try await model(history: false)
+    let host = try await app(model)
+    try await openSheet(host)
+    // Until then its buttons take no tap anyway.
+    try await Task.sleep(for: .milliseconds(1_300))
+    let disk = await HeldDisk(model.history)
+    defer { disk.release() }
+    let deleting = Task { await model.deleteEverything() }
+    try await HostedView.wait(for: "the start") { model.isDeletingEverything }
+    try await Task.sleep(for: .milliseconds(100))
+    for key in [L10nKey.sheetClose, .hsheetNotNow, .hsheetCta] {
+      let control = try element(key, in: host)
+      #expect(isDimmed(control), "\(key)")
+      control.activate()
+    }
+    try await Task.sleep(for: .milliseconds(700))
+    #expect(isSheetShown(host))
+    disk.release()
+    await deleting.value
+    await settled(model)
+    #expect(!model.history.isOn && !file.folderExists)
+  }
+
+  /// `history.turnOn()` would wait in the store's queue and come behind the deletion (P181).
+  @Test func savingIsNotTurnedOnWhileEverythingIsDeleted() async throws {
+    let model = try await model(history: false)
+    let disk = await HeldDisk(model.history)
+    defer { disk.release() }
+    let deleting = Task { await model.deleteEverything() }
+    try await HostedView.wait(for: "the start") { model.isDeletingEverything }
+    let turningOn = Task { await model.turnOnHistory() }
+    await disk.settle()
+    disk.release()
+    await deleting.value
+    await turningOn.value
+    await settled(model)
+    #expect(!model.history.isOn && !model.settings.historyEnabled)
+
+    let next = driver.model()
+    next.launch()
+    await settled(next)
+    #expect(!next.history.isOn && !next.settings.historyEnabled && !file.folderExists)
+    // With nothing being deleted it does turn saving on.
+    await next.turnOnHistory()
+    #expect(next.history.isOn && next.settings.historyEnabled)
   }
 
   // MARK: Turning saving on
@@ -573,7 +673,7 @@ struct SettingsTests {
         let host = try await HostedView(
           language: language, textSize: UIContentSizeCategory(textSize), on: screen
         ) {
-          SettingsView(model: model, onDeleteAll: {})
+          SettingsView(model: model)
             .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
               let _ = shown.store(layouts.map(\.layout))
               Color.clear.allowsHitTesting(false)
