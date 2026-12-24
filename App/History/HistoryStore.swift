@@ -119,7 +119,10 @@ import SecureStore
       } catch {
         return error == .damaged ? .unreadable : .locked
       }
-      if rows.contains(where: { $0.id == id }) { await readRows() }
+      if rows.contains(where: { $0.id == id }) {
+        await readRows()
+        await removeEmptyFolder()
+      }
       return .gone
     }
   }

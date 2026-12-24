@@ -34,7 +34,8 @@ struct SavedLetterView: View {
       .onChange(of: isSaved) {
         guard !isSaved else { return }
         forget()
-        model.letterDeleted(from: .saved(id))
+        // In a turn of its own: a sheet whose screen goes in the same update may keep its words.
+        Task { model.letterDeleted(from: .saved(id)) }
       }
   }
 
@@ -61,9 +62,10 @@ struct SavedLetterView: View {
     if let letter = opened.record { record = letter } else { leave() }
   }
 
+  /// The sheet with the text is blank at once and closes itself. Closing it here would let the
+  /// text slide out with it.
   private func forget() {
     record = nil
-    isTextShown = false
     question.end()
   }
 }

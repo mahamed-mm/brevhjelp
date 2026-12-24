@@ -72,12 +72,22 @@ struct OpenedLetterTests {
       await model.history.save(letter, LetterResult(alreadyGuarded: explanation)))
   }
 
+  /// What SwiftUI tells the app about its scene.
+  @Observable final class Phase { var value = ScenePhase.active }
+  private let phase = Phase()
+
+  private struct Root: View {
+    let model: AppModel
+    let phase: Phase
+    var body: some View { RootView(model: model).environment(\.scenePhase, phase.value) }
+  }
+
   private func app(
     _ model: AppModel, phase: ScenePhase = .active, on screen: HostedView.Screen = Self.tall
   ) async throws -> HostedView {
+    self.phase.value = phase
     let host = try await HostedView(language: model.l10n.language, on: screen) {
-      RootView(model: model)
-        .environment(\.scenePhase, phase)
+      Root(model: model, phase: self.phase)
         .environment(\.tellVoiceOver) { [notices] in notices.told.append($0) }
         .environment(\.moveVoiceOver) { [notices] _ in notices.moves += 1 }
     }
@@ -262,6 +272,99 @@ struct OpenedLetterTests {
     try await open(0, in: host, model)
   }
 
+  /// "Delete" can come right under the finger that tapped on the row. So the question waits until
+  /// the taps of a quick finger are over, and they do nothing, on this row or another.
+  @Test func theQuestionWaitsUntilTheFingerIsAtRest() async throws {
+    let model = model()
+    let damaged = try await save(on: "2026-11-06", in: model)
+    let whole = try await save(on: "2026-12-20", in: model)
+    try Data("x".utf8).write(to: file.record(damaged))
+    let host = try await list(model)
+    let rows = rows(host)
+    try #require(rows.count == 2)
+    let start = ContinuousClock.now
+    rows[1].activate()
+    var others = [(150, rows[1]), (300, rows[0])]
+    var asked: Duration?
+    while asked == nil, start.duration(to: .now) < .seconds(5) {
+      if host.sheet != nil { asked = start.duration(to: .now) }
+      if let (time, row) = others.first, start.duration(to: .now) > .milliseconds(time) {
+        row.activate()
+        others.removeFirst()
+      }
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(try #require(asked) >= .milliseconds(480))
+    #expect(others.isEmpty)
+    let shown = try await alert(host)
+    #expect(model.path == [.history])
+    #expect(try file.records() == [damaged, whole])
+    try press(host, "Cancel")
+    try await isGone(host)
+    // None of the other taps comes back later.
+    try await Task.sleep(for: .milliseconds(1200))
+    #expect(host.sheet == nil)
+    #expect(model.path == [.history])
+    // And the next tap counts.
+    rows[1].activate()
+    try await alert(host, after: shown)
+    try press(host, "Cancel")
+    try await isGone(host)
+  }
+
+  enum Away: CaseIterable { case list, app }
+
+  @Test(arguments: Away.allCases)
+  func nothingIsAskedWhenTheUserHasGoneAway(away: Away) async throws {
+    let model = model()
+    let id = try await save(in: model)
+    try Data("x".utf8).write(to: file.record(id))
+    let host = try await list(model)
+    try #require(rows(host).first).activate()
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(host.sheet == nil)
+    switch away {
+    case .list: try host.element("Back").activate()
+    case .app:
+      phase.value = .inactive
+      try await Task.sleep(for: .milliseconds(100))
+      phase.value = .active
+    }
+    try await Task.sleep(for: .milliseconds(1200))
+    #expect(host.sheet == nil)
+    #expect(model.path == (away == .list ? [] : [.history]))
+    #expect(try file.records() == [id])
+    guard away == .app else { return }
+    try #require(rows(host).first).activate()
+    try await alert(host)
+    try press(host, "Cancel")
+    try await isGone(host)
+  }
+
+  /// Its question stands on the screen when the letter has been read: nothing slides in under it.
+  @Test(arguments: [true, false])
+  func noLetterOpensUnderDeleteAll(isReadable: Bool) async throws {
+    let model = model()
+    let id = try await save(in: model)
+    if !isReadable { try Data("x".utf8).write(to: file.record(id)) }
+    let host = try await list(model)
+    let disk = await HeldDisk(model.history)
+    defer { disk.release() }
+    try #require(rows(host).first).activate()
+    await disk.settle()
+    try element(host, .historyDeleteAll).activate()
+    try await HostedView.wait(for: "the question") { host.sheet is UIAlertController }
+    disk.release()
+    try await rest(model)
+    #expect((host.sheet as? UIAlertController)?.title == "Delete all saved letters?")
+    #expect(model.path == [.history])
+    try press(host, "Cancel")
+    try await isGone(host)
+    try await rest(model)
+    #expect(host.sheet == nil)
+    #expect(model.path == [.history])
+  }
+
   @Test func anUnreadableLetterThatCannotBeDeletedStays() async throws {
     let model = model()
     let id = try await save(in: model)
@@ -312,6 +415,30 @@ struct OpenedLetterTests {
     #expect(host.sheet == nil)
     #expect(model.path == [.history])
     #expect(model.history.rows.map(\.id) == [there])
+  }
+
+  /// History ends with its last letter also when only the file had gone. `isLost`: the setting is
+  /// not there at all.
+  @Test(arguments: [true, false])
+  func theListIsLeftWhenItsLastFileHasGone(isLost: Bool) async throws {
+    let model = model()
+    let id = try await save(in: model)
+    let host = try await list(model)
+    model.settings.historyEnabled = false
+    if isLost { test.defaults.removeObject(forKey: "historyEnabled") }
+    try FileManager.default.removeItem(at: file.record(id))
+    try #require(rows(host).first).activate()
+    var saidEmpty = false
+    try await HostedView.wait(for: "the start") {
+      if has(host, .historyEmpty) { saidEmpty = true }
+      return model.path == [] && host.navigation?.viewControllers.count == 1
+        && host.navigation?.transitionCoordinator == nil
+    }
+    #expect(!saidEmpty)
+    #expect(host.sheet == nil)
+    #expect(!model.history.isOn)
+    #expect(!file.folderExists)
+    #expect(model.counters.total(.deletedAll) == 0)
   }
 
   enum Change: CaseIterable { case damaged, locked, gone }
@@ -383,6 +510,34 @@ struct OpenedLetterTests {
     try element(host, .fulltextClose).activate()
     try await HostedView.wait(for: "its end") { host.sheet == nil }
     #expect(model.path.count == 2)
+  }
+
+  /// Neither the page nor the sheet with the text shows an ID number, only that it was removed. The
+  /// number is made here and never told: a failure says no more than where it was.
+  @Test(arguments: [Answer.sure, .unsure])
+  func noNumberIsShown(answer: Answer) async throws {
+    var random = SystemRandomNumberGenerator()
+    let number = GeneratedIDNumbers.fodselsnummer(using: &random)
+    let model = model()
+    let (host, _) = try await opened(
+      answer, letter: ModelDriver.letter + "\nFødselsnummer: " + number, in: model)
+    func check(_ place: Comment, _ elements: [HostedView.Element]) {
+      let words = elements.flatMap { [$0.label, $0.value, $0.hint, $0.identifier ?? ""] }
+      let isShown = words.contains { $0.filter(\.isNumber).contains(number) }
+      let looksLikeOne = words.contains { $0.contains(/\d{6} ?\d{5}/) }
+      let isMarked = words.contains { $0.contains("ID number removed") }
+      #expect(!isShown, place)
+      #expect(!looksLikeOne, place)
+      #expect(isMarked, place)
+    }
+    check("the page", host.elements)
+    try element(host, .originalPill).activate()
+    try await HostedView.wait(for: "the text") {
+      host.sheet?.isBeingPresented == false && has(host, .fulltextClose)
+    }
+    // Only what is in the sheet: the page may still be listed behind it.
+    let sheet = try #require(host.elements.firstIndex { $0.identifier == "fulltext.heading" })
+    check("the sheet", Array(host.elements[sheet...]))
   }
 
   // MARK: The language
@@ -562,7 +717,7 @@ struct OpenedLetterTests {
   }
 
   /// The app comes to the front and ends a deletion that had failed, while the letter's text is
-  /// open.
+  /// open. The words go at once, not when the sheet has slid away.
   @Test func aLetterThatGoesWhileItIsOpenLeavesNothing() async throws {
     let model = model()
     let (host, _) = try await opened(
@@ -573,10 +728,16 @@ struct OpenedLetterTests {
       host.sheet?.isBeingPresented == false && has(host, .fulltextClose)
     }
     #expect(await model.history.turnOffAndDelete())
+    // As in `nothingOfTheLetterStays`: one turn for the app to hear of it.
+    try await Task.sleep(for: .milliseconds(1))
+    var read: [Bool] = []
     try await HostedView.wait(for: "the start") {
-      model.path == [] && host.sheet == nil && host.navigation?.viewControllers.count == 1
+      read.append(reads(host, Self.canary))
+      return model.path == [] && host.sheet == nil && host.navigation?.viewControllers.count == 1
         && host.navigation?.transitionCoordinator == nil
     }
+    #expect(!read.contains(true), "\(read.count { $0 }) of \(read.count)")
+    #expect(read.count > 5, "too few looks to say anything")
     #expect(!reads(host, Self.canary))
   }
 
