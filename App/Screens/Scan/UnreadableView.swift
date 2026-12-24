@@ -24,7 +24,9 @@ struct UnreadableView: View {
         IconRow(symbol: .sunMax, text: l10n.text(.unreadTip1))
         IconRow(symbol: .handRaised, text: l10n.text(.unreadTip2))
         IconRow(symbol: .rectangleDashed, text: l10n.text(.unreadTip3))
-        if session.failedReads > 1 { IconRow(symbol: .person2, text: l10n.text(.unreadTip4)) }
+        if session.failedReads > 1 {
+          IconRow(symbol: .person2, text: l10n.text(.unreadTip4)).identified(by: .unreadTip4)
+        }
       }
     } buttons: {
       PrimaryButton(l10n.text(.unreadRetry), symbol: .docViewfinder) {
