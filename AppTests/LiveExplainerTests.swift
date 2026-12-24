@@ -38,7 +38,7 @@ struct LiveExplainerTests {
     }
     let server = try await LoopbackServer(answer: JSONEncoder().encode(answer))
     let letter = try letter()
-    let bodySent = await Signal()
+    let bodySent = Signal()
     let result = try await LiveExplainer(endpoint: server.url).explain(letter) {
       Task { @MainActor in bodySent.fire() }
     }
