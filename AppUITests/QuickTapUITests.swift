@@ -89,6 +89,44 @@ final class QuickTapUITests: XCTestCase {
     }
   }
 
+  /// What the user meets, not a proof of the page's lock: the website's row never comes to where
+  /// NAV was, at any of the five text sizes that were tried.
+  @MainActor func testDoubleTapOnASenderOpensNoPage() throws {
+    let app = try unreadable()
+    app.readyButton("multipage.done").tap()
+    app.readyButton("unread.cant").tap()
+    app.readyButton("picker.nav").doubleTap()
+    XCTAssertFalse(
+      app.otherElements["TopBrowserBar"].waitForExistence(timeout: 5), "a page opened")
+    XCTAssertTrue(app.buttons["picker.back"].exists, "the sender's page is gone")
+    XCTAssertTrue(app.links["link.row"].exists, "the sender's page is gone")
+  }
+
+  /// The card "we couldn't read it" comes while the finger is still tapping on Done. Also green
+  /// without the card's lock: XCTest's taps are over before the card takes any.
+  @MainActor func testQuickTapsOnDonePressNothingOnTheCard() throws {
+    for taps in [2, 5] {
+      let app = try unreadable()
+      app.readyButton("multipage.done").tap(withNumberOfTaps: taps, numberOfTouches: 1)
+      let retry = app.buttons["unread.retry"]
+      XCTAssertTrue(retry.waitForExistence(timeout: 10), "\(taps) taps: no card")
+      rest()
+      XCTAssertTrue(retry.isHittable, "\(taps) taps: the card does not stand")
+      XCTAssertTrue(app.anyElement("unread.heading").exists, "\(taps) taps: the letter has ended")
+      XCTAssertFalse(app.buttons["debug.scanner.all"].exists, "\(taps) taps: the scanner is open")
+      XCTAssertFalse(app.buttons["picker.nav"].exists, "\(taps) taps: the picker is open")
+      app.terminate()
+    }
+  }
+
+  /// At the page prompt, with photos in which no text is found.
+  @MainActor private func unreadable() throws -> XCUIApplication {
+    let app = XCUIApplication.brevhjelp(
+      letter: Self.letter, scansAtOnce: true, isReadable: false)
+    app.readyButton("debug.scanner.all").tap()
+    return app
+  }
+
   /// At Text Review.
   @MainActor private func launch(
     _ server: CountingServer, textSize: String
