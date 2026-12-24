@@ -11,7 +11,7 @@ struct LowConfidenceView: View {
   /// Another language than the app's, for the explanation of this letter only.
   @State private var language: AppLanguage?
   @State private var isTextShown = false
-  @State private var deleteQuestion = DeleteQuestion()
+  @State private var deleteQuestion = DeletionQuestion()
 
   var body: some View {
     // Around the page, so that it is still there to go blank when the letter ends.
@@ -43,10 +43,10 @@ struct LowConfidenceView: View {
         onContact: model.contactTapped,
         onScanAgain: {
           // Pressed together with "Delete this": the scanner cannot come while the alert does.
-          if deleteQuestion.letter == nil { leave(session, by: model.scanAgain) }
+          if !deleteQuestion.isAsked { leave(session, by: model.scanAgain) }
         },
         onDone: { leave(session, by: model.endSession) },
-        onDelete: model.savedID.map { id in { deleteQuestion.ask(about: id) } })
+        onDelete: model.savedID.map { id in { deleteQuestion.ask(aboutResult: id, of: model) } })
     } else {
       Color(.bg)
     }

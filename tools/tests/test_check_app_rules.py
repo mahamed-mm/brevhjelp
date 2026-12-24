@@ -426,6 +426,24 @@ class SourceRuleTests(Base):
         self.assertEqual(self.found(line, "App/Debug/X.swift"),
                          [("App/Debug/X.swift", 1, "letter-result")])
 
+    def test_only_the_deletion_question_has_an_alert_that_deletes(self):
+        red = "  Button(role: .destructive) { delete() } label: { label }\n"
+        cancel = "  Button(role: .cancel) {} label: { label }\n"
+        alert = "view\n.alert(Text(verbatim: title), isPresented: Binding { on } set: { on = $0 })"
+        path = "App/Screens/X.swift"
+        for text in (f"{alert} {{\n{red}{cancel}}}\n",
+                     f"{alert} {{ page in\n{red}}} message: {{ note }}\n",
+                     f"{alert} {{\n{cancel}}} message: {{\n{red}}}\n",
+                     f"view\n.alert(title, isPresented: $on, actions: {{\n{red}}})\n"):
+            with self.subTest(text=text):
+                self.assertEqual(self.found(text), [(path, 2, "deleting-alert")])
+                self.assertEqual(
+                    self.found(text, "App/Screens/History/DeletionQuestion.swift"), [])
+        for text in (f"{alert} {{\n{cancel}}}\n{red}",
+                     f"view.confirmationDialog(title, isPresented: $on) {{\n{red}}}\n", red):
+            with self.subTest(text=text):
+                self.assertEqual(self.found(text), [])
+
     def test_the_phones_languages_are_read_only_by_system_words(self):
         line = "let l = Locale.preferredLanguages\n"
         self.assertEqual(self.found(line, "App/Localization/SystemWords.swift"), [])

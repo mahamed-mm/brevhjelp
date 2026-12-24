@@ -9,10 +9,9 @@ struct HistoryView: View {
   @Environment(\.moveVoiceOver) private var moveVoiceOver
   @Environment(\.scenePhase) private var scenePhase
   @AccessibilityFocusState private var isEmptySentenceFocused: Bool
-  @State private var question = AlertTurns()
-  /// About a letter that cannot be read.
-  @State private var letterQuestion = DeleteQuestion()
-  /// From a tap on a row until its letter opens, or is asked about. Other taps do nothing then.
+  /// About all letters, or one that cannot be read.
+  @State private var question = DeletionQuestion()
+  /// From a tap on a row until its letter has been read. Other taps on a row do nothing then.
   @State private var opening: Task<Void, Never>?
   /// The letters there were when the list was last left. nil until then.
   @State private var before: Set<UUID>?
@@ -34,7 +33,10 @@ struct HistoryView: View {
           }
         }
         SecondaryButton(l10n.text(.historyDeleteAll), symbol: nil, role: .destructive) {
-          question.ask()
+          opening?.cancel()
+          question.ask(
+            Deletion(
+              title: .confirmDeleteAllTitle, action: .confirmDeleteAllCta, work: deleteAll))
         }
         .identified(by: .historyDeleteAll)
       } else if model.settings.historyEnabled && history.isLoaded {
@@ -48,10 +50,7 @@ struct HistoryView: View {
       }
     } buttons: {
     }
-    .deletionAlert(
-      $question, title: .confirmDeleteAllTitle, action: .confirmDeleteAllCta, onDelete: deleteAll
-    )
-    .deleteLetterAlert(letterQuestion, onDelete: deleteLetter)
+    .asksBeforeDeleting(question, endsWith: model.path)
     .onAppear(perform: arrive)
     .onDisappear {
       before = ids
@@ -83,25 +82,18 @@ struct HistoryView: View {
   /// and the question about a letter that cannot be read stands on the list, where Cancel leaves
   /// the user in the place they know.
   ///
-  /// Its "Delete" can come right under the finger that tapped on the row, so the question waits
-  /// until the second tap of a quick finger is over (P175). It is not asked any more when the list
-  /// or the app has gone away meanwhile.
+  /// Nothing comes of the tap when the list or the app has gone away meanwhile, or "Delete all" was
+  /// pressed: its question is not left behind, nor joined by another one.
   private func open(_ id: UUID) {
-    guard opening == nil else { return }
+    guard opening == nil, !question.isComing else { return }
     let tapped = ContinuousClock.now
     opening = Task {
       defer { opening = nil }
       let opened = await history.load(id)
-      if case .unreadable = opened {
-        try? await Task.sleep(until: tapped + .milliseconds(500))
-        if Task.isCancelled { return }
-      }
-      // "Delete all" may have been pressed meanwhile. Its question is not left behind, nor joined
-      // by another one.
-      guard model.path.last == .history, question.open == nil else { return }
+      guard !Task.isCancelled, model.path.last == .history else { return }
       switch opened {
       case .letter: model.open(.saved(id))
-      case .unreadable: letterQuestion.ask(about: id)
+      case .unreadable: question.ask(.letter { await deleteLetter(id) }, tapped: tapped)
       // The letter may be whole, so nobody offers to delete it.
       case .locked: break
       // Its row went while it was read, and VoiceOver was on it.
@@ -115,12 +107,10 @@ struct HistoryView: View {
     Task { await moveVoiceOverAfterAlert() }
   }
 
-  private func deleteAll() {
-    Task {
-      // What is left after a failure stays in the list, and there are no words for it.
-      guard await history.deleteAll() else { return }
-      await moveVoiceOverAfterAlert()
-    }
+  private func deleteAll() async {
+    // What is left after a failure stays in the list, and there are no words for it.
+    guard await history.deleteAll() else { return }
+    Task { await moveVoiceOverAfterAlert() }
   }
 
   /// The alert is still closing, and VoiceOver goes back to a button that is gone.

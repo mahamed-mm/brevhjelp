@@ -7,6 +7,8 @@ struct SettingsView: View {
   let onDeleteAll: () -> Void
 
   @Environment(LocalizationController.self) private var l10n
+  /// One for everything that can be deleted here.
+  @State private var question = DeletionQuestion()
 
   var body: some View {
     ScreenScaffold(title: l10n.text(.settingsTitle), back: back) {
@@ -16,7 +18,7 @@ struct SettingsView: View {
           symbol: .characterBubble, style: .normal, action: { model.open(.language) }
         )
         .identified(by: .settingsLanguage)
-        SavedLettersSetting(model: model)
+        SavedLettersSetting(model: model, question: question)
       }
       SettingsGroup {
         SettingsRow(
@@ -35,6 +37,7 @@ struct SettingsView: View {
       }
     } buttons: {
     }
+    .asksBeforeDeleting(question, endsWith: model.path)
   }
 
   private func back() { model.back(from: .settings) }
@@ -54,12 +57,12 @@ struct SettingsView: View {
 /// there is nothing to open: the row is text, and the button under it turns saving off.
 private struct SavedLettersSetting: View {
   let model: AppModel
+  let question: DeletionQuestion
 
   @Environment(LocalizationController.self) private var l10n
   @Environment(\.moveVoiceOver) private var moveVoiceOver
   @AccessibilityFocusState private var isRowFocused: Bool
   @State private var sheet = SheetOpening()
-  @State private var question = AlertTurns()
 
   var body: some View {
     let isOn = model.history.isOn
@@ -76,19 +79,18 @@ private struct SavedLettersSetting: View {
         SecondaryButton(
           l10n.text(.settingsHistoryTurnOffButton), symbol: nil, role: .destructive
         ) {
-          question.ask()
+          question.ask(
+            Deletion(title: .confirmTurnOffTitle, action: .confirmTurnOffCta, work: turnOff))
         }
         .identified(by: .settingsHistoryTurnOffButton)
         .padding([.horizontal, .bottom], Space.s4)
       }
     }
     .background(Color(.surface))
-    .sheet(isPresented: $sheet.isOpen, onDismiss: { sheet.hasGone() }) {
+    .sheet(isPresented: $sheet.isOpen, onDismiss: sheetHasGone) {
       HistorySheetView(onTurnOn: turnOn) { sheet.close() }
         .onAppear { sheet.hasCome = true }
     }
-    .deletionAlert(
-      $question, title: .confirmTurnOffTitle, action: .confirmTurnOffCta, onDelete: turnOff)
   }
 
   private func turnOn() {
@@ -101,18 +103,19 @@ private struct SavedLettersSetting: View {
     }
   }
 
-  private func turnOff() {
-    Task {
-      // After a failure it stays "On", and there are no words for it (P117).
-      if await model.history.turnOffAndDelete() { await focusRow() }
-    }
+  private func sheetHasGone() { sheet.hasGone() }
+
+  private func turnOff() async {
+    // After a failure it stays "On", and there are no words for it (P117).
+    guard await model.history.turnOffAndDelete() else { return }
+    Task { await focusRow() }
   }
 
   /// The control that VoiceOver was on is gone, and the row says what holds now. Not before the
   /// sheet or the alert is gone: VoiceOver goes back to what it was on.
   private func focusRow() async {
     try? await Task.sleep(for: .milliseconds(600))
-    guard model.path.last == .settings, !sheet.isOpen, question.open == nil else { return }
+    guard model.path.last == .settings, !sheet.isOpen, !question.isAsked else { return }
     moveVoiceOver($isRowFocused)
   }
 }
