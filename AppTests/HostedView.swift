@@ -36,8 +36,9 @@ import UIKit
     window.frame = CGRect(origin: .zero, size: screen.size)
     self.window = window
     window.traitOverrides.preferredContentSizeCategory = textSize
-    window.rootViewController = UIHostingController(
+    let host = AppearingHost(
       rootView: content().localized(by: LocalizationController(language: language)))
+    window.rootViewController = host
     // The view in it still keeps clear of what the phone that the tests run on covers at the top.
     window.rootViewController?.additionalSafeAreaInsets.top = screen.top - window.ownTop
     window.isHidden = false
@@ -46,6 +47,7 @@ import UIKit
     // SwiftUI builds its elements in later turns of the main queue.
     var last: [String] = []
     try await Self.wait(for: "elements that stay the same") {
+      guard host.hasAppeared else { return false }
       let current = elements.map { "\($0.label) \($0.frame)" }
       defer { last = current }
       return !current.isEmpty && current == last
@@ -262,6 +264,18 @@ import UIKit
     let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW)
     let function = try #require(dlsym(library, "_AXSSetAutomationEnabled"))
     unsafeBitCast(function, to: (@convention(c) (Int32) -> Void).self)(1)
+  }
+}
+
+/// Knows when its window has appeared. Until then, about a tenth of a second, a `NavigationStack`
+/// moves without a slide. A test would wait in vain for the slide, or change the path again and
+/// again within a few frames, which no user can and SwiftUI does not always follow.
+final class AppearingHost<Content: View>: UIHostingController<Content> {
+  private(set) var hasAppeared = false
+
+  override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    hasAppeared = true
   }
 }
 
