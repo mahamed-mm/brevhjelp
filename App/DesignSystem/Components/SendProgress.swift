@@ -16,17 +16,33 @@ struct SendProgress: View {
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: localization.text(.processingA11yProgress)))
         .accessibilityAddTraits(.updatesFrequently)
-      Text(verbatim: localization.text(status))
-        .typeStyle(.paragraph)
-        .foregroundStyle(Color(.textPrimary))
+      ZStack(alignment: .topLeading) {
+        // The room of the longest one from the start, so that what stands under it never moves.
+        ForEach(Self.sentences, id: \.self) { line($0).hidden() }
+        line(sentence)
+      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .neverCut()
   }
 
-  private var status: L10nKey {
+  private static let sentences: [L10nKey] = [
+    .processingSending, .processingReassureSome, .processingReassureNone,
+  ]
+
+  /// What is said about the letter now.
+  var sentence: L10nKey {
     guard isBodySent else { return .processingSending }
     return removedCount > 0 ? .processingReassureSome : .processingReassureNone
+  }
+
+  private func line(_ sentence: L10nKey) -> some View {
+    // The plane says "is sent" (5.2), so it is not there before that is true.
+    SymbolLabel(
+      text: localization.text(sentence),
+      symbol: sentence == .processingSending ? nil : .paperplane, style: .paragraph
+    )
+    .foregroundStyle(Color(.textPrimary))
   }
 }
 

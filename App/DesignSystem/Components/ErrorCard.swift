@@ -11,22 +11,27 @@ struct ErrorCard<Content: View, Buttons: View>: View {
   /// What both forms show, without their paper. Tests and pictures use it, because neither can
   /// draw a sheet that is presented.
   let parts: ErrorCardParts<Content, Buttons>
+  private let lock: Int?
   private let onSwipeAway: () -> Void
   fileprivate var isOverAScreen = false
 
   /// `title` is one sentence, and `titleKey` its copy key, by which UI tests find it. Each string
   /// of `message` is a paragraph under it. `content` stands between them and the buttons.
   ///
+  /// With a `lock` the sheet takes no taps in its first half second, nor after `lock` has changed
+  /// (`tapLock`). The lock of the screen under it does not reach it. The card in a page has that one.
+  ///
   /// `onSwipeAway` is called once when the reader swipes the sheet away. It must lead to the same
   /// place as the card's own way back, because the card is gone then. No button calls it.
   init(
-    title: String, titleKey: L10nKey, symbol: Symbol, message: [String],
+    title: String, titleKey: L10nKey, symbol: Symbol, message: [String], lock: Int? = nil,
     @ViewBuilder content: () -> Content, @ViewBuilder buttons: () -> Buttons,
     onSwipeAway: @escaping () -> Void
   ) {
     parts = ErrorCardParts(
       title: title, titleKey: titleKey, symbol: symbol, message: message, content: content(),
       buttons: buttons())
+    self.lock = lock
     self.onSwipeAway = onSwipeAway
   }
 
@@ -78,7 +83,7 @@ struct ErrorCard<Content: View, Buttons: View>: View {
   }
 
   private var sheet: some View {
-    SheetHolder(onSwipeAway: onSwipeAway) { parts }
+    SheetHolder(lock: lock, onSwipeAway: onSwipeAway) { parts }
   }
 }
 
@@ -143,6 +148,7 @@ struct ErrorCardParts<Content: View, Buttons: View>: View {
 
 /// Takes no room and holds up a sheet for as long as it is there itself.
 private struct SheetHolder<Page: View>: View {
+  let lock: Int?
   let onSwipeAway: () -> Void
   @ViewBuilder let page: Page
 
@@ -153,7 +159,9 @@ private struct SheetHolder<Page: View>: View {
   var body: some View {
     Color.clear
       .frame(width: 0, height: 0)
-      .sheet(isPresented: $isPresented) { SheetPage { page } }
+      .sheet(isPresented: $isPresented) {
+        SheetPage { page }.tapLock(on: lock, lockedAtFirst: lock != nil)
+      }
       .onChange(of: isPresented) { onSwipeAway() }
   }
 }

@@ -85,6 +85,32 @@ import UIKit
     window.layoutIfNeeded()
   }
 
+  /// Whether there is anything dark in each row of points of a part of the screen, from the top.
+  func inkedRows(in area: CGRect) -> [Bool] {
+    let (width, height) = (Int(area.width), Int(area.height))
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    let image = UIGraphicsImageRenderer(bounds: area, format: format).image { _ in
+      window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+    }
+    var gray = [UInt8](repeating: 255, count: width * height)
+    CGContext(
+      data: &gray, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)?
+      .draw(image.cgImage!, in: CGRect(x: 0, y: 0, width: width, height: height))
+    return (0..<height).map { row in
+      gray[(row * width)..<((row + 1) * width)].contains { $0 < 100 }
+    }
+  }
+
+  /// The page of the screen that is shown, when it scrolls.
+  var page: UIScrollView? {
+    func find(_ view: UIView) -> UIScrollView? {
+      view as? UIScrollView ?? view.subviews.lazy.compactMap(find).first
+    }
+    return navigation?.topViewController?.view.flatMap(find)
+  }
+
   /// The view that a finger there would touch.
   func touched(x: CGFloat, y: CGFloat) -> UIView? {
     window.hitTest(CGPoint(x: x, y: y), with: nil)

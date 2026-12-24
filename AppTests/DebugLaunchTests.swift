@@ -249,6 +249,20 @@ struct DebugLaunchTests {
     #expect(FileManager.default.fileExists(atPath: test.history.appending(path: "record").path))
   }
 
+  /// A UI test that is about a letter need not go through the first screens.
+  @Test func aScanCanBeTheStart() throws {
+    let test = try usedPhone()
+    let launch = DebugLaunch(environment: ["BH_RESET": "1", "BH_SCAN": "1", "BH_LETTER": "NAV"])
+    #expect(launch.opensScanner)
+    let model = AppModel(dependencies: launch.dependencies(from: test.dependencies()))
+    model.launch()
+    #expect(model.stage == .main && model.l10n.language == .so)
+    #expect(!model.settings.historyEnabled)
+    model.startScan()
+    #expect(model.session?.step == .scanning)
+    #expect(!DebugLaunch(environment: ["BH_LETTER": "NAV", "BH_SCAN": "0"]).opensScanner)
+  }
+
   /// Also with a word that no key knows.
   @Test(arguments: [[:], ["BH_CAMERA": "maybe", "BH_LETTER_MODE": "unreadable"]])
   func withoutAKeyTheAppIsAsItIs(environment: [String: String]) throws {

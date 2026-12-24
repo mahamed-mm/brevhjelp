@@ -210,6 +210,7 @@ import SecureStore
     let before = cameraStatus
     cameraStatus = dependencies.camera.status
     if before == .denied && cameraStatus == .granted { cameraWasTurnedOn = true }
+    if cameraStatus != .granted { cameraWasTurnedOn = false }
     if cameraStatus == .granted || isInSettings { back(from: .cameraDenied) }
     isInSettings = false
     Task { await history.retryPending() }

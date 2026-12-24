@@ -12,6 +12,7 @@
   /// - `BH_LETTER_MODE`: `text`, or `unreadable` for photos in which no text is found.
   /// - `BH_CAMERA`: `notDetermined`, `granted` or `denied`. The system's question is answered yes.
   /// - `BH_ENDPOINT`: where the letter is sent, on this machine only.
+  /// - `BH_SCAN`: `1` starts after the first launch, in Somali, with the scanner open.
   ///
   /// This folder is not compiled for a Release build; `tools/app-tests.sh all` looks.
   struct DebugLaunch: Sendable {
@@ -20,6 +21,7 @@
     let isReadable: Bool
     let camera: CameraStatus?
     let endpoint: String?
+    let opensScanner: Bool
 
     init(environment: [String: String]) {
       isReset = environment["BH_RESET"] == "1"
@@ -34,16 +36,22 @@
         }
       camera = status ?? (letter == nil ? nil : .granted)
       endpoint = environment["BH_ENDPOINT"]
+      opensScanner = environment["BH_SCAN"] == "1"
     }
 
     /// Call it once, before anything reads the settings.
-    func dependencies(from live: Dependencies) -> Dependencies {
+    @MainActor func dependencies(from live: Dependencies) -> Dependencies {
       var dependencies = live
       if isReset {
         for key in live.defaults.dictionaryRepresentation().keys {
           live.defaults.removeObject(forKey: key)
         }
         try? FileManager.default.removeItem(at: live.historyDirectory)
+      }
+      if opensScanner {
+        let settings = AppSettings(defaults: live.defaults)
+        settings.language = .so
+        settings.promiseSeen = true
       }
       if let letter {
         dependencies.recognizer = DebugRecognizer(letter: letter, isReadable: isReadable)

@@ -15,6 +15,9 @@ struct BrevhjelpApp: App {
     #endif
     let model = AppModel(dependencies: dependencies)
     model.launch()
+    #if DEBUG
+      if Self.debug.opensScanner { model.startScan() }
+    #endif
     _model = State(initialValue: model)
   }
 

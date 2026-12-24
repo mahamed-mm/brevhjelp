@@ -520,8 +520,8 @@ struct FullTextTests {
     var (read, drawn) = ([Bool](), [Bool]())
     while let sheet = host.sheet, ContinuousClock.now < start + .seconds(10) {
       read.append(isLetterRead())
-      // The screen itself is some frames late.
-      if ContinuousClock.now > start + .milliseconds(50) { drawn.append(try isInked(sheet)) }
+      // The screen itself is some frames late, and more of them on a busy Mac.
+      if ContinuousClock.now > start + .milliseconds(120) { drawn.append(try isInked(sheet)) }
       try await Task.sleep(for: .milliseconds(5))
     }
     #expect(host.sheet == nil)

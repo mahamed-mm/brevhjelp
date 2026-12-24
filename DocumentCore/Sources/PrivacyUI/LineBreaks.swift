@@ -57,6 +57,36 @@ public enum LineBreaks {
     }
   }
 
+  /// `text` in parts to be drawn under each other, for the system draws nothing at all of one text
+  /// that is higher than about 87,000 points. Each is about `limit` lines and never twice as many,
+  /// if a line has room for eight characters, as it has at the largest text size. A text that is
+  /// not longer is one part.
+  ///
+  /// The cut is at a line's end, which is not in either part. Where a line is itself that long it
+  /// is after a space, and never inside a number.
+  static func drawnBlocks(of text: String, lines limit: Int) -> [String] {
+    let characters = Array(text)
+    var blocks: [String] = []
+    var (start, lines, inLine) = (0, 0, 0)
+    func cut(at end: Int, next: Int) {
+      blocks.append(String(characters[start..<end]))
+      (start, lines, inLine) = (next, 0, 0)
+    }
+    for (index, character) in characters.enumerated().dropLast() {
+      if character.isNewline {
+        lines += 1 + inLine / 8
+        inLine = 0
+        if lines >= limit { cut(at: index, next: index + 1) }
+      } else {
+        inLine += 1
+        if inLine / 8 >= limit, character.isBreakingSpace, !isSpaceInNumber(characters, index) {
+          cut(at: index + 1, next: index + 1)
+        }
+      }
+    }
+    return blocks + [String(characters[start...])]
+  }
+
   /// The pieces of `text` that break in the wrong place when a line cannot hold them: numbers of
   /// several groups, addresses, and the last word when marks follow it.
   static func piecesToKeepWhole(in text: String) -> [String] {

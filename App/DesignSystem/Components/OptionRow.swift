@@ -40,6 +40,7 @@ struct OptionRow: View {
           .typeStyle(.headline)
           .foregroundStyle(Color(.textPrimary))
           .multilineTextAlignment(.leading)
+          .neverCut()
           .frame(maxWidth: .infinity, alignment: .leading)
         mark.frame(maxWidth: isStacked ? .infinity : nil, alignment: .trailing)
       }

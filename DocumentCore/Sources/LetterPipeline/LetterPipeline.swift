@@ -97,14 +97,16 @@ public enum LetterPipeline {
     return count
   }
 
-  /// `letter` must be the one whose request was answered: quotes are checked against its text.
+  /// `letter` must be the one whose request was answered: quotes, and the dates in the AI's own
+  /// texts, are checked against its text.
   public static func conclude(
     _ response: ExplainResponse<LetterExplanation>, for letter: PreparedLetter
   ) -> LetterResult {
     switch response {
     case .valid(let answer):
       let quoted = QuoteGuard.apply(to: answer, text: letter.text)
-      return LetterResult(alreadyGuarded: AllowlistGuard.apply(to: quoted))
+      let dated = DateGuard.apply(to: quoted, text: letter.text)
+      return LetterResult(alreadyGuarded: AllowlistGuard.apply(to: dated))
     case .schemaInvalid:
       return LetterResult(alreadyGuarded: nil)
     }

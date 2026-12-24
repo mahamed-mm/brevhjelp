@@ -7,8 +7,15 @@ struct RootView: View {
   let model: AppModel
 
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.tellVoiceOver) private var tellVoiceOver
   /// The path when it has not changed for a second, so that no other screen still slides out.
   @State private var restingPath: [Route]?
+
+  /// What stands on the screen, without the sheets over it.
+  private struct Place: Equatable {
+    let stageChanges: Int
+    let path: [Route]
+  }
 
   /// The system's camera question stands over Camera Primer and nothing else. The word to tap is on
   /// that screen, so the user has to see it.
@@ -19,7 +26,9 @@ struct RootView: View {
     NavigationStack(path: $model.path) {
       start.navigationDestination(for: Route.self, destination: screen)
     }
-    .tapLock(changes: model.stageChanges)
+    // Every screen that slides in, comes back or takes the place of another (P91, P127). On the
+    // stack itself, so that no screen can forget it.
+    .tapLock(on: Place(stageChanges: model.stageChanges, path: model.path))
     // Only the letter's step opens and closes it, so that the two cannot disagree.
     .fullScreenCover(isPresented: .constant(model.showsScanner)) { scan }
     // A sheet or a cover stands above this one. The window that `SceneCover` brings is above them.
@@ -30,6 +39,8 @@ struct RootView: View {
     .localized(by: model.l10n)
     // The question comes and goes while the scene is inactive, and no notification tells of it.
     .onChange(of: showsCameraQuestion) { PrivacyCoverController.shared.askAgain() }
+    // One first screen in the place of another: VoiceOver would stay where the button was (P137).
+    .onChange(of: model.stageChanges) { tellVoiceOver(.screenChanged) }
     .onChange(of: scenePhase) {
       if scenePhase == .active { model.becameActive() }
     }
@@ -42,9 +53,9 @@ struct RootView: View {
 
   @ViewBuilder private var start: some View {
     switch model.stage {
-    case .language: Color(.bg)
-    case .promise: Color(.bg)
-    case .main: Color(.bg)
+    case .language: LanguageSelectView(model: model, inSettings: false)
+    case .promise: PrivacyPromiseView(model: model)
+    case .main: CameraPrimerView(model: model)
     }
   }
 
@@ -52,10 +63,10 @@ struct RootView: View {
 
   @ViewBuilder private func screen(_ route: Route) -> some View {
     switch route {
-    case .cameraDenied: Color(.bg)
-    case .review: Color(.bg)
-    case .redaction: Color(.bg)
-    case .processing: Color(.bg)
+    case .cameraDenied: CameraDeniedView(model: model)
+    case .review: TextReviewView(model: model)
+    case .redaction: RedactionPreviewView(model: model)
+    case .processing: ProcessingView(model: model)
     case .result:
       switch model.session?.result?.variant {
       case .lowConfidenceA, .lowConfidenceB: LowConfidenceView(model: model)
@@ -65,11 +76,11 @@ struct RootView: View {
     case .history: Color(.bg)
     case .saved: Color(.bg)
     case .settings: Color(.bg)
-    case .language: Color(.bg)
-    case .support: Color(.bg)
-    case .privacyPolicy: Color(.bg)
-    case .aiInfo: Color(.bg)
-    case .about: Color(.bg)
+    case .language: LanguageSelectView(model: model, inSettings: true)
+    case .support: SupportView(model: model)
+    case .privacyPolicy: PrivacyPolicyView(model: model)
+    case .aiInfo: AIInfoView(model: model)
+    case .about: AboutView(model: model)
     }
   }
 }

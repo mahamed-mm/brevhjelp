@@ -1333,6 +1333,19 @@ Rules:
 5. The allowlist carries phone numbers only because of A14/Q18. If the
    founder answers no to Q18, the phone column is dropped and the table
    becomes domains only.
+6. A link is kept only when the proven name of the sender (7.2) holds one of the
+   names of its `sender_key` as whole words; otherwise it is dropped with
+   `link_dropped`. A sender without a verified quote has no link. The names:
+   `nav`: NAV, NAVs, NAV-kontoret, Arbeids- og velferdsetaten; `skatteetaten`:
+   Skatteetaten, Skattekontoret, Skatteoppkreveren, Skatteoppkrevaren,
+   Skatteklagenemnda, Statens innkrevingssentral, Statens innkrevjingssentral;
+   `udi`: Utlendingsdirektoratet, UDI, Norwegian Directorate of Immigration;
+   `helfo`: Helfo, Helseøkonomiforvaltningen; `politiet`: Politiet,
+   Politidirektoratet, politidistrikt, politistasjon, Politiets utlendingsenhet,
+   Utlendingsenheten; `lanekassen`: Lånekassen, Lånekassa, Statens lånekasse for
+   utdanning; `husbanken`: Husbanken. The other keys have no link, whatever the
+   name. App and proxy each hold the list, and
+   `tools/tests/test_sender_names_parity.py` compares them.
 
 ---
 
@@ -1388,11 +1401,67 @@ Additional checks per field:
 | `deadline_source_quote`, basis `absolute` | Parse every date in the quote (dd.mm.yyyy, dd.mm.yy, d. månedsnavn yyyy, månedsnavn as bokmål or nynorsk). At least one must parse and one of the parsed dates must equal `deadline`. If none parses, the sentence does not state the date and the basis was wrong | `deadline` → null, `deadline_basis` → null, `deadline_source_quote` → null, add `quote_not_found`, confidence capped at medium |
 | `deadline_source_quote`, basis `relative_anchored` | `letter_date_source_quote` must verify and contain a date equal to `letter_date`. The deadline quote must contain a period (`\d+\s*(dag|dager|dagar|uke|uker|veke|veker|måned|måneder|månad|månader)` or the number words en/ett/to/tre/fire/fem/seks/sju/syv/åtte/ni/ti/fjorten/tretti). `deadline` must equal `letter_date` + period. Weeks = 7 days; months = calendar months, clamped to the last day. The letter must also say that the period starts at its own date (rule below the table) | Same as above |
 | `deadline_source_quote`, basis `relative_unanchored` | Quote verifies; `deadline` is null | Quote → null, basis → null, add `quote_not_found` |
-| `contact.source_quote` | The digits of `contact.phone` (after removing spaces, `+47`, parentheses, hyphens) must appear as a digit sequence in the normalised quote with any separators removed; `contact.email` must appear case-insensitively | `phone`/`email` → null, `source_quote` → null, add `quote_not_found`, add `no_contact`, confidence capped at medium |
+| `contact.source_quote` | `contact.phone` must equal one whole number printed in the quote that is not behind a label for something else (rule below the table), after removing spaces, parentheses, hyphens and a leading `+47` on both sides (a leading `0047` is kept on both). `contact.email` must appear case-insensitively | `phone`/`email` → null, `source_quote` → null, add `quote_not_found`, add `no_contact`, confidence capped at medium |
 | `what_to_do[].source_quote` | Substring only | Remove that item; if any item is removed add `quote_not_found`; if all items are removed the client shows `result.asks.none` |
-| `sender_source_quote` | Substring; if `sender` is non-null, normalised `sender` should appear in the normalised quote (warn only; letterheads abbreviate) | Quote → null, add `sender` to `uncertain_fields`, add `quote_not_found`, confidence capped at medium |
+| `sender_source_quote` | Substring; if `sender` is non-null, normalised `sender` (without a full stop or comma at either end) must have a letter and stand in the normalised quote as whole words (rule below the table) | Quote → null, add `sender` to `uncertain_fields`, add `quote_not_found`, confidence capped at medium |
 | `letter_type_source_quote` | Substring | Quote → null, add `letter_type` to `uncertain_fields`, add `quote_not_found`, confidence capped at medium |
 | `letter_date_source_quote` | Substring; a parsed date must equal `letter_date` | `letter_date` → null, quote → null, add `letter_date` to `uncertain_fields`; if the deadline was `relative_anchored` it falls too |
+
+**What the letter prints: names and phone numbers.** Both are looked up in the
+letter, at a place where the quote stands, so a quote that stops inside a word or
+a number does not hide the rest. Page markers are left out first: the number of a
+page is never part of a phone number. Both sides run
+`evals/sender-phone-vectors.json`.
+
+- *Whole words.* A letter, a digit or a combining mark beside the name belongs to
+  its word. A hyphen that touches the name joins ("NAV-kontoret" does not prove
+  "NAV"), and so does a hyphen at the end of the line before ("Aust-" /
+  "Eksempelnes kommune"); a dash between spaces does not. The signs `. @ _ / & '`
+  join when a letter or digit is directly on their other side ("nav.no").
+- *A whole number* is the longest run of digits with nothing but spaces, closing
+  parentheses and hyphens between them. A `+` starts a new number, and so does an
+  opening parenthesis ("55 55 33 33 (09–15)"), but a number in a parenthesis
+  straight after a digit is refused. All of the run must be 8 digits (together,
+  2-2-2-2, 3-2-3 or 3-5) or 5 digits that begin with 0, with nothing, `+47`,
+  `(+47)` or `0047` in front. Only these may touch it: before, a space or one of
+  `( . , : ; " '`; after, a space or one of `) . , : ; ! ? " '`. A digit directly
+  on the other side of one of these signs refuses the number, and so does a
+  hyphen after it ("12345678,-"); parentheses follow the rule above. Everything
+  else is refused: it is not clear where the number ends.
+- *Labels.* A number straight behind one of these on the same line is no phone
+  number: "faks", "fax", "kid", "konto", "referanse", "ref" and "sak", alone; and
+  these, "kunde", "saks", "faktura", "medlems", "organisasjons", "org", "avtale",
+  "lån(e)" and "krav" with "nummer", "nr" or "ID". The end of a longer word counts
+  ("Bankkonto", "Betalingsreferanse"; not "BankID"), and so does "Kundenummeret ditt er". A colon
+  or a full stop may follow.
+- *Shared labels.* A fax label joined by "/", "&", "og" or a comma to "telefon",
+  "tlf", "tel", "mobil" or "sentralbord" ("Telefon/faks:") names a telephone first:
+  the first number counts, the ones joined to it do not.
+- *Joined numbers.* A number joined to the one before it by "/", "og", "eller" or a
+  comma keeps the label of that one, also on the next line ("Faks: 22 33 44 56 /
+  22 33 44 57").
+- A labelled number counts all the same when the letter also prints it without such
+  a label.
+
+Known limits:
+
+- any words of the quote with a letter pass as a name, and a quote that only
+  mentions an office ("Kopi til NAV") proves it; for the link, a name that holds
+  two offices ("Kredinor AS på vegne av Skatteetaten") proves both;
+- a label that is not listed, that stands on the line before, or that has a word
+  between it and the number is not seen;
+- right numbers that are refused: foreign ones, "1234 5678", "47 12 34 56 78",
+  numbers with full stops, two with only a hyphen or a line break between them, one
+  with a postcode, date or time straight beside it, one in parentheses straight
+  after a digit, and one behind a label that says what to ask about ("Spørsmål om
+  konto: ...") or joined to another kind of number ("Org.nr. ..., 22 33 44 55",
+  "Saksnr. 2026/1234, 22 33 44 55");
+- "Sak 2026/1234, 22 33 44 55": the right number is refused;
+- "Spørsmål om bankkonto:", "Brukskonto:", "Skattekonto:" and "Årsak:" before a
+  right number refuse it;
+- "Kontakt oss på telefon, faks 22 33 44 56": the fax number counts;
+- "Faks/telefon: a / b": both numbers count, although one is the fax;
+- `contact.email` may be a piece of a longer address (the app does not show it).
 
 **Where a counted period starts.** The check accepts a short list of sentence
 shapes and nothing else. The quote is looked up in the letter, so a quote that
