@@ -1,0 +1,578 @@
+[
+  {
+    "id": "received",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Dato: 01.12.2026\nVi mottok søknaden din 03.11.2026. Svar innen 23. januar 2027.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "the day the letter was received"
+  },
+  {
+    "id": "received-date-alone",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Svar innen 23. januar 2027.",
+    "quote": "03.11.2026",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "the date alone as the quote"
+  },
+  {
+    "id": "takes-effect",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vedtaket gjelder fra 01.02.2027. Du må klage innen 15.01.2027.",
+    "quote": "Vedtaket gjelder fra 01.02.2027.",
+    "deadline": "2027-02-01",
+    "expected": "fail",
+    "reason": "the day a decision takes effect"
+  },
+  {
+    "id": "own-date",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Dato: 01.12.2026\nBetalingsfrist: 15.12.2026",
+    "quote": "Dato: 01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "the letter's own date"
+  },
+  {
+    "id": "invoice-date",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Fakturadato 01.12.2026 Forfallsdato 15.12.2026",
+    "quote": "Fakturadato 01.12.2026 Forfallsdato 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "two labels, each before its date: the invoice date"
+  },
+  {
+    "id": "meeting",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Møtet er 5. februar 2027. Svar innen 23. januar 2027.",
+    "quote": "Møtet er 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "reason": "a meeting beside a limit"
+  },
+  {
+    "id": "counted-within",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Du må svare innen 3 uker fra brevets dato.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "the only limit is counted (P203)"
+  },
+  {
+    "id": "counted-noun",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Klagefristen er 6 uker fra du mottok vedtaket.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "the only limit is counted, without a start"
+  },
+  {
+    "id": "counted-have",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Du har 3 uker på deg til å svare.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "'har' before the period"
+  },
+  {
+    "id": "counted-nynorsk",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi fekk søknaden din 03.11.2026. Svar seinast to veker etter at du fekk brevet.",
+    "quote": "Vi fekk søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "nynorsk, the number as a word"
+  },
+  {
+    "id": "counted-line-break",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Du må svare innen\n14 dager.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "fail",
+    "reason": "a line break before the period"
+  },
+  {
+    "id": "within",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Svar innen 23. januar 2027.",
+    "quote": "Svar innen 23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "'innen' before the date"
+  },
+  {
+    "id": "noun",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Fristen for å klage er 23. januar 2027.",
+    "quote": "Fristen for å klage er 23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "'fristen' and the date"
+  },
+  {
+    "id": "label",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026.\nBetalingsfrist: 23.01.2027",
+    "quote": "Betalingsfrist: 23.01.2027",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "a label before the date"
+  },
+  {
+    "id": "due-date",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Fakturadato 01.12.2026 Forfallsdato 15.12.2026",
+    "quote": "Forfallsdato 15.12.2026",
+    "deadline": "2026-12-15",
+    "expected": "pass",
+    "reason": "two labels, each before its date: the due date"
+  },
+  {
+    "id": "noun-behind",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. 23.01.2027 er fristen for å svare.",
+    "quote": "23.01.2027 er fristen for å svare.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "the noun behind the date"
+  },
+  {
+    "id": "second-limit",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Svar innen 23. januar 2027. Klagefristen er 5. februar 2027.",
+    "quote": "Klagefristen er 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "reason": "the letter has two limits"
+  },
+  {
+    "id": "beside-counted",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Svar innen 23.01.2027. Klagefristen er 6 uker fra du mottok vedtaket.",
+    "quote": "Svar innen 23.01.2027.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "a limit with a day beside a counted one"
+  },
+  {
+    "id": "short-year",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Svar innen 23.01.27.",
+    "quote": "Svar innen 23.01.27.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "a year of two digits"
+  },
+  {
+    "id": "limit-without-year",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Frist: 23. januar. Kontoret er åpent til 23. januar 2027.",
+    "quote": "Kontoret er åpent til 23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "the limit has no year and names the same day"
+  },
+  {
+    "id": "no-limit-in-letter",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Siste dag for å svare er 23. januar 2027.",
+    "quote": "Siste dag for å svare er 23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "no known limit in the letter: as before the rule"
+  },
+  {
+    "id": "every-fortnight",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Meldekortet skal sendes hver 14. dag. Siste dag for å svare er 23. januar 2027.",
+    "quote": "Siste dag for å svare er 23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "'hver 14. dag' is no counted limit"
+  },
+  {
+    "id": "past-months",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi så på inntekten din de siste 12 månedene. Siste dag for å svare er 23. januar 2027.",
+    "quote": "Siste dag for å svare er 23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "pass",
+    "reason": "a period that is no limit"
+  },
+  {
+    "id": "summons",
+    "check": "time_limit",
+    "letter_type": "innkalling",
+    "text": "Samtalen er 19. januar 2027 kl. 10.00. Gi oss beskjed innen 12.01.2027 hvis du ikke kan komme.",
+    "quote": "Samtalen er 19. januar 2027 kl. 10.00.",
+    "deadline": "2027-01-19",
+    "expected": "pass",
+    "reason": "the meeting of an innkalling beside a limit"
+  },
+  {
+    "id": "summons-counted",
+    "check": "time_limit",
+    "letter_type": "innkalling",
+    "text": "Samtalen er 19. januar 2027 kl. 10.00. Kortet blir sendt innen to uker etter samtalen.",
+    "quote": "Samtalen er 19. januar 2027 kl. 10.00.",
+    "deadline": "2027-01-19",
+    "expected": "pass",
+    "reason": "the meeting of an innkalling beside a counted limit"
+  },
+  {
+    "id": "no-summons",
+    "check": "time_limit",
+    "letter_type": "varsel",
+    "text": "Samtalen er 19. januar 2027 kl. 10.00. Gi oss beskjed innen 12.01.2027 hvis du ikke kan komme.",
+    "quote": "Samtalen er 19. januar 2027 kl. 10.00.",
+    "deadline": "2027-01-19",
+    "expected": "fail",
+    "reason": "the same letter as another type"
+  },
+  {
+    "id": "known-label-row-wrong",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Forfallsdato\n01.12.2026 15.12.2026",
+    "quote": "01.12.2026 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "labels on one line, dates on the next: the reader ties the last label to the first date (C1d)"
+  },
+  {
+    "id": "known-no-answer-before",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Du får ikke svar før 5. februar 2027. Svar innen 23. januar 2027.",
+    "quote": "Du får ikke svar før 5. februar 2027.",
+    "deadline": "2027-02-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "'ikke svar før' is read as a limit"
+  },
+  {
+    "id": "known-applied-before",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Du søkte før 1. desember 2026. Svar innen 23. januar 2027.",
+    "quote": "Du søkte før 1. desember 2026.",
+    "deadline": "2026-12-01",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "'søkte før' is read as a limit"
+  },
+  {
+    "id": "known-old-due-date",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Kravet forfalt 05.11.2026. Beløpet må betales innen 14 dager fra brevets dato.",
+    "quote": "Kravet forfalt 05.11.2026.",
+    "deadline": "2026-11-05",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "an old due date is read as a limit, as in letter L19"
+  },
+  {
+    "id": "known-no-limit",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "the letter names no limit at all: as before the rule"
+  },
+  {
+    "id": "known-unknown-words",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Siste dag for å svare er 23. januar 2027.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "the only limit is in words the reader does not know (C1e)"
+  },
+  {
+    "id": "known-month",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Svar innen utgangen av februar 2027.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "the only limit is a month without a day"
+  },
+  {
+    "id": "known-counted-label",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. Klagefrist: 6 uker.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "a counted limit without one of the words before the period"
+  },
+  {
+    "id": "known-counted-english",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Vi mottok søknaden din 03.11.2026. You must reply within 14 days.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "a counted limit in English"
+  },
+  {
+    "id": "known-summons-received",
+    "check": "time_limit",
+    "letter_type": "innkalling",
+    "text": "Vi mottok søknaden din 03.11.2026. Samtalen er 19. januar 2027 kl. 10.00.",
+    "quote": "Vi mottok søknaden din 03.11.2026.",
+    "deadline": "2026-11-03",
+    "expected": "pass",
+    "known": "wrong_date_passes",
+    "reason": "the rule is not for innkalling"
+  },
+  {
+    "id": "lost-label-row",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Forfallsdato\n01.12.2026 15.12.2026",
+    "quote": "01.12.2026 15.12.2026",
+    "deadline": "2026-12-15",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "labels on one line, dates on the next (C1d)"
+  },
+  {
+    "id": "lost-last-day",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Siste dag for å svare er 23. januar 2027. Fristen for å søke om utsettelse er 10. januar 2027.",
+    "quote": "Siste dag for å svare er 23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "'siste dag for å' (C1e)"
+  },
+  {
+    "id": "lost-up-to",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Du har fram til 23. januar 2027 på å svare. Fristen for å søke om utsettelse er 10. januar 2027.",
+    "quote": "Du har fram til 23. januar 2027 på å svare.",
+    "deadline": "2027-01-23",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "'fram til' (C1e)"
+  },
+  {
+    "id": "lost-due-day",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Forfallsdag 23.01.2027. Fristen for å søke om utsettelse er 10. januar 2027.",
+    "quote": "Forfallsdag 23.01.2027.",
+    "deadline": "2027-01-23",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "'forfallsdag' (C1e)"
+  },
+  {
+    "id": "lost-heading",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "FRIST FOR KLAGE\n23.01.2027 Fristen for å søke om utsettelse er 10. januar 2027.",
+    "quote": "FRIST FOR KLAGE\n23.01.2027",
+    "deadline": "2027-01-23",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "a heading above its date (C1e)"
+  },
+  {
+    "id": "lost-per",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Beløpet må være betalt pr. 23.01.2027. Fristen for å søke om utsettelse er 10. januar 2027.",
+    "quote": "Beløpet må være betalt pr. 23.01.2027.",
+    "deadline": "2027-01-23",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "'pr.' is also used for a balance"
+  },
+  {
+    "id": "lost-noun-after-colon",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "23. januar 2027: frist for å svare. Fristen for å søke om utsettelse er 10. januar 2027.",
+    "quote": "23. januar 2027: frist for å svare.",
+    "deadline": "2027-01-23",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "the noun behind a colon"
+  },
+  {
+    "id": "lost-will-be",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Klagefristen din vil bli 23. januar 2027. Fristen for å søke om utsettelse er 10. januar 2027.",
+    "quote": "Klagefristen din vil bli 23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "'vil bli'"
+  },
+  {
+    "id": "lost-comma",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Fristen for å sende papirer, er 23. januar 2027. Fristen for å søke om utsettelse er 10. januar 2027.",
+    "quote": "Fristen for å sende papirer, er 23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "a comma before the verb"
+  },
+  {
+    "id": "lost-far-noun",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Fristen for å klage på vedtaket om økonomisk støtte til husleie og strøm i desember er 23. januar 2027. Fristen for å søke om utsettelse er 10. januar 2027.",
+    "quote": "Fristen for å klage på vedtaket om økonomisk støtte til husleie og strøm i desember er 23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "too much between noun and date"
+  },
+  {
+    "id": "lost-attend",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Møt opp 23. januar 2027 kl. 10.00. Fristen for å søke om utsettelse er 10. januar 2027.",
+    "quote": "Møt opp 23. januar 2027 kl. 10.00.",
+    "deadline": "2027-01-23",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "a meeting in a letter that is no innkalling"
+  },
+  {
+    "id": "lost-second-date",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Svar innen 23. januar 2027, eller 5. februar 2027 hvis du bor i utlandet.",
+    "quote": "Svar innen 23. januar 2027, eller 5. februar 2027 hvis du bor i utlandet.",
+    "deadline": "2027-02-05",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "the second of two dates behind a comma"
+  },
+  {
+    "id": "lost-beside-promise",
+    "check": "time_limit",
+    "letter_type": "vedtak",
+    "text": "Siste dag for å svare er 23. januar 2027. Pengene blir utbetalt innen 3 uker.",
+    "quote": "Siste dag for å svare er 23. januar 2027.",
+    "deadline": "2027-01-23",
+    "expected": "fail",
+    "known": "right_date_lost",
+    "reason": "what the office promises counts as a counted limit (P203)"
+  },
+  {
+    "id": "date-proven",
+    "check": "letter_date",
+    "text": "NAV Eksempel\nDato: 10.12.2026\nVedtak om dagpenger",
+    "quote": "Dato: 10.12.2026",
+    "letter_date": "2026-12-10",
+    "expected": "pass",
+    "reason": "the quote states the date"
+  },
+  {
+    "id": "date-none",
+    "check": "letter_date",
+    "text": "NAV Eksempel\nDato: 10.12.2026\nVedtak om dagpenger",
+    "quote": null,
+    "letter_date": null,
+    "expected": "pass",
+    "reason": "nothing is claimed"
+  },
+  {
+    "id": "date-without-quote",
+    "check": "letter_date",
+    "text": "NAV Eksempel\nDato: 10.12.2026\nVedtak om dagpenger",
+    "quote": null,
+    "letter_date": "2019-05-05",
+    "expected": "fail",
+    "reason": "a date that nothing proves"
+  },
+  {
+    "id": "date-without-quote-printed",
+    "check": "letter_date",
+    "text": "NAV Eksempel\nDato: 10.12.2026\nVedtak om dagpenger",
+    "quote": null,
+    "letter_date": "2026-12-10",
+    "expected": "fail",
+    "reason": "also when the letter prints it"
+  },
+  {
+    "id": "date-other",
+    "check": "letter_date",
+    "text": "NAV Eksempel\nDato: 10.12.2026\nVedtak om dagpenger",
+    "quote": "Dato: 10.12.2026",
+    "letter_date": "2026-12-11",
+    "expected": "fail",
+    "reason": "the quote states another date"
+  },
+  {
+    "id": "date-quote-not-in-letter",
+    "check": "letter_date",
+    "text": "NAV Eksempel\nDato: 10.12.2026\nVedtak om dagpenger",
+    "quote": "Dato: 11.12.2026",
+    "letter_date": "2026-12-11",
+    "expected": "fail",
+    "reason": "the quote is not in the letter"
+  },
+  {
+    "id": "quote-without-date",
+    "check": "letter_date",
+    "text": "NAV Eksempel\nDato: 10.12.2026\nVedtak om dagpenger",
+    "quote": "Dato: 10.12.2026",
+    "letter_date": null,
+    "expected": "fail",
+    "reason": "a quote and no date"
+  }
+]

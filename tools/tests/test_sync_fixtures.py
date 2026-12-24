@@ -7,7 +7,8 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "sync_fixtures.py"
 VECTORS = ("quote-normalisation-vectors.json", "quote-match-vectors.json",
-    "deadline-anchor-vectors.json", "sender-phone-vectors.json")
+    "deadline-anchor-vectors.json", "deadline-limit-vectors.json",
+    "sender-phone-vectors.json")
 L01 = "L01-nav-vedtak.md"
 L01_TEXT = (
     "# L01\n\n## Letter text (as recognised)\n\nNAV\n\n"
@@ -167,7 +168,7 @@ class SyncFixturesTests(unittest.TestCase):
             self.assertIn("source missing: allowlist.json", result.stdout)
 
     def test_summary_line_counts_every_kind_of_copy(self):
-        counts = "1 letters, 4 vector files, 1 contract file(s), 2 pipeline fixtures"
+        counts = "1 letters, 5 vector files, 1 contract file(s), 2 pipeline fixtures"
         self.assertIn(f"synced {counts}", run(self.root).stdout)
         self.assertIn(f"fixtures in sync ({counts})", run(self.root, "--check").stdout)
 

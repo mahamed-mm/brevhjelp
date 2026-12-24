@@ -66,6 +66,11 @@ enum NorwegianDates {
   /// Where that first period stands (UTF-16), for a string that is already normalised.
   static func periodRange(inNormalised s: String) -> NSRange? { firstPeriod(in: s)?.range }
 
+  /// Where every period stands (UTF-16), for a string that is already normalised.
+  static func periodRanges(inNormalised s: String) -> [NSRange] {
+    matches(period, in: s).map { NSRange(location: $0.0, length: $0.2) }
+  }
+
   private static func firstPeriod(in s: String) -> (period: DateComponents, range: NSRange)? {
     for match in matches(period, in: s) {
       let range = NSRange(location: match.0, length: match.2)

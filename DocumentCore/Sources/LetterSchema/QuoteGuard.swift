@@ -18,14 +18,18 @@ public enum QuoteGuard {
       if cap && confidence == .high { confidence = .medium }
     }
 
-    // 1. Letter date: the anchored deadline depends on it.
+    // 1. Letter date: the anchored deadline depends on it. Without its quote it proves nothing.
     var letterDate = e.letterDate
     var letterDateQuote = e.letterDateSourceQuote
-    if let quote = letterDateQuote {
-      let target = letterDate.flatMap(NorwegianDates.components(iso:))
-      let ok =
-        QuoteCheck.verifies(quote, in: text)
-        && target.map { NorwegianDates.contains(NorwegianDates.dates(in: quote), $0) } == true
+    if letterDate != nil || letterDateQuote != nil {
+      var ok = false
+      if let quote = letterDateQuote,
+        let target = letterDate.flatMap(NorwegianDates.components(iso:))
+      {
+        ok =
+          QuoteCheck.verifies(quote, in: text)
+          && NorwegianDates.contains(NorwegianDates.dates(in: quote), target)
+      }
       if !ok {
         letterDate = nil
         letterDateQuote = nil
@@ -61,9 +65,11 @@ public enum QuoteGuard {
       let target = deadline.flatMap(NorwegianDates.components(iso:))
       switch basis {
       case .absolute:
-        let ok =
-          verified
-          && target.map { NorwegianDates.contains(NorwegianDates.dates(in: quote), $0) } == true
+        var ok = false
+        if verified, let target, NorwegianDates.contains(NorwegianDates.dates(in: quote), target) {
+          // The deadline of an innkalling is the meeting.
+          ok = e.letterType == .innkalling || mayBeTimeLimit(target, in: text)
+        }
         if !ok {
           deadline = nil
           deadlineQuote = nil
@@ -129,6 +135,22 @@ public enum QuoteGuard {
       confidence: .set(confidence),
       confidenceReasons: .set(reasons),
       uncertainFields: .set(uncertain))
+  }
+
+  /// Rulings P199 and P203: when the letter names a time limit, with a day or counted, `day` must
+  /// be one of those with a day. A letter without any proves nothing either way. The words are
+  /// those of `WrittenDates` and `DeadlineAnchor`; `evals/deadline-limit-vectors.json` holds the
+  /// cases that are known and not solved.
+  private static func mayBeTimeLimit(_ day: DateComponents, in text: RedactedText) -> Bool {
+    let limits = WrittenDates.find(in: text.value).filter {
+      $0.isTimeLimit && $0.day != nil && $0.standing > .notADate
+    }
+    if limits.isEmpty { return !DeadlineAnchor.namesCountedLimit(in: text) }
+    return limits.contains { limit in
+      guard limit.day == day.day, limit.month == day.month else { return false }
+      guard let year = limit.year else { return true }
+      return year.isShort ? year.value == day.year.map { $0 % 100 } : year.value == day.year
+    }
   }
 
   private static func contactVerifies(_ contact: Contact, in text: RedactedText) -> Bool {
