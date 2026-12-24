@@ -11,10 +11,12 @@ struct LowConfidenceView: View {
   /// Another language than the app's, for the explanation of this letter only.
   @State private var language: AppLanguage?
   @State private var isTextShown = false
+  @State private var deleteQuestion = DeleteQuestion()
 
   var body: some View {
     // Around the page, so that it is still there to go blank when the letter ends.
     page.fullTextSheet(isShown: $isTextShown, of: model.session)
+      .deletesResult(of: model, deleteQuestion)
   }
 
   @ViewBuilder private var page: some View {
@@ -25,7 +27,7 @@ struct LowConfidenceView: View {
       LowConfidencePage(
         content: .make(
           result, explanationLanguage: language ?? model.l10n.language, l10n: model.l10n),
-        letterText: letter.text.value,
+        letterText: letter.text.value, savedOn: model.savedRow?.savedAt,
         language: Binding(
           get: { language ?? model.l10n.language },
           set: {
@@ -40,7 +42,8 @@ struct LowConfidenceView: View {
         },
         onContact: model.contactTapped,
         onScanAgain: { leave(session, by: model.scanAgain) },
-        onDone: { leave(session, by: model.endSession) })
+        onDone: { leave(session, by: model.endSession) },
+        onDelete: model.savedID.map { id in { deleteQuestion.ask(about: id) } })
     } else {
       Color(.bg)
     }
@@ -59,7 +62,7 @@ struct LowConfidencePage: View {
   let content: LowConfidenceContent
   /// Without ID numbers.
   let letterText: String
-  /// For a saved letter only.
+  /// While the letter is saved.
   var savedOn: Date?
   /// Of the explanation, not of the app. Variant A has none.
   @Binding var language: AppLanguage
@@ -70,6 +73,8 @@ struct LowConfidencePage: View {
   let onContact: () -> Void
   let onScanAgain: () -> Void
   let onDone: () -> Void
+  /// "Delete this". nil while the letter is not saved: then there is no such button.
+  var onDelete: (() -> Void)?
 
   @Environment(LocalizationController.self) private var localization
 
@@ -150,6 +155,12 @@ struct LowConfidencePage: View {
       if !isDonePrimary {
         SecondaryButton(localization.text(.resultDone), symbol: .checkmarkCircle, action: onDone)
           .identified(by: .resultDone)
+      }
+      if let onDelete {
+        SecondaryButton(
+          localization.text(.resultDelete), symbol: .trash, role: .destructive, action: onDelete
+        )
+        .identified(by: .resultDelete)
       }
     }
   }
