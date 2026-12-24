@@ -47,6 +47,8 @@ enum Size {
   static let quietLink: CGFloat = 44
   /// Sheet Close and Cancel: this wide and tall.
   static let closeControl: CGFloat = 44
+  /// The Back button of a screen.
+  static let backControl: CGFloat = 44
   /// The round icon of an Icon Row (4.2), and how far it grows (6.5).
   static let iconCircle: CGFloat = 44
   static let iconCircleMax: CGFloat = 56
