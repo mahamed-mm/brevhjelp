@@ -264,16 +264,63 @@ struct OnboardingTests {
     try await shows(view, text(.primerSentence))
     for key in [
       L10nKey.primerAppName, .primerSentence, .primerDialogHint, .primerA11yDialogWord,
-      .primerCta, .primerNotNow, .primerLinkSettings,
+      .primerCta, .primerLinkSettings,
     ] {
       #expect(has(view, key), "\(key.rawValue)")
     }
     #expect(!has(view, .primerCameraOn))
-    // "Not now" stays where the user is.
-    try element(view, .primerNotNow).activate()
-    #expect(model.path == [])
-    #expect(model.session == nil)
+    // It did nothing (P195).
+    #expect(!has(view, .primerNotNow))
     #expect(test.camera.questions == 0)
+  }
+
+  /// The word to tap is no button of ours, and does not look like one (P195).
+  @Test func theWordToTapHasTheColoursOfAChip() async throws {
+    let model = primer(camera: .notDetermined)
+    let view = try await HostedView { CameraPrimerView(model: model, allowWord: "Tillat") }
+    let chip = try element(view, .primerA11yDialogWord).frame
+    let drawn = view.pixel(x: chip.minX + Space.s1, y: chip.midY)
+    var (red, green, blue, alpha) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+    let light = UITraitCollection(userInterfaceStyle: .light)
+    UIColor(Color(.chipBg)).resolvedColor(with: light)
+      .getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+    for (channel, wanted) in zip(drawn, [red, green, blue]) {
+      #expect(abs(Int(channel) - Int(wanted * 255)) <= 3, "\(drawn)")
+    }
+  }
+
+  /// P191: with the camera allowed the button is on the first screen at the large sizes too.
+  @Test(arguments: [
+    UIContentSizeCategory.accessibilityMedium, .accessibilityExtraExtraExtraLarge,
+  ])
+  func theButtonStandsUnderTheNameAtAccessibilitySizes(_ size: UIContentSizeCategory) async throws {
+    let view = try await app(primer(camera: .granted), textSize: size)
+    try await shows(view, text(.primerSentence))
+    let name = try element(view, .primerAppName).frame
+    let button = try element(view, .primerCta).frame
+    let sentence = try element(view, .primerSentence).frame
+    #expect(name.maxY <= button.minY, "\(name) \(button)")
+    #expect(button.maxY <= sentence.minY, "\(button) \(sentence)")
+    #expect(button.maxY <= HostedView.size.height, "\(button)")
+    // VoiceOver still says what the screen is for first.
+    let order = view.elements.compactMap(\.identifier)
+    #expect(
+      order
+        == [L10nKey.primerAppName, .primerSentence, .primerCta, .primerLinkSettings].map(
+          \.rawValue))
+  }
+
+  @Test(arguments: [
+    (CameraStatus.granted, UIContentSizeCategory.large), (.denied, .accessibilityExtraExtraLarge),
+    (.notDetermined, .accessibilityExtraExtraLarge),
+  ])
+  func otherwiseTheButtonStandsUnderTheSentence(
+    _ status: CameraStatus, _ size: UIContentSizeCategory
+  ) async throws {
+    let view = try await app(primer(camera: status), textSize: size)
+    try await shows(view, text(.primerSentence))
+    let sentence = try element(view, .primerSentence).frame
+    #expect(try element(view, .primerCta).frame.minY >= sentence.maxY)
   }
 
   @Test(arguments: [CameraStatus.granted, .denied])
@@ -349,6 +396,8 @@ struct OnboardingTests {
     let chip = try element(view, .primerA11yDialogWord)
     #expect(chip.label == text(.primerA11yDialogWord, language, word))
     #expect(chip.spokenLanguages.contains { $0.hasPrefix(phone) })
+    // The bare language: VoiceOver may not know a mark such as "en_GB".
+    #expect(chip.spokenLanguages.first == language.rawValue, "\(chip.spokenLanguages)")
     // The words around it are the app's.
     #expect(chip.spokenLanguages.first?.hasPrefix(language.rawValue) == true)
   }
@@ -365,7 +414,6 @@ struct OnboardingTests {
     let view = try await HostedView { CameraPrimerView(model: model, allowWord: found) }
     #expect(has(view, .primerDialogHint) == (found != nil))
     #expect(has(view, .primerA11yDialogWord) == (found != nil))
-    #expect(has(view, .primerNotNow))
   }
 
   /// screens.md 2.3 (P134): the quiet links stand at the top and VoiceOver meets them after the
@@ -380,7 +428,7 @@ struct OnboardingTests {
     try await shows(view, text(.primerSentence))
     let wanted: [L10nKey] = [
       .primerAppName, .primerSentence, .primerDialogHint, .primerA11yDialogWord, .primerCta,
-      .primerNotNow, .primerLinkHistory, .primerLinkSettings,
+      .primerLinkHistory, .primerLinkSettings,
     ]
     #expect(view.elements.compactMap(\.identifier) == wanted.map(\.rawValue))
   }
@@ -553,7 +601,7 @@ struct OnboardingTests {
     asking.l10n.setLanguage(language)
     try await reachesAll(
       try await largest(asking),
-      [.primerCta, .primerNotNow, .primerLinkHistory, .primerLinkSettings])
+      [.primerCta, .primerLinkHistory, .primerLinkSettings])
 
     let off = primer(camera: .denied)
     off.l10n.setLanguage(language)

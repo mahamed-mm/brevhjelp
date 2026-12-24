@@ -60,6 +60,7 @@ struct CameraPrimerPage: View {
 
   @Environment(LocalizationController.self) private var l10n
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var hintHeight: CGFloat = 0
   @State private var sentenceHeight: CGFloat = 0
 
@@ -77,6 +78,7 @@ struct CameraPrimerPage: View {
 
   var body: some View {
     if dynamicTypeSize.isAccessibilitySize { CameraPrimerTopBar(model: model) }
+    if CameraPrimerStart.leadsThePage(model, dynamicTypeSize) { CameraPrimerStart(model: model) }
     if let hintWord {
       CameraPrimerHint(word: hintWord)
         .accessibilityElement(children: .contain)
@@ -103,7 +105,9 @@ struct CameraPrimerPage: View {
     }
     .accessibilityElement(children: .contain)
     .accessibilitySortPriority(2)
-    .animation(.easeInOut(duration: Motion.fade), value: model.cameraWasTurnedOn)
+    .animation(
+      reduceMotion ? nil : .easeInOut(duration: Motion.fade), value: model.cameraWasTurnedOn
+    )
     .onGeometryChange(for: CGFloat.self) {
       $0.size.height
     } action: {
@@ -190,8 +194,8 @@ struct CameraPrimerLinks: View {
   }
 }
 
-/// "Your phone will ask you. Tap …", with the system's word drawn as a button. The word is in the
-/// phone's language, whatever the app's is.
+/// "Your phone will ask you. Tap …", with the system's word in a chip, which does not look like a
+/// button of ours (P195). The word is in the phone's language, whatever the app's is.
 struct CameraPrimerHint: View {
   let word: String
 
@@ -234,12 +238,12 @@ struct CameraPrimerHint: View {
     HStack(alignment: .firstTextBaseline, spacing: 0) {
       Text(verbatim: word)
         .typeStyle(.headline)
-        .foregroundStyle(Color(.primary))
+        .foregroundStyle(Color(.chipText))
         .neverCut()
         .padding(.horizontal, Space.s3)
         .padding(.vertical, Space.s1)
         .controlSurface(
-          RoundedRectangle(cornerRadius: Radius.chip), fill: .surface, edge: .borderStrong
+          RoundedRectangle(cornerRadius: Radius.chip), fill: .chipBg, edge: .chipBorder
         )
         .accessibilityLabel(Text(spoken))
         .identified(by: .primerA11yDialogWord)
@@ -253,7 +257,7 @@ struct CameraPrimerHint: View {
   /// "The word on the button will be: …", the word itself in the phone's language.
   private var spoken: AttributedString {
     var spoken = AttributedString(l10n.text(.primerA11yDialogWord, word))
-    spoken.languageIdentifier = l10n.language.locale.identifier
+    spoken.languageIdentifier = l10n.language.rawValue
     if let range = spoken.range(of: word, options: .backwards) {
       spoken[range].languageIdentifier = wordLanguage
     }
@@ -280,26 +284,40 @@ private struct Viewfinder: View {
   }
 }
 
-struct CameraPrimerButtons: View {
+/// "Scan a letter".
+struct CameraPrimerStart: View {
   let model: AppModel
-  /// Told where the first button begins on the screen.
-  var onTop: (CGFloat) -> Void = { _ in }
 
   @Environment(LocalizationController.self) private var l10n
-  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+  /// At accessibility sizes, with the camera allowed, the button stands under the name, so that
+  /// the first screen shows it (P191). The sort priorities keep VoiceOver's order.
+  static func leadsThePage(_ model: AppModel, _ size: DynamicTypeSize) -> Bool {
+    size.isAccessibilitySize && model.cameraStatus == .granted
+  }
 
   var body: some View {
     PrimaryButton(l10n.text(.primerCta), symbol: .docViewfinder, action: model.startScan)
       .identified(by: .primerCta)
-      .onGeometryChange(for: CGFloat.self) {
-        $0.frame(in: .global).minY
-      } action: {
-        onTop($0)
-      }
-    // Only before the system has asked: after that there is nothing to decline.
-    if model.cameraStatus == .notDetermined {
-      SecondaryButton(l10n.text(.primerNotNow), symbol: .chevronBackward) {}
-        .identified(by: .primerNotNow)
+  }
+}
+
+struct CameraPrimerButtons: View {
+  let model: AppModel
+  /// Told where the first button begins on the screen, when the buttons are pinned.
+  var onTop: (CGFloat) -> Void = { _ in }
+
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+  var body: some View {
+    if !CameraPrimerStart.leadsThePage(model, dynamicTypeSize) {
+      CameraPrimerStart(model: model)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.frame(in: .global).minY
+        } action: {
+          // In the page it moves with the scroll, and nothing there needs to know.
+          if !dynamicTypeSize.isAccessibilitySize { onTop($0) }
+        }
     }
     if dynamicTypeSize.stacksSymbols {
       CameraPrimerLinks(model: model, isStacked: true)
