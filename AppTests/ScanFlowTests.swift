@@ -128,10 +128,19 @@ struct ScanFlowTests {
     let second = try await prompt(two)
     #expect(!second.elements.contains { $0.label == text(.multipageRetake) })
     let session = two.session
+    // What Apple's scanner may have left of the pages.
+    let photo = driver.test.scratch.appending(path: "photo.jpg")
+    try Data("x".utf8).write(to: photo)
     try second.element(text(.multipageStartOver)).activate()
     #expect(two.session === session)
     #expect(session?.step == .scanning)
     #expect(session?.pages.isEmpty == true)
+    #expect(!FileManager.default.fileExists(atPath: photo.path))
+
+    // The sheet slides away now, and nothing is read.
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(notices.all.isEmpty)
+    #expect(!second.elements.contains { $0.label == text(.ocrReading) })
   }
 
   @Test func buttonsDisabledWhileReading() async throws {
@@ -293,14 +302,9 @@ struct ScanFlowTests {
     let words = NSAttributedString(
       string: text(.multipageCount, count - 1),
       attributes: [.accessibilitySpeechLanguage: "so"])
-    // With no page left the scanner opens, and the prompt tells of that in other words.
-    if count > 1 {
-      #expect(notices.all == [.announcement(words)])
-    } else {
-      let none = NSAttributedString(
-        string: text(.multipageCount, 0), attributes: [.accessibilitySpeechLanguage: "so"])
-      #expect(!notices.all.contains(.announcement(none)))
-    }
+    // With no page left the scanner opens, and nothing is said: nothing is read either.
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(notices.all == (count > 1 ? [.announcement(words)] : []))
   }
 
   // MARK: Error Unreadable

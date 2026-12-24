@@ -44,7 +44,10 @@ struct PagesPrompt: View {
   private let model: AppModel
   private let session: ScanSession
   private let count: Int
+  /// Not when the pages are left for the scanner: the sheet still slides then, and nothing is read.
   let isReading: Bool
+  /// While the pages can still be changed.
+  private let isOpen: Bool
   private let onAdd: () -> Void
 
   /// `choice` is for tests, which tap a page and a button in one turn.
@@ -57,7 +60,8 @@ struct PagesPrompt: View {
     self.session = session
     self.onAdd = onAdd
     count = session.pages.count
-    isReading = session.step != .pages
+    isOpen = session.step == .pages
+    isReading = !isOpen && session.step != .scanning
   }
 
   @Environment(LocalizationController.self) private var l10n
@@ -74,14 +78,14 @@ struct PagesPrompt: View {
         onClose: { leave(by: model.endSession) })
       line(.multipageCount, l10n.text(.multipageCount, count), .textPrimary)
       photos
-        .disabled(isReading)
+        .disabled(!isOpen)
         .modifier(PageActions(choice: choice, onRetake: retake, onRemove: remove))
       line(.multipageInstruction, l10n.text(.multipageInstruction), .textSecondary)
       if count > PageLimits.softCap {
         line(.multipageSoftcap, l10n.text(.multipageSoftcap), .textPrimary)
       }
       if isReading { ReadingProgress() }
-      buttons.disabled(isReading)
+      buttons.disabled(!isOpen)
     }
   }
 
@@ -117,7 +121,7 @@ struct PagesPrompt: View {
       pages: count, isReading: isReading,
       onDone: { leave { Task { await session.read() } } },
       onAdd: { leave(by: onAdd) },
-      onStartOver: { leave(by: session.startOver) },
+      onStartOver: { leave(by: model.startOver) },
       onRetake: { leave { retake(1) } })
   }
 
@@ -141,8 +145,8 @@ struct PagesPrompt: View {
 }
 
 /// The buttons under the pages. They take no tap at first: they come under the finger that saved
-/// the photos, and "Start over" asks nothing (ruling P198). Cancel is not one of them and works at
-/// any time.
+/// the photos, and "Start over" asks nothing (ruling P198). Longer than usual, because the sheet
+/// slides in for half a second (P219). Cancel is not one of them and works at any time.
 struct PagePromptButtons: View {
   let pages: Int
   let isReading: Bool
@@ -174,7 +178,7 @@ struct PagePromptButtons: View {
         .identified(by: .multipageRetake)
       }
     }
-    .tapLock(on: true, lockedAtFirst: true)
+    .tapLock(on: true, lockedAtFirst: true, for: .milliseconds(1_100))
   }
 }
 
@@ -192,32 +196,55 @@ struct PagePromptButtons: View {
   private(set) var dialog = 1
   /// The page that was tapped while a dialog was still going away.
   @ObservationIgnored private var waiting: Int?
-  /// When the open dialog was opened.
-  @ObservationIgnored private var opened = ContinuousClock.now
-
-  /// The wait before the same dialog opens once more.
+  /// The page of the last dialog, until something is done to a page or the pages are left.
+  @ObservationIgnored private var asked: Int?
+  /// Ends when the open dialog can have been read.
+  @ObservationIgnored private var reading: Task<Void, Never>?
+  @ObservationIgnored private var isRead = false
+  /// The wait before the dialog of the same page opens once more.
   @ObservationIgnored private var again: Task<Void, Never>?
-
-  /// The finger that opened the dialog may still be tapping.
-  var hasJustOpened: Bool { opened.duration(to: .now) < .seconds(1) }
-
-  /// The dialog of this page once more, when the one that is going has had half a second, as with
-  /// `DeletionQuestion`: the system can drop a dialog that is opened while another still goes.
-  func askAgain(_ page: Int) {
-    again = Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(500))
-      if !Task.isCancelled { self?.open(page) }
-    }
-  }
 
   func open(_ page: Int) {
     again?.cancel()
     if self.page == nil {
       dialog = 1 - dialog
       self.page = page
-      opened = .now
+      asked = page
+      startReading()
     } else {
       waiting = page
+    }
+  }
+
+  /// As with `DeletionQuestion`: the work of a button begins when its dialog has gone from the
+  /// screen, some tenths of a second after the press. The clock alone would let an early press
+  /// through, so what counts is whether the dialog still stands when the time is over.
+  private func startReading() {
+    isRead = false
+    reading?.cancel()
+    reading = Task { [weak self] in
+      try? await Task.sleep(for: DeletionQuestion.readingTime)
+      if !Task.isCancelled { self?.isRead = DeletionQuestion.isAlertStanding }
+    }
+  }
+
+  /// "Remove this page" was pressed, which removes without another question. The finger that opened
+  /// the dialog may still have been tapping, so a press that came too early opens it once more
+  /// (P198). A dialog removes one page at most, and none when the pages were left meanwhile.
+  func confirm(_ page: Int, then remove: (Int) -> Void) {
+    guard asked == page else { return }
+    guard isRead else { return askAgain(page) }
+    forgetWaiting()
+    remove(page)
+  }
+
+  /// When the dialog that is going has had half a second: the system can drop one that is opened
+  /// while another still goes. A page that is tapped meanwhile comes instead.
+  private func askAgain(_ page: Int) {
+    again?.cancel()
+    again = Task { [weak self] in
+      try? await Task.sleep(for: DeletionQuestion.wait)
+      if !Task.isCancelled { self?.open(page) }
     }
   }
 
@@ -234,12 +261,12 @@ struct PagePromptButtons: View {
   func forgetWaiting() {
     again?.cancel()
     waiting = nil
+    asked = nil
   }
 
   /// The pages are left: nothing is open, and nothing will be.
   func end() {
-    again?.cancel()
-    waiting = nil
+    forgetWaiting()
     page = nil
   }
 }
@@ -288,9 +315,7 @@ private struct PageDialog: ViewModifier {
       }
       .identified(by: .pageactionsRetake)
       Button(role: .destructive) {
-        choice.forgetWaiting()
-        // It removes without asking, so an early press asks again (P198).
-        if choice.hasJustOpened { choice.askAgain(page) } else { actions.onRemove(page) }
+        choice.confirm(page, then: actions.onRemove)
       } label: {
         Text(verbatim: l10n.text(.pageactionsRemove))
       }

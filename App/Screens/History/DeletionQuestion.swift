@@ -134,7 +134,8 @@ import SwiftUI
     }
   }
 
-  private static var isAlertStanding: Bool {
+  /// Whether one of the system's alerts or dialogs is on the screen and stays there.
+  static var isAlertStanding: Bool {
     UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
       .compactMap(\.rootViewController)
       .contains { root in

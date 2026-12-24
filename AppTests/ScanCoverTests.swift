@@ -14,6 +14,8 @@ struct ScanCoverTests {
   private let driver: ModelDriver
   private let model: AppModel
   private let scanner = TestScanner()
+  @MainActor private final class Notices { var all: [VoiceOverNotice] = [] }
+  private let notices = Notices()
 
   init() throws {
     driver = try ModelDriver()
@@ -33,6 +35,7 @@ struct ScanCoverTests {
       RootView(model: model)
         .environment(\.scenePhase, .active)
         .environment(\.documentScanner, scanner.view)
+        .environment(\.tellVoiceOver) { [notices] in notices.all.append($0) }
     }
     try await shows(host, .scanner)
     return host
@@ -370,6 +373,7 @@ struct ScanCoverTests {
     try await remove(host)
     try await shows(host, .scanner)
     #expect(try session.pages.isEmpty)
+    #expect(notices.all.isEmpty)
   }
 
   // MARK: The sheet of Error Unreadable from AX1
@@ -573,6 +577,9 @@ struct ScanCoverTests {
     #expect(looks.filter { showsPaper($0.picture) }.count == 0, "of \(looks.count)")
     #expect(looks.filter { $0.labels.contains(where: photos.contains) }.count == 0)
     #expect(looks.filter { $0.labels.contains(text(.multipageCount, 0)) }.count == 0)
+    // Nor is anything read.
+    #expect(looks.filter { $0.labels.contains(text(.ocrReading)) }.count == 0)
+    #expect(notices.all.isEmpty)
     if ending == .startOver { try await shows(host, .scanner) } else { try await closed(host) }
   }
 
