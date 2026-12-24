@@ -41,7 +41,7 @@ public enum LineBreaks {
     let characters = Array(text)
     var joined: Set<Int> = []
     for word in words(in: characters) {
-      if word.isInNumber { joined.insert(word.range.lowerBound - 1) }
+      if word.isJoined { joined.insert(word.range.lowerBound - 1) }
       var end = word.range.lowerBound
       for part in parts(of: String(characters[word.range])).dropLast() {
         end += part.count
@@ -63,9 +63,10 @@ public enum LineBreaks {
   /// not longer is one part.
   ///
   /// The cut is at a line's end, which is not in either part. Where a line is itself that long it
-  /// is after a space, and never inside a number.
+  /// is after a space, and never inside a number or a date.
   static func drawnBlocks(of text: String, lines limit: Int) -> [String] {
     let characters = Array(text)
+    let dates = DatePlace.places(in: characters)
     var blocks: [String] = []
     var (start, lines, inLine) = (0, 0, 0)
     func cut(at end: Int, next: Int) {
@@ -79,7 +80,9 @@ public enum LineBreaks {
         if lines >= limit { cut(at: index, next: index + 1) }
       } else {
         inLine += 1
-        if inLine / 8 >= limit, character.isBreakingSpace, !isSpaceInNumber(characters, index) {
+        if inLine / 8 >= limit, character.isBreakingSpace, !isSpaceInNumber(characters, index),
+          !dates.contains(where: { $0.range.contains(index) })
+        {
           cut(at: index + 1, next: index + 1)
         }
       }
@@ -87,24 +90,24 @@ public enum LineBreaks {
     return blocks + [String(characters[start...])]
   }
 
-  /// The pieces of `text` that break in the wrong place when a line cannot hold them: numbers of
-  /// several groups, addresses, and the last word when marks follow it.
+  /// The pieces of `text` that break in the wrong place when a line cannot hold them: dates,
+  /// numbers of several groups, addresses, and the last word when marks follow it.
   static func piecesToKeepWhole(in text: String) -> [String] {
     let characters = Array(text)
     var pieces: [Range<Int>] = []
     for word in words(in: characters) {
-      if word.isInNumber, let last = pieces.last {
+      if word.isJoined, let last = pieces.last {
         pieces[pieces.count - 1] = last.lowerBound..<word.range.upperBound
       } else {
         pieces.append(word.range)
       }
     }
-    let strings = pieces.map { String(characters[$0]) }
-    return strings.enumerated().compactMap { index, piece in
-      let isLast = index == strings.count - 1
-      let canBreak = piece.contains(where: \.isBreakingSpace) || parts(of: piece).count > 1
-      return canBreak || (isLast && piece.last?.isPunctuation == true) ? piece : nil
-    }
+    let last = pieces.last
+    return pieces.filter { range in
+      let piece = characters[range]
+      return range == last && piece.last?.isPunctuation == true
+        || piece.contains(where: \.isBreakingSpace) || parts(of: String(piece)).count > 1
+    }.map { String(characters[$0]) }
   }
 
   /// A word that is wider than the line breaks between these. One of them breaks only when it is
@@ -114,8 +117,10 @@ public enum LineBreaks {
   }
 
   /// The parts, ready for a line that may be too narrow for one of them: an address breaks
-  /// without a hyphen, and the marks at the end, as in "brevet.»", take the last letter with them.
-  public static func drawnParts(of word: String) -> [String] {
+  /// without a hyphen. The marks at the end of the last word of a text, as in "brevet.»", take the
+  /// last letter with them, or they could stand alone on the last line. After any other word they
+  /// go on alone, for a word is easier to read whole (P218).
+  public static func drawnParts(of word: String, isLast: Bool = true) -> [String] {
     let isAddress = isAddress(word)
     return parts(of: word, isAddress: isAddress).map { part in
       if isAddress {
@@ -128,7 +133,8 @@ public enum LineBreaks {
       // Two digits are never parted for this.
       guard marks > 0, letters.count > 1, letters.last?.isLetter == true else { return part }
       // Without the joiner the system would look for the hyphens of "Fødselsnumme".
-      return letters.dropLast() + String([joiner, opportunity]) + part.suffix(marks + 1)
+      let moved = isLast ? marks + 1 : marks
+      return part.dropLast(moved) + String([joiner, opportunity]) + part.suffix(moved)
     }
   }
 
@@ -141,10 +147,14 @@ public enum LineBreaks {
     return broken.split(separator: opportunity).map(String.init)
   }
 
-  /// The words of the text, and whether the space before each is one inside a number.
-  private static func words(in characters: [Character]) -> [(range: Range<Int>, isInNumber: Bool)] {
-    characters.indices.split { characters[$0].isBreakingSpace }.map { word in
-      (word, isSpaceInNumber(characters, word.lowerBound - 1))
+  /// The words of the text, and whether the space before each is one inside a number or a date.
+  private static func words(in characters: [Character]) -> [(range: Range<Int>, isJoined: Bool)] {
+    var dates = DatePlace.places(in: characters)[...]
+    return characters.indices.split { characters[$0].isBreakingSpace }.map { word in
+      let space = word.lowerBound - 1
+      dates = dates.drop { $0.range.upperBound <= space }
+      let isInDate = dates.first?.range.contains(space) == true
+      return (word, isInDate || isSpaceInNumber(characters, space))
     }
   }
 
@@ -186,5 +196,5 @@ extension Character {
   /// White space where a line may end.
   var isBreakingSpace: Bool { isWhitespace && self != "\u{A0}" && self != "\u{202F}" }
 
-  fileprivate var isAlphanumeric: Bool { isLetter || isNumber }
+  var isAlphanumeric: Bool { isLetter || isNumber }
 }

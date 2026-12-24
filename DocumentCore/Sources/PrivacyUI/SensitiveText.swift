@@ -5,8 +5,9 @@ import SwiftUI
 ///
 /// It is never shortened with "…", also where it gets less height than it needs. A number or an
 /// address breaks only when it is wider than the line by itself: a number then between its digit
-/// groups, and an address without a hyphen. So does a word, but the system may end a line at a
-/// mark inside it, as in "e-/post", "NAV-/kontoret" and "mandag–/fredag".
+/// groups, a date before its year if the day and the month have room on a line, and an address
+/// without a hyphen. So does a word, but the system may end a line at a mark inside it, as in
+/// "e-/post", "NAV-/kontoret" and "mandag–/fredag".
 public struct SensitiveText: View {
   private let string: String
   private let linesInOneText: Int
@@ -37,9 +38,8 @@ public struct SensitiveText: View {
             }
           }
         }
-        ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
-          Text(verbatim: piece).hidden()
-        }
+        // One text is as wide as its widest line, and much faster than a text for each piece.
+        if !pieces.isEmpty { Text(verbatim: pieces.joined(separator: "\n")).hidden() }
       }
       FlowingText(segments: [.text(string)], chipLineSpacing: 0, chip: EmptyView())
     }

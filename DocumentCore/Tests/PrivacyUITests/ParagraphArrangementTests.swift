@@ -35,6 +35,7 @@ import Testing
         case 0: gap = FlowGap(lines: numbers.next(1...2))
         case 1...3: gap = FlowGap(spaces: 1, bond: .number)
         case 4...6: gap = FlowGap(bond: .word)
+        case 7: gap = FlowGap(spaces: 1, bond: .year)
         default: break
         }
         let isChip = hasChip && numbers.next(0...7) == 0
@@ -114,5 +115,31 @@ import Testing
     #expect(lines([301 / 3, 95], in: 200) == [0, 0])
     #expect(lines([301 / 3, 96], in: 200) == [0, 1])
     #expect(lines([200], in: 200) == [0])
+  }
+
+  /// "fra 12.12.2026 til": the date is 110 pt wide.
+  @Test(arguments: [
+    (160, [0, 0, 0, 0, 0]), (135, [0, 0, 0, 0, 1]), (134, [0, 1, 1, 1, 2]), (110, [0, 1, 1, 1, 2]),
+    // Too wide: on its own line, and broken at the year. "fra 12.12." would have had room.
+    (109, [0, 1, 1, 2, 2]), (85, [0, 1, 1, 2, 2]),
+    // The day and the month are too wide as well. "fra 12." would have had room.
+    (55, [0, 1, 2, 3, 4]),
+  ])
+  func aDateStartsOnANewLineRatherThanBreak(width: Int, lines: [Int]) {
+    let items: [(CGFloat, FlowGap)] = [
+      (20, FlowGap()), (30, FlowGap(spaces: 1)), (30, FlowGap(bond: .word)),
+      (50, FlowGap(bond: .year)), (20, FlowGap(spaces: 1)),
+    ]
+    let places = ParagraphArrangement(
+      items.map { width, gap in
+        ParagraphArrangement.Item(
+          gap: gap, isChip: false,
+          size: ParagraphArrangement.Size(width: width, height: 20, baseline: 16))
+      }, width: CGFloat(width),
+      style: ParagraphArrangement.Style(
+        space: CGSize(width: 5, height: 20), lineSpacing: 0, chipLineSpacing: 0,
+        isRightToLeft: false)
+    ) { _, width in ParagraphArrangement.Size(width: width, height: 40, baseline: 36) }.places
+    #expect(places.map(\.line) == lines)
   }
 }

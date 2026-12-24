@@ -150,6 +150,61 @@ struct LetterComponentTests {
     }
   }
 
+  /// "Dato: 12." and "12.2026" on the next line is read as another date (P190).
+  @available(iOS 18, *)
+  @Test(arguments: LetterDate.samples, DynamicTypeSize.allCases)
+  func aDateOfAQuoteIsSplitOnlyBeforeItsYear(date: LetterDate, size: DynamicTypeSize) throws {
+    for screen in [375, 402] as [CGFloat] {
+      let lines = try drawnLines(of: date.quoted.text, width: screen - 40) {
+        Card(header: nil, symbol: nil) {
+          SourceQuote(date.text, label: "Warqadda waxaa ku qoran:", form: .standalone)
+        }
+        .dynamicTypeSize(size)
+        .localized(by: LocalizationController(language: .so))
+      }
+      let faults = date.quoted.faults(in: lines, width: screen - 40 - 32 - 28) { piece in
+        piece.typeStyle(.paragraph).dynamicTypeSize(size)
+      }
+      #expect(faults == [], "\(screen): \(lines)")
+    }
+  }
+
+  /// The deadline itself, the sentence it comes from and the letter's date.
+  @available(iOS 18, *)
+  @Test(
+    arguments: [
+      LetterDate(text: "23.01.2027", beforeYear: "23.01.", year: "2027"),
+      LetterDate(text: "23. januar 2027", beforeYear: "23. januar", year: "2027"),
+      LetterDate(text: "Janaayo 23, 2027", beforeYear: "Janaayo 23,", year: "2027"),
+    ], DynamicTypeSize.allCases)
+  func aDateOfTheBannerIsSplitOnlyBeforeItsYear(date: LetterDate, size: DynamicTypeSize) throws {
+    let quote = LetterDate(
+      text: "Du må klage innen 23. januar 2027.", beforeYear: "23. januar", year: "2027")
+    // `drawnLines` finds a text by its length, and so each has a length of its own.
+    let anchor = LetterDate(
+      text: "Brevets dato er 12.12.2026", beforeYear: "12.12.", year: "2026")
+    for screen in [375, 402] as [CGFloat] {
+      func lines(of text: String) throws -> [String] {
+        try drawnLines(of: text, width: screen - 40) {
+          DeadlineBanner(.found(date: date.text, quote: quote.text, anchorQuote: anchor.text))
+            .dynamicTypeSize(size).localized(by: LocalizationController(language: .so))
+        }
+      }
+      let title = try lines(of: date.text)
+      #expect(
+        date.faults(in: title, width: screen - 40 - 32) { piece in
+          piece.typeStyle(.deadlineDate).dynamicTypeSize(size)
+        } == [], "\(screen): \(title)")
+      for part in [quote.quoted, anchor.quoted] {
+        let lines = try lines(of: part.text)
+        #expect(
+          part.faults(in: lines, width: screen - 40 - 32 - 28) { piece in
+            piece.typeStyle(.paragraph).dynamicTypeSize(size)
+          } == [], "\(screen): \(lines)")
+      }
+    }
+  }
+
   /// "og 15.00." printed over the next paragraph can be read as neither. What stands below a line
   /// of the letter, and below the last one, is where it was measured to be (P66).
   @available(iOS 18, *)

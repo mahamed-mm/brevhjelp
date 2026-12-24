@@ -85,7 +85,7 @@ struct ParagraphArrangement: Equatable {
     let width = width.rounded()
     var lines = [Line(emptyLinesAbove: 0)]
 
-    func place(_ piece: Range<Int>) {
+    func place(_ piece: Range<Int>, onNewLine: Bool = false) {
       var offsets: [CGFloat] = []
       var own: CGFloat = 0
       for index in piece {
@@ -95,8 +95,9 @@ struct ParagraphArrangement: Equatable {
       }
       let isTooWide = own > width
       if isTooWide, let weakest = piece.dropFirst().map({ items[$0].gap.bond.rawValue }).min() {
+        let isOnNewLine = onNewLine || weakest == FlowGap.Bond.year.rawValue
         for part in Self.split(piece, where: { items[$0].gap.bond.rawValue == weakest }) {
-          place(part)
+          place(part, onNewLine: isOnNewLine && part.lowerBound == piece.lowerBound)
         }
         return
       }
@@ -104,7 +105,7 @@ struct ParagraphArrangement: Equatable {
       var start: CGFloat = 0
       if let last = lines.last, !last.items.isEmpty {
         start = last.end + spaces(before: piece.lowerBound)
-        if gap.lines > 0 || last.isFull || start + own > width {
+        if gap.lines > 0 || onNewLine || last.isFull || start + own > width {
           lines.append(Line(emptyLinesAbove: max(gap.lines - 1, 0)))
           start = 0
         }

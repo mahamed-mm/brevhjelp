@@ -104,7 +104,7 @@ import Testing
     }
     // The date takes 84 pt.
     #expect(
-      try lines(80) == ["Ring", "12 34 56", "78 90 12", "før 23.01.", "2027 kl.", "10"])
+      try lines(80) == ["Ring", "12 34 56", "78 90 12", "før", "23.01.", "2027 kl.", "10"])
     #expect(try lines(90) == ["Ring 12", "34 56 78", "90 12 før", "23.01.2027", "kl. 10"])
     let groups = text.split { !$0.isNumber }
     for width in stride(from: 45, through: 200, by: 5) {
@@ -148,6 +148,11 @@ import Testing
     ),
     (100, [.text("«Beløpet 12.500,00 må betales med KID 123 456 789 012 345 678.»")]),
     (100, [.text("«Klagen må være hos oss innen 23.01.2027, se www.skatteetaten.no/klage.»")]),
+    (100, [.text("«Fra 12. 12. 2026, senest 23. januar 2027 (arbeidssøker), må du sende det.»")]),
+    (
+      72,
+      [.text("Nr. "), .chip, .text(" gjelder 12. 12. 2026–23. januar 2027, og Janaayo 23, 2027.")]
+    ),
   ]
 
   @available(iOS 18, *)
