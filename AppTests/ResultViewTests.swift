@@ -27,12 +27,15 @@ struct ResultViewTests {
     var savedOn: Date?
     var question = ResultPage.Question.hidden
     var lastButton = ResultPage.LastButton.keep {}
+    var isNothingSaved = false
     var onDone: () -> Void = {}
 
     var body: some View {
       ResultPage(
         explanation: explanation, letterText: RunningExample.letter, savedOn: savedOn,
-        language: $language, question: question, lastButton: lastButton, isAISheetDue: false,
+        language: $language, question: question, lastButton: lastButton,
+        isNothingSaved: isNothingSaved,
+        isAISheetDue: false,
         onAISheetClosed: {}, onLetterText: {}, onAnswer: { _ in }, onDone: onDone)
     }
   }
@@ -528,6 +531,110 @@ struct ResultViewTests {
         model.counters.total($0) == 0
       })
     #expect(!model.counters.shouldAskUnderstanding)
+  }
+
+  // MARK: The end of a result (P197, P192)
+
+  /// What a finger touches where nothing above it takes the tap.
+  private final class Backdrop: UIView {}
+
+  private struct BackdropView: UIViewRepresentable {
+    func makeUIView(context: Context) -> Backdrop { Backdrop() }
+    func updateUIView(_ view: Backdrop, context: Context) {}
+  }
+
+  @MainActor @Observable fileprivate final class Asking {
+    var question = ResultPage.Question.asked
+  }
+
+  /// The question and the last buttons under it, as they end a result. Not in a scroll view: in
+  /// one, UIKit gives the same view for a button and for the empty paper beside it.
+  private struct End: View {
+    let asking: Asking
+    @Environment(LocalizationController.self) private var localization
+
+    var body: some View {
+      VStack(spacing: Space.blockGap) {
+        switch asking.question {
+        case .hidden: EmptyView()
+        case .asked: UnderstandingPrompt { _ in }
+        case .thanked: Text(verbatim: localization.text(.feedbackThanks))
+        }
+        LastButtons(
+          question: asking.question, isNothingSaved: true, lastButton: .keep {}, onDone: {})
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, Space.screenMargin)
+      .background(BackdropView())
+    }
+  }
+
+  /// The buttons move up where an answer was. The second half of a double tap must not press one.
+  @Test(
+    arguments: AppLanguage.allCases,
+    [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityLarge])
+  func aFingerWhereAnAnswerWasReachesNoButtonAtFirst(
+    language: AppLanguage, textSize: UIContentSizeCategory
+  ) async throws {
+    for after in [ResultPage.Question.thanked, .hidden] {
+      let asking = Asking()
+      let view = try await HostedView(language: language, textSize: textSize, on: Self.tall) {
+        End(asking: asking)
+      }
+      func frame(_ key: L10nKey) throws -> CGRect { try element(key, in: view).frame }
+      let answers = try [L10nKey.feedbackYes, .feedbackPartly, .feedbackNo, .feedbackSkip]
+        .map(frame).reduce(CGRect.null) { $0.union($1) }
+      let before = try [L10nKey.resultDone, .resultKeep].map(frame)
+
+      asking.question = after
+      let clock = ContinuousClock()
+      let start = clock.now
+      try await HostedView.wait(for: "the buttons to move") {
+        view.elements.first { $0.identifier == L10nKey.resultDone.rawValue }
+          .map { $0.frame.minY < before[0].minY } == true
+      }
+      let buttons = try [L10nKey.resultDone, .resultKeep].map(frame)
+      #expect(buttons.contains { $0.intersects(answers) }, "\(answers) \(buttons)")
+      /// Whether a finger reaches each of the two.
+      func open() -> [Bool] {
+        buttons.map { !(view.touched(x: $0.midX, y: $0.midY) is Backdrop) }
+      }
+      var looks: [[Bool]] = []
+      while clock.now - start < .milliseconds(480) {
+        looks.append(open())
+        try await Task.sleep(for: .milliseconds(4))
+      }
+      #expect(looks.allSatisfy { $0 == [false, false] }, "\(after): \(looks)")
+      try await HostedView.wait(for: "taps") { open() == [true, true] }
+    }
+  }
+
+  /// Where the answers, Done and "Keep this letter" lie on the page before and after an answer,
+  /// printed for the report. Done moves up by what the page loses.
+  @Test(
+    arguments: AppLanguage.allCases,
+    [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityLarge])
+  func theLastButtonsMoveUpAfterAnAnswer(
+    language: AppLanguage, textSize: UIContentSizeCategory
+  ) async throws {
+    func frames(_ question: ResultPage.Question, _ keys: [L10nKey]) async throws -> [CGRect] {
+      let page = Page(
+        explanation: RunningExample.explanation, language: language, question: question,
+        isNothingSaved: true)
+      let view = try await HostedView(language: language, textSize: textSize, on: Self.tall) {
+        page
+      }
+      return try keys.map { try element($0, in: view).frame }
+    }
+    let before = try await frames(
+      .asked, [.feedbackYes, .feedbackPartly, .feedbackNo, .resultDone, .resultKeep])
+    let after = try await frames(.thanked, [.resultDone, .resultKeep])
+    func span(_ frame: CGRect) -> String { "\(Int(frame.minY))-\(Int(frame.maxY))" }
+    print(
+      "F5 \(language.rawValue) \(textSize.rawValue): yes \(span(before[0])), partly "
+        + "\(span(before[1])), no \(span(before[2])), Done \(span(before[3])) -> \(span(after[0])), "
+        + "Keep \(span(before[4])) -> \(span(after[1]))")
+    #expect(after[0].minY < before[3].minY)
   }
 
   // MARK: The AI sheet

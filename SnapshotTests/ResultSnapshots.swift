@@ -17,7 +17,7 @@ struct ResultSnapshots {
       ResultPage(
         explanation: explanation, letterText: letter, savedOn: savedOn,
         language: .constant(language), question: question, lastButton: lastButton,
-        isAISheetDue: false, onAISheetClosed: {},
+        isNothingSaved: savedOn == nil, isAISheetDue: false, onAISheetClosed: {},
         onLetterText: {}, onAnswer: { _ in }, onDone: {})
     }
   }
