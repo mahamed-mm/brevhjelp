@@ -52,6 +52,9 @@ protocol LetterExplaining: Sendable {
   /// True from the first `send()` until `startOver()`, also when it was stopped before anything
   /// had left the phone.
   private(set) var mayHaveBeenSent = false
+  /// The failed sends of this letter. A button belongs to the failure it was drawn for, and this
+  /// tells one from the next.
+  private(set) var failedSends = 0
   private(set) var result: LetterResult?
 
   private let recognizer: any LetterRecognizing
@@ -90,6 +93,7 @@ protocol LetterExplaining: Sendable {
     letter = nil
     isBodySent = false
     mayHaveBeenSent = false
+    failedSends = 0
     result = nil
     step = .scanning
   }
@@ -297,6 +301,7 @@ protocol LetterExplaining: Sendable {
       step = .finished
     case .failure:
       // Also `.cancelled`: after `stop()` it does not get here, so the user did not ask for it.
+      failedSends += 1
       step = .failed
     }
   }

@@ -353,10 +353,12 @@ struct ProcessingTests {
     try await letter.wait(for: .finished)
   }
 
-  /// It fails before anything is drawn. The card is there again, one press was one send, and what
-  /// is left of the old sheet leads nowhere.
-  @Test(arguments: [UIContentSizeCategory.large, .accessibilityMedium])
-  func tryAgainThatFailsAtOnceIsOneSend(textSize: UIContentSizeCategory) async throws {
+  /// It fails before anything is drawn. The card is there again, two or three presses in one update
+  /// were one send, and what is left of the old sheet leads nowhere.
+  @Test(arguments: [UIContentSizeCategory.large, .accessibilityMedium], [2, 3])
+  func tryAgainThatFailsAtOnceIsOneSend(
+    textSize: UIContentSizeCategory, presses: Int
+  ) async throws {
     let explainer = FailingAtOnce()
     let letter = try await preview(explainer: explainer, textSize: textSize)
     try await letter.tap(.redactCta)
@@ -364,8 +366,7 @@ struct ProcessingTests {
     try await letter.settled()
     for round in 2...4 {
       let again = try await letter.element(.processingErrorRetry)
-      again.activate()
-      again.activate()
+      for _ in 0..<presses { again.activate() }
       try await letter.wait(for: .failed)
       try await Task.sleep(for: .milliseconds(900))
       #expect(explainer.bodies.withLock { $0.count } == round)
@@ -373,6 +374,63 @@ struct ProcessingTests {
       try await isShown(Self.failure, letter)
     }
     #expect(Set(explainer.bodies.withLock { $0 }).count == 1)
+  }
+
+  enum OldPress: CaseIterable { case again, back, scrub }
+
+  /// The sheet of the first failure slides out while the second one is there already. Nothing on it
+  /// counts any more: it does not send, and it does not lead away from a failure that nobody has
+  /// seen yet. The slide is slowed down here, so that the press comes in the middle of it.
+  @Test(arguments: OldPress.allCases)
+  func theOldSheetDoesNothing(press old: OldPress) async throws {
+    let letter = try await preview(textSize: .accessibilityMedium)
+    try await failed(letter)
+    let host = try letter.host
+    let sheet = try #require(host.sheet)
+    let window = try #require(sheet.view.window)
+    let again = try await letter.element(.processingErrorRetry)
+    let back = try await letter.element(.processingErrorBack)
+    let title = try await letter.element(.processingErrorServerTitle)
+
+    // A sheet that has not come in yet does not slide out.
+    try await HostedView.wait(for: "the first sheet") { !sheet.isBeingPresented }
+    // The time of the layer goes on from now, only slower.
+    let now = CACurrentMediaTime()
+    (window.layer.beginTime, window.layer.timeOffset, window.layer.speed) = (now, now, 0.05)
+    func endSlowMotion() {
+      (window.layer.beginTime, window.layer.timeOffset, window.layer.speed) = (0, 0, 1)
+    }
+    defer { endSlowMotion() }
+    again.activate()
+    let second = try await letter.calls.next()
+    try await HostedView.wait(for: "the slide") { sheet.isBeingDismissed }
+    second.answer(.failure(.service))
+    try await letter.wait(for: .failed)
+    for _ in 0..<3 {
+      switch old {
+      case .again: again.activate()
+      case .back: back.activate()
+      case .scrub: _ = title.escape()
+      }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    #expect(host.sheet === sheet && sheet.isBeingDismissed)
+    #expect(letter.calls.count == 2)
+    #expect(try letter.session.step == .failed)
+    #expect(letter.model.path == [.review, .redaction, .processing])
+
+    endSlowMotion()
+    try await HostedView.wait(for: "the new sheet") { host.sheet.map { $0 !== sheet } ?? false }
+    try await isShown(Self.failure, letter)
+    // The new one sends, and once.
+    let next = try await letter.element(.processingErrorRetry)
+    next.activate()
+    next.activate()
+    _ = try await letter.calls.next()
+    try await Task.sleep(for: .milliseconds(700))
+    #expect(letter.calls.count == 3)
+    #expect(try letter.session.step == .sending)
+    letter.end()
   }
 
   /// A second tap of a finger lands where the card was, or on a card that has just come.
@@ -398,20 +456,21 @@ struct ProcessingTests {
 
   /// The lock of the screen does not reach a sheet, so the sheet has its own: when it comes, and
   /// again after "Try again" has failed at once. The old sheet then slides away and another comes.
+  /// A finger may still reach the old one, which can miss the lock. What it presses sends nothing.
   @Test func aCardInASheetTakesNoTapAtOnce() async throws {
     let explainer = FailingAtOnce()
     let letter = try await preview(explainer: explainer, textSize: .accessibilityMedium)
     let host = try letter.host
     let clock = ContinuousClock()
-    /// Whether a finger on "Try again" reaches the page of the sheet. While it is locked the system
-    /// gives what is around the page. The button is looked up each time: the one of a sheet that
-    /// has gone no longer says where it is.
+    /// Looked up each time: the one of a sheet that has gone no longer says where it is.
+    func button() -> HostedView.Element? {
+      host.elements.first { $0.identifier == L10nKey.processingErrorRetry.rawValue }
+    }
+    /// Whether a finger on it reaches the page of the sheet. While it is locked the system gives
+    /// what is around the page.
     func isTouched() -> Bool {
-      let id = L10nKey.processingErrorRetry.rawValue
-      guard let button = host.elements.first(where: { $0.identifier == id })?.frame,
-        let sheet = host.sheet?.view
-      else { return false }
-      var view = host.touched(x: button.midX, y: button.midY)
+      guard let place = button()?.frame, let sheet = host.sheet?.view else { return false }
+      var view = host.touched(x: place.midX, y: place.midY)
       while let current = view {
         if current is UIScrollView { return current.isDescendant(of: sheet) }
         view = current.superview
@@ -433,14 +492,15 @@ struct ProcessingTests {
     let again = try await letter.element(.processingErrorRetry)
     let pressed = clock.now
     again.activate()
-    // From the first look after the press, through both sheets.
+    // Tap after tap from the first look after the press, through both sheets.
     try await Task.sleep(for: .milliseconds(1))
     while clock.now - pressed < .milliseconds(480) {
-      #expect(!isTouched())
+      if isTouched() { button()?.activate() }
       try await Task.sleep(for: .milliseconds(10))
     }
     try await HostedView.wait(for: "taps", until: isTouched)
     #expect(explainer.bodies.withLock { $0.count } == 2)
+    #expect(try letter.session.step == .failed)
   }
 
   @Test(arguments: [UIContentSizeCategory.large, .accessibilityMedium], ["button", "scrub"])

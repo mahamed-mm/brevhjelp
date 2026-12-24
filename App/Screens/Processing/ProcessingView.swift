@@ -20,7 +20,7 @@ struct ProcessingView: View {
     ScreenScaffold(title: nil, back: nil, escape: leave) {
       if let session = model.session, let letter = session.letter {
         if session.step == .failed {
-          card
+          card(for: session)
         } else if session.step == .sending {
           // Only while it is true: the screen is empty when it slides out.
           Sending(
@@ -62,13 +62,21 @@ struct ProcessingView: View {
 
   // MARK: The failure
 
-  private var card: some View {
-    Self.failureCard(in: l10n, lock: changes) {
+  /// Its buttons belong to this failure only. A sheet that slides out while the next failure is
+  /// there already can still be pressed, and may have missed the lock.
+  private func card(for session: ScanSession) -> some View {
+    let failure = session.failedSends
+    func isStillThere() -> Bool { session.step == .failed && session.failedSends == failure }
+    return Self.failureCard(in: l10n, lock: changes) {
+      guard isStillThere() else { return }
       changes += 1
       press.send(model, from: .failed)
     } onBack: {
+      guard isStillThere() else { return }
       backToLetter()
     } onSwipeAway: {
+      // Only the sheet of the failure that is there calls it, and it has gone by then: to do
+      // nothing here would leave an empty screen.
       backToLetter()
     }
   }
