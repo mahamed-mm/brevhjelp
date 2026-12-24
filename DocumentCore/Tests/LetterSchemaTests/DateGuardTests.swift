@@ -179,7 +179,11 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     ("Frist\n5. februar 2027", false),
     ("Frist Beløp\n5. februar 2027 1 200,00 kr", false),
     ("Frist Beløp\n23. januar 2027 1 200,00 kr", true),
-    ("Møtedato Frist\n5. februar 2027 23. januar 2027", true),
+    // Which date is the limit is not clear, so each must be one.
+    ("Møtedato Frist\n5. februar 2027 23. januar 2027", false),
+    ("Deadline\n5 February 2027\n23 January 2027", false),
+    ("You must answer by\n5 February 2027.\n23 January 2027 is the meeting.", false),
+    ("You must answer by\n23 January 2027.\n5 February 2027 is the meeting.", true),
   ]
 
   @Test(arguments: limits.indices)

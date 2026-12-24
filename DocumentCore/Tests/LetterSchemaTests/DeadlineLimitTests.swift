@@ -66,7 +66,7 @@ private func explanation(
 
   @Test func timeLimitVectors() throws {
     let vectors = try Self.vectors(.timeLimit)
-    #expect(vectors.count == 83)
+    #expect(vectors.count == 92)
     #expect(vectors.filter { $0.known == .wrongDatePasses }.count == 11)
     #expect(vectors.filter { $0.known == .rightDateLost }.count == 16)
     for v in vectors {

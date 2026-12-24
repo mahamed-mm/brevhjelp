@@ -560,6 +560,96 @@
     "reason": "the same with 'innen'"
   },
   {
+    "id": "sentence-pay-within",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Beløpet må betales innen\n15. januar 2027.\n20. januar 2027 sender vi saken til inkasso.",
+    "quote": "Beløpet må betales innen\n15. januar 2027.",
+    "deadline": "2027-01-15",
+    "expected": "pass",
+    "reason": "a sentence that ends with its date; the next one begins with another"
+  },
+  {
+    "id": "sentence-at-the-latest",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Dokumentene må være hos oss senest\n15. januar 2027.\n1. februar 2027 fatter vi vedtak.",
+    "quote": "Dokumentene må være hos oss senest\n15. januar 2027.",
+    "deadline": "2027-01-15",
+    "expected": "pass",
+    "reason": "the same with 'senest'"
+  },
+  {
+    "id": "sentence-this-period",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Send meldekort for denne perioden innen\n15. januar 2027.",
+    "quote": "Send meldekort for denne perioden innen\n15. januar 2027.",
+    "deadline": "2027-01-15",
+    "expected": "pass",
+    "reason": "'perioden' in a sentence is no label"
+  },
+  {
+    "id": "sentence-the-period",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Meldekort for perioden sendes senest\n15. januar 2027.",
+    "quote": "Meldekort for perioden sendes senest\n15. januar 2027.",
+    "deadline": "2027-01-15",
+    "expected": "pass",
+    "reason": "the same with 'senest'"
+  },
+  {
+    "id": "sentence-birth-date",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Oppgi fødselsdato og send skjemaet innen\n15. januar 2027.",
+    "quote": "Oppgi fødselsdato og send skjemaet innen\n15. januar 2027.",
+    "deadline": "2027-01-15",
+    "expected": "pass",
+    "reason": "'fødselsdato' in a sentence is no label"
+  },
+  {
+    "id": "sentence-weekday",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Send meldekort for perioden innen fredag\n15. januar 2027.",
+    "quote": "Send meldekort for perioden innen fredag\n15. januar 2027.",
+    "deadline": "2027-01-15",
+    "expected": "pass",
+    "reason": "a weekday behind 'innen'"
+  },
+  {
+    "id": "sentence-end-of",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Send meldekort for perioden innen utgangen av\n31. januar 2027.",
+    "quote": "Send meldekort for perioden innen utgangen av\n31. januar 2027.",
+    "deadline": "2027-01-31",
+    "expected": "pass",
+    "reason": "'utgangen av' behind 'innen'"
+  },
+  {
+    "id": "table-must-be-paid",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Beløpet må betales innen\n01.12.2026 15.12.2026",
+    "quote": "01.12.2026 15.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "a label like a sentence, above two dates"
+  },
+  {
+    "id": "table-must-be-paid-one-date",
+    "check": "time_limit",
+    "letter_type": "krav",
+    "text": "Fakturadato Beløpet må betales innen\n01.12.2026",
+    "quote": "01.12.2026",
+    "deadline": "2026-12-01",
+    "expected": "fail",
+    "reason": "the same above one date: 'Fakturadato' is a label of its own"
+  },
+  {
     "id": "known-no-answer-before",
     "check": "time_limit",
     "letter_type": "vedtak",

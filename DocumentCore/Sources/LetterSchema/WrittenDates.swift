@@ -1126,7 +1126,8 @@ extension Finder {
         continue
       }
       var dates = lines[n].dates
-      while lines[n].isOnlyValues, n + 1 < lines.count,
+      // "… innen / 15. januar 2027. / 20. januar 2027 sender vi …": the next line is a new sentence.
+      while lines[n].isOnlyValues, !lines[n].endsSentence, n + 1 < lines.count,
         lines[n + 1].beginsWithValue || lines[n + 1].isOnlyValues
       {
         n += 1
@@ -1144,6 +1145,7 @@ extension Finder {
     let row = lines[head]
     var labels = labels(in: row.lastPart..<row.range.upperBound)
     if labels.isSentence || row.endsSentence { return nil }
+    if dates == 1, leadsToDate(row.lastPart..<row.range.upperBound) { return nil }
     // A line that begins in the middle of a sentence is no label, unless a label wraps.
     if row.lastPart == row.range.lowerBound, atoms[row.lastPart].isCapital || labels.words <= 2 {
       for line in lines[..<head].suffix(Self.longestHead - 1).reversed() {
@@ -1159,6 +1161,26 @@ extension Finder {
     guard labels.hasLimit else { return nil }
     if dates > 1 || labels.hasOtherDate || labels.hasUnknownLabel { return false }
     return labels.isKnown ? true : nil
+  }
+
+  /// "Send meldekort for perioden innen" goes on in the next line. "Fakturadato Beløpet må betales
+  /// innen" does not: a label for another date has a capital letter there.
+  private func leadsToDate(_ range: Range<Int>) -> Bool {
+    guard
+      let last = range.last(where: { j in
+        word(j).map { !TimeLimit.between.contains($0) && !Vocabulary.weekdays.contains($0) } ?? true
+      }), let end = word(last), TimeLimit.before.contains(end)
+    else { return false }
+    var hasOtherWord = false
+    for j in range.lowerBound..<last {
+      guard let word = word(j) else { continue }
+      let isDateLabel = TableWords.isDateLabel(word)
+      if isDateLabel, atoms[j].isCapital { return false }
+      if !isDateLabel, !atoms[j].isCapital, !isLimitLabel(j), !TableWords.isOtherLabel(word) {
+        hasOtherWord = true
+      }
+    }
+    return hasOtherWord
   }
 
   private func lines() -> [Line] {
