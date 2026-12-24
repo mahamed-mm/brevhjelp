@@ -505,7 +505,15 @@ struct OnboardingTests {
     try await shows(view, text(.deniedManualHeading, language))
     try steps(view, language)
     #expect(!has(view, .deniedCta))
-    #expect(!has(view, .deniedSentence))
+    // P194: that the camera is off comes first, what to do under it.
+    let sentence = try element(view, .deniedSentence)
+    let manual = try element(view, .deniedManualHeading)
+    #expect(sentence.label == text(.deniedSentence, language))
+    #expect(sentence.traits.contains(.header))
+    #expect(!manual.traits.contains(.header))
+    #expect(sentence.frame.maxY <= manual.frame.minY)
+    // The sign of the Settings app, not one that looks like a button.
+    #expect(CameraDeniedPage.steps.first?.symbol == .gearshape)
     #expect(labels(view).contains(text(.navBack, language)))
   }
 
@@ -537,6 +545,7 @@ struct OnboardingTests {
           })
     }
     try await shows(view, text(.deniedSentence))
+    #expect(!has(view, .deniedManualHeading))
     try steps(view, .so)
     #expect(try element(view, .deniedCta).label == text(.deniedCta))
     try element(view, .deniedCta).activate()
