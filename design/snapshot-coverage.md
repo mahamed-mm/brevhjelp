@@ -189,9 +189,9 @@ without a frame could still be judged `match`: the same app, finished. The `comp
 pictures were not compared. Longer texts stood closer in every picture than in Figma; that
 is changed (P207).
 
-The pictures are taken anew after this (task F18, not yet done when this was written); by the
-fix reports the rows expected to change are all except `lang.first`, `lang.settings`, `history.empty`,
-`history.list`, `cover` and `contrast.history.list`.
+The pictures were taken anew after this, on 24 December at 23:55 (commit b7904a0): 353 of 411
+changed, in every state except `lang.first`, `cover` and some of the `components.*`. Most changes
+come from the line spacing (P207), the touch area of the Back button, and Close and Cancel (F14).
 
 | State id | Verdict | Ruling or document, and what became of a difference |
 |---|---|---|
