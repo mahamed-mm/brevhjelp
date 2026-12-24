@@ -1,5 +1,6 @@
 """tools/app-tests.sh with stand-ins for xcodebuild, xcrun, lsof and the proxy's Python."""
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -52,6 +53,13 @@ class AppTestsScriptTests(unittest.TestCase):
         env = dict(os.environ, PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}", **variables)
         return subprocess.run(["sh", str(root / "tools/app-tests.sh"), argument],
                               env=env, capture_output=True, text=True, timeout=60)
+
+    def test_the_package_tests_run_on_the_same_simulator(self):
+        destination = re.search(r'^destination="(.*)"$', SCRIPT.read_text(), re.M)[1]
+        self.assertIn("name=iPhone 17", destination)
+        run = subprocess.run(["sh", str(SCRIPT.with_name("sim-destination.sh"))],
+                             capture_output=True, text=True, timeout=60)
+        self.assertEqual((run.returncode, run.stdout), (0, destination + "\n"), run.stderr)
 
     def test_counts_a_readable_result(self):
         run = self.run_script("unit")

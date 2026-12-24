@@ -250,9 +250,10 @@ class GenStringsTests(unittest.TestCase):
 
     def test_never_shown_keys_have_no_case_but_stay_in_the_catalog(self):
         self.assertEqual(sorted(gs.NOT_RENDERED), [
-            "about.body", "deadline.period_label", "processing.error.offline",
-            "processing.error.offline_body", "processing.error.offline_title",
-            "redact.sensitive_note", "system.ios_allow_word", "system.scanner_cancel"])
+            "about.body", "deadline.period_label", "lang.a11y.selected",
+            "processing.error.offline", "processing.error.offline_body",
+            "processing.error.offline_title", "redact.sensitive_note", "scanner.blur_banner",
+            "scanner.blur_banner_short", "system.ios_allow_word", "system.scanner_cancel"])
         _rows, _skipped, files = gs.generate(gs.ROOT)
         catalog_keys = json.loads(files[gs.OUTPUT])["strings"]
         for key, reason in gs.NOT_RENDERED.items():

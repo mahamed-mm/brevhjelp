@@ -165,7 +165,9 @@ struct OpenedLetterTests {
 
   private func names(_ host: HostedView) -> [String] {
     host.elements.filter { $0.label != "Back" }.map { element in
-      element.identifier.flatMap { $0.isEmpty ? nil : $0 } ?? element.label
+      // Its words count: they tell the day.
+      if element.identifier == L10nKey.resultSavedOn.rawValue { return element.label }
+      return element.identifier.flatMap { $0.isEmpty ? nil : $0 } ?? element.label
     }
   }
 

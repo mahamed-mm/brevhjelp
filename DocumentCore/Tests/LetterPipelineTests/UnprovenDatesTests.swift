@@ -133,6 +133,33 @@ import Testing
     #expect(LetterResult(alreadyGuarded: opened).variant == .lowConfidenceA)
   }
 
+  /// Rulings P199 and P203: the letter's own date is no time limit, beside one with a day (L06)
+  /// and beside a counted one (L01). The reader is sent to the letter, and the texts stay unless
+  /// they say the same.
+  @Test(arguments: ["L01", "L06"])
+  func theLettersOwnDateIsNoDeadline(id: String) throws {
+    let letter = try Letter(id)
+    let prepared = LetterPipeline.prepare(letter.document)
+    let own = try letter.answer()
+    let date = try #require(own.letterDate.flatMap(PrintedDate.init(iso:)))
+    let changes: [String: Any] = [
+      "deadline": try #require(own.letterDate), "deadline_basis": "absolute",
+      "deadline_source_quote": try #require(own.letterDateSourceQuote),
+    ]
+    let result = LetterPipeline.conclude(
+      .valid(try letter.answer(changing: changes)), for: prepared)
+    #expect(result.explanation?.deadline == nil)
+    #expect(result.explanation?.deadlineSourceQuote == nil)
+    #expect(result.variant == .lowConfidenceB)
+
+    let summary = "You must answer by \(date.day) \(Self.en[date.month - 1]) \(date.year)."
+    let named = changes.merging(["summary_en": summary]) { $1 }
+    let refused = LetterPipeline.conclude(
+      .valid(try letter.answer(changing: named)), for: prepared)
+    #expect(refused.explanation?.deadline == nil)
+    #expect(refused.variant == .lowConfidenceA)
+  }
+
   /// An item whose quote is not in the letter is gone, and so is the date in it.
   @Test func aRemovedItemIsNotChecked() throws {
     let letter = try Letter("L06")
@@ -221,13 +248,15 @@ import Testing
     }
   }
 
-  /// Times, amounts, case numbers and phone numbers of the letter, and periods.
+  /// Times, amounts, case numbers, phone numbers and periods of the letter, and periods that
+  /// `LengthGuard` does not check.
   private static func otherNumbers(in text: String) -> [String] {
     let patterns = [
       #"(?:kl\.|klokken|klokka) \d\d\.\d\d"#, #"\d{1,3} \d{3}(?:,\d\d)? k(?:rone)?r"#,
       #"[A-Z]+-\d{4}-TEST-\d\d"#, #"\d\d \d\d \d\d \d\d"#, #"§ [\d-]+"#,
+      #"\d+ (?:uker|dager|månedene)"#,
     ]
-    var out = ["6 uker", "14 days", "3 toddobaad", "2027", "12 måneder", "1.250 kroner"]
+    var out = ["6 år", "14 hours", "3 sano", "2027", "12 timer", "1.250 kroner"]
     for pattern in patterns {
       out += Matches.of(pattern, in: text).map { $0[0] }
     }

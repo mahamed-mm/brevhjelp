@@ -248,3 +248,57 @@ enum DeadlineAnchor {
     range.length > 0 ? s.substring(with: range) : ""
   }
 }
+
+/// Whether a letter names a counted time limit at all, wherever it starts (rulings P203, P208,
+/// P209 and P211). This gives no date, so the proxy's `anchor.py` has no part of it yet.
+extension DeadlineAnchor {
+  /// Straight before the period: "innen 3 uker", "Klagefrist: 6 uker".
+  private static let limitBefore = regex(
+    "(?:" + wordStart + "(?:innen|innan|senest|seinast)"
+      + "|(?:frist(?:en|er|a)?|klagetid(?:en|a)?) ?[:-]?) ?" + textEnd)
+  /// Straight before the period, and a limit only with more: "Saksbehandlingstiden er 4 uker".
+  private static let linkBefore = regex(wordStart + "(?:er|på|har) " + textEnd)
+  /// "Du har 3 uker på deg", "Du har 14 dager til å betale"
+  private static let have = regex(wordStart + "har " + textEnd)
+  private static let toAct = regex(
+    "^ (?:på (?:deg|dere|dykk)|(?:(?:til|med|på|for) )?å|til rådighet)" + wordEnd)
+  /// Counts like "frist": "Betalingstiden er 14 dager", "Tiden for å klage er 3 uker". Not
+  /// "saksbehandlingstiden" or "oppsigelsestiden".
+  private static let timeToAct = regex(
+    wordStart + "(?:(?:svar|betalings)tid(?:en|a)?|ti(?:d|den|da) for å)" + wordEnd)
+  private static let english = regex(
+    wordStart + "within (?:[0-9]{1,3}|one|two|three|four|five|six|eight|ten|fourteen|thirty) "
+      + "(?:calendar |working |business )?(?:day|week|month)s?" + wordEnd)
+
+  static func namesCountedLimit(in text: RedactedText) -> Bool {
+    let nt = QuoteNormaliser.normalise(text.value) as NSString
+    if has(english, nt as String) { return true }
+    let periods = NorwegianDates.periodRanges(inNormalised: nt as String)
+    if periods.isEmpty { return false }
+    let sentences = sentences(in: nt)
+    var own = 0
+    // Asked once for each sentence, however many periods it has.
+    var namesLimit: Bool?
+    for period in periods {
+      while own + 1 < sentences.count, NSMaxRange(sentences[own]) <= period.location {
+        own += 1
+        namesLimit = nil
+      }
+      // Longer than any of the words, so that none is cut into another.
+      let start = max(0, period.location - 20)
+      let before = part(nt, NSRange(location: start, length: period.location - start))
+      if has(limitBefore, before) { return true }
+      guard has(linkBefore, before) else { continue }
+      let end = NSMaxRange(period)
+      // Longer than any of the words of `toAct`.
+      let behind = part(nt, NSRange(location: end, length: min(16, nt.length - end)))
+      if has(have, before), has(toAct, behind) { return true }
+      if namesLimit == nil {
+        let sentence = part(nt, sentences[own])
+        namesLimit = has(limitName, sentence) || has(timeToAct, sentence)
+      }
+      if namesLimit == true { return true }
+    }
+    return false
+  }
+}

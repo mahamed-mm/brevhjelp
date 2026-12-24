@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Keep raw colours, sizes, fonts and sentences, and a few banned calls, out of App/.
 
+Also keep letter text in the app: the package sources are searched for the ways out, and
+project.yml must leave App/Debug out of Release.
+
 Usage: python3 tools/check_app_rules.py [--check] [--root PATH]
 Exits 0 printing `app rules OK`, or 1 listing `<path>:<line>: <rule>: <detail>`.
 `--check` is accepted for symmetry with the generators; this tool never writes.
@@ -17,6 +20,8 @@ from pathlib import Path
 from typing import NamedTuple
 
 APP = "App"
+# Of the rules here, only the ways out of the app (`way_out_hits`) hold in the package too.
+PACKAGE = "DocumentCore/Sources"
 TOKENS = "App/DesignSystem/ColorToken.swift"
 GENERATED = {TOKENS, "App/Localization/L10nKey.swift"}
 # Exempt from the literal rules (strings, colours, sizes) only.
@@ -29,6 +34,14 @@ LANGUAGE_TAGS = {"so", "nb", "en", "en_GB", "en-GB"}
 TYPE_STYLE = "App/DesignSystem/TypeStyle.swift"
 USER_DEFAULTS_FILES = {
     "App/Model/AppSettings.swift", "App/Model/UsageCounters.swift", "App/Model/Dependencies.swift"}
+# The only files that write to a settings store through a `.defaults` that they were handed.
+DEFAULTS_WRITE_FILES = USER_DEFAULTS_FILES | {"App/Model/AppModel.swift", "App/Debug/DebugLaunch.swift"}
+# The only files that open an address: a phone number from the letter, the app's own page in the
+# phone's settings, and the one that throws every link in letter text away.
+OPENING_FILES = {
+    "App/DesignSystem/Components/ContactBlock.swift",
+    "App/Screens/Onboarding/CameraDeniedView.swift",
+    "DocumentCore/Sources/PrivacyUI/SensitiveText.swift"}
 HISTORY = "App/History/"
 # The only file that reads the phone's languages: the name of Apple's permission button
 # follows the phone, not the app.
@@ -151,7 +164,8 @@ BANNED = [
      r"\bWKWebView\b|\bimport\s+(?:\w+\s+)?WebKit\b"),
     ("letter-storage", "letter data lives in ScanSession only",
      r"\b(?:AppStorage|SceneStorage)\b"),
-    ("user-defaults", "UserDefaults only in AppSettings, UsageCounters and Dependencies",
+    ("user-defaults",
+     "the type UserDefaults is named only in AppSettings, UsageCounters and Dependencies",
      r"\bUserDefaults\b"),
     # Also as a value (`forEach(print)`); `print:` is an argument label.
     ("logging", "log only through DiagnosticLog",
@@ -169,6 +183,39 @@ BANNED = [
      rf"\bLocale\s*\.\s*(?:{either(PHONE_LOCALE)})\b"),
     ("network", "requests go through ExplainClient", r"\bURLSession\b"),
 ]
+# The ways by which letter text could leave the app, or a picture come in past the scanner.
+# Banned in the app and in the package.
+WAYS_OUT = [
+    ("pasteboard", "letter text is never copied",
+     r"\b(?:UIPasteboard|NSPasteboard|PasteButton|UIPasteControl|copyable|cuttable|onCopyCommand"
+     r"|onCutCommand)\b|\btextSelection\s*\(\s*(?:TextSelectability\s*)?\.enabled\b"),
+    ("spotlight", "nothing is given to Spotlight or Siri",
+     r"\b(?:CoreSpotlight|CSSearchable\w*|AppIntents|AppIntent)\b|\bimport\s+Intents\b"),
+    ("sharing", "nothing is shared, exported, printed or dragged out",
+     r"\b(?:ShareLink|UIActivityViewController|UIDocumentInteractionController"
+     r"|UIDocumentPickerViewController|UIPrintInteractionController|MFMailComposeViewController"
+     r"|MFMessageComposeViewController|fileExporter|fileMover|draggable|onDrag)\b"),
+    ("user-activity", "no user activity is made or taken",
+     r"\b(?:NSUserActivity|userActivity|onContinueUserActivity)\b"),
+    ("photo-library", "the photo library is never read or written",
+     r"\b(?:PhotosUI|PhotosPicker|PHPhotoLibrary|PHPickerViewController|PHAsset\w*"
+     r"|UIImagePickerController|UIImageWriteToSavedPhotosAlbum"
+     r"|UISaveVideoAtPathToSavedPhotosAlbum)\b|\bimport\s+Photos\b"),
+]
+# SwiftUI's `Link` always has a `destination:`, after a title with brackets of its own or none.
+OPENING_RE = re.compile(
+    r"\bopenURL\b|\bshared\s*\.\s*open\b|\.link\s*=(?!=)"
+    r"|\bLink\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?\bdestination\s*:")
+# In the screens history is turned on through `AppModel.turnOnHistory()` only (P181).
+TURN_ON_RE = re.compile(
+    r"\bhistory\s*[?!]?\s*\.\s*turnOn\b|\bhistoryEnabled\s*(?:=(?!=)|\.\s*toggle\b)")
+DEFAULTS_WRITE_RE = re.compile(
+    r"\.defaults\s*[?!]?\s*\.\s*(?:set|setValue|removeObject|removePersistentDomain"
+    r"|setPersistentDomain|register|addSuite|removeSuite)\b")
+# Where project.yml has to leave the debug code out of the app that ships.
+RELEASE_EXCLUDES = (
+    "targets", "Brevhjelp", "settings", "configs", "Release", "EXCLUDED_SOURCE_FILE_NAMES")
+DEBUG_EXCLUDED = f'"$(SRCROOT)/{DEBUG}*"'
 # `orientation: .right` is how an image lies, not a side of the screen.
 ORIENTATION_RE = re.compile(r"orientation\s*:\s*$")
 
@@ -417,6 +464,44 @@ def deleting_alert_hits(code):
             yield call.start()
 
 
+def way_out_hits(rel, code):
+    hits = [(m.start(), rule, detail)
+            for rule, detail, pattern in WAYS_OUT for m in re.finditer(pattern, code)]
+    if rel not in OPENING_FILES:
+        hits += [(m.start(), "open-url", "an address is opened only in the files named in this tool")
+                 for m in OPENING_RE.finditer(code)]
+    return hits
+
+
+def check_package_source(rel, source):
+    code, _ = scan(source)
+    found = {}
+    for index, rule, detail in sorted(way_out_hits(rel, code)):
+        line = source.count("\n", 0, index) + 1
+        found.setdefault((line, rule), Violation(rel, line, rule, detail))
+    return list(found.values())
+
+
+def check_project(root):
+    """XcodeGen's file is read by indentation: there is no YAML library here."""
+    keys = []  # (indent, key) of the mappings the line stands in
+    try:
+        text = (Path(root) / "project.yml").read_text(encoding="utf-8")
+    except OSError:
+        text = ""
+    for line in text.splitlines():
+        entry = re.match(r"( *)([^\s#-][^:]*):(.*)$", line)
+        if not entry:
+            continue
+        indent = len(entry[1])
+        while keys and keys[-1][0] >= indent:
+            keys.pop()
+        keys.append((indent, entry[2]))
+        if tuple(k for _, k in keys) == RELEASE_EXCLUDES and entry[3].strip() == DEBUG_EXCLUDED:
+            return []
+    return [Violation("project.yml", 1, "debug-in-release", f"Release must leave {DEBUG} out")]
+
+
 def check_source(rel, source, tokens):
     code, literals = scan(source)
     hits = [(i, "literal-string", "show text through L10nKey")
@@ -432,6 +517,14 @@ def check_source(rel, source, tokens):
                  for m in DELETING_CALL_RE.finditer(code)]
     for rule, detail, pattern in BANNED:
         hits += [(m.start(), rule, detail) for m in re.finditer(pattern, code)]
+    hits += way_out_hits(rel, code)
+    if rel.startswith("App/Screens/"):
+        hits += [(m.start(), "history-turn-on", "turn history on through AppModel.turnOnHistory()")
+                 for m in TURN_ON_RE.finditer(code)]
+    if rel not in DEFAULTS_WRITE_FILES:
+        hits += [(m.start(), "defaults-write",
+                  "write to the settings store only in the files named in this tool")
+                 for m in DEFAULTS_WRITE_RE.finditer(code)]
 
     def line_of(index):
         return source.count("\n", 0, index) + 1
@@ -505,7 +598,10 @@ def check(root):
         rel = path.relative_to(root).as_posix()
         if rel not in GENERATED:
             violations += check_source(rel, path.read_text(encoding="utf-8"), tokens)
-    return violations + check_plists(root)
+    for path in sorted((root / PACKAGE).rglob("*.swift")):
+        rel = path.relative_to(root).as_posix()
+        violations += check_package_source(rel, path.read_text(encoding="utf-8"))
+    return violations + check_plists(root) + check_project(root)
 
 
 def main(argv=None):

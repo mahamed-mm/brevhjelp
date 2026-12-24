@@ -55,4 +55,14 @@ extension LetterExplanation {
       needsHumanHelp: needsHumanHelp.applied(to: self.needsHumanHelp),
       originalLanguageDetected: originalLanguageDetected)
   }
+
+  /// A copy that shows none of the AI's own texts, because one of them says something that the
+  /// letter does not prove.
+  func withUnprovenText() -> LetterExplanation {
+    var reasons = confidenceReasons
+    reasons.add(.quoteNotFound)
+    // Schema 4.1: low confidence implies that help is needed.
+    return replacing(
+      confidence: .set(.low), confidenceReasons: .set(reasons), needsHumanHelp: .set(true))
+  }
 }
