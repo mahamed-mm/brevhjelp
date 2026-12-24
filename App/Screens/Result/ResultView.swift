@@ -70,6 +70,8 @@ struct ResultView: View {
 
   /// With history on, saving has failed: the user has agreed to it before.
   private func keep() {
+    // The copy is gone a moment before the result is, and must not be written again.
+    guard !deleteQuestion.isDeleting else { return }
     if model.settings.historyEnabled { save() } else { historySheet.open() }
   }
 

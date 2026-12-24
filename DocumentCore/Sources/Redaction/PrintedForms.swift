@@ -1,8 +1,9 @@
 import DocumentText
 
 /// The printed forms of an ID number that are not one run of 11 digits (docs/ai-pipeline.md 2.2
-/// and 2.4, rulings P98 to P104, P113, P116, P119 and P125): the two parts with a heading between
-/// them, a box for each digit, and the last five digits alone. `CandidateScanner` cannot see these.
+/// and 2.4, rulings P98 to P104, P113, P116, P119, P125, P161, P163 and P170): the two parts with a
+/// heading between them, a box for each digit, and the last five digits alone. `CandidateScanner`
+/// cannot see these.
 ///
 /// What is returned is to be removed: the checksum or the label is already checked. Ranges may
 /// overlap.
@@ -11,7 +12,7 @@ enum PrintedForms {
     let (chars, values, indices) = CandidateScanner.read(text)
     let found =
       partsAroundAHeading(chars, values) + rowsOfSingleDigits(chars, values)
-      + lastFiveAlone(chars, values)
+      + partsAroundASign(chars, values) + lastFiveAlone(chars, values)
     return found.map { indices[$0.lowerBound]..<indices[$0.upperBound] }
   }
 
@@ -67,7 +68,18 @@ enum PrintedForms {
 
   /// Nine or more single digits, whatever their checksum. Dates at either end are spared.
   private static func rowsOfSingleDigits(_ chars: [Character], _ values: [Int?]) -> [Range<Int>] {
-    var result: [Range<Int>] = []
+    singleDigits(chars, values).compactMap { row in
+      guard row.count >= 9 else { return nil }
+      let rest =
+        IDLabel.isInWindow(before: row[0], in: chars) ? row[...] : sparingDates(row[...], chars)
+      guard rest.count >= 9, let first = rest.first, let last = rest.last else { return nil }
+      return first..<last + 1
+    }
+  }
+
+  /// The places of the single digits, row by row, each row as long as it can be.
+  private static func singleDigits(_ chars: [Character], _ values: [Int?]) -> [[Int]] {
+    var rows: [[Int]] = []
     var i = 0
     while i < chars.count {
       guard isSingleDigit(i, chars) else {
@@ -79,14 +91,9 @@ enum PrintedForms {
         isSingleDigit(next, chars)
       { row.append(next) }
       i = row[row.count - 1] + 1
-      guard row.count >= 9 else { continue }
-      let rest =
-        IDLabel.isInWindow(before: row[0], in: chars) ? row[...] : sparingDates(row[...], chars)
-      if rest.count >= 9, let first = rest.first, let last = rest.last {
-        result.append(first..<last + 1)
-      }
+      rows.append(row)
     }
-    return result
+    return rows
   }
 
   private static func isSingleDigit(_ i: Int, _ chars: [Character]) -> Bool {
@@ -135,6 +142,242 @@ enum PrintedForms {
     }
   }
 
+  // MARK: A sign after the sixth digit, both parts or one of them in boxes (P161, P163, P170)
+
+  /// The six and the five single digits nearest to a sign, true digits only, with a valid checksum.
+  /// The rows are read as they stand: digits of a number can be a date together with what stands
+  /// beside it, so `partsAroundASign` may cut off a part of the number with that date. A label is
+  /// not enough here: beside a row with a digit missing it would take a part of a real date.
+  /// `endsAMisreadDate` is true for the last place of a date with look-alikes. No number hides
+  /// behind such a date either: the century would be its month.
+  private static func validNumbersAroundASign(
+    _ chars: [Character], _ values: [Int?], endsAMisreadDate: (Int) -> Bool
+  ) -> [Range<Int>] {
+    func digits(_ places: some Sequence<Int>) -> [Int] {
+      places.compactMap { chars[$0].wholeNumberValue }
+    }
+    let rows = singleDigits(chars, values)
+    return zip(rows, rows.dropFirst()).compactMap { before, behind in
+      let six = before.suffix(6)
+      let five = behind.prefix(5)
+      guard let first = six.first, let sixth = six.last, let next = five.first,
+        let last = five.last,
+        NorwegianIDChecksum.isValid(digits(six + five)), isASign(sixth + 1..<next, chars),
+        !CandidateScanner.endsADate(at: sixth + 1, in: chars), !endsAMisreadDate(sixth),
+        !beginsWithADate(behind, digits(behind), chars)
+      else { return nil }
+      return first..<last + 1
+    }
+  }
+
+  /// One sign and nothing else but whitespace, and one line at most on either side of it.
+  private static func isASign(_ gap: Range<Int>, _ chars: [Character]) -> Bool {
+    let sides = chars[gap].filter { !$0.isWhitespace }
+      .split(omittingEmptySubsequences: false, whereSeparator: isSign)
+    return sides.count == 2
+      && sides.allSatisfy { $0.count <= 1 && $0.allSatisfy(OCRConfusables.isLine) }
+  }
+
+  /// One side of a sign: the six digits before it or the five behind it, and for boxes whatever
+  /// else stands in their row.
+  private struct Part {
+    let places: [Int]
+    let isInBoxes: Bool
+  }
+
+  /// Six digits, one sign and five digits, with a valid checksum or an ID label. With an ID label
+  /// in the window of two rows of boxes, one digit or two may be missing. No part of a date is
+  /// taken, whether it ends at the sign, begins behind it or stands beside the number.
+  private static func partsAroundASign(_ chars: [Character], _ values: [Int?]) -> [Range<Int>] {
+    let boxes = digitsInBoxes(chars)
+    let rows = boxRows(boxes, chars)
+    let rowEnding = Dictionary(uniqueKeysWithValues: rows.map { ($0[$0.count - 1], $0) })
+    let rowStarting = Dictionary(uniqueKeysWithValues: rows.map { ($0[0], $0) })
+    let notes = noteStarts(chars)
+
+    func isDate(_ places: some Sequence<Int>) -> Bool {
+      CandidateScanner.isDate(places.compactMap { boxes[$0] })
+    }
+    func partsBefore(_ sign: Int) -> [Part] {
+      neighbours(of: sign, by: -1, chars).flatMap { end -> [Part] in
+        var parts: [Part] = []
+        if end >= 5, isPart(end - 5..<end + 1, values), !isTrueDigit(end - 6, chars) {
+          parts.append(Part(places: Array(end - 5...end), isInBoxes: false))
+        }
+        if var row = rowEnding[end]?[...], !isDate(row.suffix(8)) {
+          while isDate(row.prefix(8)) { row.removeFirst(8) }
+          // `D` is a 0 only between digits.
+          parts.append(Part(places: Array(row.drop { chars[$0] == "D" }), isInBoxes: true))
+        }
+        return parts
+      }
+    }
+    func partsBehind(_ sign: Int) -> [Part] {
+      neighbours(of: sign, by: 1, chars).flatMap { start -> [Part] in
+        var parts: [Part] = []
+        if isPart(start..<start + 5, values), !isTrueDigit(start + 5, chars) {
+          parts.append(Part(places: Array(start..<start + 5), isInBoxes: false))
+        }
+        if let whole = rowStarting[start],
+          !beginsWithADate(whole, whole.compactMap { boxes[$0] }, chars)
+        {
+          var row = whole[...]
+          while isDate(row.suffix(8)) { row.removeLast(8) }
+          while let last = row.last, chars[last] == "D" { row.removeLast() }
+          parts.append(Part(places: Array(row), isInBoxes: true))
+        }
+        return parts
+      }
+    }
+    func number(_ before: Part, _ sign: Int, _ behind: Part) -> Range<Int>? {
+      let six = before.places.suffix(6)
+      let five = behind.places.prefix(5)
+      guard before.isInBoxes || behind.isInBoxes, let first = six.first, let last = five.last,
+        (six + five).count(where: { isTrueDigit($0, chars) }) >= 8
+      else { return nil }
+      let isInBoxes = before.isInBoxes && behind.isInBoxes
+      // Two rows of boxes are no list and no sentence, whatever sign stands between them.
+      let isLabelled =
+        isInBoxes || !CandidateScanner.isMiddleSign(chars[sign])
+        ? IDLabel.isInWindow(before: first, in: chars)
+        : isDirectlyBehindALabel(first, notes, chars)
+      if six.count == 6, five.count == 5 {
+        let digits = (six + five).compactMap { boxes[$0] ?? values[$0] }
+        return isLabelled || NorwegianIDChecksum.isValid(digits) ? first..<last + 1 : nil
+      }
+      // So at least four stand before the sign and three behind it.
+      guard isInBoxes, isLabelled, six.count + five.count >= 9 else { return nil }
+      if before.places.count + behind.places.count > 11 { return first..<last + 1 }
+      let start = six.count < 6 ? pastAMisreadOne(before.places[0], by: -1, chars) : nil
+      let end = five.count < 5 ? pastAMisreadOne(behind.places.last ?? last, by: 1, chars) : nil
+      return (start ?? before.places[0])..<(end ?? behind.places.last ?? last) + 1
+    }
+    let valid = validNumbersAroundASign(chars, values) { place in
+      rowEnding[place].map { isDate($0.suffix(8)) } ?? false
+    }
+    return valid
+      + chars.indices.filter { isSign(chars[$0]) }.flatMap { sign -> [Range<Int>] in
+        let before = partsBefore(sign)
+        guard !before.isEmpty, !CandidateScanner.endsADate(at: sign, in: chars) else { return [] }
+        let behind = partsBehind(sign)
+        return before.flatMap { before in behind.compactMap { number(before, sign, $0) } }
+      }
+  }
+
+  private static func isSign(_ c: Character) -> Bool {
+    CandidateScanner.isMiddleSign(c)
+      || CandidateScanner.isSeparator(c) && !c.isWhitespace && c != "/" && c != ":"
+  }
+
+  /// The digit in each box: a single digit, or a look-alike letter that touches no letter and no
+  /// digit. A look-alike of a line is none: it counts as a missing digit. The digits of a date with
+  /// a sign between its parts, `d d . d d . d d d d`, are left out.
+  private static func digitsInBoxes(_ chars: [Character]) -> [Int?] {
+    func isPartOfAWord(_ i: Int) -> Bool {
+      chars.indices.contains(i) && (chars[i].isLetter || chars[i].isNumber)
+    }
+    var boxes = chars.indices.map { i -> Int? in
+      if isSingleDigit(i, chars) { return chars[i].wholeNumberValue }
+      guard !isTrueDigit(i, chars), !OCRConfusables.isLine(chars[i]), !isPartOfAWord(i - 1),
+        !isPartOfAWord(i + 1)
+      else { return nil }
+      return chars[i] == "D" ? 0 : OCRConfusables.digitValue(chars[i])
+    }
+    let places = chars.indices.filter { boxes[$0] != nil }
+    let dates = places.indices.dropLast(7).map { places[$0..<$0 + 8] }.filter { date in
+      CandidateScanner.isDate(date.compactMap { boxes[$0] })
+        && zip(date, date.dropFirst()).enumerated().allSatisfy { i, pair in
+          let gap = chars[pair.0 + 1..<pair.1]
+          guard i == 1 || i == 3 else { return isGap(gap) }
+          let marks = gap.filter { !$0.isWhitespace }
+          return marks.count == 1 && marks.allSatisfy(CandidateScanner.isSeparator)
+        }
+    }
+    for place in dates.joined() { boxes[place] = nil }
+    return boxes
+  }
+
+  /// The places of the boxes, row by row, each row as long as it can be.
+  private static func boxRows(_ boxes: [Int?], _ chars: [Character]) -> [[Int]] {
+    var rows: [[Int]] = []
+    for place in boxes.indices where boxes[place] != nil {
+      if let last = rows.last?.last, isGap(chars[last + 1..<place]) {
+        rows[rows.count - 1].append(place)
+      } else {
+        rows.append([place])
+      }
+    }
+    return rows
+  }
+
+  /// Between two boxes stand whitespace and at most one line, or three: a 1 that was read as a line,
+  /// and the edges of its box.
+  private static func isGap(_ gap: ArraySlice<Character>) -> Bool {
+    let lines = gap.filter { !$0.isWhitespace }
+    return (lines.count <= 1 || lines.count == 3) && lines.allSatisfy(OCRConfusables.isLine)
+  }
+
+  /// The places nearest to a sign, seen past the same as between two boxes.
+  private static func neighbours(of sign: Int, by step: Int, _ chars: [Character]) -> [Int] {
+    var found: [Int] = []
+    var lines = 0
+    var i = sign + step
+    while chars.indices.contains(i) {
+      if !chars[i].isWhitespace {
+        if lines != 2 { found.append(i) }
+        guard OCRConfusables.isLine(chars[i]), lines < 3 else { break }
+        lines += 1
+      }
+      i += step
+    }
+    return found
+  }
+
+  /// The place of a 1 at the end of a row that was read as `l`, `I` or `!`, a word of its own.
+  private static func pastAMisreadOne(_ end: Int, by step: Int, _ chars: [Character]) -> Int? {
+    let one = pastWhitespace(end + step, by: step, chars)
+    guard one != end + step, chars.indices.contains(one), chars[one] != "|",
+      OCRConfusables.isLine(chars[one]),
+      !chars.indices.contains(one + step) || chars[one + step].isWhitespace
+    else { return nil }
+    return one
+  }
+
+  /// The first eight digits of `row` are ddmmyyyy, or it is the six of ddmmyy. `digits` are the
+  /// digits at its places. A line break ends the row when five digits or more stand on one line
+  /// before it: a list number can follow.
+  private static func beginsWithADate(
+    _ row: [Int], _ digits: [Int], _ chars: [Character]
+  ) -> Bool {
+    let firstBreak = row.indices.dropLast()
+      .first { chars[row[$0]..<row[$0 + 1]].contains(where: \.isNewline) }
+    let onOneLine = firstBreak.map { $0 >= 4 ? $0 + 1 : row.count } ?? row.count
+    let digits = digits.prefix(min(onOneLine, 8))
+    return CandidateScanner.isDate(Array(digits))
+      || onOneLine == 6 && CandidateScanner.isDate(digits.prefix(4) + [2, 0, 0, 0])
+  }
+
+  // MARK: Labels
+
+  /// The start of each note in brackets by its end.
+  private static func noteStarts(_ chars: [Character]) -> [Int: Int] {
+    Dictionary(
+      uniqueKeysWithValues: BracketNote.ranges(in: chars).map { ($0.upperBound, $0.lowerBound) })
+  }
+
+  /// The places in `starts` that stand directly behind an ID label (2.4).
+  static func directlyBehindALabel(_ starts: [Int], _ chars: [Character]) -> [Int] {
+    let notes = noteStarts(chars)
+    return starts.filter { isDirectlyBehindALabel($0, notes, chars) }
+  }
+
+  private static func isDirectlyBehindALabel(
+    _ start: Int, _ notes: [Int: Int], _ chars: [Character]
+  ) -> Bool {
+    endsOfWhatStands(before: start, notes: notes, chars)
+      .contains { IDLabel.stands(endingAt: $0, in: chars) }
+  }
+
   // MARK: The last five digits alone (P99, P101, P104, P113, P116, P119, P125)
 
   /// Five digit-like characters directly after a label that names them, directly after a date of
@@ -143,8 +386,7 @@ enum PrintedForms {
   /// or on the line above when nothing else stands with them. In brackets they count behind their
   /// label only.
   private static func lastFiveAlone(_ chars: [Character], _ values: [Int?]) -> [Range<Int>] {
-    let notes = Dictionary(
-      uniqueKeysWithValues: BracketNote.ranges(in: chars).map { ($0.upperBound, $0.lowerBound) })
+    let notes = noteStarts(chars)
     let dates = CandidateScanner.dates(in: chars)
     let ends = Set(dates.map(\.upperBound))
     let births = dates + CandidateScanner.datesInEightDigits(in: chars)

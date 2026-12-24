@@ -50,6 +50,20 @@ import Testing
     #expect(read("a\(lineBreak)1") == [0x61, 0x0A, 0x31])
   }
 
+  /// A cell of braille without dots looks like a space, and the rules know one.
+  @Test func aBlankBrailleCellIsASpace() {
+    #expect(read("a\u{2800}1\u{2800}\u{2801}") == [0x61, 0x20, 0x31, 0x20, 0x2801])
+  }
+
+  /// The rules for ID numbers know the digits `0` to `9` only.
+  @Test func fullWidthDigitsAreOrdinaryDigits() {
+    let fullWidth = String(
+      String.UnicodeScalarView((0xFF10...0xFF19).compactMap(Unicode.Scalar.init)))
+    #expect(read(fullWidth) == Array(0x30...0x39))
+    // What stands beside them in the table are no digits.
+    #expect(read("\u{FF0F}\u{FF1A}") == [0xFF0F, 0xFF1A])
+  }
+
   /// An emoji of several parts comes apart, and each part that has a shape stays.
   @Test(arguments: [
     // A family, a flag of Wales, a red heart, a keycap.

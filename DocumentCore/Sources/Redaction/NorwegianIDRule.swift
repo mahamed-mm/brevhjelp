@@ -12,8 +12,10 @@ public protocol RedactionRule: Sendable {
 ///   so an ID next to a date, a year, spaced digits or a table rule is still
 ///   found, unless another true digit is glued to it.
 /// - Label rule: every 10–12 digit-like run, and every number printed in two
-///   boxes (P84), with an ID label in its window, whatever its checksum.
-/// - The forms that are not one run of digits (`PrintedForms`, P98 to P104, P113, P116, P119, P125).
+///   boxes (P84), with an ID label in its window, whatever its checksum. Around a
+///   bullet or a middle dot only a label directly before the number counts (P163).
+/// - The forms that are not one run of digits (`PrintedForms`, P98 to P104, P113, P116, P119, P125,
+///   P161, P163, P170).
 ///
 /// None of them removes any part of a valid `dd.mm.yyyy` (P103, P114).
 ///
@@ -35,9 +37,10 @@ public struct NorwegianIDRule: RedactionRule {
     let runs =
       CandidateScanner.candidates(in: text, digitCounts: 10...12)
       + CandidateScanner.candidates(in: text, digitCounts: 10...12, acrossDashes: false)
-      + windows.filter(\.isInTwoBoxes)
+      + windows.filter { $0.isInTwoBoxes && !$0.isAroundASign }
+    let aroundASign = Set(windows.filter(\.isAroundASign).map(\.range)).subtracting(found)
     let labelled = Set(runs.map(\.range)).subtracting(found)
-    if !labelled.isEmpty {
+    if !labelled.isEmpty || !aroundASign.isEmpty {
       let chars = Array(text)
       let indices = Array(text.indices) + [text.endIndex]
       let printed = printed.map { offsets(of: $0, in: indices) }
@@ -51,6 +54,11 @@ public struct NorwegianIDRule: RedactionRule {
         else { continue }
         found.insert(range)
       }
+      let behindALabel = Set(
+        PrintedForms.directlyBehindALabel(
+          aroundASign.map { offsets(of: $0, in: indices).lowerBound }, chars))
+      found.formUnion(
+        aroundASign.filter { behindALabel.contains(offsets(of: $0, in: indices).lowerBound) })
     }
     return found.sorted { ($0.lowerBound, $0.upperBound) < ($1.lowerBound, $1.upperBound) }
   }

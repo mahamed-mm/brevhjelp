@@ -12,7 +12,8 @@ import SwiftUI
   @ObservationIgnored private var asked = ContinuousClock.now
   /// The letter whose button was pressed while the alert was going away.
   @ObservationIgnored private var waiting: UUID?
-  @ObservationIgnored private var isDeleting = false
+  /// From "Delete" until what follows from it is done.
+  @ObservationIgnored private(set) var isDeleting = false
 
   /// Does nothing while a letter is being deleted.
   func ask(about letter: UUID) {

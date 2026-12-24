@@ -41,7 +41,10 @@ struct LowConfidenceView: View {
           isTextShown = true
         },
         onContact: model.contactTapped,
-        onScanAgain: { leave(session, by: model.scanAgain) },
+        onScanAgain: {
+          // Pressed together with "Delete this": the scanner cannot come while the alert does.
+          if deleteQuestion.letter == nil { leave(session, by: model.scanAgain) }
+        },
         onDone: { leave(session, by: model.endSession) },
         onDelete: model.savedID.map { id in { deleteQuestion.ask(about: id) } })
     } else {

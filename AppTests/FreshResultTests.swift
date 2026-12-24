@@ -64,9 +64,12 @@ struct FreshResultTests {
   @MainActor private final class Told { var notices: [VoiceOverNotice] = [] }
   private let told = Told()
 
-  private func app(_ model: AppModel) async throws -> HostedView {
+  private func app(
+    _ model: AppModel, textSize: UIContentSizeCategory = .large,
+    on screen: HostedView.Screen = .iPhone17
+  ) async throws -> HostedView {
     let scanner = TestScanner()
-    let view = try await HostedView {
+    let view = try await HostedView(textSize: textSize, on: screen) {
       RootView(model: model)
         .environment(\.scenePhase, .active)
         .environment(\.documentScanner, scanner.view)
@@ -286,6 +289,75 @@ struct FreshResultTests {
     #expect(!file.folderExists)
   }
 
+  private static let smallPhone = HostedView.Screen(
+    size: CGSize(width: 375, height: 667), top: 20, bottom: 0)
+
+  @MainActor @Observable final class Switch {
+    var isOn = false
+  }
+
+  /// What a finger touches where nothing above it takes the tap.
+  private final class Backdrop: UIView {}
+
+  private struct BackdropView: UIViewRepresentable {
+    func makeUIView(context: Context) -> Backdrop { Backdrop() }
+    func updateUIView(_ view: Backdrop, context: Context) {}
+  }
+
+  /// The buttons of the sheet, in a sheet that comes when the test says so.
+  private struct ButtonsInASheet: View {
+    @Bindable var isShown: Switch
+
+    var body: some View {
+      Text(verbatim: "Start").sheet(isPresented: $isShown.isOn) {
+        HistorySheetButtons(onTurnOn: {}, onClose: {})
+          .padding(.horizontal, 20)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(BackdropView())
+      }
+    }
+  }
+
+  /// The second half of a double tap on "Keep this letter" must not turn saving on: nobody has read
+  /// the promises by then (ruling P165). Asked is what a finger on each button would touch, from the
+  /// first moment of the sheet on.
+  ///
+  /// The page of the real sheet scrolls, and in there UIKit gives the same view for a button and for
+  /// the empty paper beside it. So the buttons stand on a view of the test's own here.
+  @Test(
+    arguments: [
+      UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityExtraLarge,
+    ], [true, false])
+  func theSheetsButtonsTakeNoTapAtFirst(
+    textSize: UIContentSizeCategory, isSmall: Bool
+  ) async throws {
+    let isShown = Switch()
+    let view = try await HostedView(textSize: textSize, on: isSmall ? Self.smallPhone : .iPhone17) {
+      ButtonsInASheet(isShown: isShown)
+    }
+    /// Whether a finger reaches the two buttons. Empty until they are there.
+    func open() -> [Bool] {
+      guard view.sheet != nil else { return [] }
+      return view.elements.filter { $0.traits.contains(.button) }.map(\.frame).filter {
+        // The paper beside it is never anything else.
+        view.touched(x: $0.minX / 2, y: $0.midY) is Backdrop
+      }.map { !(view.touched(x: $0.midX, y: $0.midY) is Backdrop) }
+    }
+
+    isShown.isOn = true
+    try await HostedView.wait(for: "the buttons") { open().count == 2 }
+    let clock = ContinuousClock()
+    let start = clock.now
+    var looks: [[Bool]] = []
+    while clock.now - start < .milliseconds(480) {
+      looks.append(open())
+      try await Task.sleep(for: .milliseconds(4))
+    }
+    #expect(looks.count > 3, "\(looks.count)")
+    #expect(looks.allSatisfy { $0 == [false, false] }, "\(looks)")
+    try await HostedView.wait(for: "taps") { open() == [true, true] }
+  }
+
   // MARK: "Delete this"
 
   private func openAlert(_ view: HostedView) async throws {
@@ -316,6 +388,47 @@ struct FreshResultTests {
     #expect(model.session == nil)
     #expect(try file.records().isEmpty)
     #expect(model.history.rows.isEmpty)
+    #expect(counts(model) == [1, 1, 0])
+  }
+
+  /// Only the letter on the screen goes.
+  @Test(arguments: Answer.allCases)
+  func anOlderLetterStays(answer: Answer) async throws {
+    let model = try await model(history: true)
+    let letter = LetterPipeline.prepare(try driver.document(ModelDriver.letter + "\nAnnet brev"))
+    let older = try #require(await model.history.save(letter, ModelDriver.result))
+    driver.test.now += 60
+    try await bring(answer, to: model)
+    await model.saving?.value
+    #expect(try file.records().count == 2)
+    let view = try await app(model)
+    try await openAlert(view)
+    try press(.confirmDelete, in: view)
+    try await HostedView.wait(for: "the list") { model.path == [.history] }
+    #expect(try file.records() == [older])
+    #expect(model.history.rows.map(\.id) == [older])
+    #expect(await model.history.load(older).record?.letterText == letter.text.value)
+  }
+
+  /// The copy is gone a moment before the result is. That moment is held here: the copy goes while
+  /// the question is open, and then the disk is busy with the deletion that the user asked for.
+  @Test func aDeletedLetterIsNotKept() async throws {
+    let model = try await finished(history: true)
+    let view = try await app(model)
+    let id = try #require(model.savedID)
+    try await openAlert(view)
+    #expect(await model.history.delete(id))
+    let disk = await HeldDisk(model.history)
+    defer { disk.release() }
+    try press(.confirmDelete, in: view)
+    try await HostedView.wait(for: "the button") { view.sheet == nil && has(.resultKeep, view) }
+    try element(.resultKeep, in: view).activate()
+    await disk.settle()
+    #expect(model.saving == nil)
+    disk.release()
+    try await HostedView.wait(for: "the list") { model.path == [.history] }
+    await settled(model)
+    #expect(try file.records().isEmpty)
     #expect(counts(model) == [1, 1, 0])
   }
 
@@ -465,6 +578,40 @@ struct FreshResultTests {
     try await bringNext(answer, to: model, in: view)
     try await Task.sleep(for: .milliseconds(700))
     #expect(view.sheet == nil)
+  }
+
+  /// "Delete this" and "Scan again" with two fingers: the first counts. The scanner could not come
+  /// over an alert that is still on its way.
+  @Test(arguments: [true, false])
+  func scanAgainWaitsForTheQuestion(isAtRest: Bool) async throws {
+    let model = try await finished(.unsure, history: true)
+    let view = try await app(model)
+    let session = try #require(model.session)
+    let again = try element(.lowScanAgain, in: view)
+    try element(.resultDelete, in: view).activate()
+    if isAtRest { try await HostedView.wait(for: "the alert") { isAlertShown(view) } }
+    again.activate()
+    #expect(model.session === session && session.step == .finished)
+    try await HostedView.wait(for: "the alert") { isAlertShown(view) }
+    try press(.confirmCancel, in: view)
+    try await HostedView.wait(for: "its end") { view.sheet == nil }
+    try element(.lowScanAgain, in: view).activate()
+    try await HostedView.wait(for: "the scanner") {
+      !isMoving(view) && view.elements.contains { $0.label == TestScanner.label }
+    }
+    #expect(try file.records().count == 1)
+  }
+
+  /// `scanAgain()` ends one letter and begins the next in one call, so there is a letter all the
+  /// time. The app would put another screen here; this one stays, to be asked.
+  @Test func theQuestionEndsWithItsLetter() async throws {
+    let model = try await finished(.unsure, history: true)
+    let view = try await HostedView { LowConfidenceView(model: model) }
+    try await openAlert(view)
+    model.scanAgain()
+    #expect(model.session?.step == .scanning)
+    try await HostedView.wait(for: "its end") { view.sheet == nil }
+    #expect(try file.records().count == 1)
   }
 
   // MARK: The pages and the sheet alone
