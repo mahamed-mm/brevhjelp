@@ -1603,7 +1603,8 @@ Known limits:
   mentions an office ("Kopi til NAV") proves it; for the link, a name that holds
   two offices ("Kredinor AS på vegne av Skatteetaten") proves both;
 - a label that is not listed, that stands on the line before, or that has a word
-  between it and the number is not seen;
+  between it and the number is not seen; the label on the line before ("Faks:", then
+  the number) is to be closed before a real letter is sent (DPIA 7.1);
 - right numbers that are refused: foreign ones, "1234 5678", "47 12 34 56 78",
   numbers with full stops, two with only a hyphen or a line break between them, one
   with a postcode, date or time straight beside it, one in parentheses straight
@@ -1830,10 +1831,10 @@ wins.
 
 | # | Condition (after verification) | Client variant | What is shown |
 |---|---|---|---|
-| 1 | Schema invalid, unknown version, or transport returned non-JSON | Low Confidence A | Heading A, unknown-sender subline, sender picker, original text |
-| 2 | `confidence == low` or `needs_human_help == true` (includes `not_a_letter`, `language_unsupported`, `text_too_short`, `multiple_letters`, `no_sender` at low, and a date or a length in the model's texts that the letter does not prove, 7.2) | Low Confidence A | Heading A; "From {sender}" only if `sender` non-null and its quote verified, else omitted; letter date if verified; contact if verified, else sender picker (which offers websites and no phone numbers until Q18 is answered); link if allowlisted and the sender is proven; original text. No summary, no type, no what_to_do |
+| 1 | Schema invalid, unknown version, or transport returned non-JSON | Low Confidence A | Heading A, unknown-sender subline, "From: Not found" (P186), sender picker, original text |
+| 2 | `confidence == low` or `needs_human_help == true` (includes `not_a_letter`, `language_unsupported`, `text_too_short`, `multiple_letters`, `no_sender` at low, and a date or a length in the model's texts that the letter does not prove, 7.2) | Low Confidence A | Heading A; "From {sender}" only if `sender` non-null and its quote verified, else "From: Not found" (P186); letter date if verified; contact if verified, else sender picker (which offers websites and no phone numbers until Q18 is answered); link if allowlisted and the sender is proven; original text. No summary, no type, no what_to_do |
 | 3 | `letter_type ∈ {vedtak, varsel, krav, innkalling}` and `deadline == null` (for any reason: `no_deadline_found`, `relative_date_without_anchor`, `quote_not_found`, `conflicting_dates` unresolved) | Low Confidence B (partial). Without a proven sender: Low Confidence A, because heading B says that we understood who sent the letter (P18) | Heading B; sender and type; summary; amber Deadline Banner "could not find"; contact primary; link if allowlisted and the sender is proven; what_to_do; original text. Pending open question 3, a `relative_unanchored` quote may later get its own banner state instead |
-| 4 | `confidence == medium` | Result | Normal Result; amber "Check this" on each row named in `uncertain_fields` and on each `what_to_do` item with `uncertain: true`; the Deadline Banner is never amber (shown fully or row 3 applies). The sender's name is shown only when its quote proves it (7.2); otherwise no name and no link stand on the screen (P158, P149), and the row "From" says that it was not found (decided, P186, fix F7 not joined on 2026-12-24). "Check this" on a sender is for a proven name that the model itself marked |
+| 4 | `confidence == medium` | Result | Normal Result; amber "Check this" on each row named in `uncertain_fields` and on each `what_to_do` item with `uncertain: true`; the Deadline Banner is never amber (shown fully or row 3 applies). The sender's name is shown only when its quote proves it (7.2); otherwise no name and no link stand on the screen (P158, P149), and the row "From" says "Not found" (P186). "Check this" on a sender is for a proven name that the model itself marked |
 | 5 | `confidence == high` | Result | Normal Result |
 
 Reasons that do **not** change the variant on their own but are counted on
@@ -1856,7 +1857,7 @@ Edge cases:
 - History saves the checked explanation, and the variant is worked out from it
   again, so a saved B result reopens as B. The list of saved letters names a
   sender only when its quote proves it (P157), and the letter type only with its
-  quote (decided, fix F20, not joined on 2026-12-24).
+  quote.
 - The model's own sentences can still name an office that the letter does not
   prove. There is no rule for that until the first real answers have been counted
   (P169, 9.1).
@@ -1941,7 +1942,7 @@ user. Part B uses synthetic letters only. Before its first call:
 13. Sender names whose proof fails, and offices that the texts name and the letter does
     not (P169).
 14. Wrong phone numbers: a label on the line above ("Faks:") is not seen. This one is
-    closed before a real letter in any case.
+    to be closed before a real letter is sent, whatever the count says.
 
 What must be true before a *real* letter is scanned or sent is another list: the DPIA,
 section 7.
