@@ -8,7 +8,10 @@ import Redaction
 /// these texts. Runs after `QuoteGuard`, whose removals it depends on.
 public enum DateGuard {
   public static func apply(to e: LetterExplanation, text: RedactedText) -> LetterExplanation {
-    let named = e.ownTexts.flatMap(WrittenDates.find).filter { $0.standing > .notADate }
+    let somali = Set([e.summarySo] + e.whatToDo.map(\.textSo))
+    let named = e.ownTexts
+      .flatMap { WrittenDates.find(in: $0, isSomali: somali.contains($0)) }
+      .filter { $0.standing > .notADate }
     guard !named.isEmpty else { return e }
     var printed = DateProof()
     var limits = DateProof()
