@@ -20,12 +20,14 @@ struct PrivacyPromisePage: View {
   let model: AppModel
 
   @Environment(LocalizationController.self) private var l10n
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
     SentenceHeading(l10n.text(.privacyHeading))
       .identified(by: .privacyHeading)
-    // Closer than elsewhere, so that the link under them shows in Somali too (P184).
-    PrivacyPromiseLines(rowPadding: Space.s2)
+    // Closer than elsewhere, so that the link under them shows in Somali too (P184). At the
+    // accessibility sizes it does not in any case.
+    PrivacyPromiseLines(rowPadding: dynamicTypeSize.isAccessibilitySize ? Space.s4 : Space.s2)
     QuietLink(l10n.text(.privacyPolicyLink)) { model.open(.privacyPolicy) }
       .identified(by: .privacyPolicyLink)
   }
@@ -36,6 +38,7 @@ struct PrivacyPromiseLines: View {
   var rowPadding = Space.s4
 
   @Environment(LocalizationController.self) private var l10n
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
     VStack(spacing: 0) {
@@ -44,7 +47,7 @@ struct PrivacyPromiseLines: View {
       row(.lockShield, .privacyRow3)
       row(.sparkles, .privacyRow4)
     }
-    VStack(spacing: Space.s3) {
+    VStack(spacing: dynamicTypeSize.paragraphGap) {
       InfoLine(l10n.text(.privacyNotOffice), key: .privacyNotOffice)
       InfoLine(l10n.text(.privacyFooter), key: .privacyFooter)
     }

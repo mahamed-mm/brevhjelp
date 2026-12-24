@@ -30,7 +30,7 @@ struct LetterText: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .identified(by: .originalHeading)
-      VStack(alignment: .leading, spacing: Space.s3) {
+      VStack(alignment: .leading, spacing: dynamicTypeSize.paragraphGap) {
         ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
           switch block {
           case .paragraph(let text): paragraph(text)

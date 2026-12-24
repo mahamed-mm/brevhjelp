@@ -316,7 +316,8 @@ Rule: nothing the user reads is below Body. No exceptions.
 - Paragraph spacing inside the explanation card: 24 pt, on Result and Low
   Confidence, live and saved. It does not grow with the text, so the page at
   the largest size does not get much longer (P207). In the letter text,
-  paragraphs stand 12 pt apart, not an empty line.
+  paragraphs stand 12 pt apart, not an empty line; 24 pt at accessibility
+  sizes, where the lines stand further apart too (P221).
 - Headings use balanced wrapping where the platform offers it; no manual
   line breaks in copy.
 - Numbers that the user compares (dates, phone numbers, counts) use
@@ -423,7 +424,7 @@ spacing stays constant.
 | Gap between content blocks | 24 |
 | Gap between cards in a list | 16 |
 | Card padding | 16 all sides |
-| Row padding (Option, Settings, Icon Row) | 16 vertical, 16 horizontal; on the Privacy Promise the four rows have 8 pt above and below (P184) |
+| Row padding (Option, Settings, Icon Row) | 16 vertical, 16 horizontal; on the Privacy Promise the four rows have 8 pt above and below, not at accessibility sizes (P184, P221) |
 | Icon-to-text gap in rows | 12 |
 | Gap between stacked buttons | 12 |
 | Button block bottom inset | safe area + 16 |

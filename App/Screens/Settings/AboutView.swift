@@ -32,7 +32,7 @@ struct AboutPage: View {
       SentenceHeading(l10n.text(.settingsAbout))
         .identified(by: .settingsAbout)
     }
-    VStack(spacing: Space.s3) {
+    VStack(spacing: dynamicTypeSize.paragraphGap) {
       InfoLine(l10n.text(.privacyNotOffice), key: .privacyNotOffice)
       InfoLine(l10n.text(.aboutVersion, version), key: .aboutVersion)
     }

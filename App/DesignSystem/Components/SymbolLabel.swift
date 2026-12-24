@@ -3,6 +3,10 @@ import SwiftUI
 extension DynamicTypeSize {
   /// AX3 and above: no symbol shares a line with text (design-system 5.4).
   var stacksSymbols: Bool { self >= .accessibility3 }
+
+  /// Between paragraphs. The space between lines grows with the text, so a gap that does not would
+  /// be lost among them (P221).
+  var paragraphGap: CGFloat { isAccessibilitySize ? Space.s6 : Space.s3 }
 }
 
 /// A symbol. VoiceOver skips it: the words beside it say what it means.
