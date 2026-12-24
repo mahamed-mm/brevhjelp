@@ -231,6 +231,37 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
         letter: text.replacing("februar,", with: "februar 2027,")))
   }
 
+  /// Ruling P156, with provisional words. "%" is the date.
+  @Test(arguments: [
+    "Ku jawaab ka hor %.", "Ku jawaab ka hor Jimcaha %.", "Ku jawaab % ka hor.",
+    "Ku jawaab ka hor taariikhda %.", "Ku jawaab ka hor bisha %.",
+    "Ku jawaab ka hor saacadda 12.00, %.",
+    "Ku jawaab ugu dambayn %.", "Ku jawaab ugu dambeyn %.", "Ku jawaab % ugu dambayn.",
+    "Ku jawaab % ugu dambeyn.", "Waqtiga kama dambaysta ah waa %.",
+    "Waqti kama dambays ah waa %.", "Waqtiga kama dambaysta ah: %.", "Kama dambaysta waa %.",
+    "Waqtiga kama dambaysta ah ee jawaabta waa %.", "Waqtiga kama dambaysta ah %.",
+    "% waa waqtiga kama dambaysta ah.", "% waa kama dambays.",
+  ])
+  func aSomaliTimeLimit(phrase: String) throws {
+    let meeting = "Møtet er fredag 5. februar 2027 kl. 12.00."
+    for date in ["5 Febraayo 2027", "Febraayo 5, 2027", "5-ta Febraayo"] {
+      let text = phrase.replacing("%", with: date)
+      #expect(try !isKept(text, letter: meeting), "\(text)")
+      #expect(try isKept(text, letter: meeting, deadline: "2027-02-05"), "\(text)")
+      #expect(try isKept(text, letter: "Svar innen 23.01.2027. Betal innen 05.02.2027. " + meeting))
+    }
+  }
+
+  @Test(arguments: [
+    "Waa 1 180 karoon ka hor canshuurta, laga bilaabo 5 Febraayo 2027.",
+    "Kulanku waa 5 Febraayo 2027. Ka hor kulanka soo wac.", "Codso 1 bil ka hor 5 Febraayo 2027.",
+    "Codso 2 toddobaad ka hor 5 Febraayo 2027.", "Waxaad caawimo helaysaa ilaa 5 Febraayo 2027.",
+    "Waqtiga kama dambaysta ah waa 6 toddobaad. Kulanku waa 5 Febraayo 2027.",
+  ])
+  func aSomaliDateThatIsNoTimeLimit(text: String) throws {
+    #expect(try isKept(text, letter: "Møtet er fredag 5. februar 2027."))
+  }
+
   /// "Due" behind a date belongs to the date after it.
   @Test(arguments: [
     "The invoice from 1 March 2027 was due on 15 March 2027.",
