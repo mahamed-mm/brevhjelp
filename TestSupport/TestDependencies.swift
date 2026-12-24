@@ -77,9 +77,9 @@ import os
     explainer: any LetterExplaining = FailingCalls()
   ) -> Dependencies {
     Dependencies(
-      defaults: defaults, recognizer: recognizer, explainer: explainer, camera: camera,
-      historyDirectory: history, scratchDirectories: [scratch], quality: { _ in .sharp },
-      now: { [clock] in clock.now })
+      defaults: defaults, defaultsDomain: suite, recognizer: recognizer, explainer: explainer,
+      camera: camera, historyDirectory: history, scratchDirectories: [scratch],
+      quality: { _ in .sharp }, now: { [clock] in clock.now })
   }
 }
 
