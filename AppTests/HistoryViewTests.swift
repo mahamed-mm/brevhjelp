@@ -414,8 +414,13 @@ struct HistoryViewTests {
     #expect(notices.told == [.screenChanged])
     model.open(.saved(second))
     try await settled(host, model)
-    #expect(await model.history.delete(second))
-    model.letterDeleted(from: .saved(second))
+    // With the buttons, as a user does it. SwiftUI tells the list that it has gone some hundredths of
+    // a second after the slide, and only then does the list note which letters there are. No user can
+    // delete one before that.
+    try button(host, .resultDelete).activate()
+    _ = try await alert(host)
+    try await host.agree("Delete")
+    try await HostedView.wait(for: "the list") { model.path == [.history] }
     try await settled(host, model)
     try await HostedView.wait(for: "the notice") { notices.told.count == 2 }
     #expect(notices.told == [.screenChanged, .screenChanged])
