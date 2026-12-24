@@ -73,6 +73,23 @@ struct ComponentTests {
     #expect(close.frame.width >= 48 && close.frame.height >= 48, "\(close.frame)")
   }
 
+  /// From AX3 the arrow of a row that opens something is its last line, after the explanation.
+  @Test func theArrowFollowsTheExplanation() async throws {
+    let tall = HostedView.Screen(size: CGSize(width: 402, height: 1600), top: 20, bottom: 0)
+    let row = try await HostedView(textSize: .accessibilityExtraExtraExtraLarge, on: tall) {
+      SettingsRow(
+        Self.text(.settingsSupport), value: nil, line: Self.text(.settingsSupportLine),
+        style: .normal
+      ) {}
+    }
+    // Without the frame's own line.
+    let area = try row.onlyElement().frame.integral.insetBy(dx: 0, dy: 4)
+    let last = try #require(row.inkedRows(in: area).lastIndex(of: true))
+    // A few rows up, at the middle of the last line: it is at the trailing edge only.
+    let ink = try #require(row.dark(y: area.minY + CGFloat(last) - 4))
+    #expect(ink.lowerBound > 201, "\(ink)")
+  }
+
   /// The value goes under the label when they do not fit on one line.
   @Test func longSettingsValueDropsBelow() {
     func row(value: String) -> CGFloat {
