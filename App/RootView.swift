@@ -75,7 +75,8 @@ struct RootView: View {
       }
     case .history: HistoryView(model: model)
     case .saved(let id): SavedLetterView(model: model, id: id)
-    case .settings: Color(.bg)
+    // "Delete all data" does nothing until the model can delete everything.
+    case .settings: SettingsView(model: model, onDeleteAll: {})
     case .language: LanguageSelectView(model: model, inSettings: true)
     case .support: SupportView(model: model)
     case .privacyPolicy: PrivacyPolicyView(model: model)
