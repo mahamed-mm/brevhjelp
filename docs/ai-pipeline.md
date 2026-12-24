@@ -1432,7 +1432,7 @@ page is never part of a phone number. Both sides run
   number: "faks", "fax", "kid", "konto", "referanse", "ref" and "sak", alone; and
   these, "kunde", "saks", "faktura", "medlems", "organisasjons", "org", "avtale",
   "lån(e)" and "krav" with "nummer", "nr" or "ID". The end of a longer word counts
-  ("Bankkonto", "Betalingsreferanse"), and so does "Kundenummeret ditt er". A colon
+  ("Bankkonto", "Betalingsreferanse"; not "BankID"), and so does "Kundenummeret ditt er". A colon
   or a full stop may follow.
 - *Shared labels.* A fax label joined by "/", "&", "og" or a comma to "telefon",
   "tlf", "tel", "mobil" or "sentralbord" ("Telefon/faks:") names a telephone first:
@@ -1456,6 +1456,11 @@ Known limits:
   after a digit, and one behind a label that says what to ask about ("Spørsmål om
   konto: ...") or joined to another kind of number ("Org.nr. ..., 22 33 44 55",
   "Saksnr. 2026/1234, 22 33 44 55");
+- "Sak 2026/1234, 22 33 44 55": the right number is refused;
+- "Spørsmål om bankkonto:", "Brukskonto:", "Skattekonto:" and "Årsak:" before a
+  right number refuse it;
+- "Kontakt oss på telefon, faks 22 33 44 56": the fax number counts;
+- "Faks/telefon: a / b": both numbers count, although one is the fax;
 - `contact.email` may be a piece of a longer address (the app does not show it).
 
 **Where a counted period starts.** The check accepts a short list of sentence

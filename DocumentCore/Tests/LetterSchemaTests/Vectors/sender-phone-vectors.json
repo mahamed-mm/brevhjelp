@@ -2695,5 +2695,23 @@
     "quote": "Politiets utlendingsenhet",
     "expected": "fail",
     "reason": "the police unit is not the directorate"
+  },
+  {
+    "id": "phone-bankid",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nBankID: 22 33 44 55\nHilsen oss",
+    "quote": "BankID: 22 33 44 55",
+    "expected": "pass",
+    "reason": "BankID is no KID"
+  },
+  {
+    "id": "phone-bankid-sentence",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nHjelp med BankID 22 33 44 55\nHilsen oss",
+    "quote": "Hjelp med BankID 22 33 44 55",
+    "expected": "pass",
+    "reason": "the same without a colon"
   }
 ]

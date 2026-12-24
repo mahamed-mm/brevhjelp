@@ -172,14 +172,14 @@ enum PrintedValues {
       + "|[0-9]{3}[ -][0-9]{5}|0[0-9]{4})"
       + #"(?![^ ).,:;!?"'])(?![.,:;!?"'][0-9-])"#)
   /// What stands straight before a number that is no phone number, also as the end of a longer
-  /// word ("Bankkonto"). `labelNumber` takes "Kundenummeret ditt er" too.
+  /// word ("Bankkonto"), but BankID is no KID. `labelNumber` takes "Kundenummeret ditt er" too.
   private static let labelNumber =
     #"[ .-]{0,2}(?:nummer(?:et)?|nr|id)"#
     + #"(?:\.? (?:ditt|din|deres|dykkar|vårt|vår))?(?: er)?"#
   private static let labelEnd = #" ?[.:]{0,2} ?\(?(?![\s\S])"#
   private static let otherLabel = regex(
-    "(?:fa(?:ks|x)|kid|konto|referanse|ref|sak"
-      + "|(?:fa(?:ks|x)|kid|konto|referanse|ref|kunde|saks?|faktura|medlems|organisasjons|org"
+    "(?:fa(?:ks|x)|(?<!ban)kid|konto|referanse|ref|sak"
+      + "|(?:fa(?:ks|x)|(?<!ban)kid|konto|referanse|ref|kunde|saks?|faktura|medlems|organisasjons|org"
       + "|avtale|låne?|krav)" + labelNumber + ")" + labelEnd)
   /// "Telefon/faks:" names a telephone first and then the fax.
   private static let sharedLabel = regex(

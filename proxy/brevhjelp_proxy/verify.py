@@ -51,13 +51,13 @@ _PHONE = re.compile(
     r"""(?![^ ).,:;!?"'])(?![.,:;!?"'][0-9-])"""
 )
 # What stands straight before a number that is no phone number, also as the end of a longer
-# word ("Bankkonto"). _LABEL_NUMBER takes "Kundenummeret ditt er" too.
+# word ("Bankkonto"), but BankID is no KID. _LABEL_NUMBER takes "Kundenummeret ditt er" too.
 _LABEL_NUMBER = (r"[ .-]{0,2}(?:nummer(?:et)?|nr|id)"
                  r"(?:\.? (?:ditt|din|deres|dykkar|vårt|vår))?(?: er)?")
 _LABEL_END = r" ?[.:]{0,2} ?\(?(?![\s\S])"
 _OTHER_LABEL = re.compile(
-    r"(?:fa(?:ks|x)|kid|konto|referanse|ref|sak"
-    r"|(?:fa(?:ks|x)|kid|konto|referanse|ref|kunde|saks?|faktura|medlems|organisasjons|org"
+    r"(?:fa(?:ks|x)|(?<!ban)kid|konto|referanse|ref|sak"
+    r"|(?:fa(?:ks|x)|(?<!ban)kid|konto|referanse|ref|kunde|saks?|faktura|medlems|organisasjons|org"
     r"|avtale|låne?|krav)" + _LABEL_NUMBER + ")" + _LABEL_END
 )
 # "Telefon/faks:" names a telephone first and then the fax.
