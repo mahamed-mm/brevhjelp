@@ -166,7 +166,7 @@ private func guarded(_ e: LetterExplanation) throws -> LetterExplanation {
   /// The name and the number as the letter prints them, shared with the proxy.
   @Test func senderPhoneVectors() throws {
     let vectors = try loadVectors("sender-phone-vectors", as: SenderPhoneVector.self)
-    #expect(vectors.count == 130)
+    #expect(vectors.count == 181)
     for v in vectors {
       let isSender = v.field == .sender
       let contact = Contact(

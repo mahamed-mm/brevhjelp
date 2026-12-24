@@ -155,20 +155,33 @@ public enum QuoteGuard {
 private enum PrintedValues {
   private static let word = #"[\p{L}\p{N}\u0300-\u036F]"#
   /// A hyphen joins ("NAV-kontoret", "NAV- kontoret" over two lines), and so do these signs
-  /// with a word directly on their other side ("nav.no").
-  private static let nameStart = "(?<!" + word + ")(?<!-)(?<!" + word + "[.@_/&'])"
+  /// with a word directly on their other side ("nav.no"). "Aust- Eksempelnes" is one name over
+  /// two lines.
+  private static let nameStart =
+    "(?<!" + word + ")(?<!-)(?<!" + word + "- )(?<!" + word + "[.@_/&'])"
   private static let nameEnd = "(?!" + word + "|-|[.@_/&']" + word + ")"
 
-  /// A written number is the longest run of digits with nothing but spaces, parentheses and
-  /// hyphens between them. All of it must have one of the forms of a Norwegian number, or it
-  /// is not clear where the number ends.
-  private static let digitRun = regex(#"\+?[0-9](?:[ ()-]*[0-9])*"#)
+  /// A written number is the longest run of digits with nothing but spaces, closing parentheses
+  /// and hyphens between them: "(" begins something else, such as opening hours. All of it must
+  /// have one of the forms of a Norwegian number, or it is not clear where the number ends.
+  private static let digitRun = regex(#"\+?[0-9](?:[ )-]*[0-9])*"#)
   private static let phone = regex(
-    #"(?<![^ (.,:;"'])(?<![0-9][.,:;"'])"#
+    #"(?<![^ (.,:;"'])(?<![0-9][.,:;"'])(?<![0-9]\()(?<![0-9] \()"#
       + #"(?:\+47\)?[ -]?|0047[ -]?)?"#
-      + "(?:[0-9]{8}|[0-9]{2}(?:[ -][0-9]{2}){3}|[0-9]{3}[ -][0-9]{2}[ -][0-9]{3}|0[0-9]{4})"
+      + "(?:[0-9]{8}|[0-9]{2}(?:[ -][0-9]{2}){3}|[0-9]{3}[ -][0-9]{2}[ -][0-9]{3}"
+      + "|[0-9]{3}[ -][0-9]{5}|0[0-9]{4})"
       + #"(?![^ ).,:;!?"'])(?![.,:;!?"'][0-9-])"#)
+  /// What stands straight before a number that is no phone number.
+  private static let otherLabel = regex(
+    "(?<!" + word + ")(?:(?:(?:tele)?fa(?:ks|x)|kid|konto|referanse|ref)"
+      + "|(?:(?:tele)?fa(?:ks|x)|kid|konto|referanse|ref|kunde|saks?|faktura|medlems|organisasjons|org)"
+      + #"[ .-]{0,2}(?:nummer|nr)) ?[.:]{0,2} ?\(?(?![\s\S])"#)
+  /// More than the longest label with its signs.
+  private static let labelReach = 40
   private static let pageMarker = regex("- page [0-9]+ -")
+  private static let lineBreaks: Set<Unicode.Scalar> = [
+    "\n", "\r", "\u{000C}", "\u{2028}", "\u{2029}",
+  ]
 
   private static func regex(_ pattern: String) -> NSRegularExpression {
     // The patterns are literals fixed at build time, or an escaped name between two of them.
@@ -183,17 +196,32 @@ private enum PrintedValues {
     guard name.range(of: #"\p{L}"#, options: .regularExpression) != nil else { return false }
     let escaped = NSRegularExpression.escapedPattern(for: name)
     let whole = regex(nameStart + escaped + nameEnd)
-    return printed(regex(escaped), in: quote, of: text).contains { page, range in
-      match(whole, page, at: range) != nil
+    return printed(regex(escaped), in: quote, of: text).contains {
+      $0.isInsideQuote && match(whole, $0.page, at: $0.range) != nil
     }
   }
 
-  /// The digits of every whole phone number inside `quote`.
+  /// The digits of every whole phone number inside `quote` that the letter also prints, there or
+  /// elsewhere, without a label for something else on the same line.
   static func phones(in quote: String, of text: RedactedText) -> Set<String> {
-    Set(
-      printed(digitRun, in: quote, of: text).compactMap { page, range in
-        match(phone, page, at: range).flatMap(phoneDigits)
-      })
+    var quoted: Set<String> = []
+    var unlabelled: Set<String> = []
+    for found in printed(digitRun, in: quote, of: text) {
+      guard let digits = match(phone, found.page, at: found.range).flatMap(phoneDigits) else {
+        continue
+      }
+      if found.isInsideQuote { quoted.insert(digits) }
+      if found.startsLine || !hasOtherLabel(before: found) { unlabelled.insert(digits) }
+    }
+    return quoted.intersection(unlabelled)
+  }
+
+  private static func hasOtherLabel(before found: Printed) -> Bool {
+    let start = max(0, found.range.location - labelReach)
+    let before = found.page.substring(
+      with: NSRange(location: start, length: found.range.location - start))
+    return otherLabel.firstMatch(
+      in: before, range: NSRange(location: 0, length: found.range.location - start)) != nil
   }
 
   /// The digits of a normalised phone number without spaces, parentheses, hyphens and a leading
@@ -206,40 +234,57 @@ private enum PrintedValues {
     return String(s)
   }
 
-  /// Every match of `pattern` in the letter that lies inside `quote`, with its page. A page
-  /// marker is no part of the letter, and its number none of a phone number.
+  private struct Printed {
+    let page: NSString
+    let range: NSRange
+    let isInsideQuote: Bool
+    let startsLine: Bool
+  }
+
+  /// Every match of `pattern` in the letter. A page marker is no part of the letter, and its
+  /// number none of a phone number.
   private static func printed(
     _ pattern: NSRegularExpression, in quote: String, of text: RedactedText
-  ) -> [(page: NSString, range: NSRange)] {
+  ) -> [Printed] {
     let nq = QuoteNormaliser.normalise(quote)
-    return pages(of: QuoteNormaliser.normalise(text.value) as NSString).flatMap { page in
+    // Normalised line by line, the letter is the same as in one piece (7.1): a line break is a
+    // space.
+    let lines = text.value.unicodeScalars.split(whereSeparator: lineBreaks.contains)
+      .map { QuoteNormaliser.normalise(String($0)) }.filter { !$0.isEmpty }
+    let nt = lines.joined(separator: " ") as NSString
+    var lineStarts: Set<Int> = []
+    var lineStart = 0
+    for line in lines {
+      lineStarts.insert(lineStart)
+      lineStart += line.utf16.count + 1
+    }
+    return pages(of: nt).flatMap { pageRange in
+      let page = nt.substring(with: pageRange) as NSString
       let places = places(of: nq, in: page)
-      if places.isEmpty { return [(page: NSString, range: NSRange)]() }
       var next = 0
       return pattern.matches(in: page as String, range: NSRange(location: 0, length: page.length))
-        .compactMap { match in
+        .map { match in
+          let range = match.range
           // The last place that begins no later than the match reaches furthest.
-          while next < places.count, places[next].location <= match.range.location { next += 1 }
-          guard next > 0, NSMaxRange(match.range) <= NSMaxRange(places[next - 1]) else {
-            return nil
-          }
-          return (page, match.range)
+          while next < places.count, places[next].location <= range.location { next += 1 }
+          return Printed(
+            page: page, range: range,
+            isInsideQuote: next > 0 && NSMaxRange(range) <= NSMaxRange(places[next - 1]),
+            startsLine: lineStarts.contains(pageRange.location + range.location))
         }
     }
   }
 
-  private static func pages(of nt: NSString) -> [NSString] {
-    var out: [NSString] = []
+  private static func pages(of nt: NSString) -> [NSRange] {
+    var out: [NSRange] = []
     var start = 0
     for marker in pageMarker.matches(
       in: nt as String, range: NSRange(location: 0, length: nt.length))
     {
-      out.append(
-        nt.substring(with: NSRange(location: start, length: marker.range.location - start))
-          as NSString)
+      out.append(NSRange(location: start, length: marker.range.location - start))
       start = NSMaxRange(marker.range)
     }
-    return out + [nt.substring(from: start) as NSString]
+    return out + [NSRange(location: start, length: nt.length - start)]
   }
 
   private static func places(of nq: String, in page: NSString) -> [NSRange] {

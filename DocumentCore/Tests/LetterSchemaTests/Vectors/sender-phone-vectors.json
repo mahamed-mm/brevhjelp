@@ -1168,5 +1168,464 @@
     "quote": "Ring oss på 12 34 56 78 i dag",
     "expected": "fail",
     "reason": "the quote is not in the letter"
+  },
+  {
+    "id": "sender-half-name-line-break",
+    "field": "sender",
+    "value": "Eksempelnes kommune",
+    "text": "Aust-\nEksempelnes kommune\nVedtak om dagpenger",
+    "quote": "Aust-\nEksempelnes kommune",
+    "expected": "fail",
+    "reason": "a name divided after its hyphen is one name"
+  },
+  {
+    "id": "sender-whole-name-line-break",
+    "field": "sender",
+    "value": "Aust-\nEksempelnes kommune",
+    "text": "Aust-\nEksempelnes kommune\nVedtak om dagpenger",
+    "quote": "Aust-\nEksempelnes kommune",
+    "expected": "pass",
+    "reason": "the whole of it as printed"
+  },
+  {
+    "id": "sender-dash-in-front",
+    "field": "sender",
+    "value": "Eksempelnes kommune",
+    "text": "Hilsen – Eksempelnes kommune\nVedtak om dagpenger",
+    "quote": "Hilsen – Eksempelnes kommune",
+    "expected": "pass",
+    "reason": "a dash between spaces joins nothing"
+  },
+  {
+    "id": "phone-hours-parentheses",
+    "field": "phone",
+    "value": "55 55 33 33",
+    "text": "Vedtak om dagpenger\nRing oss på 55 55 33 33 (09–15).\nHilsen oss",
+    "quote": "Ring oss på 55 55 33 33 (09–15).",
+    "expected": "pass",
+    "reason": "opening hours in parentheses"
+  },
+  {
+    "id": "phone-hours-parentheses-time",
+    "field": "phone",
+    "value": "55 55 33 33",
+    "text": "Vedtak om dagpenger\nRing oss på 55 55 33 33 (9.00-15.00).\nHilsen oss",
+    "quote": "Ring oss på 55 55 33 33 (9.00-15.00).",
+    "expected": "pass",
+    "reason": "the same with minutes"
+  },
+  {
+    "id": "phone-hours-parentheses-piece",
+    "field": "phone",
+    "value": "55 33 33 09",
+    "text": "Vedtak om dagpenger\nRing oss på 55 55 33 33 (09–15).\nHilsen oss",
+    "quote": "Ring oss på 55 55 33 33 (09–15).",
+    "expected": "fail",
+    "reason": "digits of the number and of the hours"
+  },
+  {
+    "id": "phone-parentheses-first-pair",
+    "field": "phone",
+    "value": "12 34 56 78",
+    "text": "Vedtak om dagpenger\nRing oss på (12) 34 56 78 nå.\nHilsen oss",
+    "quote": "Ring oss på (12) 34 56 78 nå.",
+    "expected": "fail",
+    "reason": "no known form"
+  },
+  {
+    "id": "phone-other-country-around",
+    "field": "phone",
+    "value": "12 34 56 78",
+    "text": "Vedtak om dagpenger\nRing oss på +46 (12 34 56 78) nå.\nHilsen oss",
+    "quote": "Ring oss på +46 (12 34 56 78) nå.",
+    "expected": "fail",
+    "reason": "digits straight before the parenthesis: not clear"
+  },
+  {
+    "id": "phone-other-country-joined",
+    "field": "phone",
+    "value": "12 34 56 78",
+    "text": "Vedtak om dagpenger\nRing oss på +46(12 34 56 78) nå.\nHilsen oss",
+    "quote": "Ring oss på +46(12 34 56 78) nå.",
+    "expected": "fail",
+    "reason": "the same without a space"
+  },
+  {
+    "id": "phone-three-five",
+    "field": "phone",
+    "value": "123 45678",
+    "text": "Vedtak om dagpenger\nKundeservice: 123 45678\nHilsen oss",
+    "quote": "Kundeservice: 123 45678",
+    "expected": "pass",
+    "reason": "three and five digits"
+  },
+  {
+    "id": "phone-three-five-solid",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nKundeservice: 123 45678\nHilsen oss",
+    "quote": "Kundeservice: 123 45678",
+    "expected": "pass",
+    "reason": "spaces do not matter"
+  },
+  {
+    "id": "phone-fax-phone",
+    "field": "phone",
+    "value": "22 33 44 55",
+    "text": "Vedtak om dagpenger\nTelefon: 22 33 44 55 Faks: 22 33 44 56\nHilsen oss",
+    "quote": "Telefon: 22 33 44 55 Faks: 22 33 44 56",
+    "expected": "pass",
+    "reason": "the number before the fax number"
+  },
+  {
+    "id": "phone-fax",
+    "field": "phone",
+    "value": "22 33 44 56",
+    "text": "Vedtak om dagpenger\nTelefon: 22 33 44 55 Faks: 22 33 44 56\nHilsen oss",
+    "quote": "Telefon: 22 33 44 55 Faks: 22 33 44 56",
+    "expected": "fail",
+    "reason": "the fax number"
+  },
+  {
+    "id": "phone-label-01",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Faks 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Faks 12345678",
+    "expected": "fail",
+    "reason": "behind the label Faks"
+  },
+  {
+    "id": "phone-label-02",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Telefaks: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Telefaks: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Telefaks:"
+  },
+  {
+    "id": "phone-label-03",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Fax. 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Fax. 12345678",
+    "expected": "fail",
+    "reason": "behind the label Fax."
+  },
+  {
+    "id": "phone-label-04",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: TELEFAX 12345678\nHilsen oss",
+    "quote": "Oppgi dette: TELEFAX 12345678",
+    "expected": "fail",
+    "reason": "behind the label TELEFAX"
+  },
+  {
+    "id": "phone-label-05",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kundenummer: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kundenummer: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kundenummer:"
+  },
+  {
+    "id": "phone-label-06",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kundenr. 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kundenr. 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kundenr."
+  },
+  {
+    "id": "phone-label-07",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kunde nr.: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kunde nr.: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kunde nr.:"
+  },
+  {
+    "id": "phone-label-08",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Saksnummer 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Saksnummer 12345678",
+    "expected": "fail",
+    "reason": "behind the label Saksnummer"
+  },
+  {
+    "id": "phone-label-09",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Saksnr: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Saksnr: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Saksnr:"
+  },
+  {
+    "id": "phone-label-10",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Sak nr. 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Sak nr. 12345678",
+    "expected": "fail",
+    "reason": "behind the label Sak nr."
+  },
+  {
+    "id": "phone-label-11",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Fakturanummer: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Fakturanummer: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Fakturanummer:"
+  },
+  {
+    "id": "phone-label-12",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Fakturanr 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Fakturanr 12345678",
+    "expected": "fail",
+    "reason": "behind the label Fakturanr"
+  },
+  {
+    "id": "phone-label-13",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Faktura nr. 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Faktura nr. 12345678",
+    "expected": "fail",
+    "reason": "behind the label Faktura nr."
+  },
+  {
+    "id": "phone-label-14",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: KID: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: KID: 12345678",
+    "expected": "fail",
+    "reason": "behind the label KID:"
+  },
+  {
+    "id": "phone-label-15",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: KID-nummer 12345678\nHilsen oss",
+    "quote": "Oppgi dette: KID-nummer 12345678",
+    "expected": "fail",
+    "reason": "behind the label KID-nummer"
+  },
+  {
+    "id": "phone-label-16",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kontonummer: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kontonummer: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kontonummer:"
+  },
+  {
+    "id": "phone-label-17",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Kontonr. 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Kontonr. 12345678",
+    "expected": "fail",
+    "reason": "behind the label Kontonr."
+  },
+  {
+    "id": "phone-label-18",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Konto 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Konto 12345678",
+    "expected": "fail",
+    "reason": "behind the label Konto"
+  },
+  {
+    "id": "phone-label-19",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Org.nr.: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Org.nr.: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Org.nr.:"
+  },
+  {
+    "id": "phone-label-20",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Orgnr 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Orgnr 12345678",
+    "expected": "fail",
+    "reason": "behind the label Orgnr"
+  },
+  {
+    "id": "phone-label-21",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Organisasjonsnummer: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Organisasjonsnummer: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Organisasjonsnummer:"
+  },
+  {
+    "id": "phone-label-22",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Referanse: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Referanse: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Referanse:"
+  },
+  {
+    "id": "phone-label-23",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Referansenummer 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Referansenummer 12345678",
+    "expected": "fail",
+    "reason": "behind the label Referansenummer"
+  },
+  {
+    "id": "phone-label-24",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Ref. 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Ref. 12345678",
+    "expected": "fail",
+    "reason": "behind the label Ref."
+  },
+  {
+    "id": "phone-label-25",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Ref.nr. 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Ref.nr. 12345678",
+    "expected": "fail",
+    "reason": "behind the label Ref.nr."
+  },
+  {
+    "id": "phone-label-26",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Deres ref.: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Deres ref.: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Deres ref.:"
+  },
+  {
+    "id": "phone-label-27",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Vår ref: 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Vår ref: 12345678",
+    "expected": "fail",
+    "reason": "behind the label Vår ref:"
+  },
+  {
+    "id": "phone-label-28",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nOppgi dette: Medlemsnummer 12345678\nHilsen oss",
+    "quote": "Oppgi dette: Medlemsnummer 12345678",
+    "expected": "fail",
+    "reason": "behind the label Medlemsnummer"
+  },
+  {
+    "id": "phone-label-country-code",
+    "field": "phone",
+    "value": "22 33 44 56",
+    "text": "Vedtak om dagpenger\nDu kan bruke faks (+47) 22 33 44 56 nå\nHilsen oss",
+    "quote": "Du kan bruke faks (+47) 22 33 44 56 nå",
+    "expected": "fail",
+    "reason": "parentheses and +47 after the label"
+  },
+  {
+    "id": "phone-label-other-word",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Vedtak om dagpenger\nRing kontoret eller kontofaks 12345678 nå\nHilsen oss",
+    "quote": "Ring kontoret eller kontofaks 12345678 nå",
+    "expected": "pass",
+    "reason": "a label is a whole word"
+  },
+  {
+    "id": "phone-label-not-straight",
+    "field": "phone",
+    "value": "12 34 56 78",
+    "text": "Vedtak om dagpenger\nOppgi kundenummer når du ringer 12 34 56 78\nHilsen oss",
+    "quote": "Oppgi kundenummer når du ringer 12 34 56 78",
+    "expected": "pass",
+    "reason": "words between the label and the number"
+  },
+  {
+    "id": "phone-label-line-before",
+    "field": "phone",
+    "value": "12 34 56 78",
+    "text": "Vedtak om dagpenger\nDeres ref.:\n12 34 56 78 er nummeret\nHilsen oss",
+    "quote": "Deres ref.:\n12 34 56 78 er nummeret",
+    "expected": "pass",
+    "reason": "the label is on another line"
+  },
+  {
+    "id": "phone-label-line-before-page",
+    "field": "phone",
+    "value": "12 34 56 78",
+    "text": "Vedtak om dagpenger\n— Page 2 —\nDeres ref.:\n12 34 56 78 er nummeret",
+    "quote": "12 34 56 78 er nummeret",
+    "expected": "pass",
+    "reason": "the same on a later page"
+  },
+  {
+    "id": "phone-label-two-lines",
+    "field": "phone",
+    "value": "22 33 44 56",
+    "text": "Vedtak om dagpenger\nDu kan bruke faks: 22 33\n44 56 nå\nHilsen oss",
+    "quote": "Du kan bruke faks: 22 33\n44 56 nå",
+    "expected": "fail",
+    "reason": "the number begins on the line of the label"
+  },
+  {
+    "id": "phone-label-outside-quote",
+    "field": "phone",
+    "value": "22 33 44 56",
+    "text": "Faks: 22 33 44 56 er nummeret vårt.",
+    "quote": "22 33 44 56 er nummeret",
+    "expected": "fail",
+    "reason": "the label stands before the quote"
+  },
+  {
+    "id": "phone-label-also-without",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Telefon og kundenummer: 12345678\nRing oss på 12 34 56 78.",
+    "quote": "Telefon og kundenummer: 12345678",
+    "expected": "pass",
+    "reason": "the letter prints it without the label too"
+  },
+  {
+    "id": "phone-label-twice",
+    "field": "phone",
+    "value": "12345678",
+    "text": "Kundenummer: 12345678\nFaks: 12 34 56 78",
+    "quote": "Kundenummer: 12345678",
+    "expected": "fail",
+    "reason": "behind a label at both places"
+  },
+  {
+    "id": "phone-label-second-page",
+    "field": "phone",
+    "value": "22 33 44 56",
+    "text": "Vedtak om dagpenger\n— Page 2 —\nHilsen oss\nFaks: 22 33 44 56",
+    "quote": "Faks: 22 33 44 56",
+    "expected": "fail",
+    "reason": "lines are counted on every page"
   }
 ]

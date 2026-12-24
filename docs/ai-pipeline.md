@@ -1388,11 +1388,51 @@ Additional checks per field:
 | `deadline_source_quote`, basis `absolute` | Parse every date in the quote (dd.mm.yyyy, dd.mm.yy, d. månedsnavn yyyy, månedsnavn as bokmål or nynorsk). At least one must parse and one of the parsed dates must equal `deadline`. If none parses, the sentence does not state the date and the basis was wrong | `deadline` → null, `deadline_basis` → null, `deadline_source_quote` → null, add `quote_not_found`, confidence capped at medium |
 | `deadline_source_quote`, basis `relative_anchored` | `letter_date_source_quote` must verify and contain a date equal to `letter_date`. The deadline quote must contain a period (`\d+\s*(dag|dager|dagar|uke|uker|veke|veker|måned|måneder|månad|månader)` or the number words en/ett/to/tre/fire/fem/seks/sju/syv/åtte/ni/ti/fjorten/tretti). `deadline` must equal `letter_date` + period. Weeks = 7 days; months = calendar months, clamped to the last day. The letter must also say that the period starts at its own date (rule below the table) | Same as above |
 | `deadline_source_quote`, basis `relative_unanchored` | Quote verifies; `deadline` is null | Quote → null, basis → null, add `quote_not_found` |
-| `contact.source_quote` | `contact.phone` must equal one whole number printed in the quote, after removing spaces, parentheses, hyphens and a leading `+47` on both sides (a leading `0047` is kept on both). A printed number is the longest run of digits with nothing but those separators between them, looked up in the letter, so a quote that stops inside a number does not hide the rest. All of the run must be 8 digits (together, 2-2-2-2 or 3-2-3) or 5 digits that begin with 0, and no letter, hyphen, slash or other sign may touch it; a full stop, comma or colon may, unless a digit is on its other side. Otherwise it is not clear where the number ends and it is refused. `contact.email` must appear case-insensitively. Vectors: `evals/sender-phone-vectors.json` | `phone`/`email` → null, `source_quote` → null, add `quote_not_found`, add `no_contact`, confidence capped at medium |
+| `contact.source_quote` | `contact.phone` must equal one whole number printed in the quote that is not behind a label for something else (rule below the table), after removing spaces, parentheses, hyphens and a leading `+47` on both sides (a leading `0047` is kept on both). `contact.email` must appear case-insensitively | `phone`/`email` → null, `source_quote` → null, add `quote_not_found`, add `no_contact`, confidence capped at medium |
 | `what_to_do[].source_quote` | Substring only | Remove that item; if any item is removed add `quote_not_found`; if all items are removed the client shows `result.asks.none` |
-| `sender_source_quote` | Substring; if `sender` is non-null, normalised `sender` (without a full stop or comma at either end) must have a letter and stand in the normalised quote as whole words, looked up in the letter. A hyphen joins words ("NAV-kontoret" does not prove "NAV"), and so do `. @ _ / & '` with a letter or digit directly on both sides ("nav.no"). Vectors: `evals/sender-phone-vectors.json` | Quote → null, add `sender` to `uncertain_fields`, add `quote_not_found`, confidence capped at medium |
+| `sender_source_quote` | Substring; if `sender` is non-null, normalised `sender` (without a full stop or comma at either end) must have a letter and stand in the normalised quote as whole words (rule below the table) | Quote → null, add `sender` to `uncertain_fields`, add `quote_not_found`, confidence capped at medium |
 | `letter_type_source_quote` | Substring | Quote → null, add `letter_type` to `uncertain_fields`, add `quote_not_found`, confidence capped at medium |
 | `letter_date_source_quote` | Substring; a parsed date must equal `letter_date` | `letter_date` → null, quote → null, add `letter_date` to `uncertain_fields`; if the deadline was `relative_anchored` it falls too |
+
+**What the letter prints: names and phone numbers.** Both are looked up in the
+letter, at a place where the quote stands, so a quote that stops inside a word or
+a number does not hide the rest. Page markers are left out first: the number of a
+page is never part of a phone number. Both sides run
+`evals/sender-phone-vectors.json`.
+
+- *Whole words.* A letter, a digit or a combining mark beside the name belongs to
+  its word. A hyphen that touches the name joins ("NAV-kontoret" does not prove
+  "NAV"), and so does a hyphen at the end of the line before ("Aust-" /
+  "Eksempelnes kommune"); a dash between spaces does not. The signs `. @ _ / & '`
+  join when a letter or digit is directly on their other side ("nav.no").
+- *A whole number* is the longest run of digits with nothing but spaces, closing
+  parentheses and hyphens between them. A `+` starts a new number, and so does an
+  opening parenthesis ("55 55 33 33 (09–15)"), but a number in a parenthesis
+  straight after a digit is refused. All of the run must be 8 digits (together,
+  2-2-2-2, 3-2-3 or 3-5) or 5 digits that begin with 0, with nothing, `+47`,
+  `(+47)` or `0047` in front. Only these may touch it: before, a space or one of
+  `( . , : ; " '`; after, a space or one of `) . , : ; ! ? " '`. A digit directly
+  on the other side of one of these signs refuses the number, and so does a
+  hyphen after it ("12345678,-"); parentheses follow the rule above. Everything
+  else is refused: it is not clear where the number ends.
+- *Labels.* A number straight behind one of these on the same line is no phone
+  number: "faks", "telefaks", "fax", "telefax", "kid", "konto", "referanse" and
+  "ref" ("deres ref", "vår ref"), alone or with "nummer" or "nr"; and "kunde",
+  "sak(s)", "faktura", "medlems", "organisasjons" and "org" with "nummer" or
+  "nr". A colon or a full stop may follow. It counts all the same when the letter
+  also prints that number without such a label.
+
+Known limits:
+
+- any words of the quote with a letter pass as a name, and a quote that only
+  mentions an office ("Kopi til NAV") proves it;
+- a label that is not listed, that stands on the line before, or that has a word
+  or another number between it and the number is not seen;
+- right numbers that are refused: foreign ones, "1234 5678", "47 12 34 56 78",
+  numbers with full stops, two with only a hyphen or a line break between them, one
+  with a postcode, date or time straight beside it, and "Telefon/faks: ..." when
+  the number stands nowhere else;
+- `contact.email` may be a piece of a longer address (the app does not show it).
 
 **Where a counted period starts.** The check accepts a short list of sentence
 shapes and nothing else. The quote is looked up in the letter, so a quote that
