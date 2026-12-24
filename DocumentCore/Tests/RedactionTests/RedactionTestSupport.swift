@@ -113,7 +113,9 @@ enum SlowSearch {
     let hasTwoMarksInARow = zip(separators, separators.dropFirst()).contains {
       $0.at + 1 == $1.at && !$0.isSpace && !$1.isSpace
     }
-    guard digits.count == 11, separators.count <= 6, !hasTwoMarksInARow,
+    guard digits.count == 11,
+      separators.count <= 6 || !hasALoneDigit(positions) && count(separators, chars) <= 6,
+      !hasTwoMarksInARow,
       (line != nil) == inTwoBoxes,
       positions.filter({ isTrueDigit(chars[$0]) }).count >= 8, let last = positions.last,
       line.map({ middleSigns.contains(chars[$0]) && isBehindADate($0, chars) }) != true
@@ -126,6 +128,27 @@ enum SlowSearch {
       isGlued: neighbours.contains { isTrueDigit(chars[$0]) },
       isWholeGroups: line == nil && !separators.contains { dashes.contains($0.at) }
         && (Array(before) + after).allSatisfy { !isTrueDigit(chars[$0]) })
+  }
+
+  /// One of the digits touches no other.
+  private static func hasALoneDigit(_ positions: [Int]) -> Bool {
+    positions.contains { !positions.contains($0 - 1) && !positions.contains($0 + 1) }
+  }
+
+  /// Blanks in a gap with a sign or a line are part of that sign (P201). Line breaks count.
+  private static func count(_ separators: [(at: Int, isSpace: Bool)], _ chars: [Character]) -> Int {
+    var gaps: [[(at: Int, isSpace: Bool)]] = []
+    for separator in separators {
+      if gaps.last?.last?.at == separator.at - 1 {
+        gaps[gaps.count - 1].append(separator)
+      } else {
+        gaps.append([separator])
+      }
+    }
+    return gaps.map { gap in
+      let blanks = gap.count(where: { $0.isSpace && !chars[$0.at].isNewline })
+      return gap.contains { !$0.isSpace } ? gap.count - blanks : gap.count
+    }.reduce(0, +)
   }
 
   /// The dash that ends a page marker separates nothing: no number crosses a marker.

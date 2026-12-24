@@ -68,6 +68,33 @@ struct CandidateScannerTests {
     #expect(found("01 02 03 12 34 5").count == 1)
   }
 
+  /// P201: a blank beside a sign is part of it, a line break is not.
+  @Test(arguments: [
+    "01. 02. 03 - 12345", "01 . 02 . 03 12345", "01 . 02 . 03 - 12345",
+    "01  .  02  .  03  -  12345",
+    "01. 02. 03 -\n12345", "01 / 02 / 03 \u{2014} 12345", "01 . 02 . 03 123 45",
+  ])
+  func blanksBesideASignArePartOfIt(_ text: String) {
+    #expect(found(text).count == 1)
+    #expect(CandidateScanner.windows(in: text, length: 11).count == 1)
+  }
+
+  @Test(arguments: [
+    "01.\n02.\n03.\n12.\n34.\n5", "01 . . . . . . . 0203 12345", "01    02    03 . 12345",
+    "01. - 02. - 03. - 12. - 345", "01 .. 0203 12345",
+    "0 1 . 02 . 03 - 12345", "01 . 02 . 03 - 1234 5", "0 2 2 0 2 7 - 12345",
+  ])
+  func otherSeparatorsStillCount(_ text: String) {
+    #expect(found(text).isEmpty)
+    #expect(CandidateScanner.windows(in: text, length: 11).isEmpty)
+  }
+
+  /// Seven separators end the run, or it would go on into the next figure and be too long.
+  @Test func aFigureBehindASignHidesNoRun() {
+    let text = "010203  12345  -  12"
+    #expect(found(text, 10...12).map { String(text[$0.range]) } == ["010203  12345"])
+  }
+
   @Test func confusablesNeedEightTrueDigits() {
     #expect(found("SOSIALHJELP").isEmpty)
     #expect(found("O1O2O3 12345").count == 1)

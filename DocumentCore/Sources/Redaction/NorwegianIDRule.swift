@@ -94,7 +94,7 @@ public struct NorwegianIDRule: RedactionRule {
 
 /// The ID labels of pipeline 2.4 and the label window.
 enum IDLabel {
-  /// Verbatim from docs/ai-pipeline.md 2.4. Matched case-insensitively; `ø`
+  /// The labels of docs/ai-pipeline.md 2.4 and ruling P201. Matched case-insensitively; `ø`
   /// also matches `o`, `0` or `ö`; a space matches any whitespace but a line break. A trailing
   /// `:`, `.` or whitespace is optional, so no trailing boundary is required.
   static let labels =
@@ -104,6 +104,8 @@ enum IDLabel {
       "fødselsnummer/d-nummer", "fødselsnr/d-nr", "id-nummer", "idnummer",
       "fødselsdato og personnummer", "fødselsnummeret",
       "fødsels nr", "f. nr", "d. nr", "d nummer", "id nummer",
+      "fødsels-nr", "føds.nr", "f nr", "identitetsnummer", "id-nr",
+      "national identity number", "personal id number", "d number",
     ]
 
   /// The labels that name the last five digits as well as the whole number (P99).
@@ -133,8 +135,11 @@ enum IDLabel {
   private static let lastFive = lastFiveLabels.map(Label.init)
   private static let longest = all.map(\.longest).max() ?? 0
   private static let oSlashSpellings: Set<String> = ["ø", "o", "0", "ö"]
-  /// Besides whitespace and the start of the text, what may precede a label.
-  private static let boundaryPunctuation: Set<Character> = ["(", "/", ".", ",", ";", "!", "?"]
+  /// Besides whitespace and the start of the text, what may precede a label. `|` is the edge of a
+  /// box. Never a hyphen: `KID-nummer` ends like a label.
+  private static let boundaryPunctuation: Set<Character> = [
+    "(", "/", ".", ",", ";", "!", "?", "|", ":",
+  ]
 
   /// True when a label's last character is one of the 40 characters before
   /// `start`, and the whole label lies on the run's line or the previous line.
