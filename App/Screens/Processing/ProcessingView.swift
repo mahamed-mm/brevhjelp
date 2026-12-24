@@ -150,6 +150,7 @@ struct SendingPart: View {
   let onStop: () -> Void
 
   @Environment(LocalizationController.self) private var l10n
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var progress: SendProgress {
     SendProgress(isBodySent: isBodySent, removedCount: removedCount)
@@ -165,7 +166,7 @@ struct SendingPart: View {
         .typeStyle(.paragraph)
         .foregroundStyle(Color(.textSecondary))
         .opacity(isSlow ? 1 : 0)
-        .animation(.easeInOut(duration: Motion.fade), value: isSlow)
+        .animation(reduceMotion ? nil : .easeInOut(duration: Motion.fade), value: isSlow)
         .accessibilityHidden(!isSlow)
         .identified(by: .processingWait)
     }
