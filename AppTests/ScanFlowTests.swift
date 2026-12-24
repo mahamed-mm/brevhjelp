@@ -356,10 +356,6 @@ struct ScanFlowTests {
     #expect(shown.sheet == nil)
   }
 
-  @MainActor @Observable fileprivate final class Arrival {
-    var hasCome = false
-  }
-
   // MARK: The sender picker
 
   private typealias Sender = SenderPage.Sender
@@ -445,15 +441,6 @@ struct ScanFlowTests {
       }
       try await settled(shown)
       #expect(abs(page.contentOffset.y - start) < 1)
-    }
-  }
-
-  private struct BarePicker: View {
-    @State private var picked: SenderPage.Sender?
-
-    var body: some View {
-      SenderPage(picked: $picked, onContact: {}, onClose: {})
-        .frame(maxHeight: .infinity, alignment: .top)
     }
   }
 

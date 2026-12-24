@@ -114,7 +114,6 @@ enum L10nKey: String, CaseIterable, Sendable {
   case primerDialogHint = "primer.dialog_hint"
   case primerLinkHistory = "primer.link.history"
   case primerLinkSettings = "primer.link.settings"
-  case primerNotNow = "primer.not_now"
   case primerSentence = "primer.sentence"
   case privacyCta = "privacy.cta"
   case privacyFooter = "privacy.footer"

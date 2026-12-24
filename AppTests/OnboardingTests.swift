@@ -279,7 +279,7 @@ struct OnboardingTests {
     }
     #expect(!has(view, .primerCameraOn))
     // It did nothing (P195).
-    #expect(!has(view, .primerNotNow))
+    #expect(!view.elements.contains { $0.label == text(.deniedNotNow) })
     #expect(test.camera.questions == 0)
   }
 
@@ -338,7 +338,7 @@ struct OnboardingTests {
     try await shows(view, text(.primerSentence))
     #expect(!has(view, .primerDialogHint))
     #expect(!has(view, .primerA11yDialogWord))
-    #expect(!has(view, .primerNotNow))
+    #expect(!view.elements.contains { $0.label == text(.deniedNotNow) })
     #expect(!has(view, .primerCameraOn))
   }
 
@@ -464,7 +464,7 @@ struct OnboardingTests {
     test.camera.status = .granted
     model.becameActive()
     try await shows(view, text(.primerCameraOn))
-    #expect(!has(view, .primerNotNow))
+    #expect(!view.elements.contains { $0.label == text(.deniedNotNow) })
     try element(view, .primerLinkSettings).activate()
     try await HostedView.wait(for: "Settings") { model.path == [.settings] }
     model.back(from: .settings)

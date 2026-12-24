@@ -125,6 +125,7 @@ struct ScanSessionTests {
     let session = try await session(in: .redaction)
     _ = try await send(session, answer: .failure(.cancelled))
     #expect(session.step == .failed)
+    #expect(session.failedSends == 1)
   }
 
   @available(iOS 26, *)
@@ -230,6 +231,8 @@ struct ScanSessionTests {
     let second = try await explainer.calls.next()
     first.answer(.failure(.cancelled))
     await stopped.value
+    // A stopped send is not a failed one.
+    #expect(session.failedSends == 0)
     #expect(session.step == .sending)
     // The stopped one must not have ended the running one.
     second.answer(.success(Self.result))

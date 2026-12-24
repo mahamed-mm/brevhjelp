@@ -43,6 +43,7 @@ NOT_RENDERED = {
     "lang.a11y.selected": "no screen shows it (P38)",
     "scanner.blur_banner": "no screen shows it (P38)",
     "scanner.blur_banner_short": "no screen shows it (P38)",
+    "primer.not_now": "the button was taken out: it did nothing (P195)",
 }
 # Names an L10nKey case cannot have: Swift's reserved words and L10nKey's own members.
 RESERVED_CASES = set(

@@ -250,7 +250,7 @@ class GenStringsTests(unittest.TestCase):
 
     def test_never_shown_keys_have_no_case_but_stay_in_the_catalog(self):
         self.assertEqual(sorted(gs.NOT_RENDERED), [
-            "about.body", "deadline.period_label", "lang.a11y.selected",
+            "about.body", "deadline.period_label", "lang.a11y.selected", "primer.not_now",
             "processing.error.offline", "processing.error.offline_body",
             "processing.error.offline_title", "redact.sensitive_note", "scanner.blur_banner",
             "scanner.blur_banner_short", "system.ios_allow_word", "system.scanner_cancel"])

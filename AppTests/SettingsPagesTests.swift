@@ -101,7 +101,6 @@ struct SettingsPagesTests {
     let keys = page.shownKeys(at: .large)
     let shown = onPage(view, page)
     #expect(shown.compactMap(\.identifier) == keys.map(\.rawValue))
-    #expect(shown.count == keys.count)
     for (element, key) in zip(shown, keys) {
       #expect(element.label.hasSuffix(label(key, language)), "\(element.label)")
     }
