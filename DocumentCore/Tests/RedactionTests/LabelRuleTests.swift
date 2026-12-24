@@ -13,8 +13,8 @@ let pipelineLabels = [
   "fødselsdato og personnummer", "fødselsnummeret", "personnummeret",
   "fødsels nr", "f. nr", "pers. nr", "pers nr", "person nr", "p. nr", "d. nr", "d nummer",
   "id nummer",
-  "fødsels-nr", "føds.nr", "f nr", "identitetsnummer", "id-nr", "national identity number",
-  "personal id number", "d number",
+  "fødsels-nr", "føds.nr", "f nr", "identitetsnummer", "id-nr", "d number", "id number",
+  "identity number", "d-number", "id nr", "idnr", "føds. nr",
 ]
 
 /// Each label as listed, with `ø` also as `o`, `0` and `ö`, in lower and upper case.
@@ -116,8 +116,8 @@ struct LabelRuleTests {
   }
 
   @Test func labelListIsComplete() {
-    #expect(pipelineLabels.count == 43)
-    #expect(Set(pipelineLabels).count == 43)
+    #expect(pipelineLabels.count == 47)
+    #expect(Set(pipelineLabels).count == 47)
   }
 
   @Test(arguments: [" ", "\n", "(", "/", ".", ",", ";", "!", "?", "\t", "|", ":"])
@@ -143,7 +143,10 @@ struct LabelRuleTests {
   @Test(arguments: [
     "Fødsels-nr: ", "Føds.nr.: ", "F nr ", "Identitetsnummer: ", "Norsk ID-nr: ",
     "National identity number: ", "Personal ID number: ", "D number: ", "|Fødselsnummer| ",
-    "Navn:Fnr: ", "| Navn |Personnr| ", "Navn:Identitetsnumner: ",
+    "Navn:Fnr: ", "| Navn |Personnr| ", "Navn:Identitetsnumner: ", "ID number: ",
+    "National ID number: ", "Norwegian ID number: ", "Identity number: ",
+    "Personal identity number: ",
+    "D-number: ", "ID nr: ", "IDnr.: ", "Føds. nr.: ",
   ])
   func labelsOfLettersAndForms(_ label: String) {
     #expect(removesTrailingNumber(label + number))
@@ -153,7 +156,8 @@ struct LabelRuleTests {
   /// The hyphen is no word boundary, whatever stands before the word.
   @Test(arguments: [
     "KID-nummer: ", "|KID-nummer| ", "Betaling:KID-nummer: ", "KID-nr: ", "|KID-nr| ",
-    "Kunde-ID-nr: ", "KID:", "KID|", "ID number: ", "Kid number: ",
+    "Kunde-ID-nr: ", "KID:", "KID|", "Kid number: ", "KID nr: ", "KIDnr: ", "|KIDnr| ",
+    "Kundeidnr: ", "Betaling:KID nr: ", "KID-number: ",
   ])
   func otherNumbersAreNoIDNumber(_ words: String) {
     for run in ["01020312345", number, "01. 02. 03 - 12345"] {

@@ -105,7 +105,7 @@ enum IDLabel {
       "fødselsdato og personnummer", "fødselsnummeret",
       "fødsels nr", "f. nr", "d. nr", "d nummer", "id nummer",
       "fødsels-nr", "føds.nr", "f nr", "identitetsnummer", "id-nr",
-      "national identity number", "personal id number", "d number",
+      "d number", "id number", "identity number", "d-number", "id nr", "idnr", "føds. nr",
     ]
 
   /// The labels that name the last five digits as well as the whole number (P99).

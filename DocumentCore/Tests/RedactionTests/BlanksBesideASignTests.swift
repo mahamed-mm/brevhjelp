@@ -66,13 +66,33 @@ struct BlanksBesideASignTests {
   @Test(arguments: [
     "Frist 05.12.2026 - 12.12.2026", "Frist 05. 12. 2026 - 12. 12. 2026", "Frist 05. 12. 2026",
     "Tlf 22 33 44 55", "KID 0102031234567 - 1 500 kr", "Beløp 1 500 , 2 300 , 4 500 kr",
-    "Tid 10 : 00 - 12 : 00", "Org.nr. 123 456 789",
+    "Tid 10 : 00 - 12 : 00", "Org.nr. 123 456 789", "Time: 05. 12. 2026 - 12:00",
+    "Forfall: 05. 12. 2026 - 500 kr", "Time: 05 . 12 . 2026 / 12.00", "Beløp 500 - 05. 12. 2026",
+    "Kl. 12:00 - 05. 12. 2026", "Perioden 05. 12. 26 - 12. 12. 26", "Se 05. 12. 2026 \u{2014} 10",
   ])
   func otherFiguresStayNearALabel(_ text: String) throws {
     for before in ["Fnr. sendt. ", ""] {
       let result = try Redact.text(before + text)
       #expect(result.report.count == 0)
     }
+  }
+
+  /// The date stays also when it passes the checksum together with the figure beside it.
+  @Test func noFigureMakesADateANumber() throws {
+    var lost = 0
+    for figure in 100...999 {
+      for text in ["Frist 05. 12. 2026 - \(figure) kr", "Rad \(figure) - 05. 12. 2026"]
+      where try Redact.text(text).report.count != 0 {
+        lost += 1
+      }
+    }
+    #expect(lost == 0)
+  }
+
+  /// Only a real date is spared: the groups of a figure can look the same.
+  @Test(arguments: ["45. 12. 2026 - 500", "05. 13. 2026 - 500", "05. 12. 2126 - 500"])
+  func figuresThatAreNoDateAreARunBehindALabel(_ figures: String) throws {
+    #expect(try becomes("Fnr: \(token) Oslo", "Fnr: \(figures) Oslo"))
   }
 
   /// The most blanks and signs a page can hold: the time must not grow with their square.
