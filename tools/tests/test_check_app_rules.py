@@ -444,6 +444,28 @@ class SourceRuleTests(Base):
             with self.subTest(text=text):
                 self.assertEqual(self.found(text), [])
 
+    def test_only_the_screens_that_ask_delete(self):
+        path = "App/Screens/X.swift"
+        calls = ("await model.history.delete(id)", "await history.deleteAll()",
+                 "await model.history.turnOffAndDelete()", "await model.deleteEverything()",
+                 "await store?.delete(id)", "await stores[0].delete (id)")
+        for call in calls:
+            with self.subTest(call=call):
+                self.assertEqual(self.found(f"{call}\n"), [(path, 1, "deleting-call")])
+                for allowed in rules.DELETING_SCREENS:
+                    self.assertEqual(self.found(f"{call}\n", allowed), [])
+                self.assertEqual(self.found(f"{call}\n", "App/Model/X.swift"), [])
+        self.assertEqual(self.found("await model.history\n  .deleteAll()\n"),
+                         [(path, 2, "deleting-call")])
+        for line in ("case .delete(let delete): show(delete)", "Page(lastButton: .delete(onDelete))",
+                     "return .delete { ask() }", "let question = deleteAll()"):
+            with self.subTest(line=line):
+                self.assertEqual(self.found(line + "\n"), [])
+
+    def test_the_deleting_screens_exist(self):
+        for path in rules.DELETING_SCREENS:
+            self.assertTrue((ROOT / path).is_file(), path)
+
     def test_the_phones_languages_are_read_only_by_system_words(self):
         line = "let l = Locale.preferredLanguages\n"
         self.assertEqual(self.found(line, "App/Localization/SystemWords.swift"), [])

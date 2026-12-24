@@ -36,6 +36,15 @@ SYSTEM_WORDS = "App/Localization/SystemWords.swift"
 # The only file with an alert that deletes: its red button must not come under the finger that
 # asked for it.
 DELETION_QUESTION = "App/Screens/History/DeletionQuestion.swift"
+# The only screens that delete something saved. Each call is the work of a `Deletion`, so that
+# nothing goes without a question. A new one belongs here only if that is true of it too.
+DELETING_SCREENS = {
+    "App/Screens/History/HistoryView.swift", "App/Screens/History/SavedLetterView.swift",
+    "App/Screens/Result/DeletesResult.swift", "App/Screens/Settings/SettingsView.swift"}
+# Called on something, also on the line before. `.delete(...)` on its own is a case of an enum.
+DELETING_CALL_RE = re.compile(
+    r"(?<=[\w)\]}?!])(?<!\bcase)(?:\s*\n\s*)?"
+    r"\.(?:delete|deleteAll|turnOffAndDelete|deleteEverything)\s*\(")
 PHONE_LANGUAGES_RE = re.compile(r"Locale\s*\.\s*preferredLanguages\b")
 
 # The design system's own files, which name the values everything else refers to.
@@ -417,6 +426,10 @@ def check_source(rel, source, tokens):
     hits += [(i, "raw-size", SIZE_DETAIL) for i in size_hits(code)]
     hits += [(i, "deleting-alert", "ask through DeletionQuestion before something is deleted")
              for i in deleting_alert_hits(code)]
+    if rel.startswith("App/Screens/") and rel not in DELETING_SCREENS:
+        hits += [(code.index(".", m.start()), "deleting-call",
+                  "delete only as the work of a Deletion, in the files named in this tool")
+                 for m in DELETING_CALL_RE.finditer(code)]
     for rule, detail, pattern in BANNED:
         hits += [(m.start(), rule, detail) for m in re.finditer(pattern, code)]
 

@@ -37,14 +37,14 @@ import SwiftUI
 /// deleted there, so that there are never two questions at once.
 ///
 /// Its red button can come right under the finger that asked, and takes a tap long before anybody
-/// has read the title. So the alert opens only when the taps of a quick finger are over, and they
-/// do nothing (P178).
+/// has read the title. So the alert opens half a second after the last tap, however many there are
+/// (P178, P182).
 ///
 /// There are two alerts, which take turns, as with `PageChoice`: SwiftUI tells that one has closed
 /// when it is gone from the screen already, and once more later. That late word would close an
 /// alert that has opened again meanwhile.
 @MainActor @Observable final class DeletionQuestion {
-  /// From the tap until the alert opens.
+  /// From the last tap until the alert opens.
   static let wait = Duration.milliseconds(500)
   /// An alert that has just opened does not cover the screen yet. A tap that still reaches a button
   /// under it comes from the same quick finger. A later one means that the alert is going away.
@@ -61,7 +61,7 @@ import SwiftUI
 
   /// From "Delete" until its work is done.
   @ObservationIgnored private(set) var isDeleting = false
-  /// Until the finger has come to rest.
+  /// Ends when the finger has come to rest.
   @ObservationIgnored private var rest: Task<Void, Never>?
   @ObservationIgnored private var last = 1
   @ObservationIgnored private var opened = ContinuousClock.now
@@ -69,27 +69,40 @@ import SwiftUI
   /// From the tap until the alert has closed.
   var isAsked: Bool { waiting != nil || open != nil }
 
-  /// From the tap until the alert stands over the screen. Other taps do nothing then.
+  /// From the tap until the alert stands over the screen. A tap on something else that can be
+  /// deleted asks nothing then.
   var isComing: Bool {
     waiting != nil || (open != nil && opened.duration(to: .now) < Self.coming)
   }
 
-  /// Does nothing while another question is coming, or something is being deleted. `tapped` is for
-  /// a screen that had to find out first what to ask.
-  func ask(_ deletion: Deletion, tapped: ContinuousClock.Instant = .now) {
+  /// Asks nothing while another question is coming, or something is being deleted.
+  func ask(_ deletion: Deletion) {
+    // From VoiceOver, or in the moment before the layer over the screen is there.
+    if waiting != nil { return tappedAgain() }
     guard !isComing, !isDeleting else { return }
     waiting = deletion
+    startRest()
+  }
+
+  /// The finger is not at rest yet, so the wait begins again.
+  fileprivate func tappedAgain() {
+    if waiting != nil { startRest() }
+  }
+
+  private func startRest() {
+    rest?.cancel()
     rest = Task { [weak self] in
-      try? await Task.sleep(until: tapped + Self.wait)
-      if Task.isCancelled { return }
-      self?.rest = nil
-      self?.openNext()
+      try? await Task.sleep(for: Self.wait)
+      if !Task.isCancelled { self?.openWaiting() }
     }
   }
 
-  /// Not before the last alert has closed.
-  private func openNext() {
-    guard rest == nil, open == nil, let next = waiting else { return }
+  private func openWaiting() {
+    // The last alert has had half a second to go. If it is still marked open it never came, as can
+    // happen when a sheet comes or goes at the same time, and nobody will tell that it has closed.
+    // The screen must not stay locked for it. The next tap asks again.
+    guard open == nil, let next = waiting else { return end() }
+    rest = nil
     waiting = nil
     asked = next
     words = next.words
@@ -102,7 +115,6 @@ import SwiftUI
     guard alert == open else { return }
     open = nil
     asked = nil
-    openNext()
   }
 
   /// An alert that is open stays.
@@ -132,8 +144,10 @@ import SwiftUI
 }
 
 extension View {
-  /// Shows the alert of `question`. On the whole screen, which takes no taps while the alert is
-  /// waited for.
+  /// Shows the alert of `question`. On the whole screen: while the alert is waited for, a finger on
+  /// the page presses nothing, and each touch begins the wait again. That stops fingers on the page
+  /// only. The bar at the top can still be used, and VoiceOver, Switch Control and a keyboard press
+  /// a button without touching it.
   ///
   /// The question ends when `value` changes: give it what tells that the user has left the screen,
   /// or that what would be deleted is another. An alert that is not open yet is also forgotten when
@@ -153,7 +167,7 @@ private struct AsksBeforeDeleting<Value: Equatable>: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .allowsHitTesting(question.waiting == nil)
+      .modifier(TakesTouches(question: question))
       .modifier(DeletionAlert(number: 0, question: question))
       .modifier(DeletionAlert(number: 1, question: question))
       .onChange(of: value) { question.end() }
@@ -161,6 +175,33 @@ private struct AsksBeforeDeleting<Value: Equatable>: ViewModifier {
         if scenePhase != .active { question.forgetWaiting() }
       }
   }
+}
+
+/// The clear layer over the screen while a question waits.
+struct TakesTouches: ViewModifier {
+  let question: DeletionQuestion
+
+  func body(content: Content) -> some View {
+    content.overlay {
+      if question.waiting != nil {
+        TouchLayer { question.tappedAgain() }.ignoresSafeArea().accessibilityHidden(true)
+      }
+    }
+  }
+}
+
+/// A view of UIKit, because it hears of a finger when it comes down, not when it is lifted.
+private struct TouchLayer: UIViewRepresentable {
+  let onTouch: () -> Void
+
+  func makeUIView(context: Context) -> TouchLayerView { TouchLayerView() }
+  func updateUIView(_ view: TouchLayerView, context: Context) { view.onTouch = onTouch }
+}
+
+final class TouchLayerView: UIView {
+  var onTouch: () -> Void = {}
+
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { onTouch() }
 }
 
 private struct DeletionAlert: ViewModifier {

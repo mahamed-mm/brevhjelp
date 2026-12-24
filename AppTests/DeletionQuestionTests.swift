@@ -28,6 +28,7 @@ struct DeletionQuestionTests {
     var deleted: [String] = []
     /// While true the work does not end.
     var isBusy = false
+    var isSheetOpen = false
 
     func delete(_ name: String) async {
       while isBusy { try? await Task.sleep(for: .milliseconds(10)) }
@@ -36,7 +37,7 @@ struct DeletionQuestionTests {
   }
 
   private struct DeskView: View {
-    let desk: Desk
+    @Bindable var desk: Desk
 
     var body: some View {
       VStack(spacing: 20) {
@@ -59,6 +60,7 @@ struct DeletionQuestionTests {
         PaperView().frame(width: 100, height: 100)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+      .sheet(isPresented: $desk.isSheetOpen) { Text(verbatim: "Sheet") }
       .asksBeforeDeleting(desk.question, endsWith: desk.place)
       .environment(\.scenePhase, desk.phase)
     }
@@ -68,6 +70,12 @@ struct DeletionQuestionTests {
 
   private func deskHost() async throws -> HostedView {
     try await HostedView(language: .en) { DeskView(desk: desk) }
+  }
+
+  /// Whether a finger gets through to what is on the screen.
+  private func reachesPaper(_ host: HostedView) throws -> Bool {
+    let above = try host.element("Everything").frame
+    return host.touched(x: above.midX, y: above.maxY + 70) is Paper
   }
 
   // MARK: Helpers
@@ -112,48 +120,62 @@ struct DeletionQuestionTests {
     }
   }
 
-  /// Presses `opener`, then the others at their milliseconds, and returns when an alert other than
-  /// `old` came, counted from the first press. `look` is asked all the time until then.
+  /// A finger comes down there while a question waits.
+  private func touch(
+    _ place: CGPoint, in host: HostedView, sourceLocation: SourceLocation = #_sourceLocation
+  ) {
+    let layer = host.touched(x: place.x, y: place.y) as? TouchLayerView
+    #expect(layer != nil, sourceLocation: sourceLocation)
+    layer?.touchesBegan([], with: nil)
+  }
+
+  /// Presses `opener`, makes the other taps at their milliseconds after that, and returns when an
+  /// alert other than `old` came, counted from the last tap. `look` is asked all the time until
+  /// then, and gets the time since the first.
   private func press(
-    _ opener: HostedView.Element, then others: [(Int, HostedView.Element)] = [],
-    in host: HostedView, after old: UIViewController? = nil,
-    look: (Duration) -> Void = { _ in }
+    _ opener: HostedView.Element, then others: [(Int, () -> Void)] = [], in host: HostedView,
+    after old: UIViewController? = nil, look: (Duration) throws -> Void = { _ in }
   ) async throws -> Duration {
     let start = ContinuousClock.now
+    var last = start
     var left = others
     opener.activate()
     while host.sheet == nil || host.sheet === old {
       let time = start.duration(to: .now)
       try #require(time < .seconds(10), "no alert")
-      if let (due, other) = left.first, time >= .milliseconds(due) {
-        other.activate()
+      if let (due, tap) = left.first, time >= .milliseconds(due) {
+        last = .now
+        tap()
         left.removeFirst()
       }
-      look(time)
+      try look(time)
       try await Task.sleep(for: .milliseconds(4))
     }
-    let came = start.duration(to: .now)
+    let came = last.duration(to: .now)
     #expect(left.isEmpty, "the alert came before all taps were made")
     return came
   }
 
   // MARK: The wait
 
-  /// Taps in between do nothing, whatever they are on, and no finger reaches the screen.
-  @Test func itComesHalfASecondAfterTheTap() async throws {
+  /// Taps in between press nothing, whatever they are on, and no finger reaches the screen.
+  @Test func itComesHalfASecondAfterTheLastTap() async throws {
     let host = try await deskHost()
     let (first, second) = try (host.element("First"), host.element("Second"))
     let everything = try host.element("Everything")
-    let spot = CGPoint(x: HostedView.size.width / 2, y: everything.frame.maxY + 70)
-    func reachesPaper() -> Bool { host.touched(x: spot.x, y: spot.y) is Paper }
-    #expect(reachesPaper())
+    #expect(try reachesPaper(host))
     var reached: [Bool] = []
     let came = try await press(
-      first, then: [(150, second), (300, second), (400, everything)], in: host
+      first,
+      then: [
+        (150, { second.activate() }), (300, { second.activate() }),
+        (400, { everything.activate() }),
+      ], in: host
     ) {
-      // The first moments go to the update itself, and the last to the system, which needs some
-      // hundredths of a second to put the alert up.
-      if $0 > .milliseconds(100) && $0 < .milliseconds(480) { reached.append(reachesPaper()) }
+      // The first moments go to the update itself.
+      if $0 > .milliseconds(100) && $0 < .milliseconds(480) {
+        reached.append(try reachesPaper(host))
+      }
     }
     #expect(came >= .milliseconds(480), "\(came)")
     #expect(reached.count > 3 && !reached.contains(true), "\(reached)")
@@ -163,7 +185,38 @@ struct DeletionQuestionTests {
     try await isGone(host)
     try await nothingComes(host)
     #expect(desk.deleted == ["First"])
-    #expect(reachesPaper())
+    #expect(try reachesPaper(host))
+  }
+
+  /// The third tap of a quick finger would meet the red button if the time counted from the first
+  /// (P182).
+  @Test func everyTouchBeginsTheWaitAgain() async throws {
+    let host = try await deskHost()
+    let first = try host.element("First")
+    let place = CGPoint(x: first.frame.midX, y: first.frame.midY)
+    let elements = host.elements.map(\.label)
+    let came = try await press(
+      first,
+      then: [
+        (280, { touch(place, in: host) }),
+        (
+          560,
+          {
+            touch(place, in: host)
+            // The layer reaches to the edges, and VoiceOver does not meet it.
+            for edge in [CGPoint(x: 2, y: 2), CGPoint(x: 400, y: 872)] {
+              #expect(host.touched(x: edge.x, y: edge.y) is TouchLayerView, "\(edge)")
+            }
+            #expect(host.elements.map(\.label) == elements)
+          }
+        ),
+      ], in: host)
+    #expect(came >= .milliseconds(480), "\(came)")
+    try await alert(host)
+    #expect(desk.deleted.isEmpty)
+    try press("Cancel", in: host)
+    try await isGone(host)
+    #expect(try reachesPaper(host))
   }
 
   @Test func eachLetterIsAskedAboutByItself() async throws {
@@ -185,16 +238,6 @@ struct DeletionQuestionTests {
     #expect(desk.deleted == ["First", "Second"])
   }
 
-  /// A screen that had to read something first does not make the user wait twice.
-  @Test func theTimeCountsFromTheTap() async throws {
-    let start = ContinuousClock.now
-    desk.question.ask(.letter {}, tapped: start - .milliseconds(400))
-    #expect(desk.question.open == nil && desk.question.isAsked)
-    try await HostedView.wait(for: "the question") { desk.question.open != nil }
-    let came = start.duration(to: .now)
-    #expect(came >= .milliseconds(90) && came < .milliseconds(450), "\(came)")
-  }
-
   enum Away: CaseIterable { case place, app }
 
   @Test(arguments: Away.allCases)
@@ -212,6 +255,7 @@ struct DeletionQuestionTests {
     }
     try await nothingComes(host)
     #expect(!desk.question.isAsked)
+    #expect(try reachesPaper(host))
     // The next tap counts, with the whole wait.
     #expect(try await press(first, in: host) >= .milliseconds(480))
     try await alert(host)
@@ -226,6 +270,64 @@ struct DeletionQuestionTests {
       try await Task.sleep(for: .milliseconds(700))
       #expect(isAtRest(host))
     }
+    #expect(desk.deleted.isEmpty)
+  }
+
+  // MARK: An alert that does not come
+
+  /// The question is marked open and the system shows nothing. Here nothing could: only the layer
+  /// is on the screen, without the alerts.
+  @Test func anAlertThatNeverCameDoesNotLockTheScreen() async throws {
+    let host = try await HostedView(language: .en) {
+      VStack {
+        Text(verbatim: "Everything")
+        PaperView().frame(width: 100, height: 100)
+      }
+      .modifier(TakesTouches(question: desk.question))
+    }
+    desk.question.ask(.letter {})
+    try await HostedView.wait(for: "the question") { desk.question.open != nil }
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(try reachesPaper(host))
+    desk.question.ask(.letter {})
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(try !reachesPaper(host))
+    try await Task.sleep(for: .milliseconds(900))
+    #expect(try reachesPaper(host))
+    #expect(!desk.question.isAsked)
+    desk.question.ask(.letter {})
+    try await HostedView.wait(for: "the next question") { desk.question.open != nil }
+    #expect(desk.question.asked != nil)
+  }
+
+  /// A sheet that is opened during the wait, as VoiceOver can. Whatever the system does with the
+  /// alert then, the screen is free afterwards, and the second tap at the latest is answered.
+  @Test func aSheetDuringTheWaitDoesNotLockTheScreen() async throws {
+    let host = try await deskHost()
+    let first = try host.element("First")
+    first.activate()
+    try await Task.sleep(for: .milliseconds(150))
+    desk.isSheetOpen = true
+    try await Task.sleep(for: .milliseconds(1500))
+    desk.isSheetOpen = false
+    try await Task.sleep(for: .milliseconds(1500))
+    var shown = host.sheet
+    if shown != nil {
+      try await alert(host)
+      try press("Cancel", in: host)
+      try await isGone(host)
+    }
+    #expect(try reachesPaper(host))
+    first.activate()
+    try await Task.sleep(for: .milliseconds(1200))
+    if host.sheet == nil {
+      #expect(try reachesPaper(host))
+      first.activate()
+    }
+    shown = try await alert(host, after: shown)
+    try press("Cancel", in: host)
+    try await isGone(host)
+    #expect(try reachesPaper(host))
     #expect(desk.deleted.isEmpty)
   }
 
@@ -425,7 +527,13 @@ struct DeletionQuestionTests {
     let path = model.path
     let host = try await app(model)
     let opener = try await opener(place, in: host)
-    let came = try await press(opener, then: [(150, opener), (300, opener)], in: host)
+    let middle = CGPoint(x: opener.frame.midX, y: opener.frame.midY)
+    let came = try await press(
+      opener,
+      then: [
+        (150, { opener.activate() }), (300, { touch(middle, in: host) }),
+        (600, { touch(middle, in: host) }),
+      ], in: host)
     #expect(came >= .milliseconds(480), "\(came)")
     #expect(try await alert(host).title == text(place.title))
     try press("Cancel", in: host)
@@ -454,6 +562,25 @@ struct DeletionQuestionTests {
     try await nothingComes(host)
     #expect(model.path == (away == .app ? path : place.isResult ? [] : path.dropLast()))
     #expect(try file.records().count == 1)
+  }
+
+  /// A letter that takes long to read is asked about half a second after that: until then nothing
+  /// has shown the user that the tap was taken.
+  @Test func theWaitBeginsWhenTheLetterHasBeenRead() async throws {
+    let driver = try ModelDriver()
+    let model = try await model(driver, at: .unreadable)
+    let host = try await app(model)
+    let row = try await opener(.unreadable, in: host)
+    let disk = await HeldDisk(model.history)
+    defer { disk.release() }
+    row.activate()
+    try await Task.sleep(for: .milliseconds(700))
+    #expect(host.sheet == nil)
+    let read = ContinuousClock.now
+    disk.release()
+    try await HostedView.wait(for: "the alert") { host.sheet != nil }
+    let came = read.duration(to: .now)
+    #expect(came >= .milliseconds(480), "\(came)")
   }
 
   /// The app ends an older deletion while the question about the open letter is on its way.

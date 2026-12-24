@@ -86,14 +86,13 @@ struct HistoryView: View {
   /// pressed: its question is not left behind, nor joined by another one.
   private func open(_ id: UUID) {
     guard opening == nil, !question.isComing else { return }
-    let tapped = ContinuousClock.now
     opening = Task {
       defer { opening = nil }
       let opened = await history.load(id)
       guard !Task.isCancelled, model.path.last == .history else { return }
       switch opened {
       case .letter: model.open(.saved(id))
-      case .unreadable: question.ask(.letter { await deleteLetter(id) }, tapped: tapped)
+      case .unreadable: question.ask(.letter { await deleteLetter(id) })
       // The letter may be whole, so nobody offers to delete it.
       case .locked: break
       // Its row went while it was read, and VoiceOver was on it.
