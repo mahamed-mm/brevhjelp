@@ -31,6 +31,14 @@ struct LowConfidenceContentTests {
 
   private struct NotShown: Error {}
 
+  /// "From: Not found", in the app's language (P186).
+  private static func noSender(_ app: AppLanguage = .en) -> UnsureContent.Fact {
+    let l10n = LocalizationController(language: app)
+    return .init(
+      sentence: l10n.text(.reviewLabelSender) + ": " + l10n.text(.reviewNotFound),
+      isUncertain: false)
+  }
+
   private static let found = ContactBlock.State.found(
     sender: "NAV", phone: "12 34 56 78", tel: URL(string: "tel:12345678")!,
     quote: "Har du spørsmål, kan du ringe oss på 12 34 56 78.", isUncertain: false)
@@ -76,7 +84,9 @@ struct LowConfidenceContentTests {
         #expect(
           content.subline == sender.map { l10n.text(.lowSublineA, $0) }
             ?? l10n.text(.lowSublineAUnknown), "\(id)")
-        #expect(content.sender?.sentence == sender.map { l10n.text(.lowFrom, $0) }, "\(id)")
+        #expect(
+          content.sender?.sentence
+            == sender.map { l10n.text(.lowFrom, $0) } ?? Self.noSender(app).sentence, "\(id)")
         let date = answer.letterDateSourceQuote == nil ? nil : answer.letterDate
         #expect(
           content.letterDate?.sentence
@@ -114,7 +124,7 @@ struct LowConfidenceContentTests {
         $0.senderSourceQuote = quote
         $0.letterDateSourceQuote = quote
       })
-    #expect(content.sender == nil)
+    #expect(content.sender == Self.noSender())
     #expect(content.letterDate == nil)
     #expect(content.subline == "Contact the sender to be sure.")
     #expect(content.ways.link == nil)
@@ -159,8 +169,34 @@ struct LowConfidenceContentTests {
     #expect(
       try unsure(nil, app: app)
         == UnsureContent(
-          subline: subline, sender: nil, letterDate: nil,
+          subline: subline, sender: Self.noSender(app), letterDate: nil,
           ways: WaysToSender(contact: .notFound(sender: nil), link: nil)))
+  }
+
+  /// The row is never the name in a sentence of ours: no "Contact Not found", no "From Not
+  /// found." (P186). Also from B, which without a proven sender is A.
+  @Test(arguments: [
+    (AppLanguage.en, "From: Not found", "Contact the sender to be sure."),
+    (.nb, "Fra: Ikke funnet", "Kontakt avsenderen for å være sikker."),
+    (.so, "Ka yimid: Lama helin", "La xiriir cidda soo dirtay si aad u hubiso."),
+  ])
+  func anUnprovenSenderSaysNotFoundInVariantA(
+    app: AppLanguage, row: String, subline: String
+  ) throws {
+    for change in [
+      { $0.confidence = .low }, { $0.deadline = nil },
+    ] as [(inout RunningExample.Draft) -> Void] {
+      let content = try unsure(
+        RunningExample.with {
+          change(&$0)
+          $0.sender = "CANARY-7Q4Z-NOT-LETTER"
+          $0.senderSourceQuote = nil
+          $0.uncertainFields = [.sender]
+        }, app: app)
+      #expect(content.sender == .init(sentence: row, isUncertain: false))
+      #expect(content.subline == subline)
+      #expect(content.ways.contact != Self.found)
+    }
   }
 
   // MARK: The one filled button
@@ -252,7 +288,7 @@ struct LowConfidenceContentTests {
     }
     #expect(LetterResult(alreadyGuarded: explanation).variant == .lowConfidenceB)
     let content = try unsure(explanation)
-    #expect(content.sender == nil)
+    #expect(content.sender == Self.noSender())
     #expect(content.subline == "Contact the sender to be sure.")
     #expect(content.ways.link == nil)
   }
@@ -407,7 +443,8 @@ struct LowConfidenceViewTests {
         }, textSize) == start + known + askingWho + letter + end.reversed())
     #expect(
       try await order(nil, textSize)
-        == start + ["Contact the sender to be sure."] + askingWho + letter + end.reversed())
+        == start + ["Contact the sender to be sure.", "low.understood_label", "From: Not found"]
+        + askingWho + letter + end.reversed())
     // The day it was saved on belongs to the disclosure.
     #expect(
       try await order(

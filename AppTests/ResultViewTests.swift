@@ -116,7 +116,8 @@ struct ResultViewTests {
     #expect(read.contains("Call 12 34 56 78"))
     // P158: the name is not shown either.
     #expect(read.contains("Letter type: a decision (vedtak)"))
-    #expect(!read.contains { $0.contains("From: ") || $0 == "Contact NAV" })
+    #expect(read.contains("From: Not found"))
+    #expect(!read.contains { $0.contains("From: NAV") || $0.hasPrefix("Contact ") })
     #expect(!read.contains { $0.hasPrefix("Open ") })
   }
 

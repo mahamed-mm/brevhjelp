@@ -275,6 +275,22 @@ struct OpenedLetterTests {
     try await open(0, in: host, model)
   }
 
+  /// P186: the saved letter says it as the live one does, sure and not sure.
+  @Test(arguments: [Answer.sure, .unsure])
+  func aSavedLetterWithoutAProvenSenderSaysNotFound(answer: Answer) async throws {
+    let model = model()
+    var draft = RunningExample.Draft(try #require(answer.explanation))
+    draft.sender = Self.canary
+    draft.senderSourceQuote = nil
+    try await save(draft.explanation, in: model)
+    let host = try await list(model)
+    try await open(0, in: host, model)
+    #expect(host.elements.map(\.label).contains("From: Not found"))
+    #expect(!reads(host, Self.canary))
+    #expect(!reads(host, "Contact Not found"))
+    #expect(!reads(host, "From Not found"))
+  }
+
   /// "Delete" can come right under the finger that tapped on the row. So the question waits until
   /// the taps of a quick finger are over, and they do nothing, on this row or another.
   @Test func theQuestionWaitsUntilTheFingerIsAtRest() async throws {

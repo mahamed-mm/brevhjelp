@@ -55,13 +55,14 @@ struct HistoryRecord: StorableRecord, Identifiable {
     case recordVersion, id, savedAt, letterText, explanation
   }
 
-  /// The sender only when a sentence of the letter proves it: without one the name is free text of
-  /// the AI, and the list has no room to say so (P157).
+  /// The sender and the type only when a sentence of the letter proves them: without one they are
+  /// free words of the AI, and the list has no room to say so (P157).
   var indexRow: HistoryRow {
     let isSenderProven = explanation?.senderSourceQuote?.hasWords == true
+    let isTypeProven = explanation?.letterTypeSourceQuote?.hasWords == true
     return HistoryRow(
       id: id, sender: isSenderProven ? explanation?.sender : nil,
-      letterType: explanation?.letterType,
+      letterType: isTypeProven ? explanation?.letterType : nil,
       letterDate: explanation?.letterDate, savedAt: savedAt,
       isNotSure: result.variant != .result)
   }
