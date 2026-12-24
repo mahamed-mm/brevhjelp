@@ -209,8 +209,8 @@ enum PrintedForms {
         let digits = (six + five).compactMap { boxes[$0] ?? values[$0] }
         return isLabelled || NorwegianIDChecksum.isValid(digits) ? first..<last + 1 : nil
       }
-      guard isInBoxes, isLabelled, six.count >= 4, five.count >= 3, six.count + five.count >= 9
-      else { return nil }
+      // So at least four stand before the sign and three behind it.
+      guard isInBoxes, isLabelled, six.count + five.count >= 9 else { return nil }
       if before.places.count + behind.places.count > 11 { return first..<last + 1 }
       let start = six.count < 6 ? pastAMisreadOne(before.places[0], by: -1, chars) : nil
       let end = five.count < 5 ? pastAMisreadOne(behind.places.last ?? last, by: 1, chars) : nil

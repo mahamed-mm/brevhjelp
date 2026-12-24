@@ -192,6 +192,9 @@ struct BoxesWithASignTests {
       #expect(
         try becomes("Fnr \(token) Oslo", "Fnr \(one) 1 0 2 0 3 \(sign) 1 2 3 4 \(one) Oslo"))
     }
+    // The last letter of a word is no box, nor is the first of one.
+    #expect(
+      try becomes("Fnr fås \(token) so", "Fnr fås 0 1 0 2 3 \(sign) 1 2 3 4 so"))
     // `D` counts as 0 between digits only, and more boxes than eleven leave the nearest.
     #expect(
       try becomes("Fnr \(token) Oslo", "Fnr 0 1 D 2 0 3 \(sign) 1 2 3 4 5 Oslo"))
@@ -305,7 +308,7 @@ struct BoxesWithASignTests {
     var forms = [
       "0 5 0 2 2 0 2 7 ~ # # # # #", "0 5 . 0 2 . 2 0 2 7 ~ # # # # #",
       "0 5 0 2 2 0 2 7 ~ # # # #", "0 5 0 2 2 0 2 7 ~ # # #", "# # ~ 0 5 0 2 2 0 2 7",
-      "0 5 0 2 ~ 2 0 2 7", "O 5 0 2 2 0 2 7 ~ # # # # #",
+      "0 5 0 2 ~ 2 0 2 7", "O 5 0 2 2 0 2 7 ~ # # # # #", "3 O 5 0 2 2 0 2 7 ~ # # # # #",
       "0 5 0 2 2 0 2 7 ~ #####", "0 5 . 0 2 . 2 0 2 7 ~ #####", "0 5 . 0 2 2 0 2 7 ~ #####",
       "0 5 . 0 2 . 2 0 2 7 ~ # # . # #", "###### ~ 0 5 . 0 2 . 2 0 2 7",
       "# # # # # # ~ 05.02.2027",
