@@ -204,7 +204,7 @@ schemes:
       targets:
         Brevhjelp: all
     test:
-      # UI tests type ID numbers generated at run time: no screenshot may be kept.
+      # A UI test may put an ID number, made at run time, on the screen: no screenshot is kept.
       captureScreenshotsAutomatically: false
       targets:
         - AppUITests

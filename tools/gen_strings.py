@@ -29,7 +29,7 @@ INFO_PLIST = Path("App/Resources/InfoPlist.xcstrings")
 KEYS = Path("App/Localization/L10nKey.swift")
 PLISTS = (Path("Config/App-Debug.plist"), Path("Config/App-Release.plist"))
 CAMERA_KEY, CAMERA_SOURCE = "NSCameraUsageDescription", "primer.sentence"
-# Never rendered (house rules): these stay in the catalog and get no L10nKey case. To add a
+# Never rendered (house rules, P38): these stay in the catalog and get no L10nKey case. To add a
 # key back, delete its line.
 NOT_RENDERED = {
     "system.ios_allow_word": "Apple's own word; SystemWords reads it by raw key",
@@ -40,6 +40,9 @@ NOT_RENDERED = {
     "redact.sensitive_note": "no copy until DPIA legal question 3 is answered",
     "deadline.period_label": "conditional on a banner state not chosen (F-9)",
     "about.body": "the maker is not yet named (R13)",
+    "lang.a11y.selected": "no screen shows it (P38)",
+    "scanner.blur_banner": "no screen shows it (P38)",
+    "scanner.blur_banner_short": "no screen shows it (P38)",
 }
 # Names an L10nKey case cannot have: Swift's reserved words and L10nKey's own members.
 RESERVED_CASES = set(

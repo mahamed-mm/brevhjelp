@@ -110,7 +110,9 @@ struct FreshResultTests {
 
   private func names(_ view: HostedView) -> [String] {
     view.elements.map { element in
-      element.identifier.flatMap { $0.isEmpty ? nil : $0 } ?? element.label
+      // Its words count: they tell the day.
+      if element.identifier == L10nKey.resultSavedOn.rawValue { return element.label }
+      return element.identifier.flatMap { $0.isEmpty ? nil : $0 } ?? element.label
     }
   }
 

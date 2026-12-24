@@ -9,14 +9,17 @@ import Testing
 /// An answer that says `text` in one place, about a letter without other claims.
 private func answer(
   _ text: String, deadline: String? = nil, confidence: Confidence = .high,
-  reasons: [ConfidenceReason] = []
+  reasons: [ConfidenceReason] = [], somali: String = "so", somaliItem: String? = nil
 ) -> LetterExplanation {
   LetterExplanation(
     schemaVersion: "1.0", sender: nil, senderKey: .annet, senderSourceQuote: nil,
     letterType: .informasjon, letterTypeSourceQuote: nil, letterDate: nil,
-    letterDateSourceQuote: nil, summarySo: "so", summaryNbEasy: "nb", summaryEn: text,
+    letterDateSourceQuote: nil, summarySo: somali, summaryNbEasy: "nb", summaryEn: text,
     deadline: deadline, deadlineSourceQuote: deadline.map { _ in "innen 3 uker fra brevets dato" },
-    deadlineBasis: deadline.map { _ in .relativeAnchored }, whatToDo: [],
+    deadlineBasis: deadline.map { _ in .relativeAnchored },
+    whatToDo: somaliItem.map {
+      [WhatToDo(textSo: $0, textNbEasy: "nb", textEn: "en", sourceQuote: "q", uncertain: false)]
+    } ?? [],
     contact: Contact(phone: nil, email: nil, sourceQuote: nil),
     officialLink: OfficialLink(domain: nil, url: nil), confidence: confidence,
     confidenceReasons: reasons, uncertainFields: [], needsHumanHelp: false,
@@ -175,6 +178,34 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     ("Du må svara innan 5. februar.", false),
     ("Du må svara seinast 5. februar.", false),
     ("Du må svara innan 23. januar.", true),
+    // P210: a dash behind the colon
+    ("Deadline: - 5 February 2027", false),
+    ("Deadline: - 23 January 2027", true),
+    ("The meeting: - 5 February 2027", true),
+    ("Frist: – 5. februar 2027", false),
+    // P205
+    ("Siste dag for å svare er 5. februar.", false),
+    ("Siste dag på jobb er 5. februar.", true),
+    ("Du har frem til 5. februar med å svare.", false),
+    ("Du får penger fram til 5. februar.", true),
+    ("Siste betalingsdag er 5. februar.", false),
+    ("Beløpet må være på konto 5. februar.", false),
+    ("Pengene er på konto 5. februar.", true),
+    ("You must answer by 23 January, or 5 February if you live abroad.", false),
+    ("You must answer by 23 January, or 5 February you will get a new letter.", true),
+    ("Kontoret har fram til 5. februar med å svare deg.", true),
+    ("Siste dag for å bo i boligen er 5. februar.", true),
+    // P210: all on one line
+    ("Møtedato Frist 5. februar 2027 23. januar 2027", false),
+    // P204 and P209: labels above their dates
+    ("Frist\n5. februar 2027", false),
+    ("Frist Beløp\n5. februar 2027 1 200,00 kr", false),
+    ("Frist Beløp\n23. januar 2027 1 200,00 kr", true),
+    // Which date is the limit is not clear, so each must be one.
+    ("Møtedato Frist\n5. februar 2027 23. januar 2027", false),
+    ("Deadline\n5 February 2027\n23 January 2027", false),
+    ("You must answer by\n5 February 2027.\n23 January 2027 is the meeting.", false),
+    ("You must answer by\n23 January 2027.\n5 February 2027 is the meeting.", true),
   ]
 
   @Test(arguments: limits.indices)
@@ -195,6 +226,7 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     "Du har til 23.01.2027 med å svare.", "Du har tid til 23. januar 2027.",
     "You have until 23 January 2027.", "The time limit is 23 January 2027.",
     "Fristen for å sende\npapirene er 23. januar 2027.",
+    "Forfallsdato Beløp KID\n23.01.2027 1 200,00 1234567", "KID\nForfallsdato\n1234567\n23.01.2027",
   ])
   func aLimitInTheLetterIsProof(letter: String) throws {
     #expect(try isKept("You must answer by 23 January 2027.", letter: letter))
@@ -204,7 +236,9 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     "Dato: 23.01.2027", "Møtet er 23. januar 2027.", "Vedtaket gjelder fra 23.01.2027.",
     "Fristen er ute. Møtet er 23. januar 2027.", "Du får penger til 23. januar 2027.",
     "Forfallsdato\nFakturadato: 23.01.2027", "Frist\nDato: 23.01.2027",
-    "Viktige frister og datoer\nMøtet er 23. januar 2027", "Pengene kommer ikke før 23.01.2027.",
+    "Viktige frister og datoer\nMøtet er 23. januar 2027",
+    "Forfallsdato Fakturadato\n30.01.2027 23.01.2027",
+    "Fakturadato\nForfallsdato\n23.01.2027\n30.01.2027", "Pengene kommer ikke før 23.01.2027.",
     // More than ten words between the noun and the date
     "Etter fristen vil saken bli behandlet av kontoret vårt og det nye møtet ditt blir 23.01.2027.",
   ])
@@ -272,6 +306,35 @@ private func isKept(_ text: String, letter: String, deadline: String? = nil) thr
     let letter = "Fakturadato: 01.03.2027 Forfall: 15.03.2027"
     #expect(try isKept(text, letter: letter))
     #expect(try !isKept("Pay by 1 March 2027.", letter: letter))
+  }
+
+  /// Ruling P202: "mar" is "time(s)" in Somali, so it and "dis" need a year to be a month.
+  @Test(arguments: [
+    "Waraaq ayaa laguu soo diri doonaa mar labaad.", "Waxaa lagu soo wacayaa 2 mar.",
+    "Waxaad bixinaysaa 1 mar bishiiba.", "Qaado 3 mar maalintii.", "Mar 1", "Waa mar 2aad.",
+    "Waa dis 2.",
+  ])
+  func aSomaliWordIsNoMonth(text: String) throws {
+    let letter = try redacted("Ingen dato.")
+    let summary = answer("No date.", somali: text)
+    #expect(DateGuard.apply(to: summary, text: letter) == summary, "\(text)")
+    let item = answer("No date.", somaliItem: text)
+    #expect(DateGuard.apply(to: item, text: letter) == item, "\(text)")
+  }
+
+  @Test(arguments: [
+    "2 mar 2027", "Mar 2, 2027", "Mar 2027", "2 dis 2027", "2 Maarso", "Disembar 2",
+  ])
+  func aSomaliDateStaysADate(text: String) throws {
+    let said = answer("No date.", somali: text)
+    #expect(DateGuard.apply(to: said, text: try redacted("Ingen dato.")) != said, "\(text)")
+    let letter = try redacted("Datoer: 02.03.2027 og 02.12.2027.")
+    #expect(DateGuard.apply(to: said, text: letter) == said, "\(text)")
+  }
+
+  @Test(arguments: ["Reply by 2 Mar.", "The meeting is on Dis 2."])
+  func theShortNamesStandInOtherTexts(text: String) throws {
+    #expect(try !isKept(text, letter: "Ingen dato."), "\(text)")
   }
 
   @Test(arguments: cases.indices)
