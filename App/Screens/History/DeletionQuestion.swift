@@ -123,22 +123,23 @@ import SwiftUI
   }
 
   /// The work of a button begins when its alert has gone from the screen, some tenths of a second
-  /// after the press. So an alert that is going away when the time is over was answered too early.
+  /// after the press. So an alert that is going away when the time is over, or has gone, was
+  /// answered too early.
   private func startReading() {
     isRead = false
     reading?.cancel()
     reading = Task { [weak self] in
       try? await Task.sleep(for: Self.readingTime)
-      if !Task.isCancelled { self?.isRead = !Self.isAlertGoing }
+      if !Task.isCancelled { self?.isRead = Self.isAlertStanding }
     }
   }
 
-  private static var isAlertGoing: Bool {
+  private static var isAlertStanding: Bool {
     UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
       .compactMap(\.rootViewController)
       .contains { root in
         sequence(first: root, next: \.presentedViewController)
-          .contains { $0 is UIAlertController && $0.isBeingDismissed }
+          .contains { $0 is UIAlertController && !$0.isBeingDismissed }
       }
   }
 
@@ -163,8 +164,8 @@ import SwiftUI
   /// The user has agreed. What was asked for before that is over.
   func confirm(_ deletion: Deletion) {
     guard isRead else {
-      // Not when the user has left the screen since the press.
-      guard asked === deletion else { return }
+      // Not when the user has left the screen since the press, or has asked about something else.
+      guard asked === deletion, waiting == nil else { return }
       end()
       waiting = deletion
       return startRest()

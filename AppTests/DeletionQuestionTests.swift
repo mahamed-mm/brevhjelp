@@ -410,6 +410,28 @@ struct DeletionQuestionTests {
     #expect(desk.deleted.isEmpty)
   }
 
+  /// Whether SwiftUI still runs the button's work then is not documented.
+  @Test func aLateAnswerAfterLeavingAsksNothing() async throws {
+    let deletion = Deletion.letter { Issue.record("deleted") }
+    desk.question.ask(deletion)
+    try await HostedView.wait(for: "the question") { desk.question.open != nil }
+    desk.question.end()
+    desk.question.confirm(deletion)
+    #expect(!desk.question.isAsked)
+  }
+
+  /// Both questions can have the same words, so the user would take the old one for the new.
+  @Test func aNewerTapWinsOverAnEarlyPress() async throws {
+    let old = Deletion.letter { Issue.record("deleted") }
+    let new = Deletion.letter { Issue.record("deleted") }
+    desk.question.ask(old)
+    try await HostedView.wait(for: "the question") { desk.question.open != nil }
+    try await Task.sleep(for: .milliseconds(300))
+    desk.question.ask(new)
+    desk.question.confirm(old)
+    #expect(desk.question.waiting === new)
+  }
+
   // MARK: Cancel
 
   @Test(arguments: [0, 100, 300, 600])
@@ -606,8 +628,9 @@ struct DeletionQuestionTests {
     return try #require(found())
   }
 
-  @Test(arguments: Place.allCases)
-  func everyPlaceWaits(place: Place) async throws {
+  /// Before its alert comes, and `milliseconds` after that for a press on the red button.
+  @Test(arguments: Place.allCases, [0, 800])
+  func everyPlaceWaits(place: Place, milliseconds: Int) async throws {
     let driver = try ModelDriver()
     let file = SavedFiles(folder: driver.test.history)
     let model = try await model(driver, at: place)
@@ -622,8 +645,7 @@ struct DeletionQuestionTests {
         (600, { touch(middle, in: host) }),
       ], in: host)
     #expect(came >= .milliseconds(480), "\(came)")
-    // Nor does it delete on a press that comes too early.
-    let shown = try await press(at: 0, in: host)
+    let shown = try await press(at: milliseconds, in: host)
     #expect(shown.title == text(place.title))
     #expect(try await alert(host, after: shown).title == text(place.title))
     #expect(try file.records().count == 1)

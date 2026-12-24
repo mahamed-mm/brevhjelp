@@ -279,7 +279,8 @@ final class Flow6HistoryUITests: XCTestCase {
     return alert
   }
 
-  /// By the identifier, or by the approved words where the system's alert does not keep it.
+  /// By the identifier, or by the approved words where the system's alert does not keep it. A red
+  /// button deletes only when its alert has been open for a second.
   @MainActor private func press(
     _ key: String, on alert: XCUIElement, _ language: String = "so",
     file: StaticString = #filePath, line: UInt = #line
@@ -288,6 +289,7 @@ final class Flow6HistoryUITests: XCTestCase {
       NSPredicate(format: "identifier == %@ OR label == %@", key, try word(key, language))
     ).firstMatch
     XCTAssertTrue(button.waitForExistence(timeout: 10), "no button \(key)", file: file, line: line)
+    if key != "confirm.cancel" { pause(1.2) }
     button.tap()
     XCTAssertTrue(alert.waitForNonExistence(timeout: 10), file: file, line: line)
   }
