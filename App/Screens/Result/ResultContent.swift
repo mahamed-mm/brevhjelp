@@ -129,8 +129,9 @@ struct ResultContent: Equatable {
       isUncertain: explanation.uncertainFields.contains(.contact))
   }
 
-  /// The sender when a sentence of the letter names it (R10, P18). Nothing else of a result names
-  /// it: an unproven name is free text of the AI, also with a mark (P158).
+  /// The sender when a sentence of the letter names it (R10, P18). All that a result makes of the
+  /// `sender` field takes it from here: an unproven name is free text of the AI, also with a mark
+  /// (P158). The summary and the items are the AI's own words and can still mention a name.
   private static func provenSender(of explanation: LetterExplanation) -> String? {
     shown(explanation.senderSourceQuote) == nil ? nil : shown(explanation.sender)
   }

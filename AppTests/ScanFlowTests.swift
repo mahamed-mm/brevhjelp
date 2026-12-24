@@ -445,10 +445,6 @@ struct ScanFlowTests {
     #expect(shown.sheet == nil)
   }
 
-  @MainActor @Observable fileprivate final class Arrival {
-    var hasCome = false
-  }
-
   // MARK: The sender picker
 
   private typealias Sender = SenderPage.Sender
@@ -537,15 +533,6 @@ struct ScanFlowTests {
     }
   }
 
-  private struct BarePicker: View {
-    @State private var picked: SenderPage.Sender?
-
-    var body: some View {
-      SenderPage(picked: $picked, onContact: {}, onClose: {})
-        .frame(maxHeight: .infinity, alignment: .top)
-    }
-  }
-
   @Test func voiceOverIsToldOfEachPageOfThePicker() async throws {
     let shown = try await picker(Taps())
     #expect(notices.all.isEmpty)
@@ -574,7 +561,8 @@ struct ScanFlowTests {
     #expect(
       shown.elements.dropFirst(3).map { $0.spokenLanguages.map { $0.prefix(2) } }
         == [["nb"], ["nb"], ["nb"], ["nb"], ["so"], ["so"], ["so"]])
-    #expect(shown.elements.dropFirst(3).allSatisfy { $0.frame.height >= 56 })
+    let lowest = try #require(shown.elements.dropFirst(3).map(\.frame.height).min())
+    #expect(lowest >= 56, "\(lowest)")
     try shown.element(text(.sheetClose)).activate()
     #expect(taps.closes == 1)
   }

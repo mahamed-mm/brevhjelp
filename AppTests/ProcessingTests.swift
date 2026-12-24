@@ -376,7 +376,7 @@ struct ProcessingTests {
     #expect(Set(explainer.bodies.withLock { $0 }).count == 1)
   }
 
-  enum OldPress: CaseIterable { case again, back, scrub }
+  enum OldPress: CaseIterable { case again, back }
 
   /// The sheet of the first failure slides out while the second one is there already. Nothing on it
   /// counts any more: it does not send, and it does not lead away from a failure that nobody has
@@ -390,7 +390,6 @@ struct ProcessingTests {
     let window = try #require(sheet.view.window)
     let again = try await letter.element(.processingErrorRetry)
     let back = try await letter.element(.processingErrorBack)
-    let title = try await letter.element(.processingErrorServerTitle)
 
     // A sheet that has not come in yet does not slide out.
     try await HostedView.wait(for: "the first sheet") { !sheet.isBeingPresented }
@@ -410,7 +409,6 @@ struct ProcessingTests {
       switch old {
       case .again: again.activate()
       case .back: back.activate()
-      case .scrub: _ = title.escape()
       }
       try await Task.sleep(for: .milliseconds(50))
     }

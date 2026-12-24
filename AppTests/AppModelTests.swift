@@ -497,7 +497,7 @@ struct AppModelTests {
   /// Nothing else keeps the pages or the text either.
   @Test func theSessionGoes() async throws {
     let model = try await driver.model(in: .finished)
-    weak var session = model.session
+    weak let session = model.session
     #expect(session != nil)
     model.endSession()
     #expect(session == nil)

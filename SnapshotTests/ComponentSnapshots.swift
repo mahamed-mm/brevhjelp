@@ -31,7 +31,7 @@ struct ComponentSnapshots {
   @Test func secondaryButton() throws {
     try snapshot("components.secondary_button", .somali) { l10n in
       column {
-        SecondaryButton(l10n.text(.primerNotNow), symbol: .chevronBackward) {}
+        SecondaryButton(l10n.text(.deniedNotNow), symbol: .chevronBackward) {}
         SecondaryButton(l10n.text(.multipageAdd), symbol: .docBadgePlus) {}.disabled(true)
         SecondaryButton(l10n.text(.settingsDeleteAll), symbol: .trash, role: .destructive) {}
         SecondaryButton(

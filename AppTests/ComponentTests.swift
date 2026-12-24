@@ -24,7 +24,7 @@ struct ComponentTests {
     let buttons = [
       size(PrimaryButton(Self.text(.primerCta), symbol: .docViewfinder) {}),
       size(PrimaryButton(Self.text(.primerCta), symbol: .docViewfinder, isEnabled: false) {}),
-      size(SecondaryButton(Self.text(.primerNotNow), symbol: .chevronBackward) {}),
+      size(SecondaryButton(Self.text(.deniedNotNow), symbol: .chevronBackward) {}),
       size(SecondaryButton(Self.text(.resultDelete), symbol: .trash, role: .destructive) {}),
     ]
     for button in buttons {

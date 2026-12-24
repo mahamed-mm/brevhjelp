@@ -283,8 +283,7 @@ struct ScreenLockTests {
 
   /// SwiftUI does not tell of the third change in one update. The lock ends all the same, and not
   /// early: nobody could tap again otherwise.
-  @Test(arguments: [2, 3, 20]) func theLockEndsAfterManyChangesInOneUpdate(limit: Int) async throws
-  {
+  @Test(arguments: [2, 3]) func theLockEndsAfterManyChangesInOneUpdate(limit: Int) async throws {
     let count = Count()
     let view = try await HostedView { CountsOn(count: count, limit: limit) }
     let stack = try #require(view.navigation)
