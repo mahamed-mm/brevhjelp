@@ -111,8 +111,40 @@ struct ResultViewTests {
       }, language: .en)
     let read = labels(try await HostedView(language: .en, on: Self.tall) { page })
     #expect(read.contains("Call 12 34 56 78"))
-    #expect(read.contains("From: NAV. Check this"))
+    // P158: the name is not shown either.
+    #expect(read.contains("Letter type: a decision (vedtak)"))
+    #expect(!read.contains { $0.contains("From: ") || $0 == "Contact NAV" })
     #expect(!read.contains { $0.hasPrefix("Open ") })
+  }
+
+  /// P158: nowhere in what is read or drawn. With its sentence the same name is in both, which
+  /// shows that the two can find it, and its mark stays with it.
+  @Test(arguments: AppLanguage.allCases)
+  func anUnprovenNameIsNowhereOnTheScreen(language: AppLanguage) async throws {
+    let l10n = LocalizationController(language: language)
+    let canary = "CANARY-7Q4Z-NOT-LETTER"
+    let screen = HostedView.Screen(size: CGSize(width: 402, height: 2600), top: 62, bottom: 34)
+    for isProven in [false, true] {
+      let page = Page(
+        explanation: RunningExample.with {
+          $0.sender = canary
+          if !isProven { $0.senderSourceQuote = nil }
+          $0.uncertainFields = [.sender]
+          $0.confidence = .medium
+        }, language: language)
+      let view = try await HostedView(language: language, on: screen) { page }
+      let picture = try #require(UIImage(data: view.picture)?.cgImage)
+      let drawn = try await TextRecognizer().recognize([CapturedPage(number: 1, image: picture)])
+        .joinedText
+      let read = labels(view)
+      #expect(read.contains { $0.contains(canary) } == isProven, "\(read)")
+      #expect(drawn.contains("CANARY") == isProven, "\(drawn)")
+      #expect(read.contains(l10n.text(.contactLabel, canary)) == isProven)
+      #expect(
+        read.contains {
+          $0.contains(canary) && $0.contains(l10n.text(ConfidenceBadge.Kind.checkThis.key))
+        } == isProven)
+    }
   }
 
   /// The words of the AI in the language of the explanation, a word or a sentence of the letter in
