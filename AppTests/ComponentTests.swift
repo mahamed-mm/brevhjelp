@@ -96,6 +96,45 @@ struct ComponentTests {
     }
   }
 
+  /// From one line to the next, between lines that do not wrap.
+  private func lineDistance(
+    at textSize: DynamicTypeSize, _ styled: (Text) -> some View
+  ) -> CGFloat {
+    func height(lines: Int) -> CGFloat {
+      let text = Array(repeating: "H", count: lines).joined(separator: "\n")
+      return size(styled(Text(verbatim: text)), at: textSize).height
+    }
+    return (height(lines: 11) - height(lines: 1)) / 10
+  }
+
+  /// P207. Single lines and buttons keep the system's own distance.
+  @Test func theLinesOfAParagraphStand25PtApart() {
+    #expect(abs(lineDistance(at: .large) { $0.typeStyle(.paragraph) } - 25) < 0.15)
+    for textSize in DynamicTypeSize.allCases {
+      let body = lineDistance(at: textSize) { $0.typeStyle(.body) }
+      #expect(abs(body - lineDistance(at: textSize) { $0.font(.body) }) < 0.05, "\(textSize)")
+    }
+    // The air grows with the text.
+    let extra = DynamicTypeSize.allCases.map { textSize in
+      lineDistance(at: textSize) { $0.typeStyle(.paragraph) }
+        - lineDistance(at: textSize) { $0.typeStyle(.body) }
+    }
+    #expect(zip(extra, extra.dropFirst()).allSatisfy { $0 <= $1 + 0.1 }, "\(extra)")
+    #expect(extra.last! > 11, "\(extra)")
+  }
+
+  /// The same in the picture: from the top of the first line to the top of the ninth.
+  @Test func theLinesOfAParagraphAreDrawn25PtApart() async throws {
+    let text = Array(repeating: "H", count: 9).joined(separator: "\n")
+    let view = try await HostedView {
+      Text(verbatim: text).typeStyle(.paragraph).foregroundStyle(Color(.textPrimary))
+    }
+    let rows = view.inkedRows(in: CGRect(origin: .zero, size: HostedView.size))
+    let tops = rows.indices.filter { rows[$0] && ($0 == 0 || !rows[$0 - 1]) }
+    try #require(tops.count == 9, "\(tops)")
+    #expect(abs(CGFloat(tops[8] - tops[0]) / 8 - 25) < 0.2, "\(tops)")
+  }
+
   // MARK: Buttons
 
   @Test func disabledButtonDoesNotFire() async throws {

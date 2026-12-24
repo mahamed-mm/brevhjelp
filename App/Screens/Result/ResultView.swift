@@ -335,7 +335,8 @@ struct SummaryCard: View {
       header: localization.text(.resultSummaryLabel), headerKey: .resultSummaryLabel,
       symbol: .sparkles
     ) {
-      VStack(alignment: .leading, spacing: Space.s2) {
+      // Not growing with the text, or the page would get much longer at the largest size (3.2).
+      VStack(alignment: .leading, spacing: Space.s6) {
         ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, paragraph in
           SensitiveText(paragraph)
             .typeStyle(.paragraph)

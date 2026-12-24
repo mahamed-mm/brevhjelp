@@ -27,8 +27,9 @@ enum TypeStyle: CaseIterable {
 
 private struct TypeStyleModifier: ViewModifier {
   let style: TypeStyle
-  /// 3 pt more between a paragraph's lines, growing with the text (3.2).
-  @ScaledMetric(relativeTo: .body) private var extraLineSpacing: CGFloat = 3
+  /// Between the lines of a paragraph, which are 20.3 pt high at the default size: they stand 25 pt
+  /// apart there. It grows with the text (3.2).
+  @ScaledMetric(relativeTo: .body) private var extraLineSpacing: CGFloat = 4.7
 
   func body(content: Content) -> some View {
     content

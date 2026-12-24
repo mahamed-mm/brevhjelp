@@ -141,6 +141,32 @@ struct ResultViewTests {
     #expect(lastBeforeTheLetter(read, 2) == ["Done", "Delete this"])
   }
 
+  /// P207: at every text size, on a sure result and on the other one.
+  @Test(arguments: [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge])
+  func theParagraphsStand24PtApart(textSize: UIContentSizeCategory) async throws {
+    let explanation = RunningExample.explanation
+    let l10n = LocalizationController(language: .en)
+    let unsure = LowConfidenceContent.make(
+      LetterResult(alreadyGuarded: RunningExample.with { $0.deadline = nil }),
+      explanationLanguage: .en, l10n: l10n)
+    let pages: [AnyView] = [
+      AnyView(Page(explanation: explanation, language: .en)),
+      AnyView(
+        LowConfidencePage(
+          content: unsure, letterText: "NAV", language: .constant(.en), isAISheetDue: false,
+          onAISheetClosed: {}, onLetterText: {}, onContact: {}, onScanAgain: {}, onDone: {})),
+    ]
+    let paragraphs = explanation.summaryEn.components(separatedBy: "\n\n")
+    try #require(paragraphs.count == 3)
+    for page in pages {
+      let view = try await HostedView(language: .en, textSize: textSize, on: Self.tallest) { page }
+      let frames = try paragraphs.map { try view.element($0).frame }
+      for (upper, lower) in zip(frames, frames.dropFirst()) {
+        #expect(abs(lower.minY - upper.maxY - 24) < 0.5, "\(frames)")
+      }
+    }
+  }
+
   /// P149: the number stays, because the letter has it.
   @Test func anUnprovenSenderHasNoWebsite() async throws {
     let page = Page(
