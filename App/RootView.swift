@@ -74,7 +74,7 @@ struct RootView: View {
       case .result, nil: ResultView(model: model)
       }
     case .history: HistoryView(model: model)
-    case .saved: Color(.bg)
+    case .saved(let id): SavedLetterView(model: model, id: id)
     case .settings: Color(.bg)
     case .language: LanguageSelectView(model: model, inSettings: true)
     case .support: SupportView(model: model)

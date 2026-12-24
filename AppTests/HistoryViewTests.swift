@@ -257,7 +257,8 @@ struct HistoryViewTests {
     let row = try #require(rows(host).last)
     row.activate()
     row.activate()
-    #expect(model.path == [.history, .saved(first)])
+    // The letter is read first.
+    try await HostedView.wait(for: "the letter") { model.path == [.history, .saved(first)] }
     try await settled(host, model)
     model.back(from: .saved(first))
     try await settled(host, model)

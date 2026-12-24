@@ -71,16 +71,19 @@ struct LowConfidencePage: View {
   let onLetterText: () -> Void
   /// For each tap on the number or a website, also in the sender picker.
   let onContact: () -> Void
-  let onScanAgain: () -> Void
+  /// nil for a saved letter: it is not scanned again, and there is no such button.
+  let onScanAgain: (() -> Void)?
   let onDone: () -> Void
   /// "Delete this". nil while the letter is not saved: then there is no such button.
   var onDelete: (() -> Void)?
+  /// For a saved letter. nil for the letter in work: no way back but its buttons, as on a sure
+  /// result.
+  var onBack: (() -> Void)?
 
   @Environment(LocalizationController.self) private var localization
 
   var body: some View {
-    // No way back but its buttons, as on a sure result.
-    ScreenScaffold(title: nil, back: nil) {
+    ScreenScaffold(title: nil, back: onBack) {
       ResultTop(
         savedOn: savedOn, isAISheetDue: isAISheetDue, onAISheetClosed: onAISheetClosed,
         onLetterText: onLetterText)
@@ -146,7 +149,7 @@ struct LowConfidencePage: View {
         PrimaryButton(localization.text(.resultDone), symbol: .checkmarkCircle, action: onDone)
           .identified(by: .resultDone)
       }
-      if case .unsure = content {
+      if case .unsure = content, let onScanAgain {
         SecondaryButton(
           localization.text(.lowScanAgain), symbol: .docViewfinder, action: onScanAgain
         )

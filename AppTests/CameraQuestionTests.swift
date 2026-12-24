@@ -1,3 +1,4 @@
+import LetterPipeline
 import SwiftUI
 import Testing
 import UIKit
@@ -118,7 +119,9 @@ struct CameraQuestionTests {
     // A list that goes before it was drawn once does not slide. No user is that fast.
     try await Task.sleep(for: .milliseconds(300))
     if way != .fromTheList {
-      model.open(.saved(UUID()))
+      let letter = LetterPipeline.prepare(try driver.document(ModelDriver.letter))
+      let id = try #require(await model.history.save(letter, ModelDriver.result))
+      model.open(.saved(id))
       try await app.settled()
     }
     if way == .scanAgain {

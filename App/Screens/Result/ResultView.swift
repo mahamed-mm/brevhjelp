@@ -153,14 +153,16 @@ struct ResultPage: View {
   let onLetterText: () -> Void
   let onAnswer: (UnderstandingPrompt.Answer) -> Void
   let onDone: () -> Void
+  /// For a saved letter. nil for the letter in work, which has no way back but Done: that ends it,
+  /// and a swipe is easily made by mistake.
+  var onBack: (() -> Void)?
 
   @Environment(LocalizationController.self) private var localization
 
   var body: some View {
     let content = ResultContent.make(
       explanation, variant: .result, explanationLanguage: language, l10n: localization)
-    // No way back but Done: it ends the letter, and a swipe is easily made by mistake.
-    ScreenScaffold(title: nil, back: nil) {
+    ScreenScaffold(title: nil, back: onBack) {
       ResultTop(
         savedOn: savedOn, isAISheetDue: isAISheetDue, onAISheetClosed: onAISheetClosed,
         onLetterText: onLetterText)
