@@ -11,6 +11,7 @@ extension View {
       // The user may have left the result meanwhile, for another letter.
       if isGone, let session, session === model.session { model.letterDeleted(from: .result) }
     }
-    .onChange(of: model.session == nil) { question.end() }
+    // Another letter, and not only none: "Scan again" ends one and begins the next in one call.
+    .onChange(of: model.session.map(ObjectIdentifier.init)) { question.end() }
   }
 }

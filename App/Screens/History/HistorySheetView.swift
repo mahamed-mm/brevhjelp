@@ -26,17 +26,30 @@ struct HistorySheetView: View {
             IconRow(symbol: symbol, text: localization.text(key))
           }
         }
-        VStack(spacing: Space.buttonGap) {
-          PrimaryButton(
-            localization.text(.hsheetCta), symbol: .checkmarkCircle, action: onTurnOn
-          )
-          .identified(by: .hsheetCta)
-          SecondaryButton(
-            localization.text(.hsheetNotNow), symbol: .chevronBackward, action: onClose
-          )
-          .identified(by: .hsheetNotNow)
-        }
+        HistorySheetButtons(onTurnOn: onTurnOn, onClose: onClose)
       }
     }
+  }
+}
+
+/// The two answers of the sheet. They take no tap in the first half second: the second half of a
+/// double tap on what has opened the sheet can land here, and nobody has read the promises by then
+/// (ruling P165). The lock of the screen does not reach a sheet.
+struct HistorySheetButtons: View {
+  let onTurnOn: () -> Void
+  let onClose: () -> Void
+
+  @Environment(LocalizationController.self) private var localization
+
+  var body: some View {
+    VStack(spacing: Space.buttonGap) {
+      PrimaryButton(localization.text(.hsheetCta), symbol: .checkmarkCircle, action: onTurnOn)
+        .identified(by: .hsheetCta)
+      SecondaryButton(
+        localization.text(.hsheetNotNow), symbol: .chevronBackward, action: onClose
+      )
+      .identified(by: .hsheetNotNow)
+    }
+    .tapLock(on: true, lockedAtFirst: true)
   }
 }
