@@ -143,6 +143,17 @@ enum DeadlineAnchor {
     return true
   }
 
+  /// True when the letter holds a period directly behind one of the words of `lead`, wherever it
+  /// starts: "innen 3 uker", "Klagefristen er 6 uker". This errs towards finding.
+  static func namesCountedLimit(in text: RedactedText) -> Bool {
+    let nt = QuoteNormaliser.normalise(text.value) as NSString
+    return NorwegianDates.periodRanges(inNormalised: nt as String).contains { period in
+      // Longer than any of the words, so that none is cut into another.
+      let start = max(0, period.location - 20)
+      return has(lead, part(nt, NSRange(location: start, length: period.location - start)))
+    }
+  }
+
   /// The same question for one period in the letter.
   private static func startsHere(
     _ nt: NSString, _ sentences: [NSRange], _ period: NSRange, _ letterDate: DateComponents

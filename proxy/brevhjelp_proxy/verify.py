@@ -1,9 +1,11 @@
 """Per-field quote verification, docs/ai-pipeline.md 7.2.
 
 Mirrors DocumentCore/Sources/LetterSchema/QuoteGuard.swift rule for rule; where the two
-differ, section 7 wins. The input is a schema-valid explanation and the request's
-``text``; the result is a new object with every failure action applied, which stays
-schema-valid. Standard library only; nothing here logs or raises with letter content.
+differ, section 7 wins. One rule is missing here: an absolute deadline must be a time limit of
+the letter (rulings P199, P203). It needs a port of WrittenDates.swift first. The input is a
+schema-valid explanation and the request's ``text``; the result is a new object with every
+failure action applied, which stays schema-valid. Standard library only; nothing here logs or
+raises with letter content.
 """
 from __future__ import annotations
 
@@ -118,10 +120,13 @@ def verify(expl: dict, text: str) -> tuple[dict, int]:
         return day is not None and day in parse_dates(quote)
 
     # 1. Letter date first: the anchored deadline depends on it. A failure here only
-    # marks the field (ruling R25): no quote_not_found, no cap.
+    # marks the field (ruling R25): no quote_not_found, no cap. Without its quote the date
+    # proves nothing.
     quote = out["letter_date_source_quote"]
-    if quote is not None:
-        if not (check_quote(text, quote) and states(quote, parse_iso(out["letter_date"]))):
+    if quote is not None or out["letter_date"] is not None:
+        if quote is None or not (
+            check_quote(text, quote) and states(quote, parse_iso(out["letter_date"]))
+        ):
             out["letter_date"] = None
             out["letter_date_source_quote"] = None
             add("letter_date", uncertain)
