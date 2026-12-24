@@ -180,3 +180,82 @@ The 42 screen frames of page `02 — UI Screens & Flow` (`11:3`), read on 2026-1
 | 33:1409 | 10c Confirm — delete everything |
 | 33:1457 | 10d Confirm — turn off saving |
 | 48:2188 | 11 Privacy Cover (app sent to background) |
+
+## Compared with Figma, 24 December 2026
+
+One look at each state beside its Figma frame, on the pictures of commit 9d60e8d
+(`ui-review-1.md` and `ui-review-2.md` of Phase 10). "DS" is `design-system.md`. A state
+without a frame could still be judged `match`: the same app, finished. The `components.*`
+pictures were not compared. Longer texts stood closer in every picture than in Figma; that
+is changed (P207).
+
+The pictures are taken anew after this (task F18, not yet done when this was written); by the
+fix reports the rows expected to change are all except `lang.first`, `lang.settings`, `history.empty`,
+`history.list`, `cover` and `contrast.history.list`.
+
+| State id | Verdict | Ruling or document, and what became of a difference |
+|---|---|---|
+| `lang.first` | accepted | DS 6.4 (symbol and headings), 4.1 (bottom margin) |
+| `lang.settings` | accepted | DS 6.4 |
+| `promise` | difference | Somali: the policy link lay under the button. Fixed: 8 pt above and below the rows (P184). Also accepted: Back (screens.md 2.2), shield on row 1 (DS 5.2) |
+| `primer.first` | accepted | the hint stands above the sentence (P90); DS 6.2, 4.1. "Not now" has since gone (P195) |
+| `primer.returning` | accepted | the links on their own line, with symbols (DS 5.2) |
+| `primer.camera_on` | not compared | no frame |
+| `denied.manual` | accepted | symbol in the circle, then number (P48). Since then: a new heading (P194) and a gear on step 1 (P196) |
+| `denied.link` | accepted | as `denied.manual` |
+| `pages.one` | accepted | "Cancel" instead of "Xir" (P109); count and photo before the instruction (screens.md 2.5) |
+| `pages.several` | not compared | no frame |
+| `pages.soft_cap` | not compared | no frame |
+| `pages.reading` | not compared | no frame |
+| `review.found` | accepted | values not bold (DS 6.7); date written out (R12) |
+| `review.check_this` | accepted | as `review.found`; the badge is a little lower |
+| `review.not_found` | accepted | as `review.found`; "Not found" as plain text (DS 6.7) |
+| `fulltext.live` | accepted | panel heading, edge and photo (DS 6.14, P108); paragraphs 12 pt apart (DS 3.2) |
+| `fulltext.saved` | not compared | no frame |
+| `redact.found` | accepted | DS 6.2, 6.14; order of screens.md 2.7 |
+| `redact.none` | accepted | as `redact.found` |
+| `sending.some` | accepted | Stop does not move (P111); the bar moves (DS 6.18) |
+| `sending.none` | accepted | as `sending.some` |
+| `sent.some` | accepted | as `sending.some` (P111) |
+| `sent.none` | accepted | as `sent.some` |
+| `sending.error` | accepted | card padding and shadow (DS 6.19, 4.4) |
+| `unread.first` | accepted | DS 6.19; the card is about 30 pt higher |
+| `unread.second` | not compared | no frame |
+| `picker.list` | accepted | the chevron is level with the first line |
+| `picker.contact` | accepted | website only, no number yet (R5) |
+| `picker.fallback` | not compared | no frame |
+| `result.found` | accepted | dates written out (R12), DS 6.2, 6.11, 6.14, 6.17, 6.24. Lines and paragraphs since changed to Figma's air (P207) |
+| `result.absolute` | match | DS 6.8 |
+| `result.medium` | accepted | DS 6.7, 6.16, 4.1 |
+| `result.not_found` | accepted | as `result.found` |
+| `result.no_contact` | match | screens.md 2.9 |
+| `result.no_link` | match | — |
+| `result.no_sender` | difference | nothing said that the sender is unknown. Fixed: the "From" row with "Not found" (P186) |
+| `result.saved_on_arrival` | match | — |
+| `result.saved_copy` | match | — |
+| `result.expl_nb` | accepted | as `result.found` |
+| `result.expl_en` | accepted | as `result.found` |
+| `result.prompt_thanks` | match | DS 6.24 |
+| `result.ai_sheet` | difference | the sheet had full height. Fixed: as high as its text (P188) |
+| `low.a` | accepted | date written out (R12), DS 6.17 |
+| `low.a.no_contact` | match | — |
+| `low.a.unknown_sender` | match | since then the "From" row with "Not found" (P186) |
+| `low.a.saved` | match | no "Scan again" (P174) |
+| `low.b` | accepted | as `result.found` |
+| `low.b.no_contact` | match | — |
+| `history.empty` | accepted | DS 6.22 |
+| `history.list` | accepted | DS 6.7, screens.md 2.12, dates (R12), a row without sender and type (P157) |
+| `history.sheet` | accepted | "Not now" as a button with an arrow (screens.md 2.13, DS 5.1, 6.5) |
+| `settings.off` | accepted | DS 6.23 |
+| `settings.on` | accepted | DS 6.23, 6.2 |
+| `settings.support` | difference | asks for support and offers only "No thanks". The title moved to the top bar (P188); whether to hide the page is open for the founder (Gate 10 list) |
+| `settings.policy` | difference | title in the page. Fixed: in the top bar (P188) |
+| `settings.ai_info` | difference | as `settings.policy`; fixed (P188) |
+| `settings.about` | difference | as `settings.policy`; fixed (P188). The maker's name is still missing (R13) |
+| `cover` | match | — |
+| `rtl.result.found` | not compared | no frame |
+| `rtl.low.b` | not compared | no frame |
+| `rtl.settings.off` | not compared | no frame |
+| `contrast.result.medium` | not compared | no frame |
+| `contrast.promise` | not compared | no frame |
+| `contrast.history.list` | not compared | no frame |

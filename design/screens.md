@@ -7,9 +7,7 @@ with the Phase 5 accessibility review (`docs/a11y-review-phase5.md`) and
 the Phase 6 reviews (`docs/a11y-review-phase6.md`,
 `docs/privacy-review-phase6.md`). Awaiting Gate 3.
 Updated 2026-12-24 (Phase 10) to say what the app does. "P…" is a ruling
-of the Phase 10 ledger, "R…" one of `docs/plans/phase-10.md`. Some of the
-last rulings (P184 to P198, P206, P207) are written as decided while the
-code is still being joined.
+of the Phase 10 ledger, "R…" one of `docs/plans/phase-10.md`.
 Owner: ui-designer. Inputs: `docs/user-flows.md` (13 screen names, unchanged),
 `docs/prd.md` sections 4 and 5, `research/summary.md`.
 Not in this document: colours, type sizes, spacing, icons, mockups. Those are
@@ -175,7 +173,7 @@ meaning for the product.
 | Redaction Preview | Full screen | Last screen before the only network call. |
 | Processing | Full screen, blocks navigation | No swipe-back. Stop is the only control. |
 | Result | Full screen | Pushed; Done pops to Camera Primer. Also reached from History. |
-| AI explanation sheet | Sheet | By itself on the first result only, once per install; later from the AI Disclosure Line. As high as its text (P188). Its buttons take no tap in the first 1.1 s (final wave). Four rows numbered 1–4 (Icon Row, step style, no symbol: founder 2026-12-20). |
+| AI explanation sheet | Sheet | By itself on the first result only, once per install; later from the AI Disclosure Line. As high as its text (P188). It takes no tap in the first 1.1 s, Close included (P217); a swipe closes it at any time. Four rows numbered 1–4 (Icon Row, step style, no symbol: founder 2026-12-20). |
 | Result Low Confidence | Full screen | Same shell as Result. |
 | Error Unreadable | Card or full-height sheet over a dark background | The camera is closed. The card floats while all of it fits; otherwise, and always from AX1, it is a sheet (P76). |
 | Sender picker | Sheet | Owned by Error Unreadable and Result Low Confidence. Depends on founder Q18. |
@@ -183,7 +181,7 @@ meaning for the product.
 | History explanation sheet | Sheet | Owned by Settings and Result. |
 | Settings | Full screen | Pushed from Camera Primer. |
 | Support the app | Full screen, sub-screen | Cut candidate; may ship as placeholder. |
-| Confirm dialogs | System alert | Delete this, Delete all, Turn off history, Delete everything. It opens half a second after the last tap (P178, P182). |
+| Confirm dialogs | System alert | Delete this, Delete all, Turn off history, Delete everything. It opens half a second after the last tap (P178, P182); a red button pressed within 1 s after that asks again (P189). |
 | Privacy policy, About the AI explanation, About Brevhjelp | Full screen, sub-pages of Settings | Bundled in-app text in all three languages. No network; no web view. The privacy policy is also reachable from Privacy Promise. A web copy of the policy is optional and secondary. |
 | Privacy Cover | Overlay, system-triggered | Shown over every screen and sheet of the app, the page prompt with its page pictures too, whenever the app resigns active; removed on return. It stays away while the system's camera question is on the screen (P90). See section 3. |
 | iOS Settings app, Phone app, Safari | System UI | Leave the app. On return the app resumes where it was. |
@@ -343,8 +341,8 @@ link). Back.
 device. At the first launch "I understand" takes no tap for 1.1 s, because
 it stands where Continue stood (P196).
 
-**Layout.** The four rows stand 8 pt apart from their neighbours, not 16, so
-that the policy link shows in Somali on a screen 874 pt high (P184). Where a
+**Layout.** The four rows have 8 pt above and below them, not 16, so that the policy
+link shows in Somali on a screen 874 pt high (P184). Where a
 page is higher than the screen, the scroll bar shows itself once when the
 screen comes (P184; this holds on every screen).
 
@@ -413,8 +411,10 @@ Scanner (granted). Settings. Saved letters (only when history is on).
    and that the photo stays on the phone.
 5. **Primary Button.** Scan a letter.
 
-At accessibility sizes, when the camera is allowed, the button stands right
-under the app name and the sentence follows it (P191).
+At accessibility sizes, when the camera is allowed, the button stands near
+the top: the app name, at AX1 and AX2 the two links under it, then "Scan a
+letter", then the sentence (P191). VoiceOver keeps its order (name,
+sentence, button).
 
 "Not now" is gone from this screen: it did nothing (P195, superseding the
 earlier Secondary Button).
@@ -444,9 +444,9 @@ but are
 moved after the primary action in VoiceOver order so the first thing a
 screen-reader user hears is what the screen is for). The dialog-word chip
 is read as "the word on the button will be: {ios_allow_word}" with the
-language attribute of the phone language. At AX1 and AX2 the links stack
-under the app name; from AX3 they stand
-below the button. At accessibility sizes the name scrolls with the page.
+language attribute of the phone language. At AX1 and AX2 the links stack under the app name; from AX3 they stand at
+the end, below the button and the sentence. At accessibility sizes the name
+scrolls with the page.
 
 **RTL.** App name leading, links trailing. The viewfinder outline is
 symmetrical and does not mirror. The dialog-word chip renders in the phone
@@ -573,11 +573,13 @@ Start over, tap a thumbnail → Page actions.
 
 **State variants.**
 - Scanner, normal.
-- Multi-page prompt as it comes: its three buttons take no tap for 0.6 s;
-  Cancel is never locked (P198).
+- Multi-page prompt as it comes: its three buttons take no tap for 1.1 s
+  (P219); Cancel is never locked (P198).
 - "Remove this page" pressed within 1 s after the page dialog opened removes
-  nothing; the dialog opens again (P198). Removing the last page opens the
-  scanner.
+  nothing; after half a second the dialog opens again for the same page
+  (P198). Removing the last page opens the scanner.
+- Start over (2+ pages): all pages are dropped, the scanner's working
+  folders are emptied, and the scanner opens.
 
 - Multi-page prompt, 1 page: Take again as the second secondary.
 - Multi-page prompt, 2+ pages: Start over as the second secondary; Page
@@ -1007,7 +1009,7 @@ History explanation sheet (history off). Delete this → confirm → History
    the letter text below." Tapping it opens the AI explanation sheet.
 2. **Saved line** (saved copy only). "Saved on 20 December 2026."
 3. **Original Text Panel, collapsed (pill).** "Letter text", at the top of
-   the scroll content. It leads to the letter's text (P206).
+   the scroll content. It opens the Full text viewer (P206).
 4. **Language Switcher.** Soomaali | Norsk | English. Changes only the
    summary (`summary_so` / `summary_nb_easy` / `summary_en`) and the text
    of each "What the letter says" item (`text_so` / `text_nb_easy` /
@@ -1133,7 +1135,10 @@ Call; Open link; Keep this letter / Delete this; understanding prompt.
 - Saved copy (from History): Back; Saved line at top; no question; Delete
   this; Done returns to History, not Camera Primer.
 - After an answer to the question, Done and the button under it take no tap
-  for half a second, because the page moves (P197).
+  for 0.6 s, because the page moves (P197).
+- When the AI explanation sheet or the History sheet goes, the result takes
+  no tap for 0.6 s: a finger reaches the page while the sheet still slides
+  away.
 - Language switched: only blocks 6 and 8 change; the switcher shows the
   current language; the choice does not persist to the next result.
 - Saved copy, Full text viewer: text only, no photo (see 2.6).
@@ -1168,9 +1173,10 @@ plain text, not a single giant element: VoiceOver reads it paragraph by
 paragraph. Dynamic Type: the date in the Deadline Banner is written out in
 the app's language
 ("Janaayo 23, 2027", R12), scales with the largest text style and wraps at
-its spaces. A date inside a quote ("12.12.2026") begins on a new line rather
-than be split; if it is still too wide it breaks only before the year
-(P190). Nothing truncates. The understanding prompt's three buttons stack
+its spaces. A date with a year, in the banner or in a quote, is not split when one line
+can hold it: it begins on a new line. A wider one breaks before the year, or
+also between day and month when those two have no room (P190,
+design-system 3.5). Nothing truncates. The understanding prompt's three buttons stack
 vertically at
 accessibility sizes.
 
@@ -1263,7 +1269,8 @@ Done → Camera Primer. No contact found → Sender picker sheet.
 7. **Contact Block, primary form.** The call button is the filled button of
    the screen: "Call 12 34 56 78", with its Source Quote Block beneath.
 8. **Official Link Row.** Allowlisted domain of a proven sender, if any.
-9. **Nothing-is-saved line**, as 2.9 item 12 (P192).
+9. **Nothing-is-saved line**, as 2.9 item 12 (P192), above the whole button
+   group.
 10. **Buttons.** Scan again, Done; Delete this when the letter is saved.
 11. **Original Text Panel, expanded**, last (P206).
 
@@ -1277,7 +1284,8 @@ Done → Camera Primer. No contact found → Sender picker sheet.
    deadline. At accessibility sizes it stands before the pill (P191).
 6. **Sender and type line.** As on Result.
 7. **Card: the explanation.** As on Result.
-8. **Deadline Banner, uncertain state.** Amber. Label "Deadline", then one
+8. **Deadline Banner, uncertain state.** At accessibility sizes it stands
+   before the explanation card (P220). Amber. Label "Deadline", then one
    sentence: we could not find a deadline sentence; letters like this
    often have one; check the letter or ask {sender}. No date. No guessed
    date, ever. No Source Quote Block, because there is no verified,
@@ -1417,9 +1425,10 @@ The card stands on a dark background; the camera is closed.
 **Primary action.** Try again. On the contact card: Open {domain}.
 **Secondary.** I can't take a better photo; Close; on the card, Back.
 
-The card's buttons take no tap when it comes, as a card and as a sheet
-(P198). A second press while the picker opens does nothing, and the contact
-page takes no tap in its first moment (P196).
+The card's buttons take no tap for 0.6 s when it comes, as a card and as a
+sheet (P198). A second press while the picker opens does nothing. In the
+picker, the list and the sender's page take no tap for 0.6 s each time one
+takes the other's place (P196); Close is not locked.
 
 **State variants.**
 - First failure: three rows.
@@ -1505,8 +1514,7 @@ the list (P118). Delete all → confirm → empty state. Back → Camera Primer.
 3. **Card list.** One Card per saved result, newest first: sender, letter
    type label, letter date, "Saved {date}", and a Confidence Badge "Not
    sure" tag for low-confidence results. Sender, type and letter date stand
-   only when a sentence of the letter proves them (P157, and the final wave
-   for the type), so a row can lack any of them. A sender or type the AI
+   only when a sentence of the letter proves them (P157; the type too), so a row can lack any of them. A sender or type the AI
    marked unsure stands without a mark (P166, P167). No summary text, so a
    glance over the shoulder shows little.
 4. **Secondary Button.** Delete all (end of list).
@@ -1603,8 +1611,9 @@ Camera Primer.
    makes it is added when the maker is named (R13; needed before release).
 
 The pages Support, Privacy policy, About the AI explanation and About have
-their title in the top bar (P188); at accessibility sizes the large heading
-stays in the page too. Until the legal text exists, the Privacy policy shows
+their title in the top bar (P188); from AX1 the large heading stands in the
+page too. The title of "About the AI explanation" is the sheet's heading,
+`aisheet.heading`. Until the legal text exists, the Privacy policy shows
 the Privacy Promise lines (R13).
 
 **Sheets owned here.**
