@@ -69,10 +69,10 @@ struct RootView: View {
     case .saved: Color(.bg)
     case .settings: Color(.bg)
     case .language: LanguageSelectView(model: model, inSettings: true)
-    case .support: Color(.bg)
-    case .privacyPolicy: Color(.bg)
-    case .aiInfo: Color(.bg)
-    case .about: Color(.bg)
+    case .support: SupportView(model: model)
+    case .privacyPolicy: PrivacyPolicyView(model: model)
+    case .aiInfo: AIInfoView(model: model)
+    case .about: AboutView(model: model)
     }
   }
 }

@@ -21,6 +21,17 @@ struct PrivacyPromisePage: View {
   var body: some View {
     SentenceHeading(l10n.text(.privacyHeading))
       .identified(by: .privacyHeading)
+    PrivacyPromiseLines()
+    QuietLink(l10n.text(.privacyPolicyLink)) { model.open(.privacyPolicy) }
+      .identified(by: .privacyPolicyLink)
+  }
+}
+
+/// The Promise's lines, here and on the privacy policy.
+struct PrivacyPromiseLines: View {
+  @Environment(LocalizationController.self) private var l10n
+
+  var body: some View {
     VStack(spacing: 0) {
       row(.lockShield, .privacyRow1)
       row(.lockFill, .privacyRow2)
@@ -28,19 +39,28 @@ struct PrivacyPromisePage: View {
       row(.sparkles, .privacyRow4)
     }
     VStack(spacing: Space.s3) {
-      line(.privacyNotOffice)
-      line(.privacyFooter)
+      InfoLine(l10n.text(.privacyNotOffice), key: .privacyNotOffice)
+      InfoLine(l10n.text(.privacyFooter), key: .privacyFooter)
     }
-    QuietLink(l10n.text(.privacyPolicyLink)) { model.open(.privacyPolicy) }
-      .identified(by: .privacyPolicyLink)
   }
 
   private func row(_ symbol: Symbol, _ key: L10nKey) -> some View {
     IconRow(symbol: symbol, text: l10n.text(key)).identified(by: key)
   }
+}
 
-  private func line(_ key: L10nKey) -> some View {
-    Text(verbatim: l10n.text(key))
+/// A line of text under the rows or the heading of a page.
+struct InfoLine: View {
+  private let text: String
+  private let key: L10nKey
+
+  init(_ text: String, key: L10nKey) {
+    self.text = text
+    self.key = key
+  }
+
+  var body: some View {
+    Text(verbatim: text)
       .typeStyle(.paragraph)
       .foregroundStyle(Color(.textSecondary))
       .frame(maxWidth: .infinity, alignment: .leading)

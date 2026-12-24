@@ -8,23 +8,33 @@ struct AISheetView: View {
 
   @Environment(LocalizationController.self) private var localization
 
-  private static let rows: [L10nKey] = [.aisheetRow1, .aisheetRow2, .aisheetRow3, .aisheetRow4]
-
   var body: some View {
     SheetPage {
       VStack(alignment: .leading, spacing: Space.blockGap) {
         SheetHeader(
           localization.text(.aisheetHeading), titleKey: .aisheetHeading,
           closeTitle: localization.text(.sheetClose), closeKey: .sheetClose, onClose: onClose)
-        VStack(alignment: .leading, spacing: 0) {
-          ForEach(Array(Self.rows.enumerated()), id: \.offset) { index, key in
-            IconRow(symbol: nil, number: index + 1, text: localization.text(key))
-          }
-        }
+        AIExplanationRows()
         PrimaryButton(
           localization.text(.aisheetCta), symbol: .checkmarkCircle, action: onClose
         )
         .identified(by: .aisheetCta)
+      }
+    }
+  }
+}
+
+/// The four sentences, in the sheet and on the page that Settings opens.
+struct AIExplanationRows: View {
+  @Environment(LocalizationController.self) private var localization
+
+  private static let rows: [L10nKey] = [.aisheetRow1, .aisheetRow2, .aisheetRow3, .aisheetRow4]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      ForEach(Array(Self.rows.enumerated()), id: \.offset) { index, key in
+        IconRow(symbol: nil, number: index + 1, text: localization.text(key))
+          .identified(by: key)
       }
     }
   }
