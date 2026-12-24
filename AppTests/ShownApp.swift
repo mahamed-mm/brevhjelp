@@ -12,6 +12,7 @@ import UIKit
   let scanner = TestScanner()
   let scene: UIWindowScene
   private let window: UIWindow
+  private let host: AppearingHost<Root>
   private let phase = Phase()
 
   @Observable final class Phase {
@@ -35,8 +36,8 @@ import UIKit
     scene = try #require(
       UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
     window = UIWindow(windowScene: scene)
-    window.rootViewController = UIHostingController(
-      rootView: Root(model: model, scanner: scanner, phase: phase))
+    host = AppearingHost(rootView: Root(model: model, scanner: scanner, phase: phase))
+    window.rootViewController = host
     window.isHidden = false
     window.layoutIfNeeded()
   }
@@ -56,11 +57,12 @@ import UIKit
 
   var presented: UIViewController? { window.rootViewController?.presentedViewController }
 
-  /// Until the system shows what the model says: a screen for each part of the path over the
-  /// start screen, and the scan cover or none.
+  /// Until the window has appeared and the system shows what the model says: a screen for each part
+  /// of the path over the start screen, and the scan cover or none.
   func settled() async throws {
     try await HostedView.wait(for: "\(model.path), scanner: \(model.showsScanner)") {
-      stack?.viewControllers.count == model.path.count + 1 && stack?.transitionCoordinator == nil
+      host.hasAppeared && stack?.viewControllers.count == model.path.count + 1
+        && stack?.transitionCoordinator == nil
         && (presented != nil) == model.showsScanner
         && presented?.isBeingPresented != true && presented?.isBeingDismissed != true
     }
