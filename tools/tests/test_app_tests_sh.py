@@ -11,7 +11,7 @@ SCRIPT = Path(__file__).resolve().parent.parent / "app-tests.sh"
 SUMMARY = '{"passedTests": 3, "failedTests": 0, "expectedFailures": 0}'
 # What xcodebuild does for the Release check: an app with `%s` in it, among bytes that are no text.
 RELEASE_BUILD = r'''case " $* " in *" -configuration Release "*) ;; *) exit 0 ;; esac
-app=build/release/Build/Products/Release-iphoneos/Brevhjelp.app
+app=build/xcode/Build/Products/Release-iphoneos/Brevhjelp.app
 mkdir -p "$app"
 printf '\000\001%s\000\002' > "$app/Brevhjelp"'''
 SEAM = {
@@ -29,11 +29,15 @@ SEAM = {
 
 class AppTestsScriptTests(unittest.TestCase):
     def run_script(self, argument, *, xcrun=f"echo '{SUMMARY}'", xcodebuild="exit 0",
-                   seam=SEAM, **variables):
+                   seam=SEAM, free_mb=20_000, older=(), **variables):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        root = Path(tmp.name)
+        root = self.root = Path(tmp.name)
         (root / "tools").mkdir()
+        (root / "DocumentCore").mkdir()
+        for path in older:
+            (root / path).mkdir(parents=True)
+            (root / path / "log").touch()
         shutil.copy(SCRIPT, root / "tools/app-tests.sh")
         (root / "App/Debug").mkdir(parents=True)
         for name, text in seam.items():
@@ -42,6 +46,7 @@ class AppTestsScriptTests(unittest.TestCase):
             "bin/xcodebuild": xcodebuild,
             "bin/xcrun": xcrun,
             "bin/lsof": "exit 0",
+            "bin/df": f"echo header; echo /dev/disk 0 0 {free_mb} 0% /",
             # The proxy's Python: it exits at once, so the mock proxy never starts.
             "proxy/.venv/bin/python": "echo boom >&2; exit 1",
         }
@@ -65,6 +70,45 @@ class AppTestsScriptTests(unittest.TestCase):
         run = self.run_script("unit")
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("AppTests: 3 tests, passed", run.stdout)
+
+    def test_the_package_has_its_own_run_and_is_part_of_all(self):
+        run = self.run_script("package", xcodebuild='echo "in $(basename "$PWD"): $*"')
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("in DocumentCore: test", run.stdout)
+        self.assertIn("-scheme DocumentCore-Package", run.stdout)
+        self.assertIn("DocumentCore: 3 tests, passed", run.stdout)
+        self.assertIn("DocumentCore: 3 tests, passed", self.run_script("all").stdout)
+
+    def test_build_files_stay_in_the_folder_of_the_run(self):
+        for argument in ["unit", "snapshots", "package", "release"]:
+            run = self.run_script(argument, xcodebuild='echo "$*"')
+            self.assertIn(f"-derivedDataPath {self.root}/build/xcode", run.stdout)
+
+    def results(self):
+        return sorted(path.name for path in (self.root / "build/test-results").iterdir())
+
+    def test_keeps_the_three_newest_results(self):
+        older = [f"build/test-results/20260101-00000{n}-7" for n in range(5)]
+        for xcodebuild in ["exit 0", "exit 65"]:
+            self.run_script("unit", older=older, xcodebuild=xcodebuild)
+            kept = self.results()
+            self.assertEqual(kept[:2], ["20260101-000003-7", "20260101-000004-7"])
+            self.assertEqual(len(kept), 3, "the run itself is the third")
+
+    def test_never_touches_another_folder(self):
+        others = ["build/test-results/my notes", "build/other/20250101-000000-1",
+                  "elsewhere/20250101-000000-1"]
+        self.run_script("unit", older=others + [
+            f"build/test-results/20260101-00000{n}-7" for n in range(5)])
+        for path in others:
+            self.assertTrue((self.root / path / "log").exists(), path)
+
+    def test_low_disk_space_stops_the_run(self):
+        run = self.run_script("unit", free_mb=15_359, xcodebuild="echo ran")
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("only 14 GB free", run.stderr)
+        self.assertNotIn("ran", run.stdout)
+        self.assertEqual(self.run_script("unit", free_mb=15_360).returncode, 0)
 
     def test_unreadable_result_is_not_called_zero_tests(self):
         run = self.run_script("unit", xcrun="exit 1")
