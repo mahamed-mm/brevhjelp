@@ -1,5 +1,7 @@
 # Phase 10 verification (the last run)
 
+> **Gate 10 passed on 25 December 2026** (founder: "APPROVED"), on simulator evidence. The Linux checks were green on pull request 11 and on `main` after the merge. The Swift suites do not run there; their evidence is the run below.
+
 The last run, 25 December 2026, 00:47 to 02:00, on commit `b368142`. Commits after it change documents only. iOS Simulator and this Mac only; CI is Linux only and the branch is not pushed. One run at a time: the package tests use every core.
 
 ## Suites

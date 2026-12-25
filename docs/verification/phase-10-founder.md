@@ -2,6 +2,8 @@
 
 Written for Gate 10, 25 December 2026. You can approve the gate and answer the rest later: each part says when the answer is needed. Every ruling of the phase stands in `docs/decisions.md`.
 
+> **25 December 2026:** Gate 10 is passed ("APPROVED") and the branch is on `main`. No question below was answered by that; each stays open until you answer it.
+
 ## 1. Before a real letter is sent
 
 1. **"Sent without your ID number" and "ID numbers are removed" can be untrue.** The app removes every ID number it recognises, but a few rare printed forms are missed. The app needs words like "the ID numbers we found", and one sentence on the preview: what to do if you still see your number. This is also legal question 22 in `docs/dpia-draft.md`.
@@ -78,8 +80,8 @@ How often this happens is not known before that evaluation.
 
 ## 6. Practical
 
-1. **Push:** only you push. Nothing from this branch is on GitHub yet.
-2. **Pictures:** the pictures of the screens were taken several times and make the repository large. Squash when `phase-10` goes to `main`?
+1. ~~**Push**~~ Done on 25 December 2026 (pull request 11).
+2. **Pictures:** the pictures of the screens were taken several times and make the repository large. ~~Squash when `phase-10` goes to `main`?~~ Merged on 25 December 2026 without squashing, so the older pictures stay in the history.
 3. **Before TestFlight:** app icon, privacy manifest (`PrivacyInfo.xcprivacy`) and build number.
 4. **Phone checklist:** `phase-8-device.md`, with a part "Added in Phase 10", at the start of Phase 11. No real letter before its item 1.
 5. **Three lines proposed for `phase-9-founder.md`**, not added; say yes or no:
