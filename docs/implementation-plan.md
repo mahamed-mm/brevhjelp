@@ -221,6 +221,9 @@ the DPA signed, and the model ID pinned to the non-retention class.
   - Contrast spot checks.
   - Switch Control and Full Keyboard Access focus order.
   - An RTL pseudo-locale run.
+- **Small points left by earlier reviews,** each to be done or dropped with a reason:
+  - `docs/archive/phase-8-review.md`: M11 and every row marked "Defer to Phase 12". T5a, T5b and T5d, on the removal of ID numbers, come first.
+  - `docs/archive/phase-10-review.md`: core minors 3 to 7 and app minors m5, m6 and m10. Number 4 is a test that proves nothing.
 - **Agents:** accessibility-reviewer, somali-language-reviewer, ai-pipeline-designer.
 - **Gate 12 passes when:**
   - Evals: 0 safety failures, 0 unverifiable deadlines, 0 non-allowlisted links.

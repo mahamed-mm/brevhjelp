@@ -194,8 +194,9 @@ The other answers in `phase-10-founder.md` can come at any time. Each becomes a 
   - R-12: `test_plist_doors_are_refused` (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`, `UIBackgroundModes`, `NSUserActivityTypes`).
   - R-28, proxy: `test_bedrock_is_the_only_client` (reads the imports: `boto3` and `botocore` only in `providers/bedrock.py`; `socket`, `http.client`, `urllib.request`, `ssl`, `smtplib`, `ftplib` nowhere; `http.server` only in `local.py`).
   - R-2: `test_nothing_is_written_to_a_file` (an audit hook on `open` in write mode around every path of the canary test, with a control that writes one).
+  - M11 of the Phase 8 review: `anUnlabelledNumberIsRemovedAfterOCR` (`PipelineTests`: until now every number that went through real text recognition had "Fødselsnummer:" before it).
   - R-23: `impossibleDatesAreStillRemoved` (numbers with day 00 or month 99 and right check digits, made in the test).
-- [ ] **Step 2:** The rule tests fail first; the last three may pass at once, and then a control proves that they can fail.
+- [ ] **Step 2:** The rule tests fail first; the last four may pass at once, and then a control proves that they can fail.
 - [ ] **Step 3: Implement.** **Step 4:** All nine quick checks and both suites pass. **Commit** `test: rules for the gaps of the traceability table`.
 
 ---

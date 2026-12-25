@@ -14,7 +14,7 @@
 | Privacy and law | `docs/dpia-draft.md`, `docs/privacy-review-phase10.md` |
 | Screens, colours, words | `design/screens.md`, `design/design-system.md`, `design/mockups/strings.md` |
 | Which pictures of the screens exist | `design/snapshot-coverage.md`, `design/code-map.md` |
-| Somali | `docs/somali-review-phase10.md` (open questions), `docs/somali-review-terms.md` (terms) |
+| Somali | `docs/somali-review-phase10.md` and `docs/somali-review-phase6.md` (open questions), `docs/somali-review-terms.md` (terms) |
 | Accessibility | `docs/a11y-review-phase10.md` |
 | Tests on a phone | `docs/verification/phase-8-device.md`, `docs/preparation/phone-checklist-phase-11.md` |
 | Which AI and which translation were compared | `docs/provider-comparison.md`, `docs/translation-api.md` |
@@ -22,6 +22,6 @@
 | Drafts for later phases | `docs/preparation/` |
 | How finished phases went | `docs/archive/` |
 
-`docs/archive/` holds what is finished: plans, claims, reviews and checks of Phases 3 to 8 and 10. Nobody needs to read it to work on the app, and nothing there is brought up to date. What is still true stands in the files above.
+`docs/archive/` holds what is finished: plans, claims, reviews and checks of Phases 3 to 8 and 10. Nothing there is brought up to date. Where a point in it is still open, a file above names the place: `docs/implementation-plan.md` does so for Phase 12.
 
-`python3 tools/check_links.py` fails when a file named in a document does not exist.
+`python3 tools/check_links.py` fails when a document names another one by its full path and it does not exist. It does not look at plans, the archive or short names.
