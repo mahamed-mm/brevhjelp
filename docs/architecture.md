@@ -1,7 +1,7 @@
 # Brevhjelp — Architecture proposal and module boundaries
 
 Status: Phase 4 draft, 2026-12-20, revised the same day to apply the Phase
-4 privacy review (`docs/privacy-review-phase4.md` P4-1 to P4-5, P4-11 to
+4 privacy review (`docs/archive/privacy-review-phase4.md` P4-1 to P4-5, P4-11 to
 P4-14 and "Answers to the architect"). Owner: ios-architect. Documentation only:
 no Swift, no package manifest, no Xcode change. The existing Xcode template
 is frozen until Gate 6. Sections 2 to 5 and 7 were brought up to the code on
@@ -10,12 +10,12 @@ above 17 is a ruling of Phase 10 (`docs/decisions.md`), P10-n a finding of
 `docs/privacy-review-phase10.md`; P1 to P17 are the proxy rules of pipeline section 9.
 
 Inputs: `docs/ai-pipeline.md` (the specification this document implements),
-`docs/privacy-review-phase4.md`, `CLAUDE.md` (guardrails G1 to G8), `docs/decisions.md`,
+`docs/archive/privacy-review-phase4.md`, `CLAUDE.md` (guardrails G1 to G8), `docs/decisions.md`,
 `docs/dpia-draft.md` (requirements register R-1 to R-20, data inventory D1
 to D18), `docs/user-flows.md` (marker table, Flow 6), `design/screens.md`
 (section 1 and the notes addressed to ios-architect), `docs/prd.md`
 (features 5 to 11, 18, 21, 23; risks 1, 5, 14, 15, 16; Q7, Q16, Q17, Q21,
-Q22), `docs/privacy-review-phase3.md` (S3, S7, S9).
+Q22), `docs/archive/privacy-review-phase3.md` (S3, S7, S9).
 
 `docs/ai-pipeline.md` is the single specification for redaction (its
 section 2), the request payload (3), the output schema (4), quote

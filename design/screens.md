@@ -1,13 +1,13 @@
 # Brevhjelp — Information architecture and screen inventory
 
 Status: Phase 3 draft, 2026-12-20, revised the same day with the privacy
-review addendum (`docs/privacy-review-phase3.md`, S1 to S12) and the Phase 4
+review addendum (`docs/archive/privacy-review-phase3.md`, S1 to S12) and the Phase 4
 pipeline decisions (`docs/ai-pipeline.md` 3.1, 4, 8) applied, and aligned
-with the Phase 5 accessibility review (`docs/a11y-review-phase5.md`) and
-the Phase 6 reviews (`docs/a11y-review-phase6.md`,
-`docs/privacy-review-phase6.md`). Awaiting Gate 3.
+with the Phase 5 accessibility review (`docs/archive/a11y-review-phase5.md`) and
+the Phase 6 reviews (`docs/archive/a11y-review-phase6.md`,
+`docs/archive/privacy-review-phase6.md`). Awaiting Gate 3.
 Updated 2026-12-24 (Phase 10) to say what the app does. "P…" is a ruling
-of the Phase 10 ledger, "R…" one of `docs/plans/phase-10.md`.
+of the Phase 10 ledger, "R…" one of `docs/archive/plan-phase-10.md`.
 Owner: ui-designer. Inputs: `docs/user-flows.md` (13 screen names, unchanged),
 `docs/prd.md` sections 4 and 5, `research/summary.md`.
 Not in this document: colours, type sizes, spacing, icons, mockups. Those are

@@ -65,8 +65,8 @@ Each is one commit, with all suites that it touches green before and after. No b
 ### R5: Documents in order
 
 - `docs/README.md`: one page, what stands where and which file wins.
-- Finished papers move to `docs/archive/`: the plans of Phases 7 to 10, their claims and reviews, the Figma checks, the reviews of Phases 3 to 6, and `research/`. Moved, not deleted. Links are corrected, and a check fails on a dead link.
-- `docs/decisions.md` (139 KB, read by every helper) keeps what is in force; rows that a later row replaced move to `docs/archive/decisions-replaced.md`.
+- Finished papers move to `docs/archive/`: the plans of Phases 7, 8 and 10, the claims and reviews, the Figma checks, and the reviews of Phases 3 to 6. Moved, not deleted. Links are corrected, and a check fails on a dead link.
+- **Not done, against the first draft of this plan:** `docs/decisions.md` stays whole, because only about 11 of its 402 rows were replaced, about 2 % of the file. `research/` stays where it is: it already is a folder of its own, and `CLAUDE.md` and two agents point to it. Files that Phase 11 still writes to stay too: the plan of Phase 9 and `phase-8-verification.md`.
 
 ### In Phase 11, not here
 

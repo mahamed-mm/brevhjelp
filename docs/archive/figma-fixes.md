@@ -1,6 +1,6 @@
 # Figma review — creator's fix log
 
-Date: 2026-12-20. Responds to docs/figma-review.md (reviewer pass, 36
+Date: 2026-12-20. Responds to docs/archive/figma-review.md (reviewer pass, 36
 findings). These are the CREATOR's claims; the verifier checks them in the
 file. Figma file LahLIw3nnbtC8IWQJEDCnA, pages "01 — Design System" and
 "02 — UI Screens & Flow".
@@ -29,7 +29,7 @@ creator kept all three and built fixes on top of them.
 | R13 | Fixed | 07b gains Language group, sender-and-type line, "What the letter says" card (items 2 and 3 with their quotes; item 1 depends on the unverified deadline) and Official Link Row. |
 | R14 | Fixed | 05b letter text replaced by the Expanded panel with the full running-example letter (heading "Qoraalka la dirayo"). |
 | R15 | Fixed | Icon Row Step variant now carries the symbol as well as the number; 03b steps use gearshape, camera, switch.2. |
-| R16 | Unresolved — scope | No AX-size or RTL frames in Figma. Figma cannot render Dynamic Type; the 11 required AX/RTL mocks exist and were measured in HTML (docs/phase6-verification.md). |
+| R16 | Unresolved — scope | No AX-size or RTL frames in Figma. Figma cannot render Dynamic Type; the 11 required AX/RTL mocks exist and were measured in HTML (docs/archive/phase6-verification.md). |
 | R17 | Partly | Original Text Panel Expanded componentised. Error Card, Blur Banner, Thumbnail Strip, history row, items card, read-back card and sheets remain token-bound local frames; Privacy Cover, Understanding Prompt and Confirm Sheet components not built (Confirm uses Apple's Alert). |
 | R18 | Fixed | 8 text layers and 8 descriptions/variable notes on page 01 corrected. |
 | R19 | Fixed (text) | "Waxaan saarnay 1 lambar aqoonsi." Leading icon not added. |
@@ -101,7 +101,7 @@ Creator's claims; to be checked by the pass-2 verifier.
 
 **Still not built**: Camera Denied manual fallback (`denied.manual_heading` has no Somali or Norwegian copy yet: founder); AX-size and RTL frames (R16); Understanding Prompt placement (Q20); Support / Privacy policy / About sub-pages of Settings (no designed content).
 
-### Pass 2, round 2 — after docs/figma-verification-pass2.md
+### Pass 2, round 2 — after docs/archive/figma-verification-pass2.md
 
 | Finding | Status | Change |
 |---|---|---|
@@ -157,7 +157,7 @@ Creator's claims; to be checked by the pass-3 verifier.
 
 Not done: R16 (AX-size and RTL frames), Confidence Badge label property, primitive spacing on the Sheet, Read-back (sender and type uncertain) on 07 still local, `about.body` maker (founder, before release).
 
-### Pass 3, round 2 — after docs/figma-verification-pass3.md
+### Pass 3, round 2 — after docs/archive/figma-verification-pass3.md
 
 | Finding | Status | Change |
 |---|---|---|

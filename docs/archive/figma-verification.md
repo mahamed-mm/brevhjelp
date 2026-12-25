@@ -4,7 +4,7 @@ Status: **NOT YET APPROVED.** Approval belongs to the founder.
 
 - File `LahLIw3nnbtC8IWQJEDCnA`, pages `01 — Design System` (11:2) and
   `02 — UI Screens & Flow` (11:3). Verified 2026-12-20.
-- Inputs: docs/figma-review.md (R1–R36), docs/figma-fixes.md (creator log),
+- Inputs: docs/archive/figma-review.md (R1–R36), docs/archive/figma-fixes.md (creator log),
   checked against CLAUDE.md, design/design-system.md, design/screens.md,
   docs/user-flows.md and design/mockups/strings.md.
 - Method: read-only `use_figma` scripts (structure, bindings, component
@@ -36,7 +36,7 @@ file shows now.
 | R13 | Yes | Fixed → **Mostly** | 07b now has Language (33:1260), heading, sender/type line, Card, Deadline Banner Uncertain, "What the letter says" (33:1270), Contact Block Primary, Official Link Row (33:1292), Expanded panel, Done. **Order differs from screens.md 2.10 B:** "What the letter says" (y 1003) comes before Contact Block (y 1522). The spec puts it as block 10, after the Official Link Row. |
 | R14 | Yes | Fixed → **Yes** | Panel text in 05b, 06, 06b, 07, 07b and 06f is identical (578 chars). It contains "1 180 kroner", the meldekort paragraph, "Du har rett til å klage", the phone sentence and "Med vennlig hilsen". Every «…» quote on 06 (6), 06b (6), 07 (1) and 07b (3) appears verbatim in it (script check, 0 missing). |
 | R15 | Yes | Fixed → **Yes** | Icon Row Style=Step now has number + icon slot. 03b screenshot shows gearshape, camera and switch.2 on steps 1–3. |
-| R16 | Yes (design-system 12) | Unresolved — scope → **Yes** | No AX or RTL frames on page 02. docs/phase6-verification.md exists (HTML evidence, not checked in this pass). |
+| R16 | Yes (design-system 12) | Unresolved — scope → **Yes** | No AX or RTL frames on page 02. docs/archive/phase6-verification.md exists (HTML evidence, not checked in this pass). |
 | R17 | Yes | Partly → **Yes** | Only the Expanded panel was componentised. Local stand-ins remain: Error Card 24:838, Blur Banner 21:283, Thumbnail Strip 21:314, 3 History rows (24:1024/1032/1046), 4 sheets, 3 "What the letter says" frames, 3 read-back frames, 06b "Contact (uncertain)", 2 Camera circles, the hand-built 03/03r top bar. No Privacy Cover, Understanding Prompt or Confirm Sheet component. |
 | R18 | Yes | Fixed → **Partly** | No text layer on page 01 contains `&#39;`/`&amp;` (0 found). **Settings Row 14:220 description reads "Apple&amp;#39;s … &amp;#39;Toggle - Switch&amp;#39;", so a literal entity is still stored.** Seven more descriptions (Nav Bar, Quiet Link, Source Quote, AI Disclosure, Language Switcher, Empty State, Progress Bar) read back with `&#39;`. That may be API escaping, but no description reads back a raw apostrophe. Check in the Figma UI. |
 | R19 | Yes | Fixed (text) → **Yes** | 05b reads "Waxaan saarnay 1 lambar aqoonsi." No `lock.shield` icon, as the log says. |

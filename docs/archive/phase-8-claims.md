@@ -56,7 +56,7 @@ Per-target counts (Swift Testing, simulator): DocumentTextTests 21, DiagnosticLo
 
 ## Fix wave (2026-12-21, after the whole-branch review)
 
-The fix wave for `docs/verification/phase-8-review.md` (I1, M1–M6, T1a, T1c, T5c, T6-1, T8a, T8d, T10a, T14b, T15a) changed the counts above. The rows above are the creator's claims before the fix wave and are left as written; these are the counts after it (simulator, iPhone 18 Pro, iOS 27.2, 2026-12-21):
+The fix wave for `docs/archive/phase-8-review.md` (I1, M1–M6, T1a, T1c, T5c, T6-1, T8a, T8d, T10a, T14b, T15a) changed the counts above. The rows above are the creator's claims before the fix wave and are left as written; these are the counts after it (simulator, iPhone 18 Pro, iOS 27.2, 2026-12-21):
 
 - `cd DocumentCore && xcodebuild test -scheme DocumentCore-Package -destination "$(../tools/sim-destination.sh)" -enableCodeCoverage YES` → `** TEST SUCCEEDED **`. Swift Testing: 12 test runs, **248 tests**, all passed (`savedFilesHaveCompleteProtection` skipped on the simulator, as before).
 - Per target: DocumentTextTests 24 (+3, M1), DiagnosticLogTests 3, RedactionTests 69 (+1 M1 end to end, +1 T5c), SchemaTests 8, LetterSchemaTests 65 (+2 T10a, +2 M4), CaptureTests 6, RecognitionTests 5, LetterReviewTests 28, SecureStoreTests 12 (T14b changes an existing device-only test), PrivacyUITests 8, ExplainClientTests 16, PipelineTests 4 (+1 M6 path test).

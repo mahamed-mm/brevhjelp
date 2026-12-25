@@ -1,6 +1,6 @@
 # Phase 11 — Integration and Privacy Verification Implementation Plan
 
-> **Order:** if the founder approves `docs/plans/refactor-before-phase-11.md`, that comes first, and its storage rules join the Global Constraints below.
+> **Order:** `docs/plans/refactor-before-phase-11.md` comes first (approved 2026-12-25).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -33,6 +33,10 @@ Where they disagree: `docs/decisions.md` (latest row) wins, then the DPIA, then 
 - **Phone captures** (`.pcap`, backups, container copies) stay in `~/phase11`, outside the repository. Claude never opens a `.pcap` file or a backup folder.
 - **Helpers:** one look, one fix, one more test run, then hand back. At most three builders. A fault that can show a false deadline, let an ID number out or send a letter unseen is never joined open.
 - **One Xcode run at a time.** The nine quick checks run before every commit.
+- **Disk space:** `tools/app-tests.sh` does not start with less than 15 GB free. No new helper folder then either: tell the founder. At most three helper folders; a joined one is handed to the clean-up before the next three start.
+- **Helper folders without pictures:** only a task that changes a screen gets `SnapshotTests/References` (`git sparse-checkout`).
+- **Pictures are taken once,** at the end of the phase. Until then a changed picture is looked at and not committed.
+- **Few documents:** one evidence file, `docs/verification/phase-11.md`, and one list for the founder.
 - **Git:** branch `phase-11`, one commit for each task. The founder pushes.
 
 ## Rulings made while writing this plan (founder may overturn)
@@ -359,7 +363,7 @@ Needs Tasks 3a to 5 and a passed V-C.
 
 - [ ] **Step 1:** privacy-reviewer (can block), ios-architect and a code reviewer read the whole branch. One round of fixes.
 - [ ] **Step 2:** The last run on the final commit: all suites, `release`, `release-logs`, `leak-audit.sh`, the nine checks.
-- [ ] **Step 3:** `docs/verification/phase-11-{claims,review,verification}.md`; no open row in the traceability table, or a residual that the founder accepted in writing. Update `CLAUDE.md` and `docs/decisions.md`.
+- [ ] **Step 3:** `docs/verification/phase-11.md` with claims, review and verification; no open row in the traceability table, or a residual that the founder accepted in writing. Update `CLAUDE.md` and `docs/decisions.md`.
 - [ ] **Step 4: STOP: Gate 11.**
 
 ## Not in this phase

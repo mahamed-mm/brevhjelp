@@ -5,7 +5,7 @@
 **This document claims nothing as passed.**
 
 - **A test that exists is not evidence for the final build.** Each test must run again on the build that goes to Gate 11, with its output kept.
-- No test was run for this draft. The tests named without "planned" were read in the source. Planned tests are names from `docs/plans/phase-10.md` and may change.
+- No test was run for this draft. The tests named without "planned" were read in the source. Planned tests are names from `docs/archive/plan-phase-10.md` and may change.
 - The Swift suites do not run in CI (decision 2026-12-22, Linux only). Their only evidence is a local run on the Mac.
 
 ## States
@@ -106,7 +106,7 @@ The first two rows carry the state "requirement out of date". The others are sti
 |---|---|---|---|
 | R-26 | It describes an offline sentence that no longer exists | `docs/decisions.md`, 2026-12-20, V-G fallback | "The app never says that the text has not left the phone. Every send failure shows the service sentence." Also clean up `design/screens.md` and the V-G lines in `docs/implementation-plan.md`, which still describe the old behaviour |
 | R-9 | Attestation was not adopted | Register status "Closed" | Keep it as closed, "not applicable unless attestation is adopted". No evidence needed at Gate 11 |
-| R-27 | It demands an Apple citation that the search did not find | `docs/verification/phase-7-verification.md`: "V-C has no Apple on-device statement" | Founder and privacy-reviewer decide whether the airplane-mode run and the network capture are enough. Suggested: "Apple citation if one exists; otherwise the lack of one is recorded." |
+| R-27 | It demands an Apple citation that the search did not find | `docs/archive/phase-7-verification.md`: "V-C has no Apple on-device statement" | Founder and privacy-reviewer decide whether the airplane-mode run and the network capture are enough. Suggested: "Apple citation if one exists; otherwise the lack of one is recorded." |
 | R-22 | "One regeneration, else blanked" | `docs/ai-pipeline.md` P10 (f2) replaces the digits directly, and the tests do the same | "Replaced in place by `[number removed]`; no regeneration." Also record that two separators in a row break the run (`test_two_separators_in_a_row_break_the_run`) |
 | R-18 | "Founder confirmation pending" | Confirmed 2026-12-21 | Update the status |
 | Network check (plan, Phase 11) | "Only the three fields and the two pinned headers" | `ExplainClient.swift` also sets `Accept` and `Content-Type`, and iOS adds transport headers | Use the list in P11 check 9 |

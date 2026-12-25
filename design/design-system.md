@@ -1,15 +1,15 @@
 # Brevhjelp — Design system
 
 Status: Phase 5 draft, 2026-12-20, revised the same day with the
-accessibility review applied (`docs/a11y-review-phase5.md`: 1 blocker, 11
+accessibility review applied (`docs/archive/a11y-review-phase5.md`: 1 blocker, 11
 major, 17 minor; all blocker and major items resolved, minors applied as
 plain edits), and revised again with the Phase 6 review fixes
-(`docs/a11y-review-phase6.md` blocker and majors 1 to 5 plus minors;
-`docs/privacy-review-phase6.md` F6-1, F6-2, F6-7). Awaiting Gate 5.
+(`docs/archive/a11y-review-phase6.md` blocker and majors 1 to 5 plus minors;
+`docs/archive/privacy-review-phase6.md` F6-1, F6-2, F6-7). Awaiting Gate 5.
 Owner: ui-designer (this Phase 6 pass by the screens.md owner; the original
 author was not active).
 Updated 2026-12-24 (Phase 10) to say what the app does. "P…" is a ruling
-of the Phase 10 ledger, "R…" one of `docs/plans/phase-10.md`.
+of the Phase 10 ledger, "R…" one of `docs/archive/plan-phase-10.md`.
 Inputs: `design/screens.md` (sections 3 and 4), `research/summary.md`,
 `docs/decisions.md` (Privacy Cover, `SFSafariViewController`, amber "Check
 this" rows, Multi-page prompt once after the scanner returns).
@@ -1815,7 +1815,7 @@ Motion is minimal and never decorative.
   quote nested beneath a new label `deadline.period_label`, no amber, no
   date; this document has reserved the slot.
 
-Questions raised by the accessibility review (`docs/a11y-review-phase5.md`
+Questions raised by the accessibility review (`docs/archive/a11y-review-phase5.md`
 section 4), carried here in the reviewer's words:
 
 - **Q-A1. Read-aloud of the Somali explanation.** Would hearing the
@@ -1884,7 +1884,7 @@ Phase 6 must produce these, each at the size named, before Gate 6:
 ## Notes for other agents
 
 - **accessibility-reviewer (Phase 6 pass):** the blocker and majors 1 to 5
-  from `docs/a11y-review-phase6.md` are applied in this revision:
+  from `docs/archive/a11y-review-phase6.md` are applied in this revision:
   digit-group break rule (3.2, 3.5, 6.8); Jump to Send after the count line
   (6.2, 12.8); Stop before the wait line with the bar segment in
   `text-primary` (6.18, 12.7); the AX3+ "no symbol on the text line" rule as
@@ -1895,12 +1895,12 @@ Phase 6 must produce these, each at the size named, before Gate 6:
   scrolls sideways (6.21); Confidence Badge 1 pt edge under Increase
   Contrast (6.10). Major 6 (medium-confidence, not-found banner and
   Text Review "Check this" mocks) and the unmocked components are for the
-  mockup agents. The privacy pass (`docs/privacy-review-phase6.md`) adds
+  mockup agents. The privacy pass (`docs/archive/privacy-review-phase6.md`) adds
   the neutral `processing.sending` line before the reassurance (6.18) and
   the names/amounts reminder on both Redaction Preview variants (6.2 order
   note, screens.md 2.7).
 - **accessibility-reviewer:** every blocker and major from
-  `docs/a11y-review-phase5.md` is applied: Error Card as a sheet at AX1+
+  `docs/archive/a11y-review-phase5.md` is applied: Error Card as a sheet at AX1+
   (6.19); Callout dropped entirely, Body is the floor (3.1); Thumbnail Strip
   measured breakpoint and 72 × 96 (6.21); History on-state Turn-off button
   (6.23); Redaction Chip wrap-inside rule and paragraph-level VoiceOver

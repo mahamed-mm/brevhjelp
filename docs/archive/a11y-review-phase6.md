@@ -4,7 +4,7 @@ Date: 2026-12-20. Reviewer: accessibility-reviewer. Input: the 37 HTML
 files in `design/mockups/` (entry `index.html`, conventions `README.md`,
 copy `strings.md`, shared CSS in `assets/`), read against
 `design/design-system.md` (post-Phase-5 revision, sections 3.1, 3.3, 5.1,
-5.3, 6.x, 12) and `docs/a11y-review-phase5.md`.
+5.3, 6.x, 12) and `docs/archive/a11y-review-phase5.md`.
 
 Measurements marked **(measured)** were taken by the lead in a real
 browser on macOS with SF Pro and are treated as facts. Everything else is

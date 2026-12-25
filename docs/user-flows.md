@@ -2,7 +2,7 @@
 
 Status: Phase 3 draft, 2026-12-20. Awaiting Gate 3.
 Updated 2026-12-24 (Phase 10) to say what the app does. "P…" is a ruling
-of the Phase 10 ledger, "R…" one of `docs/plans/phase-10.md`.
+of the Phase 10 ledger, "R…" one of `docs/archive/plan-phase-10.md`.
 Owner: product-planner. Screens are designed by ui-designer in
 `design/screens.md` using the screen names below, unchanged.
 

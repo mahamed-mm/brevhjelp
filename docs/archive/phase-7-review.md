@@ -1,6 +1,6 @@
 # Phase 7 review (independent reviewer, final whole-branch review)
 
-Branch `phase-7`, range `6407044..fd82429` (19 commits). Reviewed against `docs/plans/phase-7.md` (Global Constraints and Review Focus binding), `docs/implementation-plan.md` Phase 7 and sections 4–5, `docs/architecture.md` 2.1, 2.2, 3.3, 3.6, 3.7, 5 (L1, L2, L14), 9, 12, `docs/ai-pipeline.md` 2.5, 3.2, 4.1, 7.1–7.3, the controller ledger (rulings R1–R16) and `docs/verification/phase-7-claims.md`. Read-only. The Swift suites were not rerun (the controller asked me not to); results for those come from the claims.
+Branch `phase-7`, range `6407044..fd82429` (19 commits). Reviewed against `docs/archive/plan-phase-7.md` (Global Constraints and Review Focus binding), `docs/implementation-plan.md` Phase 7 and sections 4–5, `docs/architecture.md` 2.1, 2.2, 3.3, 3.6, 3.7, 5 (L1, L2, L14), 9, 12, `docs/ai-pipeline.md` 2.5, 3.2, 4.1, 7.1–7.3, the controller ledger (rulings R1–R16) and `docs/archive/phase-7-claims.md`. Read-only. The Swift suites were not rerun (the controller asked me not to); results for those come from the claims.
 
 ## Cheap checks I re-ran (2026-12-20, HEAD fd82429)
 
@@ -37,7 +37,7 @@ No Critical findings.
 - *Failure scenario:* VisionKit materialises page images, or caches them under `tmp/` or `Library/Caches`, only when `imageOfPage` or `.cgImage` is called. S1 then shows an empty diff, V-B is recorded as true, and the production flow (which always reads the images, architecture 3.8 and 9.4 / L21) writes letter photos to the container unnoticed.
 - *Fix:* Give S1 a second button, "Scan, read every page image, then snapshot". It should construct a `CaptureModel(retainImages: true)`, call `.cgImage` on each image as OCR would, and then run the same immediate and +2 s diffs. Record both variants in V-B and make the images-read variant the decisive one.
 
-**I2. The V-G checklist cannot falsify the safety-critical half of the claim, and it calls the wrong case decisive.** `docs/verification/phase-7-spikes.md:116`; `SpikeLab/Spikes/BytesSentSpike.swift:44` (1 KB body); `tools/spike_server.py:4-7` (no partial-read mode).
+**I2. The V-G checklist cannot falsify the safety-critical half of the claim, and it calls the wrong case decisive.** `docs/archive/phase-7-spikes.md:116`; `SpikeLab/Spikes/BytesSentSpike.swift:44` (1 KB body); `tools/spike_server.py:4-7` (no partial-read mode).
 - The risky misclassification is this: body bytes left the phone, but `countOfBytesSent == 0` and the error is in the offline list (architecture 3.6), so the app wrongly says "has not left your phone".
 - Case (a), airplane mode before connecting, can only confirm the harmless half, 0 bytes when nothing could be sent. Case (c) sends a 1 KB body in the same write as the headers, so it never exercises a partial upload.
 - *Failure scenario:* when the network drops mid-upload of a 40 000-character letter (about 80 KB or more), the counter lags or reports 0 with `-1009`. V-G is still recorded as true, and users see the false offline sentence.
@@ -47,11 +47,11 @@ No Critical findings.
   - Reword line 116: (a) and (d) are both required.
   - Note in V-G that HTTPS, HTTP/2 and HTTP/3 behaviour against the real proxy is re-checked in Phase 9 against staging, and add that to the Phase 9 plan.
 
-**I3. V-I (Somali plural rules) and the plural half of V-H cannot be observed.** `SpikeLab/SpikePlurals.xcstrings` and `App/Resources/Localizable.xcstrings` key `redact.count.some`: the `so` one/other values are identical (`Waxaan saarnay %lld lambar aqoonsi.`), and so are the `nb` values (`Vi fjernet %lld ID-nummer.`). `docs/verification/phase-7-spikes.md:157` already shows identical output for n = 0, 1, 2.
+**I3. V-I (Somali plural rules) and the plural half of V-H cannot be observed.** `SpikeLab/SpikePlurals.xcstrings` and `App/Resources/Localizable.xcstrings` key `redact.count.some`: the `so` one/other values are identical (`Waxaan saarnay %lld lambar aqoonsi.`), and so are the `nb` values (`Vi fjernet %lld ID-nummer.`). `docs/archive/phase-7-spikes.md:157` already shows identical output for n = 0, 1, 2.
 - *Failure scenario:* the founder marks V-I true even though Foundation might be applying the `other` (or the en) rule for Somali. The device run cannot tell the two apart.
 - *Fix:* in the spike-only `SpikePlurals.xcstrings`, give `so` and `nb` tagged variants, for example `[one] %lld` and `[other] %lld`. These are test markers, not copy, so no founder approval is involved, and the app catalog stays untouched. Expected per CLDR: `so` uses one for n = 1 and other for 0 and 2. For nb, the existing `multipage.count` (`side` / `sider`) also discriminates. Add both lines to the V-H and V-I checklists.
 
-**I4. The V-F checklist mixes up two different kinds of evidence and leaves out the case the architecture flags as risky.** `docs/verification/phase-7-spikes.md:94-98`; architecture L14.
+**I4. The V-F checklist mixes up two different kinds of evidence and leaves out the case the architecture flags as risky.** `docs/archive/phase-7-spikes.md:94-98`; architecture L14.
 - The checklist says "for each of … Control Centre, Notification Centre, an incoming call: open the app switcher and screenshot SpikeLab's card". You cannot open the switcher from Control Centre, and once Control Centre closes the app is active again. The card therefore only ever shows the switcher gesture, so three of the five cases produce no evidence of their own.
 - The slow swipe-up from the home indicator (L14: resign-active and snapshot in quick succession) is not listed.
 - *Fix:* rewrite the checklist case by case:
@@ -60,12 +60,12 @@ No Critical findings.
   - **Control Centre, Notification Centre, and an incoming-call banner or full-screen call:** take a device screenshot while the overlay is showing (this shows live visibility behind the blur). Then go Home and screenshot the switcher card.
   - **Optional:** relaunch from cold and note whether the stored snapshot flashes (`ignoreSnapshotOnNextApplicationLaunch`).
 
-**I5. V-M has no precondition, so a false verdict is likely for the wrong reason.** `docs/verification/phase-7-spikes.md:206-217`.
+**I5. V-M has no precondition, so a false verdict is likely for the wrong reason.** `docs/archive/phase-7-spikes.md:206-217`.
 - The simulator run (top-level Settings opened) was made before SpikeLab had requested any permission. Whether an app has its own Settings page at that point depends on iOS version and on whether the app has anything to show there. The production case is Camera Denied, where the camera permission has already been asked and refused.
 - *Failure scenario:* the founder runs S5 before S1 and sees the top-level list. V-M is recorded false, and the deep link is replaced by the manual-steps variant for no reason.
 - *Fix:* add a precondition: run S1 first and deny camera access when asked (or deny it in Settings), then tap the link. Because the claim names the minimum iOS version (17) and the founder's iPhone is probably newer, also run the iOS 17 simulator runtime as secondary evidence, and state which iOS version the verdict covers.
 
-**I6. The founder's device run has no setup section, and the obvious way to sign the app breaks the generated project.** `project.yml:22, :40` (placeholder bundle ids, R2; no `DEVELOPMENT_TEAM`); `docs/verification/phase-7-spikes.md:1-24`.
+**I6. The founder's device run has no setup section, and the obvious way to sign the app breaks the generated project.** `project.yml:22, :40` (placeholder bundle ids, R2; no `DEVELOPMENT_TEAM`); `docs/archive/phase-7-spikes.md:1-24`.
 - Setting the team or bundle id in Xcode's Signing tab edits the generated `project.pbxproj`. The next `xcodegen generate` then wipes the change, and the founder's team id may get committed.
 - Xcode 27 will also offer "Update to recommended settings" (`LastUpgradeCheck = 1600`), which changes the generated file further.
 - The checklist also never mentions Developer Mode or trusting the developer profile, both required to run a personal-team build on iOS 16 and later.
@@ -77,7 +77,7 @@ No Critical findings.
   - Enable Developer Mode on the iPhone, and trust the profile under Settings > General > VPN & Device Management.
   - Do not commit a changed `project.pbxproj` unless it was regenerated.
 
-**I7. Three Apple documentation citations are still missing. They are Claude's job, not the founder's.** `docs/verification/phase-7-spikes.md:57` (V-C part c), `:84` (V-E), `:182` (V-K, which is documentation-only by design).
+**I7. Three Apple documentation citations are still missing. They are Claude's job, not the founder's.** `docs/archive/phase-7-spikes.md:57` (V-C part c), `:84` (V-E), `:182` (V-K, which is documentation-only by design).
 - Plan Task 9 step 2(c) and Task 11 step 3 assign these to Claude. Gate 7 requires V-E and V-K to have a documented basis, and DPIA R-27 makes the citation one of the three parts of V-C evidence.
 - *Fix:* fetch and cite the Apple pages:
   - **V-C:** the Vision text-recognition documentation.

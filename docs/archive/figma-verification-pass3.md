@@ -1,7 +1,7 @@
 # Figma verification — pass 3 (open design items)
 
 Date: 2026-12-20 · File `LahLIw3nnbtC8IWQJEDCnA` · Verifier: independent, read-only (no node was created, edited, moved or re-wired).
-Claims checked: "Pass 3 — open design items (2026-12-20)" in `docs/figma-fixes.md`.
+Claims checked: "Pass 3 — open design items (2026-12-20)" in `docs/archive/figma-fixes.md`.
 Sources of truth: `design/screens.md` (2.9, 2.12, 2.13), `design/design-system.md` (3.2, 4.x, 5.2, 6.6, 6.15, 6.20, 6.21, 6.23, 6.24), `design/mockups/strings.md`, `design/mockups/06-result.{so,nb,en}.html`, `06b`, `06c`, `07b`, `09b`, `10`, `10b`, `04`, `04b`, `05` mockups, `docs/decisions.md`, `CLAUDE.md`.
 Method: Plugin-API read-backs (node trees, component property definitions and references, variable bindings, text styles, reactions), `get_interaction_context`, and screenshots of 04, 04b, 02, 06xn, 09b, 10b and the Understanding Prompt set.
 
@@ -75,7 +75,7 @@ Founder-only items unchanged: Somali copy approval (all Somali still draft), `ab
 
 ## Re-verification, round 2
 
-Checks of "Pass 3, round 2 — after docs/figma-verification-pass3.md" in `docs/figma-fixes.md` and the new pass-3 row at the end of `docs/decisions.md`. Read-only as before: property references read from the components (no temporary nodes), node read-backs, screenshots of 04, 09b and 10b.
+Checks of "Pass 3, round 2 — after docs/archive/figma-verification-pass3.md" in `docs/archive/figma-fixes.md` and the new pass-3 row at the end of `docs/decisions.md`. Read-only as before: property references read from the components (no temporary nodes), node read-backs, screenshots of 04, 09b and 10b.
 
 | # | Round-2 claim | Verdict | Evidence |
 |---|---|---|---|

@@ -3,7 +3,7 @@
 **Status: PROPOSED. Nothing in this document starts until the founder replies
 "APPROVED — START BUILD" after Gate 6** (CLAUDE.md working rules). Gate 6
 (final design approval) is still open: the Figma design is NOT YET APPROVED
-(`docs/figma-verification-pass3.md`). This plan is the "implementation plan
+(`docs/archive/figma-verification-pass3.md`). This plan is the "implementation plan
 first" that CLAUDE.md requires before any code.
 
 Date: 2026-12-20. Sources: `docs/architecture.md` (modules, tests, verify
@@ -217,7 +217,7 @@ the DPA signed, and the model ID pinned to the non-retention class.
 - **Accessibility:**
   - VoiceOver walkthrough of every flow.
   - V-J (from Gate 7), on a device: does VoiceOver switch to Norwegian for a quote block marked with a language attribute? If not, swap in the UIKit speech-language label.
-  - Dynamic Type up to AX5 (the 11 mocks in `docs/a11y-review-phase6.md` as acceptance references).
+  - Dynamic Type up to AX5 (the 11 mocks in `docs/archive/a11y-review-phase6.md` as acceptance references).
   - Contrast spot checks.
   - Switch Control and Full Keyboard Access focus order.
   - An RTL pseudo-locale run.
@@ -286,11 +286,11 @@ the DPA signed, and the model ID pinned to the non-retention class.
 
 ## 5. Verification plan
 
-**Per phase, the same three roles as the design work.**
+**Per phase, the same three roles as the design work.** From Phase 11 on they write into one file, `docs/verification/phase-<N>.md`, with one part for each role (decision 2026-12-25).
 
-1. **Creator** (the lead agent for the phase) builds and writes its claims into `docs/verification/phase-N-claims.md`.
-2. **Reviewer** (an independent agent with read access only) reviews the code and the evidence against the phase's sources of truth and writes `docs/verification/phase-N-review.md`.
-3. **Verifier** (a fresh agent, read-only) checks the reviewer's findings and the creator's claims against the code, the tests and the device evidence. It writes `docs/verification/phase-N-verification.md`, marking each item passed / failed / not verifiable.
+1. **Creator** (the lead agent for the phase) builds and writes its claims.
+2. **Reviewer** (an independent agent with read access only) reviews the code and the evidence against the phase's sources of truth and writes the review.
+3. **Verifier** (a fresh agent, read-only) checks the reviewer's findings and the creator's claims against the code, the tests and the device evidence, marking each item passed / failed / not verifiable.
 4. Fixes go round once more. Anything that needs a founder decision is listed as unresolved, never guessed.
 5. The phase ends with a summary, open questions and a STOP until "APPROVED".
 
@@ -396,5 +396,5 @@ brevhjelp/
 
 1. The founder reviews this plan and answers the "before Phase 7" questions.
 2. Gate 6 closes when the founder approves the design and replies "APPROVED — START BUILD".
-3. Phase 7 begins with a task-level breakdown of Phase 7 only, written into `docs/plans/phase-7.md` and committed. Later phases get their task-level plan when they start, so each one reflects what the previous phase learned.
+3. Phase 7 begins with a task-level breakdown of Phase 7 only, written into `docs/archive/plan-phase-7.md` and committed. Later phases get their task-level plan when they start, so each one reflects what the previous phase learned.
 4. CLAUDE.md is updated with the Phase 7–14 table only once this plan is approved.

@@ -109,7 +109,7 @@ most also with an ending.
   founder decision on any of them.
 - Shown again above: S-06, S-07, S-11, S-12 and L-11 (rows 3, 4, 13, 14).
 - L-01 to L-10: see section 3.
-- That leaves **37** wording flags in `docs/somali-review-phase6.md`, open and
+- That leaves **37** wording flags in `docs/archive/somali-review-phase6.md`, open and
   not repeated here. The first to decide: S-01 (*ogeysiis* or *digniin*) and
   S-14 ("AI" without an explanation).
 - Every Somali string in the app is still `proposed`. None is founder-approved.

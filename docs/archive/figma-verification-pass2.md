@@ -4,11 +4,11 @@ Status: **NOT YET APPROVED.** Approval belongs to the founder.
 
 - File `LahLIw3nnbtC8IWQJEDCnA`, pages `01 — Design System` (11:2) and
   `02 — UI Screens & Flow` (11:3). Verified 2026-12-20 by an independent
-  verifier. The creator's log (docs/figma-fixes.md, "Pass 2") was treated as
+  verifier. The creator's log (docs/archive/figma-fixes.md, "Pass 2") was treated as
   a list of claims.
 - Sources of truth: CLAUDE.md, design/screens.md, design/design-system.md,
   design/mockups/strings.md, the HTML mockups named in the brief,
-  docs/user-flows.md. Context only: docs/figma-verification.md.
+  docs/user-flows.md. Context only: docs/archive/figma-verification.md.
 - Method: read-only `use_figma` scripts (structure, component properties,
   variable bindings, every visible text node, geometry, interactions,
   flow starts), `get_interaction_context` on page 02 (108 interactions),
@@ -140,7 +140,7 @@ Gate 6 inventory note: CLAUDE.md asks for "one NB + one EN" screen. 06n and 06e 
 ## Re-verification, round 2
 
 Checked read-only on 2026-12-20 against the creator's section "Pass 2,
-round 2 — after docs/figma-verification-pass2.md" in docs/figma-fixes.md.
+round 2 — after docs/archive/figma-verification-pass2.md" in docs/archive/figma-fixes.md.
 Same method as above: scripts (structure, bindings, every visible text
 node, geometry, interactions, flow starts), `get_interaction_context` on
 page 02 (108 interactions), and screenshots of 08c, 06f, 08, 05csn, 01s
@@ -185,7 +185,7 @@ were.
 ## Founder-decision round
 
 Checked read-only on 2026-12-20 against "Founder decisions applied
-(2026-12-20)" in docs/figma-fixes.md and the new rows at the end of
+(2026-12-20)" in docs/archive/figma-fixes.md and the new rows at the end of
 docs/decisions.md. Method: scripts over all 40 top-level frames on page 02
 (size, absolute Top bar, Status Bar, Home Indicator, Sheet and Alert bounds,
 horizontal overflow), component-property reads on page 01, text reads, flow

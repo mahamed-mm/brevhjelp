@@ -19,7 +19,7 @@ speaker) and `evals/README.md` section 3.4 (drafted by the lead).
   `founder-approved` and the artifact text matches the row exactly.
 - **Drift** means the same Norwegian concept with two Somali renderings in
   the repo. Drift is listed in the notes column and in
-  `docs/somali-review-phase6.md`; the founder picks which one stays.
+  `docs/archive/somali-review-phase6.md`; the founder picks which one stays.
 
 ## 1. The six public-sector terms
 

@@ -1,7 +1,7 @@
 # Remaining work, run with Ruflo
 
 Status: APPROVED by the founder 2026-12-23. Section 8 approved and carried out the same day. Section 6 started the same day at the founder's request; its drafts are in `docs/preparation/`. Made by three read-only planners (Phase 10, later phases, Ruflo audit).
-This plan sets order and staffing. Scope and gates stay as in `docs/implementation-plan.md` and `docs/plans/phase-10.md`.
+This plan sets order and staffing. Scope and gates stay as in `docs/implementation-plan.md` and `docs/archive/plan-phase-10.md`.
 
 ## 1. Who decides what
 

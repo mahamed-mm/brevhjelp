@@ -2,7 +2,7 @@
 
 - **Reviewer:** final whole-branch reviewer (read-only, Task 18 Step 3, ruling R43).
 - **Range:** `ed4ed05..68ac9c9` on `phase-8`, 28 commits, 98 files.
-- **Checked against:** `docs/plans/phase-8.md` (Global Constraints, Review Focus, Tasks 1–18, Gate 8 criteria) and its Spec list: `docs/architecture.md`, `docs/ai-pipeline.md` (2, 6, 7, 8), `evals/README.md` 6, `docs/decisions.md`. I also used the ledger `.superpowers/sdd/phase-8/progress.md` (R1–R43 and the deferred minors).
+- **Checked against:** `docs/archive/plan-phase-8.md` (Global Constraints, Review Focus, Tasks 1–18, Gate 8 criteria) and its Spec list: `docs/architecture.md`, `docs/ai-pipeline.md` (2, 6, 7, 8), `evals/README.md` 6, `docs/decisions.md`. I also used the ledger `.superpowers/sdd/phase-8/progress.md` (R1–R43 and the deferred minors).
 - **How I read it:** in passes, not as one diff.
   1. Every production source file under `DocumentCore/Sources` (final state), read in full.
   2. The PipelineTests target and the Redaction test support.
@@ -103,7 +103,7 @@ None. I found no path in the production code by which unredacted letter text, a 
 
 **M2. The claims overstate LetterReview.** Fix before Gate 8.
 
-- **Where:** `docs/verification/phase-8-claims.md:36`.
+- **Where:** `docs/archive/phase-8-claims.md:36`.
 - **What is wrong:** row 13 claims "sender, type, letter date, deadline sentence, phone/email". `ReadBack` (`LetterReader.swift:19-31`) has only `sender`, `letterDate` and `dateSentence`. There is no type and no phone or email.
 - **Wording:** "deadline sentence" contradicts the type's own rule ("never computes or labels a deadline").
 - **Why it matters:** the verifier marks claims as passed or failed, and this row would fail.
@@ -125,7 +125,7 @@ None. I found no path in the production code by which unredacted letter text, a 
 
 **M5. Gate 8 criterion "package code coverage is reported" has no output yet.** Fix before Gate 8.
 
-- **Where:** `docs/verification/phase-8-claims.md:53`.
+- **Where:** `docs/archive/phase-8-claims.md:53`.
 - **Fix:** run the package tests with `-enableCodeCoverage YES`, attach the `xcrun xccov view --report` summary to the claims or the verification report, and let the founder judge it.
 
 **M6. The R37 exemption names the simulator runner's folder, so the phone run (device item 4) may report the same Metal index files as a disk write.** Fix before Gate 8 (checklist or exemption).

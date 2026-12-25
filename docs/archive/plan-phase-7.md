@@ -86,7 +86,7 @@ evals/quote-normalisation-vectors.json # Task 6
 evals/tools/normalise.py               # reference normaliser, reused by the Phase 9 harness (Task 6)
 evals/tools/test_normalise.py
 .github/workflows/ci.yml               # Task 3
-docs/verification/phase-7-spikes.md    # spike evidence (Tasks 8–11)
+docs/archive/phase-7-spikes.md    # spike evidence (Tasks 8–11)
 docs/verification/phase-7-{claims,review,verification}.md  # Task 12
 ```
 
@@ -317,7 +317,7 @@ docs/verification/phase-7-{claims,review,verification}.md  # Task 12
 ### Task 8: SpikeLab target and spike S1 — VisionKit capture (V-A, V-B)
 
 **Files:**
-- Create: `SpikeLab/SpikeLabApp.swift`, `SpikeLab/SpikeList.swift`, `SpikeLab/Spikes/CaptureSpike.swift`, `SpikeLab/ContainerSnapshot.swift`, `docs/verification/phase-7-spikes.md`
+- Create: `SpikeLab/SpikeLabApp.swift`, `SpikeLab/SpikeList.swift`, `SpikeLab/Spikes/CaptureSpike.swift`, `SpikeLab/ContainerSnapshot.swift`, `docs/archive/phase-7-spikes.md`
 - Modify: `Brevhjelp.xcodeproj` (new app target `SpikeLab`, bundle `<BUNDLE_ID>.spikelab`, iOS 17, Swift 6, not embedded in `Brevhjelp`)
 
 **Interfaces:**
@@ -341,7 +341,7 @@ docs/verification/phase-7-{claims,review,verification}.md  # Task 12
 
 **Files:**
 - Create: `SpikeLab/Spikes/OCRSpike.swift`
-- Modify: `docs/verification/phase-7-spikes.md`
+- Modify: `docs/archive/phase-7-spikes.md`
 
 **Interfaces:**
 - Consumes: CaptureSpike's page images.
@@ -362,7 +362,7 @@ docs/verification/phase-7-{claims,review,verification}.md  # Task 12
 
 **Files:**
 - Create: `SpikeLab/Spikes/BackupFlagSpike.swift`, `SpikeLab/Spikes/SnapshotCoverSpike.swift`, `SpikeLab/Spikes/BytesSentSpike.swift`, `SpikeLab/Spikes/SettingsLinkSpike.swift`, `tools/spike_server.py`
-- Modify: `docs/verification/phase-7-spikes.md`
+- Modify: `docs/archive/phase-7-spikes.md`
 
 **Interfaces:**
 - Produces:
@@ -388,7 +388,7 @@ docs/verification/phase-7-{claims,review,verification}.md  # Task 12
 
 **Files:**
 - Create: `SpikeLab/Spikes/LocaleSpike.swift`, `SpikeLab/Spikes/VoiceOverLanguageSpike.swift`, `SpikeLab/Spikes/LoggerSpike.swift`
-- Modify: `docs/verification/phase-7-spikes.md`
+- Modify: `docs/archive/phase-7-spikes.md`
 
 **Interfaces:**
 - Consumes: `App/Resources/Localizable.xcstrings` from Task 7 (copied into SpikeLab's bundle at build time).
@@ -417,7 +417,7 @@ docs/verification/phase-7-{claims,review,verification}.md  # Task 12
 ### Task 12: Phase 7 verification and gate report
 
 **Files:**
-- Create: `docs/verification/phase-7-claims.md`, `docs/verification/phase-7-review.md` (reviewer agent), `docs/verification/phase-7-verification.md` (verifier agent)
+- Create: `docs/archive/phase-7-claims.md`, `docs/archive/phase-7-review.md` (reviewer agent), `docs/archive/phase-7-verification.md` (verifier agent)
 - Modify: `docs/decisions.md` (one row per false spike and per fallback adopted), `CLAUDE.md` (current-phase line)
 
 - [ ] **Step 1:** Write the claims, one row per Task 1–11 deliverable:

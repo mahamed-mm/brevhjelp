@@ -19,7 +19,7 @@
 - `design/screens.md` (whole file), `design/design-system.md` (2–8, 12), `design/mockups/strings.md`
 - `docs/user-flows.md` (flows 1–7), `docs/architecture.md` (2.2, 3.1–3.8, 4.2–4.5, 6, 7)
 - Figma file `LahLIw3nnbtC8IWQJEDCnA`: page "01 — Design System" (`11:2`), page "02 — UI Screens & Flow" (`11:3`)
-- `docs/verification/phase-8-review.md` (M7–M9 and the deferred minors), `docs/decisions.md`
+- `docs/archive/phase-8-review.md` (M7–M9 and the deferred minors), `docs/decisions.md`
 
 Where they disagree: `docs/decisions.md` (latest row) → `design/screens.md` → `design/design-system.md` → Figma.
 
@@ -99,7 +99,7 @@ App/History/          HistoryRecord, HistoryStore
 App/Handoff/          SafariView, PhoneLink
 App/Debug/            DebugLaunch, DebugScannerView, DebugLetters   # compiled only in Debug
 AppTests/ SnapshotTests/ AppUITests/
-docs/verification/phase-10-claims.md, phase-10-review.md, phase-10-verification.md   # T20
+docs/archive/phase-10-claims.md, phase-10-review.md, phase-10-verification.md   # T20
 ```
 
 ## Snapshot coverage (contract for Task 7; every row is one state id)

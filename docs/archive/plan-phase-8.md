@@ -18,7 +18,7 @@
 - `docs/architecture.md` (2.1–2.2, 3.1–3.8, 4.2–4.5, 5, 9.1–9.7)
 - `docs/ai-pipeline.md` (2, 3.2, 6, 7, 8)
 - `evals/README.md` (6)
-- `docs/verification/phase-7-review.md` (items deferred to Phase 8)
+- `docs/archive/phase-7-review.md` (items deferred to Phase 8)
 - `docs/decisions.md` (Gate 7 rows; founder answers of 2026-12-21)
 
 ## Global Constraints
@@ -584,7 +584,7 @@ Python first, so the Swift tests copy settled vectors (review M13, T6).
 ### Task 18: Gate 8 device checklist, claims, review and verification
 
 **Files:**
-- Create: `docs/verification/phase-8-device.md`, `docs/verification/phase-8-claims.md`, `docs/verification/phase-8-review.md` (reviewer agent), `docs/verification/phase-8-verification.md` (verifier agent)
+- Create: `docs/verification/phase-8-device.md`, `docs/archive/phase-8-claims.md`, `docs/archive/phase-8-review.md` (reviewer agent), `docs/verification/phase-8-verification.md` (verifier agent)
 - Modify: `docs/decisions.md`, `CLAUDE.md` (current-phase line), `docs/implementation-plan.md` (if Gate 8 wording changes)
 
 - [ ] **Step 1: Write `phase-8-device.md`.** It is the founder's phone checklist for the Gate 8 device items, each with its steps, its pass condition and a result template:

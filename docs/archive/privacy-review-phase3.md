@@ -13,7 +13,7 @@ questions referenced below).
 **Phase 4 note (2026-12-20):** F7 is closed. `docs/ai-pipeline.md` 3.1
 removes `ui_language` from the request and pins the `Accept-Language` and
 `User-Agent` headers; DPIA R-8 and risk R14 are closed accordingly. See
-`docs/privacy-review-phase4.md`.
+`docs/archive/privacy-review-phase4.md`.
 
 ## Checks performed
 
