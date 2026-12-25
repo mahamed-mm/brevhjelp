@@ -3,10 +3,6 @@ import Foundation
 import Schema
 import os
 
-public enum ExplainClientModule {
-  public static let name = "ExplainClient"
-}
-
 /// Under the Gate 7 V-G fallback there is no offline class: every failure is `.service`.
 public enum ExplainFailure: Error, Sendable, Equatable {
   case service
