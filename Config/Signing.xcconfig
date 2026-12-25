@@ -1,5 +1,6 @@
-// Tracked. Local signing values live in Config/Signing.local.xcconfig, which is git-ignored
-// and optional (the leading "#include?" ignores a missing file). Put the team there:
-//   DEVELOPMENT_TEAM = ABCDE12345
-// Do not set the team in Xcode's Signing tab: that edits the generated project.pbxproj.
+// Tracked: the team that signs the app, for every target. Change it here, not in Xcode's Signing
+// tab: that edits the generated project.pbxproj, and the next "xcodegen generate" wipes it.
+DEVELOPMENT_TEAM = TWG8JGKXSA
+// Config/Signing.local.xcconfig is git-ignored and optional ("#include?" ignores a missing file).
+// A team in it wins over the one above.
 #include? "Signing.local.xcconfig"
