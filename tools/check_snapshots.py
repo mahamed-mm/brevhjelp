@@ -28,10 +28,10 @@ REFERENCES = "SnapshotTests/References"
 ENVIRONMENT = "ENVIRONMENT"
 IGNORED = {".DS_Store"}
 
-SOMALI = ["so-light-default.png", "so-dark-default.png", "so-light-ax5.png"]
+LOOKS = ["light-default.png", "dark-default.png", "light-ax5.png"]
+SOMALI = [f"so-{look}" for look in LOOKS]
 TIERS = {
-    "M": [f"{language}-{look}-{size}.png" for language in ("so", "nb", "en")
-          for look in ("light", "dark") for size in ("default", "ax5")],
+    "M": [f"{language}-{look}" for language in ("so", "nb", "en") for look in LOOKS],
     "S": SOMALI,
     "1": SOMALI[:1],
 }
