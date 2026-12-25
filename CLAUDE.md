@@ -1,7 +1,7 @@
 # Brevhjelp — project rules for Claude Code
 
 ## Status: BUILD. Gate 6 passed 2026-12-20 ("APPROVED — START BUILD").
-Current phase: 10 (app screens): Tasks 1–20 code complete on branch phase-10 (not pushed); per-task reviews, whole-app privacy, accessibility and Somali reviews, final code reviews and one fix wave done; last run green on b368142 (app 786 tests, pictures 145, package 565, UI 26, Release; proxy 319 and 2 skipped until Part B, evals 89, tools 215). STOP at Gate 10: the founder's answers are asked for in docs/verification/phase-10-founder.md, the evidence is in docs/verification/phase-10-{claims,review,verification}.md.
+Current phase: 11 (integration + privacy). Gate 10 passed 2026-12-25 ("APPROVED"); Phase 10 is on main (pull request 11). The task plan is docs/plans/phase-11.md, on branch phase-11; it waits for the founder's approval. The clean-up and refactor before it (docs/plans/refactor-before-phase-11.md, R1 to R5) is done. docs/README.md says what stands where. The founder's answers in docs/verification/phase-10-founder.md are still open: the approval of the gate answered none of them.
 Phase 9: Part A (mocks only) is on main. Part B (Tasks 15–18: staging deploy, live canary, V-G recheck, first eval on Claude via Bedrock EU, Gate 9) waits on the founder's checklist docs/verification/phase-9-founder.md items 1–9 and on Claude's own list in docs/ai-pipeline.md 9.1. No real provider call until the DPA is in force and DPIA V1–V11 are answered (proxy/config/approval.json).
 Gate 8 passed 2026-12-21 on simulator evidence; the phone checklist docs/verification/phase-8-device.md (with "Added in Phase 10") is done at the start of Phase 11, and no real letter is scanned until its item 1 (V-C) passes on a phone.
 
@@ -83,7 +83,7 @@ identifier, no UI language; Accept-Language and User-Agent headers pinned.
 | 7 Foundations + device spikes | project, DocumentCore skeleton, CI checks, spikes V-A to V-M | 7 (passed 2026-12-20) |
 | 8 DocumentCore pipeline | on-device capture → OCR → redaction → schema → store | 8 (passed 2026-12-21, simulator evidence) |
 | 9 Proxy + provider + evals | POST /v1/explain (P1–P17), canary test, eval harness | 9 (Part A on main, Part B waits) |
-| 10 App screens | SwiftUI screens vs mock proxy, snapshots | 10 (code complete, waits for the founder) |
+| 10 App screens | SwiftUI screens vs mock proxy, snapshots | 10 (passed 2026-12-25, simulator evidence) |
 | 11 Integration + privacy | leak audit, network observation, DPIA traceability | 11 |
 | 12 Quality | evals, Somali approval, accessibility | 12 |
 | 13 TestFlight | moderated sessions, synthetic letters only | 13 |

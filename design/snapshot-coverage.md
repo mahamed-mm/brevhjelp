@@ -4,8 +4,9 @@ Every state the app can show has one row here. `tools/check_snapshots.py` compar
 with the pictures in `SnapshotTests/References/` and with the Figma frames listed below: a
 picture without a row, a row without its pictures, or a frame that nothing names is an error.
 
-- **Tier M**: 12 pictures (Somali, Norwegian and English × light and dark × default and AX5
-  text size). The main state of each screen and every guardrail state.
+- **Tier M**: 9 pictures (light, dark, and light at the AX5 text size, each in Somali, Norwegian
+  and English). The main state of each screen and every guardrail state. Dark at AX5 is not
+  drawn since 25 December 2026: the dark colours and the large layout each have a picture.
 - **Tier S**: 3 pictures (Somali light, Somali dark, Somali light at AX5).
 - **Tier 1**: 1 picture (Somali light at the default size). `rtl.` forces right-to-left
   layout, `contrast.` turns on Increase Contrast.

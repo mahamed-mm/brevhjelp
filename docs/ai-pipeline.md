@@ -757,7 +757,7 @@ of them):
 | `design/screens.md` | 2.8 Guardrail mapping | "The only payload is redacted text and page count" |
 | `design/screens.md` | 2.9 block 4, Notes for ai-pipeline-designer | `what_to_do[]` arrives in all three languages; uncertainty marker is `uncertain_fields` plus per-item `uncertain` |
 | `docs/dpia-draft.md` | Section 1, D7, data-flow E1/E2, risk R14, R-8 | D7 no longer sent; R-8 closed; R14 closed; add the `Accept-Language` note to D8 |
-| `docs/privacy-review-phase3.md` | F7 | Closed by removal |
+| `docs/archive/privacy-review-phase3.md` | F7 | Closed by removal |
 
 ### 3.2 The request, exactly
 
@@ -1987,7 +1987,7 @@ section 7.
 
 | Document | Owner | Item |
 |---|---|---|
-| `docs/prd.md`, `docs/user-flows.md`, `design/screens.md`, `docs/dpia-draft.md`, `docs/privacy-review-phase3.md` | lead / product-planner / ui-designer / privacy-reviewer | Apply the Q22 removal list in 3.1 |
+| `docs/prd.md`, `docs/user-flows.md`, `design/screens.md`, `docs/dpia-draft.md`, `docs/archive/privacy-review-phase3.md` | lead / product-planner / ui-designer / privacy-reviewer | Apply the Q22 removal list in 3.1 |
 | `design/screens.md` 2.9, 2.10, section 3 | ui-designer | Decide the `relative_unanchored` rendering (open question 3); map `uncertain_fields` and `what_to_do[].uncertain` to the Confidence Badge; `contact.email` needs a row (tappable mailto or plain text?); `type.*` labels unchanged |
 | `design/screens.md` 2.6 Text Review | ios-architect | The on-device "sentence with a date" matcher is independent of the pipeline; the OCR "too little text" thresholds in 3.2 are for the Error Unreadable trigger |
 | `docs/dpia-draft.md` | privacy-reviewer | Close R-8 and R14 (removed); note the `Accept-Language`/`User-Agent` pinning under D8; R-17 and R-18 specified in section 2; R-1, R-2, R-3, R-4, R-10 specified in section 9; redactor false-positive on account numbers added as accepted residual |

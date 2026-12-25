@@ -215,6 +215,8 @@ DEFAULTS_WRITE_RE = re.compile(
 # Where project.yml has to leave the debug code out of the app that ships.
 RELEASE_EXCLUDES = (
     "targets", "Brevhjelp", "settings", "configs", "Release", "EXCLUDED_SOURCE_FILE_NAMES")
+APP_TARGET = ("targets", "Brevhjelp")
+TEST_CODE_RE = re.compile(r"^[^#]*(?:\w*Tests\b|TestMaterial|TestSupport)")
 DEBUG_EXCLUDED = f'"$(SRCROOT)/{DEBUG}*"'
 # `orientation: .right` is how an image lies, not a side of the screen.
 ORIENTATION_RE = re.compile(r"orientation\s*:\s*$")
@@ -484,12 +486,18 @@ def check_package_source(rel, source):
 
 def check_project(root):
     """XcodeGen's file is read by indentation: there is no YAML library here."""
+    violations = []
     keys = []  # (indent, key) of the mappings the line stands in
     try:
         text = (Path(root) / "project.yml").read_text(encoding="utf-8")
     except OSError:
         text = ""
-    for line in text.splitlines():
+    is_debug_left_out = False
+    for number, line in enumerate(text.splitlines(), 1):
+        if tuple(k for _, k in keys[:2]) == APP_TARGET and TEST_CODE_RE.search(line) and (
+                len(line) - len(line.lstrip()) > keys[1][0]):
+            violations.append(Violation("project.yml", number, "test-code-in-app",
+                                        "the app gets no letters and no maker of ID numbers"))
         entry = re.match(r"( *)([^\s#-][^:]*):(.*)$", line)
         if not entry:
             continue
@@ -498,8 +506,11 @@ def check_project(root):
             keys.pop()
         keys.append((indent, entry[2]))
         if tuple(k for _, k in keys) == RELEASE_EXCLUDES and entry[3].strip() == DEBUG_EXCLUDED:
-            return []
-    return [Violation("project.yml", 1, "debug-in-release", f"Release must leave {DEBUG} out")]
+            is_debug_left_out = True
+    if not is_debug_left_out:
+        violations.append(
+            Violation("project.yml", 1, "debug-in-release", f"Release must leave {DEBUG} out"))
+    return violations
 
 
 def check_source(rel, source, tokens):

@@ -408,7 +408,7 @@ struct SnapshotHelperTests {
     let compared = try failures {
       try snapshot("test.state", .matrix, in: references) { _ in Color(.bg) }
     }
-    #expect(compared.count == 8)
+    #expect(compared.count == 6)
     let first = try #require(compared.first)
     #expect(first.contains("nb-light-default.png is the same as so-light-default.png"))
 
@@ -417,7 +417,7 @@ struct SnapshotHelperTests {
     let recorded = try failures {
       try snapshot("test.state", .matrix, in: references) { _ in Color(.bg) }
     }
-    #expect(recorded.contains { $0.contains("en-dark-ax5.png is the same as so-dark-ax5.png") })
+    #expect(recorded.contains { $0.contains("en-light-ax5.png is the same as so-light-ax5.png") })
     let files = try FileManager.default.subpathsOfDirectory(atPath: references.folder.path)
     #expect(files == ["ENVIRONMENT"])
   }
@@ -430,7 +430,7 @@ struct SnapshotHelperTests {
       }
     }
     references.isRecording = true
-    #expect(try failures(check).map { $0.contains("12 new, 0 changed") } == [true])
+    #expect(try failures(check).map { $0.contains("9 new, 0 changed") } == [true])
     references.isRecording = false
     try check()
   }
@@ -568,7 +568,7 @@ struct SnapshotHelperTests {
   }
 
   @Test func tiers() {
-    #expect(Set(Tier.matrix.cases.map(\.fileName)).count == 12)
+    #expect(Set(Tier.matrix.cases.map(\.fileName)).count == 9)
     #expect(
       Tier.somali.cases.map(\.fileName) == [
         "so-light-default.png", "so-dark-default.png", "so-light-ax5.png",

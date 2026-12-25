@@ -16,9 +16,21 @@ let edges: [(String, [String])] = [
   ("LetterPipeline", ["DocumentText", "Redaction", "Schema", "ExplainClient", "LetterSchema"]),
 ]
 
-let testResources: [String: [Resource]] = [
-  "LetterSchema": [.copy("Letters"), .copy("Vectors"), .copy("Contract")],
-  "LetterPipeline": [.copy("Letters")],
+/// The made-up letters, and what makes ID numbers and pages for tests. In no product, so the app
+/// cannot have it; tools/check_architecture.py keeps it out of the targets above.
+let testMaterial = "TestMaterial"
+
+/// What the tests of a target need besides the target.
+let testEdges: [String: [String]] = [
+  "Capture": [testMaterial],
+  "Recognition": [testMaterial],
+  "Redaction": [testMaterial],
+  "LetterSchema": [testMaterial],
+  "LetterReview": [testMaterial],
+  // Its inputs and outputs are types of the targets it depends on.
+  "LetterPipeline": [
+    testMaterial, "DocumentText", "Redaction", "Schema", "ExplainClient", "LetterSchema",
+  ],
 ]
 
 let package = Package(
@@ -30,21 +42,19 @@ let package = Package(
       .target(name: name, dependencies: deps.map { .target(name: $0) }),
       .testTarget(
         name: "\(name)Tests",
-        // LetterPipeline's inputs and outputs are types of the targets it depends on.
-        dependencies: (name == "LetterPipeline" ? [name] + deps : [name])
-          .map { .target(name: $0) },
+        dependencies: ([name] + (testEdges[name] ?? [])).map { .target(name: $0) },
         exclude: name == "Redaction" ? ["MustNotCompile"] : [],
-        resources: testResources[name] ?? []
+        resources: name == "LetterSchema" ? [.copy("Vectors"), .copy("Contract")] : []
       ),
     ]
   } + [
+    .target(name: testMaterial, path: "Tests/TestMaterial", resources: [.copy("Letters")]),
     // End-to-end integration tests (architecture 9.4, 9.7): public API only, so they also
     // run in Release. The only test target that depends on every target.
     .testTarget(
       name: "PipelineTests",
-      dependencies: edges.map { .target(name: $0.0) },
-      resources: [.copy("Fixtures")]
-    )
+      dependencies: (edges.map(\.0) + [testMaterial]).map { .target(name: $0) }
+    ),
   ],
   swiftLanguageModes: [.v6]
 )

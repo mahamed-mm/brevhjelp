@@ -6,19 +6,15 @@ import LetterPipeline
 import LetterReview
 import LetterSchema
 import Recognition
+import TestMaterial
 
-enum FixtureError: Error {
-  case missing(String)
-  case unexpectedLayout(String)
-}
-
-/// The L01 fixture synced into the bundle by `tools/sync_fixtures.py`.
+/// The letter L01 (`evals/letters`).
 enum L01 {
   private static let idLine = "Fødselsnummer: [ID number removed]\n"
   private static let pageBreakBefore = "For å få utbetalt dagpenger"
 
   static func response() throws -> Data {
-    try Data(contentsOf: url("L01-response", "json"))
+    try LetterFile("L01").expected
   }
 
   /// Two rendered pages of the L01 letter. The fixture's token line is dropped from page 1,
@@ -26,9 +22,9 @@ enum L01 {
   /// so the only ID number in the recognised text is the generated one and everything
   /// checked downstream has passed through OCR.
   static func pages(idNumber: String, reference: String? = nil) throws -> [CapturedPage] {
-    let text = try letterText()
+    let text = String(try LetterFile("L01").text.drop { $0 == "\n" })
     guard text.contains(idLine), let split = text.range(of: pageBreakBefore) else {
-      throw FixtureError.unexpectedLayout("L01")
+      throw LetterFile.LoadError.malformed("L01")
     }
     let first = String(text[..<split.lowerBound]).replacingOccurrences(of: idLine, with: "")
     let referenceLine = reference.map { "Referanse: \($0)\n" } ?? ""
@@ -37,21 +33,6 @@ enum L01 {
       CapturedPage(number: 1, image: RenderedPages.page(text: first)),
       CapturedPage(number: 2, image: RenderedPages.page(text: second)),
     ]
-  }
-
-  private static func letterText() throws -> String {
-    let file = try String(contentsOf: url("L01-nav-vedtak", "md"), encoding: .utf8)
-    guard let start = file.range(of: "## Letter text (as recognised)\n\n"),
-      let end = file.range(of: "\n## Expected output", range: start.upperBound..<file.endIndex)
-    else { throw FixtureError.unexpectedLayout("L01") }
-    return String(file[start.upperBound..<end.lowerBound])
-  }
-
-  private static func url(_ name: String, _ ext: String) throws -> URL {
-    guard
-      let url = Bundle.module.url(forResource: name, withExtension: ext, subdirectory: "Fixtures")
-    else { throw FixtureError.missing(name) }
-    return url
   }
 }
 

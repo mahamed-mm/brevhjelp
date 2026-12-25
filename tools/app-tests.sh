@@ -1,8 +1,11 @@
 #!/bin/sh
-# Runs the app's test suites on the iPhone 17 simulator, on this Mac (CI is Linux only).
-# Usage: tools/app-tests.sh unit|snapshots|ui|release|all
+# Runs the tests of the app and of DocumentCore on the iPhone 17 simulator, on this Mac (CI is
+# Linux only).
+# Usage: tools/app-tests.sh package|unit|snapshots|ui|release|all
 # Exits 1 when a suite fails, runs zero tests, has no readable result or cannot start. Each run gets its own folder under
-# build/test-results/ with the .xcresult bundles and the mock-proxy logs.
+# build/test-results/ with the .xcresult bundles and the mock-proxy logs. The three newest stay.
+# Xcode's build files go to build/xcode, so they leave with the folder they were made in.
+# Does not start with less than 15 GB free: a full disk breaks more than a test run.
 # To save new snapshot pictures: TEST_RUNNER_RECORD_SNAPSHOTS=1 tools/app-tests.sh snapshots
 # (that run always fails; look at the pictures, then run again without it).
 # `redraws` in the last lines: how often a picture differed as little as the glass of a bar button
@@ -12,18 +15,29 @@
 set -eu
 
 case "${1:-}" in
+  package) suites="DocumentCore" ;;
   unit) suites="AppTests" ;;
   snapshots) suites="SnapshotTests" ;;
   ui) suites="AppUITests" ;;
   release) suites="Release" ;;
-  all) suites="AppTests SnapshotTests AppUITests Release" ;;
-  *) echo "usage: tools/app-tests.sh unit|snapshots|ui|release|all" >&2; exit 2 ;;
+  all) suites="DocumentCore AppTests SnapshotTests AppUITests Release" ;;
+  *) echo "usage: tools/app-tests.sh package|unit|snapshots|ui|release|all" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "$0")/.."
 destination="platform=iOS Simulator,name=iPhone 17"
 python="proxy/.venv/bin/python"
+build="$PWD/build/xcode"
 results="$PWD/build/test-results/$(date +%Y%m%d-%H%M%S)-$$"
+
+free_mb="$(df -m . | awk 'NR==2 {print $4}')"
+case "$free_mb" in
+  "" | *[!0-9]*) echo "error: cannot tell how much of this disk is free" >&2; exit 1 ;;
+esac
+if [ "$free_mb" -lt 15360 ]; then
+  echo "error: only $((free_mb / 1024)) GB free on this disk; a test run needs 15" >&2
+  exit 1
+fi
 
 proxy_pids=""
 stop_proxies() {
@@ -91,14 +105,12 @@ print(d["passedTests"] + d["failedTests"] + d["expectedFailures"],
 # Sets `verdict`. With the code of App/Debug in it, the app would take a letter from outside.
 #
 # The names of its types are looked for as well as its BH_ keys: the compiler makes a text of up to
-# 15 characters part of the instructions, where nobody finds it. The build folder is always the
-# same one, so that there is one copy.
+# 15 characters part of the instructions, where nobody finds it.
 check_release() {
-  folder="$PWD/build/release"
-  binary="$folder/Build/Products/Release-iphoneos/Brevhjelp.app/Brevhjelp"
+  binary="$build/Build/Products/Release-iphoneos/Brevhjelp.app/Brevhjelp"
   status=0
   xcodebuild build -quiet -project Brevhjelp.xcodeproj -scheme Brevhjelp -configuration Release \
-    -destination "generic/platform=iOS" -derivedDataPath "$folder" \
+    -destination "generic/platform=iOS" -derivedDataPath "$build" \
     CODE_SIGNING_ALLOWED=NO || status=$?
   names="$(cat App/Debug/*.swift |
     grep -oE 'BH_[A-Z_]+|(struct|class|enum|actor) Debug[A-Za-z]+' | sed 's/.* //' | sort -u)" || true
@@ -121,6 +133,13 @@ check_release() {
   return 1
 }
 
+# Leaves this run and the two newest others. Looks only at folders with the name of a run.
+remove_old_results() {
+  for run in "${results%/*}"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-*; do
+    [ "$run" = "$results" ] || printf '%s\n' "$run"
+  done | sort -r | tail -n +3 | while IFS= read -r run; do rm -rf "$run"; done
+}
+
 mkdir -p "$results"
 summary=""
 failed=0
@@ -141,12 +160,16 @@ $suite: $verdict"
     continue
   fi
   result="$results/$suite.xcresult"
+  case "$suite" in
+    DocumentCore) set -- -scheme DocumentCore-Package; folder="DocumentCore" ;;
+    *) set -- -project Brevhjelp.xcodeproj -scheme "$suite"; folder="." ;;
+  esac
   # No diagnostics after a failure: they are about 2000 files with the logs of the whole simulator,
   # and nobody can look through all of them for an ID number.
   status=0
-  xcodebuild test -quiet -project Brevhjelp.xcodeproj -scheme "$suite" \
-    -destination "$destination" -parallel-testing-enabled NO -collect-test-diagnostics never \
-    -resultBundlePath "$result" || status=$?
+  (cd "$folder" && xcodebuild test -quiet "$@" -destination "$destination" \
+    -derivedDataPath "$build" -parallel-testing-enabled NO -collect-test-diagnostics never \
+    -resultBundlePath "$result") || status=$?
   numbers="$(read_result "$result")"
   count="${numbers% *}"
   verdict=passed
@@ -170,6 +193,7 @@ $suite: $verdict"
 $suite: $verdict
   $result"
 done
+remove_old_results
 
 echo
 echo "Suites run:$summary"

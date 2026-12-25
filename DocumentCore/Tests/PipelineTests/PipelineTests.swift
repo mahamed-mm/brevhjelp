@@ -2,6 +2,7 @@ import ExplainClient
 import Foundation
 import LetterSchema
 import Redaction
+import TestMaterial
 import Testing
 
 /// All end-to-end suites nest here so they run one at a time: the disk snapshot and the

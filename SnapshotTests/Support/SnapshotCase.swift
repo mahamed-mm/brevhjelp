@@ -2,9 +2,10 @@
 
 /// How many pictures a state gets (design/snapshot-coverage.md).
 enum Tier {
-  /// 12: every language, light and dark, default and largest text size.
+  /// 9: the three looks below in every language.
   case matrix
-  /// 3: Somali light, Somali dark, Somali light at the largest text size.
+  /// 3: Somali light, Somali dark, Somali light at the largest text size. Dark at the largest
+  /// size is not drawn: its colours are in the second picture and its layout in the third.
   case somali
   /// 1: Somali light at the default size, with the layout forced right-to-left or with
   /// Increase Contrast.
@@ -13,18 +14,19 @@ enum Tier {
   var cases: [SnapshotCase] {
     switch self {
     case .matrix:
-      AppLanguage.allCases.flatMap { language in
-        [false, true].flatMap { isDark in
-          [false, true].map { isAX5 in
-            SnapshotCase(language: language, isDark: isDark, isAX5: isAX5)
-          }
-        }
-      }
+      AppLanguage.allCases.flatMap(Self.looks)
     case .somali:
-      [SnapshotCase(), SnapshotCase(isDark: true), SnapshotCase(isAX5: true)]
+      Self.looks(.so)
     case .single(let rtl, let contrast):
       [SnapshotCase(isRightToLeft: rtl, isHighContrast: contrast)]
     }
+  }
+
+  private static func looks(_ language: AppLanguage) -> [SnapshotCase] {
+    [
+      SnapshotCase(language: language), SnapshotCase(language: language, isDark: true),
+      SnapshotCase(language: language, isAX5: true),
+    ]
   }
 }
 

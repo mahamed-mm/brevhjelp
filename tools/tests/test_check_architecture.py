@@ -51,6 +51,23 @@ class CheckArchitectureTests(unittest.TestCase):
         v = self.t.run([("PrivacyUI", "Capture")])
         self.assertEqual(self.rules(v), ["edge"])
 
+    def material(self, users=(), deps=(), products=()):
+        found = manifest()
+        for target in found["targets"]:
+            if target["name"] in users:
+                target["dependencies"].append({"target": [ca.TEST_MATERIAL, None]})
+        found["targets"].append({"name": ca.TEST_MATERIAL, "type": "regular",
+                                 "dependencies": [{"target": [d, None]} for d in deps]})
+        found["products"] = [{"name": name, "targets": [ca.TEST_MATERIAL]} for name in products]
+        return ca.check_edges(found)
+
+    def test_only_tests_get_the_test_material(self):
+        self.assertEqual(self.material(users=["RedactionTests", "LetterPipelineTests"]), [])
+        for wrong in [{"users": ["Redaction"]}, {"products": ["Letters"]}, {"deps": ["Schema"]}]:
+            found = self.material(**wrong)
+            self.assertEqual(len(found), 1, wrong)
+            self.assertIn("TestMaterial", found[0])
+
     def test_detects_plain_import(self):
         self.t.write("DocumentCore/Sources/ExplainClient/X.swift", "import Vision\n")
         v = self.t.run()

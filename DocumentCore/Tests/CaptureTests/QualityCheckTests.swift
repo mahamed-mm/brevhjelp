@@ -1,16 +1,17 @@
 import CoreGraphics
 import CoreImage
+import TestMaterial
 import Testing
 
 @testable import Capture
 
 @Suite struct QualityCheckTests {
   @Test func sharpTextPageIsSharp() {
-    #expect(QualityCheck.verdict(for: CaptureRenderedPages.page()) == .sharp)
+    #expect(QualityCheck.verdict(for: RenderedPages.page()) == .sharp)
   }
 
   @Test func blurredPageIsBlurry() throws {
-    let source = CIImage(cgImage: CaptureRenderedPages.page())
+    let source = CIImage(cgImage: RenderedPages.page())
     let blurred = source.clampedToExtent().applyingGaussianBlur(sigma: 8).cropped(
       to: source.extent)
     let context = CIContext(options: [.useSoftwareRenderer: true])
@@ -36,7 +37,7 @@ import Testing
   }
 
   @Test func capturedPageDescriptionGivesCountsOnly() {
-    let page = CapturedPage(number: 2, image: CaptureRenderedPages.page())
+    let page = CapturedPage(number: 2, image: RenderedPages.page())
     #expect(page.description == "CapturedPage(number: 2, width: 1240, height: 1754)")
     #expect(Mirror(reflecting: page).children.isEmpty)
   }

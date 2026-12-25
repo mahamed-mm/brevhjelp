@@ -63,9 +63,8 @@ struct ScreenSnapshots {
 TESTS_PATH = "SnapshotTests/ScreenSnapshots.swift"
 
 SOMALI = ["so-light-default.png", "so-dark-default.png", "so-light-ax5.png"]
-MATRIX = [f"{language}-{look}-{size}.png"
-          for language in ("so", "nb", "en")
-          for look in ("light", "dark") for size in ("default", "ax5")]
+MATRIX = [name.replace("so-", f"{language}-")
+          for language in ("so", "nb", "en") for name in SOMALI]
 
 
 class CheckSnapshotsTests(unittest.TestCase):

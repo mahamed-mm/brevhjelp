@@ -1,6 +1,7 @@
 import CoreGraphics
 import DocumentText
 import Foundation
+import TestMaterial
 
 @testable import Redaction
 
@@ -262,7 +263,7 @@ enum ModeV {
 /// space, NBSP, tab, `.` or `-` between digits is skipped, so both
 /// `DDMMYYNNNNN` and `DDMMYY NNNNN` forms are found.
 enum RepositoryDigits {
-  static let excluded: Set<String> = [".git", "DerivedData", ".build", ".superpowers", "legacy"]
+  static let excluded: Set<String> = [".git", "DerivedData", ".build", "build", ".superpowers"]
 
   /// Repository root, four levels above this file
   /// (`DocumentCore/Tests/RedactionTests/RedactionTestSupport.swift`).

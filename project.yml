@@ -70,8 +70,8 @@ targets:
         Release:
           INFOPLIST_FILE: Config/App-Release.plist
           EXCLUDED_SOURCE_FILE_NAMES: "$(SRCROOT)/App/Debug/*"
-  # The app test bundles. Run them with tools/app-tests.sh. The Letters folders are
-  # written by tools/sync_fixtures.py.
+  # The app test bundles. Run them with tools/app-tests.sh. The letters, and what makes valid ID
+  # numbers when a test runs, are those of the package's tests (DocumentCore/Tests/TestMaterial).
   AppTests:
     type: bundle.unit-test
     platform: iOS
@@ -79,16 +79,14 @@ targets:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig
     sources:
-      - path: AppTests
-        excludes:
-          - Letters
-      - path: AppTests/Letters
+      - AppTests
+      - path: DocumentCore/Tests/TestMaterial/Letters
         type: folder
+      - DocumentCore/Tests/TestMaterial/LetterFile.swift
+      - DocumentCore/Tests/TestMaterial/GeneratedIDNumbers.swift
       - TestSupport
       # What is drawn on each line. The package's own tests use the same.
       - DocumentCore/Tests/PrivacyUITests/Drawing.swift
-      # Valid ID numbers, made when a test runs.
-      - DocumentCore/Tests/LetterPipelineTests/GeneratedIDNumbers.swift
     dependencies:
       - target: Brevhjelp
     settings:
@@ -106,8 +104,9 @@ targets:
       - path: SnapshotTests
         excludes:
           - References
-      - path: AppTests/Letters
+      - path: DocumentCore/Tests/TestMaterial/Letters
         type: folder
+      - DocumentCore/Tests/TestMaterial/LetterFile.swift
       - TestSupport
     dependencies:
       - target: Brevhjelp
@@ -122,11 +121,10 @@ targets:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig
     sources:
-      - path: AppUITests
-        excludes:
-          - Letters
-      - path: AppUITests/Letters
+      - AppUITests
+      - path: DocumentCore/Tests/TestMaterial/Letters
         type: folder
+      - DocumentCore/Tests/TestMaterial/LetterFile.swift
       # UI tests run outside the app and cannot use its types.
       - path: TestSupport
         excludes:

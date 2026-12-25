@@ -1,6 +1,7 @@
 import CoreGraphics
 import DocumentText
 import Foundation
+import TestMaterial
 import Testing
 
 @testable import LetterReview
@@ -67,19 +68,10 @@ private func sentence(_ pages: [[String]], hasPositions: Bool = false) throws ->
     #expect(found?.isSure ?? false == isSure, "\(id)")
   }
 
-  /// The pages of a letter in `LetterSchemaTests`, with its empty lines.
+  /// The pages of a letter, with its empty lines.
   private static func letter(_ id: String) throws -> [[String]] {
-    let folder = URL(filePath: #filePath).deletingLastPathComponent()
-      .appending(path: "../LetterSchemaTests/Letters")
-    let file = try #require(
-      try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-        .first { $0.lastPathComponent.hasPrefix(id + "-") })
-    let text = try String(contentsOf: file, encoding: .utf8)
-    let start = try #require(text.range(of: "## Letter text (as recognised)\n"))
-    let end = try #require(
-      text.range(of: "\n## Expected output", range: start.upperBound..<text.endIndex))
     var pages: [[String]] = [[]]
-    for line in text[start.upperBound..<end.lowerBound].components(separatedBy: "\n") {
+    for line in try LetterFile(id).text.components(separatedBy: "\n") {
       if line == PageMarker.literal(page: pages.count + 1) {
         pages.append([])
       } else {

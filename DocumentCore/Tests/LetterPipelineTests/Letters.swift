@@ -3,34 +3,21 @@ import DocumentText
 import Foundation
 import LetterSchema
 import Schema
+import TestMaterial
 
-/// The synthetic eval letters that `tools/sync_fixtures.py` copies into the test bundle.
+/// One of the made-up letters, as if it had been read from a photo.
 struct Letter {
-  enum LoadError: Error {
-    case notFound(String)
-    case malformed(String)
-  }
-
-  static let ids = (1...20).map { "L" + String(format: "%02d", $0) }
+  static let ids = LetterFile.ids
 
   let document: RecognizedDocument
   private let expected: [String: Any]
 
   init(_ id: String) throws {
-    let files = Bundle.module.urls(forResourcesWithExtension: "md", subdirectory: "Letters") ?? []
-    guard let url = files.first(where: { $0.lastPathComponent.hasPrefix(id + "-") }) else {
-      throw LoadError.notFound(id)
-    }
-    let file = try String(contentsOf: url, encoding: .utf8)
-    guard let start = file.range(of: "## Letter text (as recognised)\n"),
-      let end = file.range(of: "\n## Expected output", range: start.upperBound..<file.endIndex),
-      let open = file.range(of: "```json\n", range: end.upperBound..<file.endIndex),
-      let close = file.range(of: "\n```", range: open.upperBound..<file.endIndex),
-      let json = try JSONSerialization.jsonObject(
-        with: Data(file[open.upperBound..<close.lowerBound].utf8)) as? [String: Any]
-    else { throw LoadError.malformed(id) }
+    let file = try LetterFile(id)
+    guard let json = try JSONSerialization.jsonObject(with: file.expected) as? [String: Any]
+    else { throw LetterFile.LoadError.malformed(id) }
     expected = json
-    document = try Self.document(pages: Self.pages(of: file[start.upperBound..<end.lowerBound]))
+    document = try Self.document(pages: Self.pages(of: file.text))
   }
 
   /// One recognised page per string, one line of text per line.
@@ -96,7 +83,7 @@ struct Letter {
       LetterExplanation.self, from: JSONSerialization.data(withJSONObject: object))
   }
 
-  private static func pages(of text: Substring) -> [String] {
+  private static func pages(of text: String) -> [String] {
     var pages = [""]
     for line in text.split(separator: "\n") {
       if line == PageMarker.literal(page: pages.count + 1) {
