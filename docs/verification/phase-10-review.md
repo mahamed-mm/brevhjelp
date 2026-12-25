@@ -64,7 +64,7 @@ No flag changed any word. All 25 wait for the founder, the eight that could misl
 
 | Finding | What happened |
 |---|---|
-| Major: `promise`, link out of sight | Fixed, `01b1b2c` and `d401419` (P184); picture to be recorded (F18) |
+| Major: `promise`, link out of sight | Fixed, `01b1b2c` and `d401419` (P184); the new picture shows it |
 | Major: `result.no_sender` silent | Fixed, `7e06c68` (P186); founder confirms "Lama helin" |
 | Major: `settings.support` looks unfinished | **Waits for the founder** (suggestion: hide it) |
 | Minor: AI sheet height | Fixed, `8c2eaaa` |
@@ -119,4 +119,4 @@ No flag changed any word. All 25 wait for the founder, the eight that could misl
 | F16 | Join | 0 |
 | F3 | First try not joined | Early "Remove this page" not proven; done in `3ff568f` |
 
-F4, F5, F7 to F15, F17a, F20 and C4 were read by the coordinator; no separate review file.
+F4, F5, F7 to F15, F17a, F17b, F20, F21, C4 and Task 19-3b were read by the coordinator; no separate review file. The last fix (P221, spacing at the largest text sizes, `1245426`) was made by the coordinator after both picture reviews had named the fault, and checked in the new pictures; nobody else read it.

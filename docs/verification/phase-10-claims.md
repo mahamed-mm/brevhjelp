@@ -2,7 +2,7 @@
 
 Written on 24 December 2026 at phase-10 `59e5f8d`, **not pushed**, before the last run. Rows say what is claimed and which test or file proves it. "Simulator" means the iOS Simulator only, never device evidence. A test named here was green in the run of its task; the run on the final commit goes into `phase-10-verification.md`.
 
-Joined after `59e5f8d`: F6 and F19 (order of a result, more air, `b7904a0`), F17b (weak tests, `bb32a3a`), F21 (a test of the saved list, `a2b5d05`), F18 (all pictures again, `6c6d593`), Task 19-3b (user flow 5, `ae244a5`).
+Joined after `59e5f8d`: F6 and F19 (order of a result, more air, `b7904a0`), F17b (weak tests, `bb32a3a`), F21 (a test of the saved list, `a2b5d05`), F18 (all pictures again, `6c6d593` and `b368142`), Task 19-3b (user flow 5, `ae244a5`).
 
 Short names: `App…` suites are in `AppTests/`, `…UITests` in `AppUITests/`, package suites in `DocumentCore/Tests/`.
 
@@ -76,20 +76,20 @@ One more Minor difference ran through many screens (lines of longer texts too cl
 
 | Difference | Since then |
 |---|---|
-| `promise` (Somali): the link to the privacy policy was below the screen | Rows 8 pt apart (`01b1b2c`), scroll bar flashes (`d401419`). The new picture is not yet recorded or compared (F18) |
+| `promise` (Somali): the link to the privacy policy was below the screen | Rows 8 pt apart (`01b1b2c`), scroll bar flashes (`d401419`). The new picture shows the link above the button, with about 6 pt to spare on a screen 874 pt high; not seen on a phone |
 | `result.no_sender`: the screen did not say that the sender is unknown | Row "From: Not found" (`7e06c68`) |
 | `settings.support`: asks for support, only button "No thanks" | **Open**: founder decides |
 | `result.ai_sheet`: full height, a third empty | As high as its text (`8c2eaaa`) |
 | `settings.policy`, `.ai_info`, `.about`: title in the page | Title in the top bar (`089b239`) |
 | Lines and paragraphs of longer texts too close | F19, joined in `b7904a0` |
 
-The fix wave also changed, after the comparisons: the first screens (`4888f0c`, `9a45a5b`), the list and "not sure" results (`7e06c68`, `2827b6f`), the end of a result (`84e5ae9`), small buttons (`93c4d7c`), headings and settings rows (`646768a`), dates in quotes (`2455771`), and F6 when joined (order of a result). **None of these pictures has been recorded again or compared with Figma** until F18 is done.
+The fix wave also changed, after the comparisons: the first screens (`4888f0c`, `9a45a5b`), the list and "not sure" results (`7e06c68`, `2827b6f`), the end of a result (`84e5ae9`), small buttons (`93c4d7c`), headings and settings rows (`646768a`), dates in quotes (`2455771`), and F6 when joined (order of a result). The pictures were recorded again (F18) and two helpers read them beside the old ones: no text cut, no button missing. One fault, the letter's paragraphs at the largest text size, was fixed (P221). **They were not compared with Figma again.**
 
 ## Gate 10 criteria (creator's view)
 
 | Criterion | Status |
 |---|---|
-| Every coverage row is `match` or an accepted difference | **Not yet**: `settings.support` waits for the founder; changed pictures wait for F18 |
+| Every coverage row is `match` or an accepted difference | **Not yet**: `settings.support` waits for the founder; the changed pictures were compared with the old ones, not with Figma again |
 | Flows 1 to 7 and the guardrail tests pass | All seven flows and the guardrails are written; the result of the last run stands in `phase-10-verification.md` |
 | `check_app_rules.py` clean | Yes at this commit |
 | Accessibility review has no blocker | Yes: 0 blockers |
