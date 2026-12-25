@@ -2,6 +2,7 @@ import ExplainClient
 import Foundation
 import LetterSchema
 import Redaction
+import TestMaterial
 import Testing
 
 /// Architecture 9.4: with history off, the pipeline writes nothing to disk.

@@ -1,9 +1,9 @@
 import CoreGraphics
 import UIKit
 
-/// Synthetic test data only; no real person or ID number.
-enum CaptureRenderedPages {
-  static let letterText = """
+/// Draws the text of a made-up letter as the picture of a page. No real person or ID number.
+public enum RenderedPages {
+  public static let letterText = """
     NAV Arbeid og ytelser
     Postboks 1001, 0001 Oslo
 
@@ -28,7 +28,7 @@ enum CaptureRenderedPages {
     NAV Arbeid og ytelser
     """
 
-  static func page(text: String = letterText) -> CGImage {
+  public static func page(text: String = letterText) -> CGImage {
     let size = CGSize(width: 1240, height: 1754)
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1

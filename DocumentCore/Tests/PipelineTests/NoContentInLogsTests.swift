@@ -1,6 +1,7 @@
 import ExplainClient
 import Foundation
 import OSLog
+import TestMaterial
 import Testing
 
 /// Architecture 9.7: no letter content reaches the process's unified log.

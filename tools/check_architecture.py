@@ -32,6 +32,9 @@ EXPECTED_EDGES = {
 # target may depend only on the target it tests.
 INTEGRATION_TESTS = {"PipelineTests", "LetterPipelineTests"}
 
+# The made-up letters and the maker of valid ID numbers: for test targets only, in no product.
+TEST_MATERIAL = "TestMaterial"
+
 # Targets whose transitive closure must reach neither Capture nor Recognition.
 NO_VISION_CLOSURE = {"ExplainClient", "Redaction", "LetterSchema", "SecureStore",
                      "LetterPipeline"}
@@ -107,13 +110,18 @@ def check_edges(manifest):
             violations.append(f"edge: {name}: missing dependency on {dep}")
         test = targets.get(name + "Tests")
         if test is not None and test["name"] not in INTEGRATION_TESTS:
-            for dep in sorted(set(_deps(test)) - {name}):
+            for dep in sorted(set(_deps(test)) - {name, TEST_MATERIAL}):
                 violations.append(f"edge: {name}Tests: test target may depend only on {name}, found {dep}")
     for name in sorted(INTEGRATION_TESTS & set(targets)):
-        for dep in sorted(set(_deps(targets[name])) - set(EXPECTED_EDGES)):
+        for dep in sorted(set(_deps(targets[name])) - set(EXPECTED_EDGES) - {TEST_MATERIAL}):
             violations.append(f"edge: {name}: unknown dependency {dep}")
+    if TEST_MATERIAL in targets and _deps(targets[TEST_MATERIAL]):
+        violations.append(f"edge: {TEST_MATERIAL}: may depend on nothing")
+    for product in manifest.get("products", []):
+        if TEST_MATERIAL in product["targets"]:
+            violations.append(f"edge: {TEST_MATERIAL}: in the product {product['name']}")
     for name, t in targets.items():
-        if name not in EXPECTED_EDGES and name not in INTEGRATION_TESTS and not (
+        if name != TEST_MATERIAL and name not in EXPECTED_EDGES and name not in INTEGRATION_TESTS and not (
             name.endswith("Tests") and name[:-5] in EXPECTED_EDGES
         ):
             violations.append(f"edge: {name}: unknown target")

@@ -4,6 +4,7 @@ import Foundation
 import LetterPipeline
 import LetterSchema
 import Redaction
+import TestMaterial
 import Testing
 
 /// The safety order: page limit, redaction, request, then quote guard, link guard, routing

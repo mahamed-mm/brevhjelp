@@ -1,6 +1,7 @@
 import Capture
 import DocumentText
 import Foundation
+import TestMaterial
 import Testing
 import Vision
 
