@@ -136,7 +136,7 @@ The other answers in `phase-10-founder.md` can come at any time. Each becomes a 
 **Interfaces:** Produces `struct DebugReplies: Sendable { init(bundle: Bundle); func reply(to body: Data) -> Data }`. Likeness is the share of the letter's different words that the sent text holds; below one half the reply is `{}`.
 
 - [ ] **Step 1: Tests.** `eachLetterFindsItself` (L01 to L20); `aLetterReadWithMistakesFindsItself` (every tenth word changed, lines joined); `anotherTextGetsNoAnswer`; `aBrokenBodyGetsNoAnswer`.
-- [ ] **Step 2:** Expected: FAIL. **Step 3: Implement.** **Step 4:** Tests and `python3 tools/sync_fixtures.py --check` pass.
+- [ ] **Step 2:** Expected: FAIL. **Step 3: Implement.** **Step 4:** Tests and `python3 tools/sync_fixtures.py --check` pass. (The letters stand in `DocumentCore/Tests/TestMaterial/Letters`; the Debug folder needs a copy of its own, because test material may not reach the app.)
 - [ ] **Step 5: Commit** `feat: the capture answers a scanned letter`.
 
 ### Task 3c: The capture's screen, and proof that it does not ship
@@ -213,7 +213,8 @@ Order: 8, then 9 and 11 side by side, 10 after 9, 12 to 15 one by one after 11. 
 - [ ] **Step 1: Tests.** `test_swift_is_in_step_with_the_file`, `test_a_changed_word_fails_the_check`, `test_every_norwegian_and_english_limit_word_has_two_sentences` (one that is a limit, one that is not), `test_somali_limit_words_wait_for_the_founder` (each has `"confirmed": false` and no sentence: nobody but the founder writes Somali).
 - [ ] **Step 2:** Expected: FAIL.
 - [ ] **Step 3: Move the words.** Not one is added, removed or changed. Before and after, print all sets sorted and compare; the difference must be empty.
-- [ ] **Step 4:** Package tests: 565 or more passed. CI runs `gen_words.py --check`. **Commit** `refactor: the words for dates and limits stand in one file`.
+- [ ] **Step 4:** All package tests pass. CI runs `gen_words.py --check`. **Commit** `refactor: the words for dates and limits stand in one file`.
+- [ ] **Step 5: Split what is left of `WrittenDates.swift`** into four files by its own parts: characters, pieces, dates, time limits. Code is moved and not changed; `private` becomes `fileprivate` or internal only where the split needs it. All package tests pass. **Commit** `refactor: the reader of dates in four files`.
 
 ### Task 9: The proxy reads lengths
 
@@ -330,6 +331,7 @@ Needs Tasks 1 and 2, the bundle ids and the founder's word on the phone.
 - [ ] **Step 3:** `PipelineTests` and `SecureStoreTests` on the phone (P8 items 4 and 5). `savedFilesHaveCompleteProtection` must pass, not be skipped.
 - [ ] **Step 4, founder:** orientation, reading order, the cover (P8 items 2, 3 and 6b).
 - [ ] **Step 5:** Claude writes the results and verdicts. A fault becomes a small task. **Commit** `docs: first phone sitting`.
+- [ ] **Step 6:** When every SpikeLab item has its verdict, `SpikeLab/` goes, with its target and `RedactionChipText`, which only it uses. **Commit** `chore: SpikeLab has done its work`.
 
 ### Task 22: Sitting 2, the app
 

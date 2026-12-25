@@ -37,29 +37,29 @@ Each is one commit, with all suites that it touches green before and after. No b
 - After a run the three newest results stay in `build/test-results`, and older ones are removed. A failed run is never removed by the run that follows it.
 - Tests: `test_keeps_the_three_newest_results`, `test_never_touches_another_folder`, `test_low_disk_space_stops_the_run`.
 
-### R2: Fewer and smaller pictures
+### R2: Fewer pictures
 
-`SnapshotTests/Support/Picture.swift`, `design/snapshot-coverage.md`, `tools/check_snapshots.py`
+`SnapshotTests/Support/SnapshotCase.swift`, `design/snapshot-coverage.md`, `tools/check_snapshots.py`
 
 - The 48 pictures that are both dark and at the largest text go (28 MB). Dark colours are still checked at the normal size, and the largest text in light.
-- The others are saved without the unused transparency layer. The pixels stay the same; a sample got 17 % smaller.
-- Expected: 124 MB → about 80 MB. The new files are compared with the old ones pixel by pixel before the old ones go.
+- 124 MB → 97 MB.
+- **Tried and dropped:** saving the pictures without transparency and without PNG's filters. In a sample packed with Python they got 17 % smaller, but Apple's own way of writing them made them 15 % larger.
 - **Cost:** a fault that shows only in dark *and* at the largest text is no longer caught by a picture. The phone sheet of Phase 11 gets one look at it.
 
 ### R3: One place for test material
 
 `DocumentCore/Package.swift`, `project.yml`, `tools/sync_fixtures.py`, `tools/check_architecture.py`, the test folders
 
-- Today the 20 letters stand in five places, the maker of ID numbers in three, the drawer of test pages in three.
-- A new target `TestMaterial`, for tests only, holds the letters, the shared vectors and those two helpers. The package's tests and the app's tests both use it. `evals/letters` stays the source.
+- Until now the 20 letters stood in five places, the maker of ID numbers in three, the drawer of test pages in three.
+- A new target `TestMaterial`, for tests only, holds the letters, one reader for them and those two helpers. (The vector files already had one copy only.) The package's tests and the app's tests both use it. `evals/letters` stays the source.
 - `check_architecture.py` refuses any product or production target that uses it.
-- About 65 files fewer.
+- 65 files fewer.
 
 ### R4: Remove what nothing uses
 
 - `legacy/xcode-template` (the old Xcode template; it stays in git's history).
 - The eight `SmokeTests.swift` and the nine `...Module` names that exist only for them. They proved that the empty package could be built, in Phase 7.
-- Names in the app that stand in one place only, each looked at first. What waits for the founder's answer stays (`mainPhone`, `pickerProvenance`).
+- Names in the app that stand in one place only were looked at one by one. All stay: they are colours and symbols of the design tables, words of the schema, names the system calls, or wait for the founder's answer (`mainPhone`, `pickerProvenance`).
 - `SpikeLab` stays until sitting 1 of Phase 11 is done, and goes then (1,100 lines).
 
 ### R5: Documents in order
