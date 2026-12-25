@@ -173,7 +173,8 @@ The other answers in `phase-10-founder.md` can come at any time. Each becomes a 
 - [ ] **Step 2:** `tools/leak-audit.sh`: start the mock proxies as `app-tests.sh` does; list the files once before; for each flow run its test, find the folder with `xcrun simctl get_app_container <iPhone 17> <bundle id> data`, and scan it **before the app starts again**.
 - [ ] **Step 3: Control.** Run it once with a build that writes the canary to `tmp` in flow A. It must fail. Take the line out.
 - [ ] **Step 4:** Run it whole. Expected: A to E and I leave only settings, counters and Metal files; F holds words only under `History`, and no picture and no ID number; G and H leave no letter.
-- [ ] **Step 5:** A finding stops the task and becomes a task of its own. **Commit** `test: leak audit of all flows in the simulator`.
+- [ ] **Step 5: The cache that was not empty.** On 25 December 2026 `deleteEverythingRunsAllSevenSteps` failed twice in 46 runs: a response that the test had put into `URLCache.shared` was still there ten seconds after "Delete all data". Cause not found. Ruled out as the only cause: a late write to disk (24 of 24 fresh starts passed), the test's own search through all files (8 of 8), a new install (16 of 16). The app stores nothing in that cache: `ExplainClient` has none, and `ContainerPurge` is the only code that names it. Look in flow H whether `Library/Caches` holds anything of a letter, and find the cause or say in writing why it cannot matter. Do not only make the test wait longer.
+- [ ] **Step 6:** A finding stops the task and becomes a task of its own. **Commit** `test: leak audit of all flows in the simulator`.
 
 ### Task 6: Logs, in the build that ships
 
