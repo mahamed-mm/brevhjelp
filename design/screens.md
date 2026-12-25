@@ -6,6 +6,8 @@ pipeline decisions (`docs/ai-pipeline.md` 3.1, 4, 8) applied, and aligned
 with the Phase 5 accessibility review (`docs/a11y-review-phase5.md`) and
 the Phase 6 reviews (`docs/a11y-review-phase6.md`,
 `docs/privacy-review-phase6.md`). Awaiting Gate 3.
+Updated 2026-12-24 (Phase 10) to say what the app does. "P…" is a ruling
+of the Phase 10 ledger, "R…" one of `docs/plans/phase-10.md`.
 Owner: ui-designer. Inputs: `docs/user-flows.md` (13 screen names, unchanged),
 `docs/prd.md` sections 4 and 5, `research/summary.md`.
 Not in this document: colours, type sizes, spacing, icons, mockups. Those are
@@ -74,7 +76,7 @@ flowchart TD
 
     %% Sheets and overlays
     MP{{"Multi-page prompt<br/>sheet over Scanner"}}
-    EU{{"Error Unreadable<br/>card over dimmed Scanner"}}
+    EU{{"Error Unreadable<br/>card or sheet, camera closed"}}
     SP{{"Sender picker sheet"}}
     FT{{"Full text viewer<br/>sheet"}}
     AIS{{"AI explanation sheet<br/>first result only"}}
@@ -93,10 +95,10 @@ flowchart TD
     CP -->|Settings| ST
     CP -->|Saved letters, only when history is on| HI
 
-    SC -->|page captured| MP
+    SC -->|pages captured| MP
     MP -->|Add page / Take again| SC
     MP -->|Done, OCR on device| TR
-    MP -->|Done, too little text| EU
+    MP -->|Done, a page cannot be read| EU
     SC -->|Cancel| CP
     EU -->|Try again| SC
     EU -->|I can't take a better photo| SP
@@ -107,6 +109,7 @@ flowchart TD
     TR -->|Letter text pill| FT
     FT -->|Close| TR
     TR -->|No, scan again| SC
+    TR -->|Back, pages kept| MP
     TR -->|Yes, this is right| RP
     RP -->|Back| TR
     RP -->|Send for explanation, network| PR
@@ -144,6 +147,11 @@ flowchart TD
     class MP,EU,SP,FT,AIS,HS,SUP sheet;
 ```
 
+The app today differs in three places from the graph's first form: the
+page prompt comes once, after the system scanner returns (there is no blur
+banner over the camera); Error Unreadable stands on a dark background with
+the camera closed; and Open Settings on Camera Denied is not shown (R8).
+
 Node shapes: rectangles are full screens we own; stadium shapes (dashed) are
 system UI we cannot restyle; hexagons are sheets or overlays owned by the
 screen beneath them. The Mermaid colours are diagram-only and carry no
@@ -158,24 +166,24 @@ meaning for the product.
 | Camera Primer | Full screen, root | Start screen on every later launch. No back. |
 | Camera Denied | Full screen | Pushed from Camera Primer. |
 | iOS camera permission dialog | System UI | Phone language, not app language. Cannot be restyled. |
-| Scanner | System UI, full-screen cover | VisionKit document camera. Our overlays: blur banner, Multi-page prompt, Error Unreadable. See Open question P5-1 on how much overlay the system scanner permits. |
-| Multi-page prompt | Sheet over Scanner | Medium detent; grows to full at large text sizes. |
+| Scanner | System UI, full-screen cover | VisionKit document camera, with nothing of ours over it. The Multi-page prompt and Error Unreadable come after it has closed. (P5-1: no live blur banner; superseded.) |
+| Multi-page prompt | Sheet after the Scanner | As high as its content, full height when that does not fit. It cannot be swiped or scrubbed away (P96). |
 | Text Review | Full screen | Pushed after OCR. |
 | Full text viewer | Sheet, full height | Owned by Text Review and Result. |
 | Redaction Preview | Full screen | Last screen before the only network call. |
 | Processing | Full screen, blocks navigation | No swipe-back. Stop is the only control. |
 | Result | Full screen | Pushed; Done pops to Camera Primer. Also reached from History. |
-| AI explanation sheet | Sheet | First result only, once per install. Four rows numbered 1–4 (Icon Row, step style, no symbol: founder 2026-12-20). |
+| AI explanation sheet | Sheet | By itself on the first result only, once per install; later from the AI Disclosure Line. As high as its text (P188). It takes no tap in the first 1.1 s, Close included (P217); a swipe closes it at any time. Four rows numbered 1–4 (Icon Row, step style, no symbol: founder 2026-12-20). |
 | Result Low Confidence | Full screen | Same shell as Result. |
-| Error Unreadable | Card over dimmed Scanner | The camera stays visible behind, dimmed. |
+| Error Unreadable | Card or full-height sheet over a dark background | The camera is closed. The card floats while all of it fits; otherwise, and always from AX1, it is a sheet (P76). |
 | Sender picker | Sheet | Owned by Error Unreadable and Result Low Confidence. Depends on founder Q18. |
 | History | Full screen | Pushed from Camera Primer. |
 | History explanation sheet | Sheet | Owned by Settings and Result. |
 | Settings | Full screen | Pushed from Camera Primer. |
 | Support the app | Full screen, sub-screen | Cut candidate; may ship as placeholder. |
-| Confirm dialogs | System alert or short sheet | Delete this, Delete all, Turn off history, Delete everything. |
+| Confirm dialogs | System alert | Delete this, Delete all, Turn off history, Delete everything. It opens half a second after the last tap (P178, P182); a red button pressed within 1 s after that asks again (P189). |
 | Privacy policy, About the AI explanation, About Brevhjelp | Full screen, sub-pages of Settings | Bundled in-app text in all three languages. No network; no web view. The privacy policy is also reachable from Privacy Promise. A web copy of the policy is optional and secondary. |
-| Privacy Cover | Overlay, system-triggered | Shown over Text Review, Full text viewer, Redaction Preview, Processing, Result (all variants), Result Low Confidence and History whenever the app resigns active; removed on return. See section 3. |
+| Privacy Cover | Overlay, system-triggered | Shown over every screen and sheet of the app, the page prompt with its page pictures too, whenever the app resigns active; removed on return. It stays away while the system's camera question is on the screen (P90). See section 3. |
 | iOS Settings app, Phone app, Safari | System UI | Leave the app. On return the app resumes where it was. |
 
 ### 1.3 Navigation rules
@@ -183,17 +191,23 @@ meaning for the product.
 1. One stack, no tab bar. Camera Primer is the root. Everything else is
    pushed or presented from it.
 2. The scan loop (Scanner → Text Review → Redaction Preview → Processing →
-   Result) is one forward path. Back is always available except on
-   Processing (use Stop) and in system UI.
+   Result) is one forward path. Back is available on Text Review and
+   Redaction Preview. Processing has Stop instead. A fresh result has no
+   Back and no swipe back: its buttons are the way out. A saved copy has
+   Back.
 3. Done on any result screen pops the whole stack to Camera Primer and
    discards everything held in memory, including the page photos and the
-   unredacted text.
+   unredacted text. On a saved copy, Done returns to the list (P92).
 4. Nothing opens automatically on a timer. Every transition follows a tap,
    a capture, or a response arriving. VoiceOver users must never lose their
    place to an auto-dismiss.
 5. Sheets have a visible Close or Cancel control at the top as well as the
    system swipe-down, because swipe-down is not discoverable for this
-   audience.
+   audience. (The Error Card as a sheet keeps its ways out in the content.)
+6. A screen that has just come in, or comes back, takes no tap for 0.6 s
+   (P91, P127), so that a double tap cannot accept something unseen. Some
+   places lock longer or again; each screen says so. VoiceOver and Switch
+   Control are not slowed down.
 
 ---
 
@@ -219,16 +233,18 @@ tappable element is at least 44×44 pt and, for Hodan, preferably 56 pt or
 taller for primary and secondary buttons.
 
 A shared state variant, **Backgrounded (Privacy Cover)**, applies to every
-screen that can show letter text or an explanation: Text Review, the Full
-text viewer, Redaction Preview, Processing, Result in all its variants,
-Result Low Confidence and History. The moment the app resigns active (app
-switcher, incoming call, Control Centre, lock), a neutral full-screen view
-showing only the app name replaces the content, so the snapshot iOS writes
-to disk for the app switcher contains nothing from the letter (DPIA D14,
-R-14). It is removed when the app becomes active again. The screens that
-precede capture (Language Select, Privacy Promise, Camera Primer, Camera
-Denied, Settings) hold no letter content and do not need it. Each affected
-screen lists "Backgrounded" in its state variants below.
+screen and every sheet. The moment the app resigns active (app switcher,
+incoming call, Control Centre, lock), a neutral full-screen view showing
+only the app name replaces the content, so the snapshot iOS writes to disk
+for the app switcher contains nothing from the letter (DPIA D14, R-14). It
+is removed when the app becomes active again. The one exception is the
+system's camera question over Camera Primer: the cover stays away, so the
+user can see the word to tap (P90). The screens with letter content are Text
+Review, the Full text viewer, Redaction Preview, Processing, Result, Result
+Low Confidence, History and the Multi-page prompt, whose page pictures can
+show an ID number; each lists "Backgrounded" in its state variants below.
+
+Nothing on any screen can be selected or copied, quotes included (P57).
 
 ---
 
@@ -252,8 +268,9 @@ back to Settings with the whole UI re-rendered (from Settings).
    flags. Each row is full width, icon-free, with a selection mark at the
    trailing edge. Somali is pre-selected on first launch; from Settings, the
    current language is marked.
-3. **Primary Button.** Continue (first launch only). From Settings, the row
-   tap itself applies the change and there is no button.
+3. **Primary Button.** Continue (first launch only). Its word is in the
+   language of the marked row, at once (P135). From Settings, the row tap
+   itself applies the change and there is no button.
 
 **Primary action.** Continue. **Secondary.** None on first launch. From
 Settings: back.
@@ -267,8 +284,10 @@ Settings: back.
 code). No network. Indirectly serves G7 by ensuring the disclosure later
 appears in a language the user chose.
 
-**Accessibility.** Option Rows are a radio group for VoiceOver: "Soomaali,
-selected, 1 of 3". The multilingual heading is three separate accessibility
+**Accessibility.** Option Rows are read with their name and "selected" (or,
+from Settings,
+"Current language"). The position "1 of 3" is not read yet: there is no
+copy key (P53). The multilingual heading is three separate accessibility
 elements, each with its language attribute set (so, nb, en) so VoiceOver
 pronounces each correctly. At accessibility text sizes the heading wraps
 onto several lines per language; the rows stay full width and grow. The
@@ -310,8 +329,8 @@ in the UI language; no network).
 2. **Icon Row ×4.** Three promises and one honesty row, each an icon plus
    one or two short sentences. The fourth row is visually equal to the
    first three, not smaller or greyer.
-3. **Footer line.** Who makes the app, and that it is for adults
-   (Assumption A8).
+3. **Footer lines.** That Brevhjelp is not a public office
+   (`privacy.not_office`), and that it is for adults (Assumption A8).
 4. **Quiet Link.** Privacy policy.
 5. **Primary Button.** I understand.
 
@@ -319,7 +338,13 @@ in the UI language; no network).
 link). Back.
 
 **State variants.** None. Shown once; the promise-seen flag is stored on
-device.
+device. At the first launch "I understand" takes no tap for 1.1 s, because
+it stands where Continue stood (P196).
+
+**Layout.** The four rows have 8 pt above and below them, not 16, so that the policy
+link shows in Somali on a screen 874 pt high (P184). Where a
+page is higher than the screen, the scroll bar shows itself once when the
+screen comes (P184; this holds on every screen).
 
 **Guardrail mapping.** G1 (rows 1 and 2 state on-device reading and
 redaction), G2 (row 3 states no storage, no training), G7 (row 4 is the
@@ -328,9 +353,10 @@ first AI disclosure the user meets). P2.
 **Accessibility.** Each Icon Row is one accessibility element: the icon is
 decorative, the text is the label. Reading order top to bottom. At the
 largest sizes each row becomes icon above text rather than icon beside
-text; Phase 5 defines the breakpoint. The primary button stays reachable
-without scrolling at default sizes and sits at the end of the scroll at
-larger sizes; it is never pinned over content it would hide.
+text; Phase 5 defines the breakpoint. The primary button is pinned below the
+scrolling page up to xxxLarge and
+sits at the end of the scroll at accessibility sizes. Row 1 carries the
+shield symbol.
 
 **RTL.** Icons sit at the leading edge of each row. Rows mirror. The
 privacy-policy page is bundled text in all three languages and renders in
@@ -369,45 +395,58 @@ Scanner (granted). Settings. Saved letters (only when history is on).
    that could be mistaken for an agency. Quiet Link to Settings at the
    trailing edge, icon plus text. Quiet Link to Saved letters beside it
    only when history is on.
-2. **Illustration slot.** A dimmed, abstract viewfinder outline (not a live
-   camera; no permission yet). Decorative, hidden from VoiceOver.
-3. **Large Sentence Heading.** One sentence on why the camera is needed
-   and that the photo stays on the phone.
-4. **Dialog hint line (first use only).** "Your phone will ask you. Tap
+2. **Dialog hint line (first use only).** "Your phone will ask you. Tap
    {ios_allow_word}." The token is the exact string iOS will show in the
-   phone's own language, rendered inside a small button-shaped chip so the
-   user can recognise it visually on the next screen even if they cannot
-   read it. See section 4.8.
+   phone's own language, rendered inside a small chip (chip colours, so it
+   does not look like a button: P195) so the user can recognise it on the
+   next screen. It stands above the picture and the sentence, in the upper
+   third, because the system's question covers the middle (P90). It is shown
+   only when the phone is in Norwegian ("Tillat") or English ("Allow"); in
+   any other phone language it is left out (R9). See section 4.8.
+3. **Illustration slot.** A dimmed, abstract viewfinder outline (not a live
+   camera; no permission yet). Decorative, hidden from VoiceOver. It goes
+   where it would push the sentence under the buttons, and always at
+   accessibility sizes (P136).
+4. **Large Sentence Heading.** One sentence on why the camera is needed
+   and that the photo stays on the phone.
 5. **Primary Button.** Scan a letter.
-6. **Secondary Button.** Not now. Stays on this screen; present so the
-   first-time user is never forced into the dialog.
 
-**Primary action.** Scan a letter. **Secondary.** Not now; Settings; Saved
-letters.
+At accessibility sizes, when the camera is allowed, the button stands near
+the top: the app name, at AX1 and AX2 the two links under it, then "Scan a
+letter", then the sentence (P191). VoiceOver keeps its order (name,
+sentence, button).
+
+"Not now" is gone from this screen: it did nothing (P195, superseding the
+earlier Secondary Button).
+
+**Primary action.** Scan a letter. **Secondary.** Settings; Saved letters.
 
 **State variants.**
-- First use (permission not yet asked): dialog hint visible, Not now
-  visible, no Saved letters link.
-- Returning, permission granted: dialog hint hidden; Not now hidden (there
-  is nothing to decline); Scan a letter opens the Scanner directly. Saved
-  letters link visible only when history is on.
+- First use (permission not yet asked): dialog hint visible, no Saved
+  letters link.
+- Returning, permission granted: dialog hint hidden; Scan a letter opens
+  the Scanner directly. Saved letters link visible only when history is on
+  (also while a failed "Turn off and delete" leaves it on: P117).
 - Returning, permission denied: dialog hint hidden; Scan a letter opens
   Camera Denied, not the system dialog (iOS will not re-ask).
 - Just returned from iOS Settings with permission now granted: same as
   "granted"; a one-line confirmation under the heading, "Camera is on.",
-  shown until the next tap.
+  shown until the
+  next tap. It fades in, not with Reduce Motion.
 
 **Guardrail mapping.** G1: states that the photo stays on the phone. No
 network, no storage on this screen.
 
-**Accessibility.** Reading order: app name, heading, hint, primary,
-secondary, then the quiet links (which sit visually at the top but are
+**Accessibility.** When this screen takes the place of another first screen,
+VoiceOver is told that the screen changed (P137). Reading order: app name,
+heading, hint, primary, then the quiet links (which sit visually at the top
+but are
 moved after the primary action in VoiceOver order so the first thing a
 screen-reader user hears is what the screen is for). The dialog-word chip
 is read as "the word on the button will be: {ios_allow_word}" with the
-language attribute of the phone language. At accessibility sizes the top
-bar links stack vertically under the app name; the illustration shrinks or
-hides before any text does.
+language attribute of the phone language. At AX1 and AX2 the links stack under the app name; from AX3 they stand at
+the end, below the button and the sentence. At accessibility sizes the name
+scrolls with the page.
 
 **RTL.** App name leading, links trailing. The viewfinder outline is
 symmetrical and does not mirror. The dialog-word chip renders in the phone
@@ -422,7 +461,7 @@ language's own direction.
 | `primer.dialog_hint` | "Your phone will ask you. Tap {ios_allow_word}." (SO/NB to follow); the token is a system string, never translated by us |
 | `primer.camera_on` | "Camera is on." (SO/NB to follow) |
 | `primer.cta` | "Scan a letter" (SO/NB to follow) |
-| `primer.not_now` | "Not now" (SO/NB to follow) |
+| `primer.not_now` | "Not now" (SO/NB to follow); no longer shown (P195) |
 | `primer.link.settings` | "Settings" (SO/NB to follow) |
 | `primer.link.history` | "Saved letters" (SO/NB to follow); the screen is called History internally, see Open question F-4 |
 
@@ -441,23 +480,29 @@ Primer when the user comes back). Not now → Camera Primer.
 
 **Content blocks, in reading order.**
 
-1. **Large Sentence Heading.** One sentence: the camera cannot open yet and
-   can be allowed in Settings.
-2. **Icon Row ×3, numbered.** Open Settings → Camera → turn on. Each row is
-   icon, step number, one short label. The third row shows a small
-   toggle-shaped glyph next to the word, because the user will be looking
-   for a switch on a screen in the phone language.
-3. **Primary Button.** Open Settings (deep link to the app's own page in
-   iOS Settings).
+1. **Large Sentence Heading.** `denied.sentence`: the camera cannot open yet
+   and can be allowed in Settings.
+2. **Line under it.** `denied.manual_heading`: open the Settings app
+   yourself and find Brevhjelp (P194).
+3. **Icon Row ×3, numbered.** Open Settings → Camera → turn on. Each row is
+   symbol in the circle, then the step number, then one short label (P48).
+   Step 1 carries `gearshape`, like the Settings app's icon (P196). The third
+   row shows a toggle-shaped symbol, because the user will be looking for a
+   switch on a screen in the phone language.
 4. **Secondary Button.** Not now.
 
-**Primary action.** Open Settings. **Secondary.** Not now.
+This is the form in use (R8). The form with a Primary Button "Open Settings"
+(a deep link to the app's page) is built behind one constant and stays off
+until the check on a phone has passed.
+
+**Primary action.** None in the form in use. **Secondary.** Not now.
 
 **State variants.**
-- Standard (above).
-- Settings link failed to open (rare): the Primary Button is replaced by
-  the same three rows with the heading "Open the Settings app yourself and
-  find Brevhjelp." and a single Secondary Button, Not now. No dead button.
+- Manual (above), in use.
+- Link form (not in use): Primary Button Open Settings and Not now. If the
+  link fails to open, the manual form is shown. No dead button.
+- The camera is allowed when the user comes back: the screen closes and
+  Camera Primer shows "Camera is on."
 
 **Guardrail mapping.** G5 in spirit: a blocked path always has a way out.
 No letter data exists yet; nothing is sent or stored.
@@ -487,53 +532,63 @@ for "go to" (a chevron) mirrors; the camera glyph does not.
 ### 2.5 Scanner (system UI) with Multi-page prompt
 
 **Purpose.** Capture one or more pages of the letter with the system
-document scanner, catch blurry frames before OCR, and ask in words whether
-there are more pages.
+document scanner and ask in words whether there are more pages. A page that
+is blurry and has too little text is caught after reading (R7).
 
 **Entry.** Camera Primer → Scan a letter (granted). iOS dialog → Allow.
 Multi-page prompt → Add page / Take again. Text Review → No, scan again.
 Error Unreadable → Try again. Result Low Confidence → Scan again.
-**Exit.** Capture → Multi-page prompt. Cancel → Camera Primer. Multi-page
-prompt → Done → OCR → Text Review or Error Unreadable.
+**Exit.** The scanner returns its pages → Multi-page prompt. Cancel in the
+scanner keeps the pages already taken and goes back to the prompt; when the
+scan was to replace a page that could not be read, it goes back to Error
+Unreadable; with no page at all it goes to Camera Primer (P74). Cancel on the
+prompt ends the letter → Camera Primer (P109). Done → OCR → Text Review or
+Error Unreadable. A scanner failure opens Error Unreadable (R15).
 
 **Content blocks, in reading order.**
 
 The Scanner itself is VisionKit's document camera: live edge outline,
-auto-capture, one shutter, one Cancel. We do not restyle it. We add:
+auto-capture, its own shutter and Cancel. We do not restyle it and put
+nothing over it. (The Blur Banner of the earlier draft is superseded, P5-1.)
 
-1. **Blur Banner** (our overlay, over the viewfinder, below the system top
-   bar). One sentence, icon plus text, appears when the last frame was
-   blurry and disappears when a sharp frame is captured. Never covers the
-   shutter.
-2. **Multi-page prompt** (sheet, after each capture):
-   1. **Sheet header.** Question in words: does the letter have more pages?
-   2. **Count line.** "{n} page(s) so far."
-   3. **Thumbnail Strip.** Pages in capture order, each numbered with a
-      **Page Marker** label ("Page 1", "Page 2"), each tappable to open
-      Page actions (Take again / Remove).
-   4. **Instruction line.** Take the pages in order, front page first.
-   5. **Soft-cap line** (only past the Phase 4 page limit, likely six).
-   6. **Primary Button.** Done.
-   7. **Secondary Button.** Add page.
-   8. **Secondary Button.** Take again (1 page) or Start over (2+ pages).
-3. **Progress/Reassurance, inline.** "Reading the letter…" shown on the
-   sheet after Done while OCR runs. No new screen. If OCR is quick it may
-   never be seen.
+**Multi-page prompt** (a sheet, after the scanner returns, not after each
+capture):
+1. **Sheet header.** Question in words: does the letter have more pages?
+   With it one control, "Cancel", which ends the letter (P109).
+2. **Count line.** "{n} page(s) so far."
+3. **Thumbnail Strip.** Pages in capture order, each numbered with a
+   **Page Marker** label ("Page 1", "Page 2"), each tappable to open
+   Page actions (Take again / Remove).
+4. **Instruction line.** Take the pages in order, front page first.
+5. **Soft-cap line** (past six pages).
+6. **Progress/Reassurance, inline.** "Reading the letter…", while OCR runs
+   after Done. If OCR is quick it may never be seen.
+7. **Primary Button.** Done.
+8. **Secondary Button.** Add page.
+9. **Secondary Button.** Take again (1 page) or Start over (2+ pages).
 
 **Primary action.** Shutter / auto-capture (system). On the prompt: Done.
-**Secondary.** Cancel (system). On the prompt: Add page, Take again / Start
-over, tap a thumbnail → Page actions.
+**Secondary.** Cancel (system). On the prompt: Cancel, Add page, Take again /
+Start over, tap a thumbnail → Page actions.
 
 **State variants.**
 - Scanner, normal.
-- Scanner, blur banner visible.
+- Multi-page prompt as it comes: its three buttons take no tap for 1.1 s
+  (P219); Cancel is never locked (P198).
+- "Remove this page" pressed within 1 s after the page dialog opened removes
+  nothing; after half a second the dialog opens again for the same page
+  (P198). Removing the last page opens the scanner.
+- Start over (2+ pages): all pages are dropped, the scanner's working
+  folders are emptied, and the scanner opens.
+
 - Multi-page prompt, 1 page: Take again as the second secondary.
 - Multi-page prompt, 2+ pages: Start over as the second secondary; Page
   actions available on each thumbnail.
 - Multi-page prompt, soft cap reached: soft-cap line visible; Add page
   still available (not a hard block).
-- Multi-page prompt, reading: buttons disabled, Progress/Reassurance line
-  visible, Cancel remains available.
+- Multi-page prompt, reading: thumbnails and buttons disabled,
+  Progress/Reassurance line visible, Cancel remains available.
+- Backgrounded: Privacy Cover shown.
 
 **Guardrail mapping.** G1: the photo is held in memory only, never written
 to the Photos library; the prompt states nothing about sending because
@@ -541,11 +596,10 @@ nothing is sent here. G8: the capture step is the first stage of the
 reusable core.
 
 **Accessibility.** The system scanner carries its own VoiceOver support.
-The Blur Banner is posted as an accessibility announcement when it
-appears, so a VoiceOver user hears it without having to find it; the
-announcement is always the full `scanner.blur_banner` sentence, even when
-the visual banner shows the short form at AX3+ (a listener has no space
-problem). The Thumbnail Strip is a horizontal row only while every cell
+"Reading the letter…"
+is announced, and after a page has been removed VoiceOver hears the page
+count again (P196). The Thumbnail Strip is a horizontal row only while every
+cell
 fits the content width at the current text size; otherwise it is a
 vertical list. It never scrolls sideways; each thumbnail's label is "Page 2 of
 3, tap for options", never image-only. Page actions is a system action
@@ -554,15 +608,14 @@ Buttons on the sheet stack and grow; the sheet grows to full height when
 needed rather than clipping.
 
 **RTL.** The system scanner mirrors itself. Thumbnails run in reading
-direction from the leading edge, so capture order follows the user's
-reading order in either direction. The Blur Banner's icon is at the
-leading edge.
+direction from the leading edge, so capture order
+follows the user's reading order in either direction.
 
 **Copy slots.**
 
 | Slot | English placeholder |
 |---|---|
-| `scanner.blur_banner` | "The photo is blurry. Hold still and try more light." (SO/NB to follow) |
+| `scanner.blur_banner` | "The photo is blurry. Hold still and try more light." (SO/NB to follow); not shown, the app has no blur banner |
 | `multipage.question` | "Does the letter have more pages?" (SO/NB to follow) |
 | `multipage.count` | "{n} page so far." / "{n} pages so far." (SO/NB to follow; Somali plural rule to be confirmed by founder) |
 | `multipage.instruction` | "Take the pages in order, front page first." (SO/NB to follow) |
@@ -588,12 +641,16 @@ anything else happens.
 
 **Entry.** Multi-page prompt → Done, OCR found text.
 **Exit.** Yes, this is right → Redaction Preview. No, scan again → Scanner
-(all pages discarded). Letter text pill → Full text viewer.
+(all pages discarded). Back (button, swipe, scrub) → Multi-page prompt with
+all pages kept; only the recognised text is dropped (P82). Letter text pill →
+Full text viewer.
 
 **Content blocks, in reading order.**
 
 1. **Status line.** One quiet sentence: nothing has been sent yet. This is
-   the first screen after capture where the user might wonder.
+   the first screen after capture where the user might wonder. It is left
+   out once "Send" has been tapped for this letter, also after Stop or a
+   failure (P73).
 2. **Original Text Panel, collapsed (pill).** "Letter text" opens the Full
    text viewer: each page's recognised text beside that page's photo, with
    Page Markers.
@@ -604,7 +661,10 @@ anything else happens.
      line "Dato: 12.12.2026").
    - Sentence with a date: "Klagefristen er 6 uker fra datoen på dette brevet." shown
      as a **Source Quote Block** (it is a verbatim letter sentence, so it
-     uses the quote treatment from the start).
+     uses the quote treatment from the start). It is one sentence of the
+     letter's body, never the letterhead or the date line: first one with
+     "frist" or a labelled time limit or appointment, then one with "innen"
+     (P121 to P126).
    A field the on-device matcher is unsure about carries a **Confidence
    Badge** in its amber "Check this" state. A field not found says "Not
    found" in plain text, not amber: absence is not an error.
@@ -620,9 +680,12 @@ Letter text.
 - One or more fields "Not found" (plain). The screen still shows; the user
   can still continue. Only if OCR found almost nothing do we go to Error
   Unreadable instead.
-- Multi-page: the Full text viewer has a page switcher; the read-back card
-  draws from all pages.
-- Full text viewer, live session: text first, photo of that page second.
+- Multi-page: the Full text viewer shows one page at a time with a page
+  switcher (P108); the read-back card draws from all pages.
+- Full text viewer, live session: header "Letter text, page {n} of {total}",
+  the text panel first, the photo of that page second. When the letter was
+  cut to fit the limit, only the pages that were sent are shown and counted
+  (P108), except on Text Review.
 - Full text viewer, saved copy (opened from History via Result): text
   only. No photo exists (history never stores it), `fulltext.photo_a11y`
   is not used, the heading is unchanged. The live-session photos are
@@ -720,12 +783,18 @@ for the network call.
 9. **Secondary Button.** Back.
 
 Fixed order, both variants: heading → count line → Jump to Send → boundary
-rows → reminder → letter panel → reserved line → Send → Back.
+rows → reminder → cut-letter line → letter panel → Send → Back. Send and Back
+are part of the page, not pinned.
+
+The **cut-letter line** is the soft-cap sentence `multipage.softcap`, shown
+only when the letter was too long and the end of it is left out (P23).
+The reserved line (item 7) is not drawn: there is no copy for it (P38).
 
 **Primary action.** Send for explanation. **Secondary.** Back.
 
 **State variants.**
-- Found: count line with the number; chips highlighted in the text.
+- Found: count line with the number; chips highlighted in the text. A number
+  printed around a heading leaves two chips and counts as two (P106).
 - None found: count line in the none-found form; no chips. Otherwise
   identical, including the reminder line, which both variants carry. The
   user still confirms.
@@ -789,8 +858,9 @@ what was sent and what was not, and offer a way to stop.
 
 **Entry.** Redaction Preview → Send for explanation.
 **Exit.** Response → Result or Result Low Confidence. Stop → Redaction
-Preview. Error → stays on Processing in its error state; Back to the
-letter → Redaction Preview; Try again → re-sends.
+Preview. Error → stays on Processing in its error state; Back to the letter
+→ Redaction Preview; Try again → re-sends. There is no
+swipe back. If the system takes the screen away, the send is stopped (P93).
 
 **Content blocks, in reading order.**
 
@@ -799,9 +869,11 @@ letter → Redaction Preview; Try again → re-sends.
    status line: first the neutral `processing.sending` ("Sending…") while
    the request is being set up and until the client reports that bytes
    have been sent; then, and only then, the reassurance line replaces it:
-   sent without your ID number / no ID number was found (Phase 6 privacy
-   review F6-2, DPIA R-26: the reassurance must never precede
-   transmission, or it contradicts an offline card that follows).
+   sent without your ID number / no ID number was found, with a paper-plane
+   symbol beside it (Phase 6 privacy review F6-2, DPIA R-26: the reassurance
+   must never precede transmission). "Sent" means that the system reported
+   the whole body handed over (R14). The line keeps the room of the longest
+   sentence from the start, so Stop never moves (P111).
 2. **Secondary Button.** "Stop and go back", at least 56 pt tall, directly
    under the status line. The label says where the user ends up (Redaction
    Preview). There is no primary button: the system is working and the
@@ -812,10 +884,9 @@ letter → Redaction Preview; Try again → re-sends.
 3. **Wait line (after about four seconds).** `processing.wait`, "This
    usually takes under a minute.", Body in the secondary text colour,
    beneath the Stop button.
-4. **Error Card** (error variants only). Replaces blocks 1 to 3. Heading:
-   the first sentence of the error (what happened). Body: the rest (that
-   nothing was saved, and for offline that the letter has not left the
-   phone). Then one line beneath, "Try again sends the same text again.",
+4. **Error Card** (after a failed send). Replaces blocks 1 to 3. Heading:
+   `processing.error.server_title`. Body: that nothing was saved. Then one
+   line beneath, "Try again sends the same text again.",
    then two stacked buttons. The Try again primary carries the
    `paperplane` symbol because it sends (design-system 5.1); never the
    confirm checkmark. Below AX1 text sizes it is a card; at AX1 and above
@@ -835,29 +906,28 @@ Try again. **Secondary.** Stop and go back (sending); Back to the letter
 - Sending, after bytes sent: the reassurance line replaces "Sending…".
 - Sending, slow (after ~4 s): the wait line appears beneath Stop; Stop
   does not move.
-- No connection: Error Card with the offline sentence. Used **only** when
-  the request never started (no connectivity, connection refused, no bytes
-  sent), because only then is "Your letter has not left your phone" true.
-  Primary Try again; secondary Back to the letter → Redaction Preview.
-- Timeout or server error: Error Card with the service sentence ("We
-  couldn't reach the service. Nothing was saved."). Used whenever
-  transmission may have started; never swapped for the offline sentence.
-  Same two buttons.
-- Both error cards keep the retry note (`processing.error.retry_note`,
-  "Try again sends the same text again.") visible beneath the sentence; it
-  is never dropped from either card.
+- Any failed send, offline too: one Error Card with the service sentence
+  ("We couldn't reach the service. Nothing was saved."). The app never says
+  that the letter stayed on the phone. (The separate offline card is
+  superseded: V-G showed the app cannot know it.) Primary Try again;
+  secondary Back to the letter → Redaction Preview.
+- The card keeps the retry note (`processing.error.retry_note`,
+  "Try again sends the same text again.") visible beneath the sentence.
 - AX1+ sheet (a11y review, Phase 5): at accessibility text sizes (AX1 and
-  above) either Error Card presents as a full-height sheet rather than a
+  above) the Error Card presents as a full-height sheet rather than a
   floating card. The whole sheet scrolls as a page, the sentence and retry
   note come first, the two stacked buttons are at the end, and VoiceOver
-  focus lands on the heading when the sheet appears. Below AX1 the
-  floating card is used. Content and button order are identical in both.
+  focus lands on the heading when the sheet appears. Below AX1 the card
+  stands in the page. Content and button order are
+  identical in both. Swiping the sheet away is Back to the letter.
 - Retry rules (privacy-review addendum S3, binding for Phase 4): Try again
   re-sends the in-memory payload built when the user tapped Send for
   explanation, byte for byte. It never re-runs OCR or redaction and never
   rebuilds the request from the pages. It exists only on this Error Card;
   once the user taps Back to the letter, the normal path applies. There is
-  no automatic or background retry; every send is a user tap. If the app
+  no automatic or background retry; every send is a user tap.
+  "Try again" belongs to the failure it stands on and sends once (P179). The
+  card's buttons take no tap for 0.6 s. If the app
   process was terminated in between, the payload is gone and the user
   starts again from the Scanner; nothing is persisted.
 - Stopped: immediate return to Redaction Preview; VoiceOver announcement
@@ -870,7 +940,7 @@ Try again. **Secondary.** Stop and go back (sending); Back to the letter
 **Guardrail mapping.** G1 and G2: the reassurance line, shown only after
 transmission began, confirms what left the device (text without ID
 numbers) and the error states confirm nothing
-was saved and, offline, that the letter has not left the phone. The only
+was saved. The only
 payload is the redacted text and the page count (`docs/ai-pipeline.md`
 3.1 and 3.2): no UI language, no device identifier, no photo, no
 timestamp, no cookies. The request headers are pinned to fixed values
@@ -881,8 +951,11 @@ OS never travel either. Try again re-sends the same serialised bytes.
 reassurance line is announced when it replaces it. When the wait line
 (`processing.wait`, "This usually takes under a minute.") appears beneath
 Stop it is announced politely, so it does not interrupt whatever VoiceOver
-is reading. The progress indicator is labelled "Explaining the
-letter" and respects Reduce Motion (a static or very slow indicator).
+is reading. The progress indicator is labelled "Explaining the letter". With
+Reduce
+Motion it still moves, very slowly and evenly, because a still bar looks
+stuck (P71). VoiceOver's two-finger scrub means Stop, or Back to the letter
+on the error.
 "Stop and go back" is at least 56 pt tall and is the only focusable
 control while sending, so a VoiceOver swipe cannot miss it. The Error Card
 is announced when it appears and focus moves to its heading; at AX1+ it is
@@ -904,8 +977,8 @@ direction.
 | `processing.stop` | "Stop and go back" (SO/NB to follow); 56 pt Secondary Button |
 | `processing.a11y.progress` | "Explaining the letter" (SO/NB to follow), VoiceOver only |
 | `processing.a11y.stopped` | "Stopped. Nothing was saved." (SO/NB to follow), VoiceOver only |
-| `processing.error.offline_title` | "No internet connection." (SO/NB to follow); Error Card heading (split from the former `processing.error.offline`, Phase 6 a11y review; no wording change, only the cut) |
-| `processing.error.offline_body` | "Your letter has not left your phone. Try again when you are connected." (SO/NB to follow); Error Card body |
+| `processing.error.offline_title` | not shown: the offline card is superseded. "No internet connection." (SO/NB to follow); Error Card heading (split from the former `processing.error.offline`, Phase 6 a11y review; no wording change, only the cut) |
+| `processing.error.offline_body` | not shown (as above). "Your letter has not left your phone. Try again when you are connected." (SO/NB to follow); Error Card body |
 | `processing.error.server_title` | "We couldn't reach the service." (SO/NB to follow); Error Card heading (split from the former `processing.error.server`) |
 | `processing.error.server_body` | "Nothing was saved." (SO/NB to follow); Error Card body |
 | `processing.error.retry_note` | "Try again sends the same text again." (SO/NB to follow) |
@@ -923,7 +996,8 @@ permanent AI disclosure.
 
 **Entry.** Processing → confidence high or medium, deadline guard passed.
 History → tap a row (saved copy).
-**Exit.** Done → Camera Primer. Letter text pill → Full text viewer. Call →
+**Exit.** Done → Camera Primer (from a saved copy: History, P92). Letter
+text pill → Full text viewer. Call →
 Phone app. Official link → Safari / in-app browser. Keep this letter →
 History explanation sheet (history off). Delete this → confirm → History
 (saved copy).
@@ -934,8 +1008,8 @@ History explanation sheet (history off). Delete this → confirm → History
    dismissible, not a toast. "Made by AI. It can be wrong. Check it against
    the letter text below." Tapping it opens the AI explanation sheet.
 2. **Saved line** (saved copy only). "Saved on 20 December 2026."
-3. **Original Text Panel, collapsed (pill).** "Letter text", persistent at
-   the top of the scroll content. Opens the Full text viewer.
+3. **Original Text Panel, collapsed (pill).** "Letter text", at the top of
+   the scroll content. It opens the Full text viewer (P206).
 4. **Language Switcher.** Soomaali | Norsk | English. Changes only the
    summary (`summary_so` / `summary_nb_easy` / `summary_en`) and the text
    of each "What the letter says" item (`text_so` / `text_nb_easy` /
@@ -945,15 +1019,20 @@ History explanation sheet (history off). Delete this → confirm → History
 5. **Sender and type line.** "From NAV. This is a decision (vedtak)." The
    Norwegian letter-type word stays in parentheses in every language
    because it is the word printed on the paper the user is holding. When
-   `sender` or `letter_type` is in `uncertain_fields`, the single line is
-   replaced by two read-back rows in the Text Review style, label above
-   value ("From: NAV" / "Letter type: a decision (vedtak)"), each with its
-   own Confidence Badge where flagged, so a badge never has to point at
-   half a sentence.
+   `sender` or `letter_type` is in `uncertain_fields`, or either is not
+   proven by its sentence of the letter, the single line is replaced by two
+   read-back rows in the Text Review style, label above value ("From: NAV" /
+   "Type: a decision (vedtak)"), each with its own Confidence Badge where
+   unsure. A sender is named only when a sentence of the letter names it
+   (P158); otherwise the "From" row stays, with "Not found"
+   (`review.not_found`), live and saved (P186), and the name stands nowhere:
+   not in the Contact Block, not in a banner, and there is no website (P143,
+   P149).
 6. **Card: the explanation.** Visibly labelled as the AI explanation in the
    card header. Body is `summary_so` / `summary_nb_easy` / `summary_en`
-   according to the switcher. Short paragraphs.
-7. **Deadline Banner.** Its own visual treatment, distinct from the
+   according to the switcher. Short paragraphs, 24 pt apart (P207).
+7. **Deadline Banner.** At accessibility sizes it stands before the
+   explanation card (P191). It has its own visual treatment, distinct from the
    explanation card. Label "Deadline", then the date in large type ("23
    January 2027"), then directly beneath, with no gap for anything else, a
    **Source Quote Block**: "From the letter:" and the exact sentence
@@ -976,7 +1055,8 @@ History explanation sheet (history off). Delete this → confirm → History
    vedtak / varsel / krav / innkalling, shows Result Low Confidence
    variant B; the quoted sentence is not surfaced in the banner. A date-less
    banner state that shows the sentence is pending founder question F-9.
-8. **Card: what the letter says.** Label, then `what_to_do[]` (at most six
+8. **Card: what the letter says.** An item without its sentence is not
+   shown. Label, then `what_to_do[]` (at most six
    items) as a vertical list, one row per item, each phrased as a
    restatement of the letter in the switcher's language ("The letter says
    you can complain within 6 weeks from the date on the letter."). Each
@@ -991,26 +1071,38 @@ History explanation sheet (history off). Delete this → confirm → History
    12 34 56 78", then directly beneath a **Source Quote Block** with the
    letter sentence the number came from ("Har du spørsmål, kan du ringe
    oss på 12 34 56 78."). If no number was found, the block shows the
-   not-found sentence and no button.
+   not-found sentence and no
+   button. The same holds for a number that cannot be dialled or is printed
+   with dots (P63), and for one that stands behind a label such as "faks" or
+   "KID" (P160). With no proven sender the block has no heading. No e-mail
+   address is shown (R11).
 10. **Official Link Row.** One row: "Open nav.no", with a one-line note
     that it opens in the browser and the letter is not sent. Allowlisted
-    domain only; if the link was dropped by the allowlist guard or the
-    sender is a bank or debt collector (Assumption A2), the row is absent,
-    not disabled.
-11. **Original Text Panel, expanded.** Heading "Letter text, as we read
-    it", the full recognised text, Page Markers between pages, Redaction
-    Chips where ID numbers were removed. This is the same content as the
-    Full text viewer, placed at the bottom so a user who scrolls to the end
-    meets the original.
-12. **Understanding Prompt** (at most once a week, skippable). "Did this
+    domain only; if the link was dropped by the allowlist guard
+    (also when the proven name is none of the names of that domain, P159),
+    the sender is not proven, or the sender is a bank or debt collector
+    (Assumption A2), the row is absent, not disabled.
+11. **Understanding Prompt** (at most once a week, skippable). "Did this
     help you understand the letter?" with three equal buttons Yes / Partly
-    / No and a quiet Not now. Cadence is governed by a single last-asked
-    date stored on device; there is no per-letter record of whether or
-    how the user answered, only the three running counts. Founder Q20
-    (2026-12-20): yes, in the MVP Result.
+    / No and a quiet Not now. After an answer one line "Thank you." stands
+    in its place. Cadence is governed by a single last-asked date stored on
+    device; there is no per-letter record of whether or how the user
+    answered, only the three running counts. Founder Q20 (2026-12-20): yes,
+    in the MVP Result. Not on a saved copy.
+12. **Nothing-is-saved line.** `settings.history.off_line`, right above
+    Done, only while history is off and the letter is not saved (P192).
 13. **Primary Button.** Done.
-14. **Secondary Button or Quiet Link.** Keep this letter (history off,
-    fresh result). Delete this (history on, or saved copy).
+14. **Secondary Button.** Keep this letter (not saved) or Delete this
+    (saved, live or from the list).
+15. **Original Text Panel, expanded.** Heading "Letter text, as we read
+    it", the full recognised text, Page Markers between pages, Redaction
+    Chips where ID numbers were removed. It is open and it is the last block
+    of the page (P206), so Done and Keep do not stand after many screens of
+    Norwegian.
+
+This order (contact and link; the question; the line; Done; Keep or Delete;
+the letter text) holds at every text size, for the eye and for VoiceOver,
+live and saved (P206, superseding the panel before the question).
 
 **Primary action.** Done. **Secondary.** Letter text; language switch;
 Call; Open link; Keep this letter / Delete this; understanding prompt.
@@ -1035,10 +1127,18 @@ Call; Open link; Keep this letter / Delete this; understanding prompt.
 - No link (dropped or bank/debt collector): Official Link Row absent.
 - First result ever: AI explanation sheet presented on arrival, before
   the user reads. Once per install.
-- History off, fresh result: Keep this letter as the secondary action.
-- History on, fresh result: saved on arrival; quiet Delete this.
-- Saved copy (from History): Saved line at top; Delete this; Done returns
-  to History, not Camera Primer.
+- History off, fresh result: the nothing-is-saved line, Done, Keep this
+  letter. Keep → History explanation sheet.
+- History on, fresh result: saved on arrival; Delete this. If saving failed,
+  Keep this letter is offered again. Delete this → confirm → the letter ends
+  and the list is shown, without it (P95).
+- Saved copy (from History): Back; Saved line at top; no question; Delete
+  this; Done returns to History, not Camera Primer.
+- After an answer to the question, Done and the button under it take no tap
+  for 0.6 s, because the page moves (P197).
+- When the AI explanation sheet or the History sheet goes, the result takes
+  no tap for 0.6 s: a finger reaches the page while the sheet still slides
+  away.
 - Language switched: only blocks 6 and 8 change; the switcher shows the
   current language; the choice does not persist to the next result.
 - Saved copy, Full text viewer: text only, no photo (see 2.6).
@@ -1062,20 +1162,22 @@ and its Source Quote Block are one accessibility element, "Deadline, 23
 January 2027. From the letter: Klagefristen er 6 uker fra datoen på dette brevet.
 The letter's date: Dato: 12.12.2026." with each quote portion
 tagged Norwegian; each what-the-letter-says item and its quote are one
-element with the badge read last; the Contact Block's call button
-and its quote are one group with the button as the actionable child; each
-what-the-letter-says row with its badge is one element. The Language
-Switcher is a segmented control at default sizes and becomes three stacked
-Option Rows at accessibility sizes (it is the element most at risk, per
-the flows). The Original Text Panel pill is a button with an "expands"
+element with the badge read last; the Contact Block's call button and its
+quote are one group with the button
+as the actionable child. The Deadline Banner is a heading (P193). The
+Language Switcher is three segments at default sizes and becomes one row that
+opens a sheet at accessibility sizes, or when a segment has no room (P72,
+design-system 6.12). The Original Text Panel pill is a button with an "expands"
 hint. The call button is at least 56 pt tall. The explanation card is
 plain text, not a single giant element: VoiceOver reads it paragraph by
-paragraph. Dynamic Type: the date in the Deadline Banner scales with the
-largest text style and wraps if needed ("23 January" / "2027"); a numeric
-date never breaks inside a digit group, and the Somali numeric form may
-wrap only at a dot ("23.01." / "2027") until the founder decides on a
-spelled month (design-system 3.2 and 3.5, D-5 / Q-B2), because a date
-split mid-group can be read as a different date (G3); nothing truncates. The understanding prompt's three buttons stack vertically at
+paragraph. Dynamic Type: the date in the Deadline Banner is written out in
+the app's language
+("Janaayo 23, 2027", R12), scales with the largest text style and wraps at
+its spaces. A date with a year, in the banner or in a quote, is not split when one line
+can hold it: it begins on a new line. A wider one breaks before the year, or
+also between day and month when those two have no room (P190,
+design-system 3.5). Nothing truncates. The understanding prompt's three buttons stack
+vertically at
 accessibility sizes.
 
 **RTL.** The whole screen mirrors with the UI language. Inside it, every
@@ -1095,6 +1197,9 @@ Row's "opens outside" glyph mirrors; the phone glyph does not.
 | `original.pill` | "Letter text" (SO/NB to follow); shared |
 | `result.lang.so` / `.nb` / `.en` | "Soomaali" / "Norsk" / "English" (endonyms, fixed) |
 | `result.sender_type` | "From {sender}. This is {letter_type_label}." (SO/NB to follow) |
+| `result.label.type` | "Type" (SO/NB to follow); label of the second read-back row |
+| `review.not_found` | "Not found" (SO/NB to follow); shared, the "From" row without a proven sender (P186) |
+| `settings.history.off_line` | shared with Settings; above Done while the letter is not saved (P192) |
 | `type.vedtak` | "a decision (vedtak)" (SO/NB to follow) |
 | `type.varsel` | "a notice (varsel)" (SO/NB to follow) |
 | `type.krav` | "a request for payment (krav)" (SO/NB to follow) |
@@ -1152,29 +1257,35 @@ Done → Camera Primer. No contact found → Sender picker sheet.
 **Content blocks, in reading order (variant A, whole letter).**
 
 1. **AI Disclosure Line.** Identical to Result.
-2. **Original Text Panel, collapsed (pill).** Letter text.
-3. **Large Sentence Heading.** We're not sure what this letter means.
-4. **Subline.** Contact {sender} to be sure. (If the sender is unknown:
+2. **Saved line** (only while the letter is saved, P148).
+3. **Original Text Panel, collapsed (pill).** Letter text.
+4. **Large Sentence Heading.** We're not sure what this letter means. At
+   accessibility sizes it stands before the pill (P191).
+5. **Subline.** Contact {sender} to be sure. (If the sender is not proven:
    "Contact the sender to be sure.")
-5. **Card: what we did understand.** Minimal and factual: "From NAV." and
-   the letter date if found. No summary, no letter type, no deadline.
-6. **Contact Block, primary form.** The call button is the primary action
-   of the screen: "Call 12 34 56 78", with its Source Quote Block beneath.
-7. **Official Link Row.** Allowlisted domain for the sender, if any.
-8. **Original Text Panel, expanded.** As on Result.
-9. **Secondary Button.** Scan again.
-10. **Secondary Button.** Done.
+6. **Card: what we did understand.** Minimal and factual: "From NAV." and
+   the letter date if found. Without a proven sender the "From" row stays
+   with "Not found" (P186). No summary, no letter type, no deadline.
+7. **Contact Block, primary form.** The call button is the filled button of
+   the screen: "Call 12 34 56 78", with its Source Quote Block beneath.
+8. **Official Link Row.** Allowlisted domain of a proven sender, if any.
+9. **Nothing-is-saved line**, as 2.9 item 12 (P192), above the whole button
+   group.
+10. **Buttons.** Scan again, Done; Delete this when the letter is saved.
+11. **Original Text Panel, expanded**, last (P206).
 
 **Content blocks, in reading order (variant B, partial).**
 
 1. **AI Disclosure Line.**
-2. **Original Text Panel, collapsed (pill).**
-3. **Language Switcher** (summary exists in this variant).
-4. **Large Sentence Heading.** We understood who sent this, but not the
-   deadline.
-5. **Sender and type line.** As on Result.
-6. **Card: the explanation.** As on Result.
-7. **Deadline Banner, uncertain state.** Amber. Label "Deadline", then one
+2. **Saved line** (only while saved).
+3. **Original Text Panel, collapsed (pill).**
+4. **Language Switcher** (summary exists in this variant).
+5. **Large Sentence Heading.** We understood who sent this, but not the
+   deadline. At accessibility sizes it stands before the pill (P191).
+6. **Sender and type line.** As on Result.
+7. **Card: the explanation.** As on Result.
+8. **Deadline Banner, uncertain state.** At accessibility sizes it stands
+   before the explanation card (P220). Amber. Label "Deadline", then one
    sentence: we could not find a deadline sentence; letters like this
    often have one; check the letter or ask {sender}. No date. No guessed
    date, ever. No Source Quote Block, because there is no verified,
@@ -1186,27 +1297,36 @@ Done → Camera Primer. No contact found → Sender picker sheet.
    response; under the current decision it is not shown in this banner
    (the user still has it in the Original Text Panel). Whether a date-less
    banner should show it is founder question F-9.
-8. **Contact Block, primary form.** Call {number} with Source Quote Block.
-9. **Official Link Row.**
-10. **Card: what the letter says.** As on Result.
-11. **Original Text Panel, expanded.**
-12. **Secondary Button.** Done.
+9. **Contact Block, primary form.** Call {number} with Source Quote Block.
+10. **Official Link Row.**
+11. **Card: what the letter says.** As on Result.
+12. **Nothing-is-saved line** (P192).
+13. **Buttons.** Done; Delete this when the letter is saved.
+14. **Original Text Panel, expanded**, last (P206).
+
+B is shown only when the sender is proven; otherwise the user gets A (R10,
+P18). A not-sure result has no Understanding Prompt and no Keep this letter.
 
 **Primary action.** Call {number}. If no number was found: the Official
 Link Row becomes the primary ("Open {domain}"). If neither exists: the
 sender picker is offered and Done is the only button; see variant below.
-**Secondary.** Scan again (A only); Open link; Done; Letter text.
+**Secondary.** Scan again (A only, not on a saved copy); Open link; Done;
+Delete this; Letter text. When Done is the filled button it stands first in
+the button group.
 
 **State variants.**
-- A: whole-letter low confidence (above).
-- A, no contact and no allowlisted sender: block 6 is replaced by a line
-  "The phone number is usually printed at the top of the letter." and a
-  Secondary Button "Who sent the letter?" that opens the Sender picker
-  sheet (section 2.11, pending Q18). Primary action becomes Done.
+- A: whole-letter low confidence (above). Reached also when the answer is
+  invalid (it can still be saved, R17), and when a date or a length in the
+  AI's text is not in the letter (P123, P200).
+- A, no contact and no website: the contact and link are replaced by the
+  line "The phone number is usually printed at the top of the letter." and a
+  Secondary Button "Who sent the letter?" that opens the Sender picker sheet
+  (section 2.11). Done is then the filled button (P143).
 - B: partial result (above).
 - B, no contact: same substitution as A.
-- Saved copy (History): Saved line under the disclosure; row in History
-  tagged "Not sure"; Done returns to History.
+- Saved, live or from History: Saved line under the disclosure and Delete
+  this (P148). No Scan again on a copy from History (P174). The row in
+  History is tagged "Not sure"; Done and Back return to History.
 - Backgrounded: Privacy Cover shown, in both variants (see section 2
   preamble).
 
@@ -1218,9 +1338,15 @@ at all when the quote guard failed, and says "could not find" rather than
 allowlisted. G7: AI Disclosure Line first. G1: saved only if history is
 on, as a low-confidence record.
 
-**Accessibility.** The heading is the second element read, right after the
-disclosure. The call button is the largest control on the screen and the
-first actionable element after the heading. The uncertain Deadline Banner
+**Accessibility.** VoiceOver reads another order than the eye sees (P130):
+the heading right after the disclosure and the Saved line, and the call
+button before the letter pill.
+- A: disclosure, Saved line, heading, subline, what we could read, call
+  button with its quote, link, letter pill, the line, buttons, letter text.
+- B: disclosure, Saved line, heading, language switcher, sender line,
+  explanation, amber banner, call button with its quote, link, letter pill,
+  what the letter says, the line, buttons, letter text. The uncertain
+  Deadline Banner
 is one element, read as "Deadline: we could not find a deadline
 sentence…", and is distinguishable without colour by its icon and text,
 not only by amber. Everything else as Result.
@@ -1254,18 +1380,25 @@ not only by amber. Everything else as Result.
 read, give three physical fixes and a one-tap retry, and offer a quieter
 way to the sender's contact details when a better photo is not possible.
 
-**Entry.** Multi-page prompt → Done → OCR found too little text or mostly
-unrecognisable characters; or the blur check failed twice in a row.
-**Exit.** Try again → Scanner (pages kept). I can't take a better photo →
-Sender picker sheet. Close → Camera Primer.
+**Entry.** Multi-page prompt → Done → one photo that cannot be read is
+enough (P78): too little text in the whole letter, or a page that is blurry
+and has too little text (R7). A blank back page does not count. Also a
+scanner failure (R15).
+**Exit.** Try again → Scanner for the pages that must be taken again, or the
+page prompt when there are none. I can't take a better photo → Sender picker
+sheet. Close (also swiping the sheet away) → Camera Primer, and the letter is
+dropped. The readable pages are kept and the new photos replace the others in
+order.
 
 **Content blocks, in reading order.**
 
-The card sits over the dimmed Scanner so the user keeps their place.
+The card stands on a dark background; the camera is closed.
 
-1. **Error Card header.** Icon plus the blame-free heading.
+1. **Error Card header.** Icon plus the blame-free heading. When the letter
+   has more than one page, one line "Page n" for each page that could not be
+   read (P79).
 2. **Icon Row ×3.** More light; hold still until the outline locks; whole
-   page in the picture. Second failure adds a fourth row: ask someone to
+   page in the picture. The second failure adds a fourth row: ask someone to
    hold the letter flat.
 3. **Primary Button.** Try again.
 4. **Secondary Button.** I can't take a better photo.
@@ -1279,34 +1412,37 @@ The card sits over the dimmed Scanner so the user keeps their place.
    debt collector, I don't know. Names as printed on letters. The list is
    from the shipped allowlist, never from the AI.
 3. **Contact card** (after a pick, replaces the list within the sheet):
-   - Sender name.
-   - Provenance line: this number and link come from Brevhjelp's list of
-     official senders, not from your letter.
-   - **Contact Block, primary form.** Call {number} (allowlist number). No
-     Source Quote Block, because there is no letter sentence; the
-     provenance line takes its place and says so.
-   - **Official Link Row.** Open {domain}.
+   - Sender name as the sheet's heading.
+   - **Official Link Row**, as the filled button: "Open {domain}".
+   - There is no phone number, no Call button and no provenance line: the
+     list has no checked numbers yet (R5, founder question Q18).
    - For "My kommune", "A bank or debt collector" and "I don't know": the
-     fallback sentence instead of a number and link; only Back to the list
-     and Close remain. "My kommune" gets no contact card in MVP because
-     there is no single kommune number and asking which kommune would
-     create location data (privacy-review addendum S4).
+     fallback sentence instead of the link. "My kommune" gets no contact
+     card in MVP because there is no single kommune number and asking which
+     kommune would create location data (privacy-review addendum S4).
 4. **Secondary Button.** Back to the list. **Quiet Link.** Close.
 
-**Primary action.** Try again. On the contact card: Call. **Secondary.**
-I can't take a better photo; Close; on the card, Open link, Back.
+**Primary action.** Try again. On the contact card: Open {domain}.
+**Secondary.** I can't take a better photo; Close; on the card, Back.
+
+The card's buttons take no tap for 0.6 s when it comes, as a card and as a
+sheet (P198). A second press while the picker opens does nothing. In the
+picker, the list and the sender's page take no tap for 0.6 s each time one
+takes the other's place (P196); Close is not locked.
 
 **State variants.**
 - First failure: three rows.
-- Second failure in the same session: four rows.
+- Second failure in the same letter: four rows.
 - AX1+ sheet (a11y review, Phase 5): at accessibility text sizes (AX1 and
-  above) the Error Card presents as a full-height sheet over the dimmed
-  camera instead of a floating card. The sheet scrolls as a page: heading,
+  above), and wherever the whole card
+  with its margin does not fit, the Error Card presents as a full-height
+  sheet instead of a floating card (P76). The sheet scrolls as a page: heading,
   the three or four rows, then Try again, I can't take a better photo and
-  Close at the end. VoiceOver focus lands on the heading. Below AX1 the
-  floating card is used. Content and order are identical in both.
+  Close at the end. VoiceOver focus lands on the heading. Content and order
+  are identical in both.
 - Sender picker: list state; contact-card state (NAV, Skatteetaten, UDI,
-  Helfo); fallback state (My kommune / bank or debt collector / don't
+  Helfo; link only); fallback state (My kommune / bank or debt collector /
+  don't
   know).
 - If the founder answers no to Q18: the secondary button is replaced by
   the single sentence "The phone number is usually printed at the top of
@@ -1322,8 +1458,8 @@ no counter records which sender was picked.
 
 **Accessibility.** The Error Card is announced when it appears over the
 camera; focus moves to its heading, in both the floating-card and the
-AX1+ full-height-sheet presentation. The dimmed camera behind it is
-hidden from VoiceOver. The three or four rows are an ordered list. "Until the
+full-height-sheet presentation. What is behind it is hidden from VoiceOver.
+The three or four rows are an ordered list. "Until the
 outline locks" is written so that it does not depend on seeing a colour
 (the system scanner's outline colour is not ours to set; Phase 5 and
 accessibility-reviewer to check the wording against what VisionKit
@@ -1351,7 +1487,7 @@ align leading; any disclosure chevron mirrors.
 | `picker.kommune` | "My kommune" (SO/NB to follow) |
 | `picker.bank` | "A bank or debt collector" (SO/NB to follow) |
 | `picker.unknown` | "I don't know" (SO/NB to follow) |
-| `picker.provenance` | "This number and link come from Brevhjelp's list of official senders, not from your letter." (SO/NB to follow) |
+| `picker.provenance` (not shown until there are numbers, R5) | "This number and link come from Brevhjelp's list of official senders, not from your letter." (SO/NB to follow) |
 | `picker.fallback` | "The phone number is usually printed at the top of the letter. You can also ask someone you trust to read it with you." (SO/NB to follow) |
 | `picker.back` | "Back to the list" (SO/NB to follow) |
 | `contact.call` | "Call {number}" (SO/NB to follow); shared |
@@ -1367,8 +1503,9 @@ history is on.
 
 **Entry.** Camera Primer → Saved letters (history on). Result → Delete this
 (saved copy) → confirm.
-**Exit.** Tap a row → Result or Result Low Confidence (saved copy). Delete
-all → confirm → empty state. Back → Camera Primer.
+**Exit.** Tap a row → Result or Result Low Confidence (saved copy). The
+letter is read first; one that cannot be read asks "Delete this letter?" on
+the list (P118). Delete all → confirm → empty state. Back → Camera Primer.
 
 **Content blocks, in reading order.**
 
@@ -1376,8 +1513,10 @@ all → confirm → empty state. Back → Camera Primer.
 2. **Storage line.** One quiet sentence: saved on this phone only.
 3. **Card list.** One Card per saved result, newest first: sender, letter
    type label, letter date, "Saved {date}", and a Confidence Badge "Not
-   sure" tag for low-confidence results. No summary text, so a glance over
-   the shoulder shows little.
+   sure" tag for low-confidence results. Sender, type and letter date stand
+   only when a sentence of the letter proves them (P157; the type too), so a row can lack any of them. A sender or type the AI
+   marked unsure stands without a mark (P166, P167). No summary text, so a
+   glance over the shoulder shows little.
 4. **Secondary Button.** Delete all (end of list).
 5. **Empty State** (replaces 3 and 4 when there is nothing saved): icon,
    one sentence, no button (the way to add a letter is the start screen).
@@ -1387,7 +1526,11 @@ all → confirm → empty state. Back → Camera Primer.
 **State variants.**
 - List with items.
 - Empty (history on, nothing saved yet).
-- Confirm sheet: Delete all saved letters? Delete all / Cancel.
+- Confirm (system alert): Delete all saved letters? Delete all / Cancel. A
+  red button pressed within 1 s after the alert opened deletes nothing; the
+  question is asked again (P189, for every delete question).
+- After a failed deletion the letters that are left stay in the list (there
+  are no words for it yet).
 - History off: the screen is unreachable; the Camera Primer link is
   hidden. (Settings explains.)
 - Backgrounded: Privacy Cover shown (see section 2 preamble).
@@ -1402,7 +1545,9 @@ Not sure, a decision, letter date 12 December 2026, saved 20 December
 the warning lands next to the thing it qualifies (Phase 6 a11y review);
 "badge read last" applies to single-value rows only. Rows
 are at least 56 pt and grow. Delete all is a destructive action and the
-confirm sheet is a system alert. Empty State text wraps.
+confirm is a system alert.
+After a deletion VoiceOver is moved to the empty sentence or told that the
+screen changed. Empty State text wraps.
 
 **RTL.** Row content aligns leading; the disclosure chevron mirrors; the
 "Not sure" tag sits at the trailing edge at default sizes and drops under
@@ -1434,14 +1579,17 @@ who makes the app.
 **Entry.** Camera Primer → Settings.
 **Exit.** Language → Language Select. History (off) → History explanation
 sheet. Support the app → Support screen. Privacy policy / About → in-app
-pages. Delete all data → confirm → Language Select (fresh start). Back →
+pages. Delete all data → confirm → Language Select (fresh start, in Somali).
+Back →
 Camera Primer.
 
 **Content blocks, in reading order.**
 
-1. **Title.** Settings.
+1. **Title.** Settings, in the top bar. The rows stand in four groups:
+   Language and History; Delete all data; Support; the three pages.
 2. **Settings Row: Language.** Label, current endonym as value, chevron.
-3. **Settings Row: History.** Label, value Off / On. When off: chevron,
+3. **Settings Row: History** (labelled "Saved letters"). Label, value Off /
+   On. When off: chevron,
    tappable, opens the History explanation sheet. When on: the row itself
    is **not tappable** (there is nothing to open); beneath its explanatory
    line sits a full-width destructive **Secondary Button** "Turn off and
@@ -1458,13 +1606,21 @@ Camera Primer.
 6. **Settings Row: Privacy policy.**
 7. **Settings Row: About the AI explanation.** Opens the same content as
    the AI explanation sheet.
-8. **Settings Row: About Brevhjelp.** Who makes it; that it is not
-   connected to any public office (Risk 7); version.
+8. **Settings Row: About Brevhjelp.** Under the row one line:
+   `privacy.not_office` (P176). The page says the same and the version. Who
+   makes it is added when the maker is named (R13; needed before release).
+
+The pages Support, Privacy policy, About the AI explanation and About have
+their title in the top bar (P188); from AX1 the large heading stands in the
+page too. The title of "About the AI explanation" is the sheet's heading,
+`aisheet.heading`. Until the legal text exists, the Privacy policy shows
+the Privacy Promise lines (R13).
 
 **Sheets owned here.**
 
 - **History explanation sheet** (also opened from Result → Keep this
-  letter): four Icon Rows (stays on this phone only and we cannot see
+  letter; its buttons take no tap for 1.1 s, P165, P173): four Icon Rows
+  (stays on this phone only and we cannot see
   them; we save the explanation and the redacted text, never the photo;
   delete one or all at any time; not included in the phone's backup, so a
   new phone starts empty), Primary Button Turn on history, Secondary
@@ -1474,14 +1630,17 @@ Camera Primer.
 - **Delete everything confirm.** Names what is deleted (saved letters,
   settings, language choice, usage counts) and, in one line beneath, what
   the app cannot delete because it never held it: the user's own
-  screenshots, call history and browser history. Delete / Cancel. On
-  Delete the app returns to Language Select as freshly installed.
+  screenshots, call history and browser history. Delete / Cancel. On Delete
+  the app returns to Language Select as freshly installed. If the
+  app is closed in the middle, the deletion goes on at the next start (P180,
+  P183). While it runs, the screen takes nothing and has no way back.
   Implementation scope: DPIA R-20.
-- **Support the app** (sub-screen, placeholder allowed): one sentence; one
-  plain-priced supporter tier or a few one-time amounts as equal Option
-  Rows, nothing pre-selected; "No thanks" the same size as the pay button;
-  payment method pending founder Q14. Nordic conventions (kroner) to be
-  designed from scratch in Phase 5.
+- **Support the app** (sub-screen): today a heading, the support line and
+  "No thanks", with no payment control (R13). Whether to hide it until
+  people can pay is a Gate 10 question. When payment comes: one plain-priced
+  supporter tier or a few one-time amounts as equal Option Rows, nothing
+  pre-selected; "No thanks" the same size as the pay button; payment method
+  pending founder Q14.
 
 **Primary action.** The list itself (row tap). No primary button.
 **Secondary.** Each row; Back.
@@ -1491,7 +1650,8 @@ Camera Primer.
   off form; Camera Primer shows no Saved letters link.
 - History on: value On, row not tappable, explanatory line in the on form,
   destructive Secondary Button "Turn off and delete saved letters" beneath
-  it.
+  it. If turning off fails, saving stops at once but the row stays On while
+  letters are left (P117).
 - Support screen present / absent (cut candidate).
 
 **Guardrail mapping.** G1: history off by default, turning off deletes,
@@ -1508,7 +1668,9 @@ reworded before Phase 6.
 **Accessibility.** Standard grouped list; each row with its explanatory
 line is one element with the value read last ("History, Off. Nothing is
 saved…"). Destructive rows are identified in words, not only in colour.
-Confirm dialogs are system alerts.
+Confirm dialogs are system alerts. From AX3 the arrow stands after a row's
+explanation (P196). After history is turned on or off, VoiceOver is moved to
+the row.
 
 **RTL.** Labels leading, values and chevrons trailing; chevrons mirror.
 
@@ -1544,7 +1706,7 @@ Confirm dialogs are system alerts.
 | `settings.privacy` | "Privacy policy" (SO/NB to follow) |
 | `settings.ai_info` | "About the AI explanation" (SO/NB to follow) |
 | `settings.about` | "About Brevhjelp" (SO/NB to follow) |
-| `about.body` | "Brevhjelp is made by [founder / company to confirm]. It is not connected to NAV, Skatteetaten, UDI, Helfo or any public office." (SO/NB to follow) |
+| `about.body` | not shown until the maker is named (R13). "Brevhjelp is made by [founder / company to confirm]. It is not connected to NAV, Skatteetaten, UDI, Helfo or any public office." (SO/NB to follow) |
 | `about.version` | "Version {version}" (SO/NB to follow) |
 
 ---
@@ -1569,19 +1731,19 @@ single requirement Phase 5 must not lose.
 | AI Disclosure Line | Result, Result Low Confidence | First element on the screen, body size, not dismissible, tappable to the AI explanation sheet; in the UI language. |
 | Language Switcher | Result, Result Low Confidence (B) | Segmented at default sizes, stacks to Option Rows at accessibility sizes; changes only summary and what-the-letter-says; never persists past the result. |
 | Redaction Chip | Redaction Preview, Result, Full text viewer | Inline in the letter text, labelled in the UI language; for VoiceOver it is an attributed range with the UI-language attribute inside its Norwegian paragraph (one element per paragraph), not its own element; wraps as a whole; identifiable by shape plus text. |
-| Original Text Panel | Text Review (pill + viewer), Redaction Preview (expanded), Result and Low Confidence (pill + expanded) | Two forms: collapsed pill ("Letter text") and expanded panel; content is the recognised text with Page Markers and Redaction Chips, bidi-isolated LTR; always within one tap on every result screen. |
+| Original Text Panel | Text Review (pill + viewer), Redaction Preview (expanded), Result and Low Confidence (pill + expanded, expanded last) | Two forms: collapsed pill ("Letter text") and expanded panel; content is the recognised text with Page Markers and Redaction Chips, bidi-isolated LTR; always within one tap on every result screen. |
 | Page Marker | Multi-page prompt, Full text viewer, Redaction Preview, Result | "Page n" label between pages and on thumbnails; the same string everywhere so the user can match screen to paper. |
 | Contact Block | Result, Result Low Confidence, Sender picker contact card | Large call button with the number in the label; Source Quote Block beneath when the number came from the letter, provenance line when it came from the allowlist; not-found sentence when absent. |
 | Official Link Row | Result, Result Low Confidence, Sender picker contact card | Renders only allowlisted domains; absent (not disabled) otherwise; shows the domain and states that the letter is not sent. |
 | Progress/Reassurance | Processing, Multi-page prompt (reading) | Calm indeterminate indicator with a one-sentence reassurance that names what was and was not sent; respects Reduce Motion; announced on appearance. |
-| Error Card | Processing (offline, server), Error Unreadable | Blame-free sentence, two stacked actions where the second is a different way out; announced on appearance; focus moves to its heading. Floating card below AX1; at AX1+ a full-height sheet with page scrolling and the buttons at the end, same content and order. |
-| Blur Banner | Scanner | Overlay that never covers the shutter; announced on appearance with the full sentence at every size (the AX3+ short slot is visual only); disappears on a sharp capture. |
+| Error Card | Processing (failed send), Error Unreadable | Blame-free sentence, two stacked actions where the second is a different way out; announced on appearance; focus moves to its heading. Floating card below AX1; at AX1+ a full-height sheet with page scrolling and the buttons at the end, same content and order. |
+| Blur Banner (not built) | — | Overlay that never covers the shutter; announced on appearance with the full sentence at every size (the AX3+ short slot is visual only); disappears on a sharp capture. |
 | Thumbnail Strip | Multi-page prompt | Numbered with Page Markers; horizontal only while all cells fit the content width, otherwise a vertical list; never scrolls sideways; each thumbnail a labelled button. |
 | Empty State | History | Icon plus one sentence; no button where the action lives elsewhere. |
 | Settings Row | Settings | Label leading, value and chevron trailing; explanatory line beneath; destructive rows identified in words. |
 | Understanding Prompt | Result | Three equal buttons plus a quiet skip; at most weekly, governed by one last-asked date, never a per-letter record; stacks at accessibility sizes; stores three counts only. |
-| Privacy Cover | Text Review, Full text viewer, Redaction Preview, Processing, Result (all variants), Result Low Confidence, History | Neutral full-screen view with the app name only, shown the moment the app resigns active (app switcher, incoming call, Control Centre) and removed on return, so the system's app-switcher snapshot never contains letter text or an explanation. No animation, no content behind it. |
-| Confirm Sheet | Result, History, Settings | System alert; destructive verb in the button label; Cancel always present. |
+| Privacy Cover | Every screen and sheet; not under the system's camera question | Neutral full-screen view with the app name only, shown the moment the app resigns active (app switcher, incoming call, Control Centre) and removed on return, so the system's app-switcher snapshot never contains letter text or an explanation. No animation, no content behind it. |
+| Confirm Sheet | Result, History, Settings | System alert, opened half a second after the last tap; a red press within 1 s asks again (P182, P189); destructive verb in the button label; Cancel always present. |
 
 ---
 
@@ -1663,7 +1825,7 @@ The choice is never only a thumbnail or a system "+" icon. The instruction
 action sheet so Take again and Remove are accessible without custom work.
 The soft cap is a sentence, not a block. See Open question P5-1 on whether
 the system scanner allows the prompt after each capture or only once at
-the end; both layouts are covered by this spec.
+the end; both layouts are covered by this spec. (Answered: once, after the scanner returns.)
 
 ### 4.7 Multilingual first-launch heading
 
@@ -1677,13 +1839,13 @@ bidi-isolated now.
 
 ### 4.8 Camera-denied recovery
 
-Camera Primer names the exact iOS word in advance, rendered inside a small
-chip shaped like a button so it can be recognised visually on the system
-dialog even if the user cannot read the phone's language. If the user
-still declines, Camera Denied gives three numbered icon rows and a deep
-link into the app's own Settings page, and on return the Primer confirms
-"Camera is on." No path dead-ends: Not now always returns to the start
-screen, which remains useful (Settings, Saved letters).
+Camera Primer names the exact iOS word in advance (when the phone is in
+Norwegian or English), inside a small chip so it can be recognised on the
+system dialog. If the user still declines, Camera Denied gives three numbered
+icon rows to follow in the Settings app (the deep link waits for a phone
+check, R8), and on return the Primer confirms "Camera is on." No path
+dead-ends: Not now always returns to the start screen, which remains useful
+(Settings, Saved letters).
 
 ### 4.9 Any screen at accessibility text sizes
 
@@ -1741,7 +1903,7 @@ to check first.
 
 ### For Phase 5 (design system)
 
-- **P5-1.** VisionKit's document camera is a self-contained view
+- **P5-1.** (Answered: no overlay, no blur banner; the prompt comes once.) VisionKit's document camera is a self-contained view
   controller with its own multi-page handling and a "Save" action. It may
   not permit our Blur Banner or a per-capture Multi-page prompt as
   overlays. ios-architect to confirm in Phase 4. If not, the Multi-page
@@ -1770,7 +1932,7 @@ to check first.
 - **P5-7.** "Until the outline locks onto the page": check against the
   actual VisionKit behaviour and pick a wording that does not depend on
   colour.
-- **P5-8.** Date format per language (12 December 2026 / 12. desember
+- **P5-8.** (Answered for now by R12: dates are written out in all three languages.) Date format per language (12 December 2026 / 12. desember
   2026 / Somali form) and digit handling for RTL later. Now urgent after
   the Phase 6 a11y review (blocker): the numeric Somali date has no safe
   wrap point at AX5; a spelled Somali month form (design-system D-5, a11y
@@ -1791,9 +1953,10 @@ to check first.
 Nothing in `docs/` is edited by this document.
 
 - **product-planner:** two small divergences from `docs/user-flows.md`,
-  both for the user's orientation rather than new behaviour. (1)
-  Processing's no-connection and server-error states stay on the
-  Processing screen as an Error Card with Try again (primary) and Back to
+  both for the user's orientation rather than new behaviour. (1) (The
+  separate no-connection state is superseded, see 2.8.)
+  Processing's error state stays on the Processing screen as an Error Card
+  with Try again (primary) and Back to
   the letter (secondary) instead of returning automatically to Redaction
   Preview, because automatic navigation loses VoiceOver users. Try again
   re-sends the identical redacted payload the user already confirmed.

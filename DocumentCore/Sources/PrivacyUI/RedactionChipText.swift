@@ -11,8 +11,13 @@ public enum RedactedSegment: Equatable, Sendable {
 public enum RedactedSegments {
   /// Splits on `RedactedText.token`. Empty text pieces are not produced.
   public static func segments(of text: RedactedText) -> [RedactedSegment] {
+    segments(ofDisplayText: text.value)
+  }
+
+  /// The same for redacted text that is already a string: saved letter text, or one paragraph.
+  public static func segments(ofDisplayText text: String) -> [RedactedSegment] {
     var result: [RedactedSegment] = []
-    var rest = Substring(text.value)
+    var rest = Substring(text)
     while let range = rest.range(of: RedactedText.token) {
       let before = rest[..<range.lowerBound]
       if !before.isEmpty { result.append(.text(String(before))) }
@@ -24,8 +29,8 @@ public enum RedactedSegments {
   }
 }
 
-/// Redacted text with each removal drawn as a chip. The chip label is supplied
-/// by the app in the UI language; this package holds no user-facing copy.
+/// Redacted text with each removal drawn as a plain chip, for the test apps. The chip label is
+/// supplied by the app in the UI language; this package holds no user-facing copy.
 public struct RedactionChipText: View {
   private let segments: [RedactedSegment]
   private let chipLabel: String
@@ -36,22 +41,12 @@ public struct RedactionChipText: View {
   }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      ForEach(Array(segments.enumerated()), id: \.offset) { _, segment in
-        switch segment {
-        case .text(let string):
-          Text(verbatim: string)
-            .textSelection(.disabled)
-        case .chip:
-          Text(verbatim: chipLabel)
-            .font(.footnote)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(Color(.tertiarySystemFill)))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(chipLabel)
-        }
-      }
+    RedactedParagraph(segments, language: nil, chipLabel: chipLabel, chipLanguage: nil) {
+      Text(verbatim: chipLabel)
+        .font(.footnote)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
+        .background(Capsule().fill(Color(.tertiarySystemFill)))
     }
   }
 }

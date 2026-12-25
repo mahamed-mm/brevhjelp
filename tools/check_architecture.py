@@ -23,15 +23,18 @@ EXPECTED_EDGES = {
     "PrivacyUI": ["Redaction"],
     "LetterSchema": ["Schema", "Redaction"],
     "LetterReview": ["DocumentText"],
+    "LetterPipeline": ["DocumentText", "Redaction", "Schema", "ExplainClient", "LetterSchema"],
 }
 
 # Integration test targets: the only test targets allowed to depend on any production
-# target (end-to-end pipeline tests, architecture 9.4 and 9.7). Every other test target
-# may depend only on the target it tests.
-INTEGRATION_TESTS = {"PipelineTests"}
+# target (end-to-end pipeline tests, architecture 9.4 and 9.7, and the tests of
+# LetterPipeline, whose inputs and outputs are other targets' types). Every other test
+# target may depend only on the target it tests.
+INTEGRATION_TESTS = {"PipelineTests", "LetterPipelineTests"}
 
 # Targets whose transitive closure must reach neither Capture nor Recognition.
-NO_VISION_CLOSURE = {"ExplainClient", "Redaction", "LetterSchema", "SecureStore"}
+NO_VISION_CLOSURE = {"ExplainClient", "Redaction", "LetterSchema", "SecureStore",
+                     "LetterPipeline"}
 CLOSURE_FORBIDDEN = ("Capture", "Recognition")
 
 FORBIDDEN_IMPORTS = {
@@ -41,6 +44,7 @@ FORBIDDEN_IMPORTS = {
     "Redaction": {"UIKit", "Network", "Vision", "VisionKit"},
     "LetterSchema": {"UIKit", "Network", "Vision", "VisionKit"},
     "LetterReview": {"UIKit", "Network", "Vision", "VisionKit"},
+    "LetterPipeline": {"UIKit", "Network", "Vision", "VisionKit"},
     "Capture": {"Network", "Vision"},
     "Recognition": {"Network", "Schema"},
     "PrivacyUI": {"Network"},
@@ -102,7 +106,7 @@ def check_edges(manifest):
         for dep in sorted(set(expected) - set(actual)):
             violations.append(f"edge: {name}: missing dependency on {dep}")
         test = targets.get(name + "Tests")
-        if test is not None:
+        if test is not None and test["name"] not in INTEGRATION_TESTS:
             for dep in sorted(set(_deps(test)) - {name}):
                 violations.append(f"edge: {name}Tests: test target may depend only on {name}, found {dep}")
     for name in sorted(INTEGRATION_TESTS & set(targets)):

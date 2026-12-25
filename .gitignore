@@ -25,3 +25,29 @@ proxy/samconfig.toml
 
 # Python bytecode caches
 __pycache__/
+
+# Local secrets
+.env
+.env.local
+.env.*.local
+
+# Ruflo: installed per machine by its own installer, with its runtime data.
+# The project's own agents (.claude/agents/*.md) stay in git.
+.agents/
+.claude-flow/
+.swarm/
+.mcp.json
+.claude/.proven-config-version
+.claude/proven-config.json
+.claude/settings.json
+.claude/settings.json.bak-*
+.claude/agents/*/
+.claude/commands/
+.claude/helpers/
+.claude/skills/
+
+# Claude Code's temporary working copies
+.claude/worktrees/
+
+# Trial screen pictures, never references
+SnapshotTests/References/trial.*/

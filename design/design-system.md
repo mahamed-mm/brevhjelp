@@ -8,6 +8,8 @@ plain edits), and revised again with the Phase 6 review fixes
 `docs/privacy-review-phase6.md` F6-1, F6-2, F6-7). Awaiting Gate 5.
 Owner: ui-designer (this Phase 6 pass by the screens.md owner; the original
 author was not active).
+Updated 2026-12-24 (Phase 10) to say what the app does. "P…" is a ruling
+of the Phase 10 ledger, "R…" one of `docs/plans/phase-10.md`.
 Inputs: `design/screens.md` (sections 3 and 4), `research/summary.md`,
 `docs/decisions.md` (Privacy Cover, `SFSafariViewController`, amber "Check
 this" rows, Multi-page prompt once after the scanner returns).
@@ -158,7 +160,10 @@ switching mechanism: the asset catalog's Any/Dark appearance per colour set.
 | `overlay-ink-text` | `#F8F6F3` | `#F8F6F3` | Text and icon on `overlay-ink` |
 | `scrim` | `#1C1A17` at 60 % | `#1C1A17` at 60 % | Dimming layer behind the Error Card over the Scanner; carries no text |
 
-Thirty-eight tokens. There is no `warning` ramp separate from `uncertain`,
+Thirty-eight tokens. The table has 37 rows: the thirty-eighth,
+`deadline-quote-rule`, is the `quote-rule` light value in both appearances
+(said in the `quote-rule` row), and the generator derives it (P29). There is
+no `warning` ramp separate from `uncertain`,
 no `info` blue, and no second accent.
 
 ### 2.5 Contrast ledger
@@ -288,10 +293,10 @@ can lay out both.
 | Style | Default pt / line | AX5 pt | Weight used | Components |
 |---|---|---|---|---|
 | Large Title | 34 / 41 | 60 | Bold | Deadline Banner date only ("23 January 2027"). The one number worth the size |
-| Title 1 | 28 / 34 | 56 | Semibold | Large Sentence Heading; Privacy Cover app name |
-| Title 2 | 22 / 28 | 50 | Bold | Screen titles in content where the screen has no toolbar title (founder 2026-12-20: pushed screens use the system toolbar title, leading style, at the system size), sheet headers (Multi-page prompt question, Sender picker, AI explanation sheet, History explanation sheet), Error Card heading, Empty State sentence |
-| Title 3 | 20 / 25 | 44 | Semibold | Card headers ("Explanation, made by AI", "What the letter says", "Contact NAV", "Letter text, as we read it"), Deadline Banner label "Deadline". At AX5 Title 3 (44 pt) is smaller than Body (53 pt); the inversion is accepted knowingly, weight carries the hierarchy, and Phase 6 mocks a Result card at AX5 to confirm it reads (section 12) |
-| Headline | 17 / 22 | 53 | Semibold | Primary, Secondary and Call button labels; Option Row labels; Settings Row labels; Language Switcher segments and row label; Confidence Badge label; Page Marker; Redaction Chip label; Thumbnail Strip page labels; Icon Row first sentence when a row has two sentences; "Step {n}" numerals |
+| Title 1 | 28 / 34 | 58 | Semibold | Large Sentence Heading; Privacy Cover app name |
+| Title 2 | 22 / 28 | 56 | Bold | Screen titles in content where the screen has no toolbar title (founder 2026-12-20: pushed screens use the system toolbar title, leading style, at the system size), sheet headers (Multi-page prompt question, Sender picker, AI explanation sheet, History explanation sheet), Error Card heading, Empty State sentence |
+| Title 3 | 20 / 25 | 55 | Semibold | Card headers ("Explanation, made by AI", "What the letter says", "Contact NAV", "Letter text, as we read it"), Deadline Banner label "Deadline". (P33 corrects the AX5 sizes of Title 1, 2 and 3; the earlier note that Title 3 ends up smaller than Body no longer applies) |
+| Headline | 17 / 22 | 53 | Semibold | Primary, Secondary and Call button labels; Option Row labels; Settings Row labels; Language Switcher segments and row label; Confidence Badge label; Page Marker; Redaction Chip label; Thumbnail Strip page labels; "Step {n}" numerals |
 | Body | 17 / 22 | 53 | Regular | Every paragraph and sentence the user reads: AI Disclosure Line, explanation summary, what-the-letter-says items, every Source Quote Block quote, letter text in the Original Text Panel, status lines, count lines, reassurance lines, sender-and-type line, contact not-found sentence, provenance line, Settings explanatory lines and values, Quiet Link text, Understanding Prompt question, and the metadata lines `link.note`, `result.saved_on`, `history.row.letter_date`, `history.row.saved` and `about.version` (in `text-secondary`) |
 | Callout | 16 / 21 | 51 | — | **Not used.** Dropped after the accessibility review: `link.note` is the privacy reassurance that decides whether a fearful user taps a link, `result.saved_on` is the only cue that a reopened result is old, and History dates are the only way to tell two letters apart. A type system with no exception below Body is easier to defend than one with one |
 | Footnote | 13 / 18 | 44 | — | Not used. The only text smaller than Body on screen belongs to system UI we do not control (the Scanner, alerts). The AI Disclosure Line is Body, never Footnote: caption-size disclaimers were the pattern research told us fails |
@@ -306,10 +311,13 @@ Rule: nothing the user reads is below Body. No exceptions.
   widen text beyond the card on larger phones; cap paragraph width at 560 pt.
 - Line height: system defaults for single lines and buttons. For paragraphs
   that run three lines or more (explanation summary, letter text, quotes,
-  Icon Row sentences) add 3 pt of extra line spacing at default size,
-  scaling with the text style, so the effective line height is about 1.45.
-- Paragraph spacing inside the explanation card: 8 pt. Short paragraphs; the
-  pipeline already limits summaries.
+  Icon Row sentences) the lines stand 25 pt from line to line at default size (4.7 pt of extra
+  line spacing), growing with the text style (P207).
+- Paragraph spacing inside the explanation card: 24 pt, on Result and Low
+  Confidence, live and saved. It does not grow with the text, so the page at
+  the largest size does not get much longer (P207). In the letter text,
+  paragraphs stand 12 pt apart, not an empty line; 24 pt at accessibility
+  sizes, where the lines stand further apart too (P221).
 - Headings use balanced wrapping where the platform offers it; no manual
   line breaks in copy.
 - Numbers that the user compares (dates, phone numbers, counts) use
@@ -383,18 +391,18 @@ All three MVP languages are LTR, so this is preparation, not visible today.
 
 ### 3.5 Date and number formats (P5-8)
 
-- English: "12 December 2026". Norwegian: "12. desember 2026". Somali: the
-  founder confirms the month names and order; until then the mockups use
-  the numeric form "12.12.2026" for the Somali UI, which is also what the
-  paper letter shows. Never a relative form ("in 5 weeks") in MVP (F-6).
-- Wrapping of dates (Phase 6 a11y review, blocker). English and Norwegian
-  dates wrap at their spaces. The Somali numeric date has no spaces, so it
-  may wrap **only at a dot** ("23.01." / "2027") and never inside a digit
-  group (3.2); the mock must show which. This is a stopgap: a spelled
-  Somali month form (founder question D-5, now Q-B2 in the Phase 6 a11y
-  review) wraps at spaces like the other two languages and removes the
-  issue. Until the founder answers, every numeric date in the Somali UI
-  follows the dot-only rule.
+- English: "12 December 2026" (the `en_GB` form). Norwegian: "12. desember
+  2026". Somali: the system's long form, "Janaayo 23, 2027" (R12,
+  superseding the numeric form "12.12.2026"). Never a relative form ("in 5
+  weeks") in MVP (F-6).
+- A date with a year, in digits or written out, is never split when one line
+  can hold it, at any text size: it begins on a new line instead. When it is
+  wider than the line it breaks before the year. Only when the day and the
+  month together have no room on a line does it also break between them, at a
+  space, and never inside a digit group (P190, 3.2). Month names and Somali
+  forms are still the founder's to check.
+- No line begins with a comma or a full stop, except where the word before it
+  fills the line: a word is never broken in its middle for a mark (P218).
 - Phone numbers are shown grouped exactly as printed in the letter's quote,
   so the user can match them.
 
@@ -416,7 +424,7 @@ spacing stays constant.
 | Gap between content blocks | 24 |
 | Gap between cards in a list | 16 |
 | Card padding | 16 all sides |
-| Row padding (Option, Settings, Icon Row) | 16 vertical, 16 horizontal |
+| Row padding (Option, Settings, Icon Row) | 16 vertical, 16 horizontal; on the Privacy Promise the four rows have 8 pt above and below, not at accessibility sizes (P184, P221) |
 | Icon-to-text gap in rows | 12 |
 | Gap between stacked buttons | 12 |
 | Button block bottom inset | safe area + 16 |
@@ -446,16 +454,25 @@ corner. Nothing is a pill except those circles.
 | Secondary Button (including Stop, Jump to Send and destructive variants) | 56 | Full content width |
 | Option Row, Settings Row, History row, Sender picker row, Language Switcher row (AX1 and above) | 56 | Full content width |
 | Language Switcher segment (below AX1) | 48 | One third each, 1 pt separators |
-| Quiet Link | 44 hit area (text may be shorter) | As wide as its text plus 16 |
+| Quiet Link | 44 hit area (text may be shorter) | As wide as its text plus 16, at least 44 |
 | Thumbnail (Thumbnail Strip) | 72 wide × 96 tall image (portrait page) plus label; cell width is max(72, label width); 44 hit area guaranteed | — |
 | Redaction Chip, Confidence Badge | Not interactive; no target | — |
 | AI Disclosure Line (tappable) | 56 | Full width |
-| Sheet Close / Cancel control | 44 × 44 | — |
+| Sheet Close / Cancel control | 44 × 44 as drawn, laid out at 48 | — |
+
+Sheet Close and Cancel are laid out at 48 × 48 and drawn at least 44: a
+sheet that is not of full height is drawn at 0.96. A Quiet Link is at least
+44 wide ("Xir" was 37). The Back button's frame is 48 × 36 (the system's
+bar sets the height); its touch area is at least 44 × 44.
 
 All heights grow with text. Buttons are always stacked, full width, never
-side by side, never pinned over content they would hide: the primary
-sits at the end of the scroll at large sizes, and the scroll view adds a
-bottom inset so it is never clipped by the home indicator.
+side by side. Up to xxxLarge a screen's buttons are pinned below the
+scrolling page, which ends above them; at accessibility sizes they stand at
+the end of the scroll. On Redaction Preview and on the result screens they
+are part of the page at every size. Where the page is higher than the
+screen, the scroll bar shows itself once when the screen comes (P184).
+
+A screen that has just come in takes no tap for 0.6 s (screens.md 1.3).
 
 ### 4.4 Elevation
 
@@ -494,8 +511,8 @@ because for the non-reader the symbol is the only thing to learn.
   the network (the retry note says so). It is the same symbol as the "Is
   sent" boundary row and the Send button the user just tapped, and it is
   the G2 signal that something leaves the phone.
-- Every scan primary carries `doc.viewfinder`: Scan a letter, Scan again
-  when it is the primary, and **Try again on Error Unreadable**, which
+- Every scan button carries `doc.viewfinder`: Scan a letter, Scan again
+  (a Secondary Button today), and **Try again on Error Unreadable**, which
   returns to the camera.
 - "Try again" is therefore never a confirm/continue button and never
   carries `checkmark.circle` (Phase 6 a11y review, major 5).
@@ -542,19 +559,20 @@ looks backward.
 | Delete | `trash` | "Delete this", "Delete all", "Delete all data", "Turn off and delete saved letters" | Result, History, Settings | In `destructive` with the word; mandatory on every destructive control |
 | Stop | `stop.circle` | "Stop and go back" | Processing | |
 | Back | `chevron.backward` | "Back", "Back to the letter" | Navigation, Secondary Buttons | Mirrors |
-| Disclosure / go to | `chevron.forward` | Row labels | Settings Row, History row, Camera Denied step 1 | Mirrors |
+| Disclosure / go to | `chevron.forward` | Row labels | Settings Row, History row, Option Row that opens something | Mirrors |
+| Open Settings, step 1 | `gearshape` | "Open Settings" | Camera Denied step 1 | Looks like the Settings app's icon (P196) |
 | Toggle glyph | `switch.2` | "Turn it on" | Camera Denied step 3 | **verify**; fallback `togglepower` |
 | More light | `sun.max` | "Use more light." | Error Unreadable tip 1 | |
 | Hold still | `hand.raised` | "Hold the phone still…" | Error Unreadable tip 2, Blur Banner | |
 | Whole page in frame | `rectangle.dashed` | "Keep the whole page in the picture." | Error Unreadable tip 3 | **verify**; fallback `viewfinder` |
 | Ask someone | `person.2` | "You can also ask someone…" | Error Unreadable tip 4 | |
 | Could not read | `doc.text.magnifyingglass` | "We couldn't read this photo." | Error Card header (unreadable) | |
-| No connection / service | `wifi.slash` / `exclamationmark.triangle` | Offline / server sentences | Processing Error Card | `wifi.slash` only for the offline card |
+| No connection / service | `wifi.slash` / `exclamationmark.triangle` | Service sentence | Processing Error Card | `wifi.slash` is not shown: there is no offline card (the name stays in the code) |
 | Official sender | `building.columns` | "Who sent the letter?" | Sender picker | |
 | Not a public office | `info.circle` | About Brevhjelp | Settings | |
 | Support the app | `heart` | "Support the app" | Settings | |
 | Jump to Send | `arrow.down.to.line` | "Jump to the Send button" | Redaction Preview Secondary Button | Also moves VoiceOver focus to Send |
-| Blur, short form | `hand.raised` | "Blurry. Hold still." | Blur Banner at AX3 and above (`scanner.blur_banner_short`, new slot) | Only if the live banner survives P5-1 |
+| Blur, short form | `hand.raised` | "Blurry. Hold still." | Blur Banner at AX3 and above (`scanner.blur_banner_short`, new slot) | Not used: there is no live banner |
 | Close | `xmark` | "Close" | Sheet controls | Always with the word |
 | Empty | `tray` | "No saved letters yet." | History Empty State | |
 
@@ -608,8 +626,7 @@ provenance line (6.16); every Icon Row and icon-line (6.5); Redaction Chip
 above the word inside the badge). Primary and Secondary Buttons already
 stack symbol above label at AX3+ (6.1). Below AX3 nothing changes.
 Remaining words wider than 318 pt at AX5 after this rule ("sharraxaadda",
-"Fødselsnummer") are founder question Q-B1 and the Norwegian hyphenation
-note in 9.
+"Fødselsnummer") are founder question Q-B1 and the hyphenation note in 9.
 
 ---
 
@@ -725,9 +742,9 @@ cannot be used is removed.
 
 **Dynamic Type.** Wraps to several lines; the hit area grows with it. In the
 Camera Primer top bar, links stack vertically under the app name at AX1 and
-AX2; at AX3 and above they move visually below the Primary and Secondary
-Buttons, matching the VoiceOver order, so the heading and Scan a letter are
-on the first screen instead of 250 to 300 pt of chrome.
+AX2; at AX3 and above they move visually below the buttons, matching the
+VoiceOver order, so the heading and Scan a letter are on the first screen
+instead of 250 to 300 pt of chrome.
 
 **VoiceOver.** Trait button (or link when it leaves the app: Privacy policy
 is in-app, so button). Label is the text.
@@ -768,8 +785,10 @@ forbidden; "Did we read this right?" is fine).
 
 **Anatomy.** 44 pt round `primary-tint` circle holding a symbol in
 `primary` (Headline weight); then one or two sentences in Body
-(`text-primary`), the first in Headline when there are two; optional step
-number (Headline) before the text on Camera Denied.
+(`text-primary`), all in one style (P52,
+superseding "the first in Headline"); optional step number (Headline) before
+the text on Camera Denied (symbol, number, text: P48). Without a symbol the
+number stands in the circle (AI explanation rows).
 
 **Tokens.** Circle `primary-tint`; symbol `primary`; text `text-primary`;
 step number `text-secondary`.
@@ -837,9 +856,10 @@ date sentence; a Confidence Badge on uncertain fields; "Not found" in plain
 `text-primary`); read-back on Result (used in place of the single
 sender-and-type sentence whenever `sender` or `letter_type` is in
 `uncertain_fields`: two rows "From: NAV" and "Type: a decision (vedtak)",
-each with its own badge where uncertain, see 6.10); History row card
-(sender Headline, type and both dates Body `text-secondary`, optional "Not
-sure" badge; whole card is one button).
+each with its own badge where uncertain, see 6.10); History row card (sender
+Headline, type and both dates Body
+`text-secondary`, optional "Not sure" badge; any of sender, type and letter
+date may be missing; whole card is one button).
 
 **Dynamic Type.** Everything wraps; cards grow. History card's badge drops
 below the sender line at AX1 and above.
@@ -897,6 +917,9 @@ including `relative_unanchored`, until founder question F-9 is answered.
 `text-primary`. Uncertain: `uncertain-bg`, `uncertain-text`,
 `uncertain-accent`.
 
+**Place.** At accessibility sizes the banner stands before the explanation
+card (P191), on Low Confidence B too (P220).
+
 **States.** Found absolute (one quote); found relative_anchored (two
 quotes); not found; uncertain. There is no pressed state: the banner is not
 a control. There is never a Confidence Badge on it and never an amber found
@@ -904,20 +927,20 @@ state. The three states are told apart by fill (ink / white / amber), by
 icon (calendar / calendar-minus / exclamation-circle) and by sentence, so
 colour is never the only cue (P5-2).
 
-**Dynamic Type.** The date wraps ("23 January" / "2027") rather than
-shrinking, and never inside a digit group (3.2): the Somali numeric form
-wraps only at a dot ("23.01." / "2027") until D-5 / Q-B2 is answered, and
-the nested quote "Dato: 12.12.2026" obeys the same rule, with no break
-between its last digit and the closing guillemet. At AX3+ the label's
+**Dynamic Type.** The date is written out (R12) and wraps at its spaces
+rather than shrinking. The nested quote "Dato: 12.12.2026" obeys 3.5 (P190),
+with no break between its last digit and the closing guillemet. At AX3+ the
+label's
 symbol sits above the label (5.4). Quotes wrap as paragraphs. At AX5 the
 banner may be a full screen tall; that is correct.
 
-**VoiceOver.** One element, read as: "Deadline, 23 January 2027. From the
+**VoiceOver.** One element, marked as a heading so that it is found by
+moving from heading to heading (P193), read as: "Deadline, 23 January 2027.
+From the
 letter: Klagefristen er 6 uker fra datoen på dette brevet. The letter's date: Dato:
-12.12.2026." Each quote portion carries the `nb` attribute. The date carries
-an accessibility label in the UI locale's spelled-out form (system date
-formatter, long style), so a numeric Somali-UI date "23.01.2027" is read as
-a date, not as digits and points. Not found and uncertain states are one
+12.12.2026." Each quote portion carries the `nb` attribute. The date is
+already in the spelled-out form of the UI locale. Not found and uncertain
+states are one
 element each, the sentence read in full.
 
 **RTL.** Banner mirrors (icon and label at the leading edge, date
@@ -952,8 +975,10 @@ nested: `deadline-quote-bg`, `deadline-quote-text`, `deadline-quote-label`,
 `quote-rule` light.
 
 **States.** Default only. Never collapsible, never truncated, never
-interactive (tapping does nothing; selection of text is allowed so a helper
-can copy a sentence into a search).
+interactive: tapping does
+nothing and nothing can be selected or copied, here or anywhere in the letter
+text (P57; DPIA R-15). Line breaks of the letter inside a quote are drawn as
+spaces.
 
 **Dynamic Type.** Wraps; label and quote stack; rule runs the full height.
 
@@ -1165,15 +1190,19 @@ Chips inline.
 
 **Anatomy (Full text viewer sheet).** `surface-elevated` sheet with a Close
 control; heading `fulltext.heading` ("Letter text, page {n} of {total}") in
-Title 2; a page switcher as Option Rows when more than one page; the
-expanded panel for the current page; beneath it (live session only) the page
-photo labelled `fulltext.photo_a11y`, radius 16, never above the text.
+Title 2; a page switcher as Option Rows when more than one page; the panel
+for the current page only (P108), headed "Letter text, as we read it";
+beneath it (live session only) the page photo labelled
+`fulltext.photo_a11y`, radius 16 with a 1 pt `border-strong` edge, never
+above the text. A cut letter shows and counts only the pages that were sent,
+except on Text Review.
 
 **Tokens.** Pill: `surface`, `border-strong`, `primary`. Expanded: `quote-bg`,
 `quote-text`, `quote-label`, `border-strong`.
 
 **States.** Pill; expanded; viewer live (text then photo); viewer saved copy
-(text only). Always within one tap on every result screen.
+(text only). Always within one tap on every result screen. On a result the
+expanded panel is the last block, below Done and Keep or Delete (P206).
 
 **Dynamic Type.** Pill becomes a full-width row (it already is). Expanded
 panel grows without limit; no "show more". Viewer stacks text above photo at
@@ -1226,8 +1255,11 @@ plus `contact.none` in Body, `text-primary`, no button.
 **Tokens.** Card tokens; Call button `primary`, `on-primary`,
 `primary-pressed`; quote tokens; provenance `text-secondary`.
 
-**States.** From letter (quote beneath); from allowlist (provenance beneath);
-not found (sentence, no button); primary form (Result Low Confidence: the
+**States.** From letter (quote beneath); from allowlist (provenance beneath;
+not used until there are checked numbers, R5); not found (sentence, no
+button; also for a number that cannot be dialled or is printed with dots,
+P63); without a proven sender there is no header; primary form (Result Low
+Confidence: the
 Call button is the screen's one filled element and sits first after the
 heading); with "Check this" badge on the row when `contact` is in
 `uncertain_fields` (badge sits above the button, never on it).
@@ -1262,7 +1294,8 @@ the label. Min height 56.
 `primary-tint`, focus `focus-ring`.
 
 **States.** Default, pressed, focused; absent (not disabled) when the domain
-is not allowlisted or the sender is a bank or debt collector. Promoted to
+is not allowlisted, the sender is not proven by the letter (P143, P149,
+P159) or the sender is a bank or debt collector. Promoted to
 the screen's filled primary on Result Low Confidence when no phone number
 exists (then it uses Primary Button styling with the same label).
 
@@ -1286,8 +1319,10 @@ plum means tappable, and the bar is not; Phase 6 a11y review), full content
 width; beneath it one status line in Body, `text-primary`: first the
 neutral `processing.sending` ("Sending…", new slot) until the client
 reports that bytes have been sent, then the reassurance sentence
-(`processing.reassure.some` / `.none`) replaces it (Phase 6 privacy review
-F6-2, DPIA R-26: the reassurance must never precede transmission). Then
+(`processing.reassure.some` / `.none`) replaces it, with `paperplane` beside
+it (Phase 6 privacy review F6-2, DPIA R-26: the reassurance must never
+precede transmission). The line has the room of the longest of the three
+sentences from the start, so Stop never moves (P111). Then
 the Stop Secondary Button (6.2), 56 pt. Then, after about four seconds,
 `processing.wait` in Body, `text-secondary`, fades in **beneath the Stop
 button**, so the only control never moves when the line appears and is on
@@ -1329,15 +1364,14 @@ sentence names what left the phone and what did not.
 
 **Anatomy.** Content, in reading order: header row with a symbol (Title 2
 weight, `text-primary`; above the heading at AX3+, 5.4) plus the blame-free
-heading in Title 2, **one sentence only**: `processing.error.offline_title`
-("No internet connection.") or `processing.error.server_title` ("We couldn't
+heading in Title 2, **one sentence only**: `processing.error.server_title`
+("We couldn't
 reach the service.") or `unread.heading`; then the Body text:
-`processing.error.offline_body` ("Your letter has not left your phone. Try
-again when you are connected.") or `processing.error.server_body` ("Nothing
-was saved."), or the unreadable tips as Icon Rows (the former single-string
-`processing.error.offline` / `.server` slots are split into heading and
-body, Phase 6 a11y review; no wording change, only the cut, so a six-line
-50 pt heading at AX5 becomes one idea); for Processing errors the line
+`processing.error.server_body` ("Nothing
+was saved."), or the unreadable tips as Icon Rows (heading and body are two
+slots, so a six-line heading at AX5 becomes one
+idea; the offline card is superseded, V-G: the app cannot know that nothing
+left the phone); for Processing errors the line
 `processing.error.retry_note` in Body, `text-secondary`; then a Primary
 Button and a Secondary Button stacked; on Error Unreadable a Quiet Link
 "Close" beneath. Primary symbols follow rule 5.1: Processing Try again
@@ -1346,11 +1380,14 @@ carries `paperplane` (it re-sends), Error Unreadable Try again carries
 text size:
 
 - **Below AX1: floating card.** `surface-elevated`, radius 16, shadow
-  (light), 20 pt padding, centred over `scrim` (Error Unreadable, over the
-  dimmed Scanner) or replacing the progress block in place (Processing).
+  (light), 20 pt padding, centred over `scrim` (Error Unreadable, over a dark
+  background) or replacing the progress block in place (Processing). Over a
+  screen it floats only while the whole card with the screen margin fits
+  between the safe areas; otherwise it is the sheet below (P76).
 - **AX1 and above: full-height system sheet.** `surface-elevated`, system
-  grabber, a visible Close or Cancel control at the top where the screen
-  has one, no scrim card, the content scrolling as an ordinary page with the
+  grabber, no extra control at the top (the ways
+  out are the card's own buttons; swiping the sheet away is the way back), no
+  scrim card, the content scrolling as an ordinary page with the
   system's scroll behaviour and indicators, the buttons at the end of the
   content with the standard bottom inset. This was the Phase 5 blocker: at
   AX5 the four-tip Error Unreadable is 1,300 to 1,600 pt tall, and a
@@ -1361,27 +1398,31 @@ text size:
 **Tokens.** `surface-elevated`, `text-primary`, `text-secondary`, button
 tokens. No red anywhere: the symbol is in `text-primary`.
 
-**States.** Offline (`wifi.slash`; only when nothing was sent); server or
-timeout (`exclamationmark.triangle`); unreadable, first failure (three Icon
+**States.** Failed send (`exclamationmark.triangle`); unreadable, first
+failure (three Icon
 Rows) and second failure (four). Each in both containers.
 
-**Dynamic Type.** Below AX1 the card grows up to the screen's height; at
-AX1 and above it is the sheet described above, and nothing scrolls inside
-anything else. Phase 6 must mock Error Unreadable, four-tip variant, at AX5
+**Dynamic Type.** Below AX1 it is a card while it fits (P76); otherwise and
+at AX1 and above it is the sheet, and nothing scrolls inside anything
+else. Its buttons take no tap for 0.6 s when it comes (P198). Phase 6 must
+mock Error Unreadable, four-tip variant, at AX5
 (section 12).
 
 **VoiceOver.** Announced on appearance; focus moves to the heading in both
-containers; the dimmed camera behind (card) or the screen beneath (sheet) is
-hidden from VoiceOver. The retry note is read before the buttons.
+containers; what is behind the card or the sheet is hidden from VoiceOver. The retry note is read before the buttons.
 
 **RTL.** Mirrors; symbol leading in the header.
 
 **Do / Don't.** Never red, never an exclamation icon alone, never blame the
-user ("you moved the phone", "you must"); "your letter has not left your
-phone" is fine and stays. Always a second way out that is not "try again".
+user ("you
+moved the phone", "you must"). Always a second way out that is not "try again".
 Never a nested scroll.
 
 ### 6.20 Blur Banner
+
+**Not built** (P5-1: nothing of ours lies over the system scanner). The blur
+check runs on the returned pages and Error Unreadable is the only feedback.
+The text below is superseded and kept for the record.
 
 **Anatomy.** `overlay-ink` rectangle, radius 12, 12 pt padding, placed below
 the system scanner's top bar and above the shutter zone, leading-aligned,
@@ -1476,7 +1517,9 @@ screen. No illustration of a letter that could look like a real agency's.
 `border` separators: label (Headline, `text-primary`) leading; value (Body,
 `text-secondary`) trailing; `chevron.forward` trailing in `text-secondary`;
 optional explanatory line (Body, `text-secondary`) beneath spanning the
-width. Destructive row: label `destructive`, `trash` symbol leading in
+width, inside the same white row, with no separator above it. Rows that are
+not destructive have a leading symbol. Destructive row: label `destructive`,
+`trash` symbol leading in
 `destructive`, no chevron.
 
 **Tokens.** `surface`, `border`, `text-primary`, `text-secondary`,
@@ -1496,7 +1539,10 @@ nested in a 56 pt row that looks tappable as a whole, unreachable for
 VoiceOver inside a one-element row, and with nowhere to go at AX5.
 
 **Dynamic Type.** The value drops beneath the label when both cannot share a
-line; the chevron stays trailing on the label's line. The Turn-off button
+line; the chevron stays trailing on the label's line. From AX3 the chevron
+stands after the explanatory line, so that the explanation does not read as
+a new row (P196), and leading symbols other than `trash` hide. The Turn-off
+button
 grows like every Secondary Button.
 
 **VoiceOver.** One element per row with the value read last: "History, Off.
@@ -1520,6 +1566,9 @@ letter?") in Title 3; three equal Secondary Buttons `feedback.yes` /
 leading.
 
 **Tokens.** Card tokens; Secondary Button tokens; Quiet Link tokens.
+
+**Lock.** After an answer the last buttons of the result take no tap for
+0.6 s, because the page moves up (P197).
 
 **States.** Shown (at most weekly); hidden; answered (the card disappears
 with no thank-you animation; a one-line "Thank you." in Body may replace it
@@ -1546,9 +1595,9 @@ centred. Nothing else: no icon, no sentence, no blur of the content behind.
 
 **Tokens.** `privacy-cover-bg`, `privacy-cover-text`.
 
-**States.** Present (the moment the app resigns active on Text Review, Full
-text viewer, Redaction Preview, Processing, Result in all variants, Result
-Low Confidence and History) and absent. No animation in or out (decision
+**States.** Present (the moment the app resigns active, over every screen and
+sheet, the page prompt with its page pictures too; not under the system's
+camera question, P90) and absent. No animation in or out (decision
 2026-12-20, DPIA R-14): it must be in place before the system takes its
 snapshot.
 
@@ -1583,6 +1632,11 @@ the user has seen it in every other app.
 **States.** Default. The destructive action is never the default (bold)
 action.
 
+**Timing.** One component for every deletion (P178). The alert opens half a
+second after the last tap, and taps in between only start the wait again
+(P182). A red button pressed within 1 s after the alert opened deletes
+nothing; the question is asked again (P189). "Cancel" always works.
+
 **Dynamic Type.** System handles wrapping; our titles are one sentence so
 they stay readable at AX5.
 
@@ -1600,10 +1654,12 @@ present. Never a custom sheet for destructive confirmation.
 Motion is minimal and never decorative.
 
 - Navigation uses system push and sheet transitions. Nothing else animates
-  except: the Progress/Reassurance bar, the Blur Banner's appearance (a 150
-  ms fade), the Camera Primer "Camera is on." line (a 150 ms fade), and
+  except: the Progress/Reassurance bar, the wait line on Processing (a 150
+  ms fade),
+  the Camera Primer "Camera is on." line (a 150 ms fade), and
   pressed states (colour change only, no scale, no bounce).
-- Reduce Motion: pushes become crossfades (system), fades become immediate,
+- Reduce Motion: pushes become crossfades (system), our own fades become
+  immediate,
   the progress bar moves slowly and linearly with no bounce or overshoot
   (6.18; never a static half-filled bar, which reads as stuck), and symbol
   effects are never used.
@@ -1675,6 +1731,9 @@ Motion is minimal and never decorative.
 - `{ios_allow_word}` on Camera Primer is the system's own string in the
   phone language, rendered in a chip (radius 8, `chip-*` tokens) and never
   translated by us.
+- Hyphenation: a single word wider than its line may get the hyphen iOS
+  draws (P64). Never inside a number or a web address; a domain breaks after
+  its dot.
 - Layout direction is injected by the app's LocalizationController (decision
   2026-12-20), not by the device locale, so an RTL UI language later flips
   every leading/trailing rule above without code changes to components.
@@ -1782,6 +1841,9 @@ section 4), carried here in the reviewer's words:
   letter date:" or the simpler "The letter's date:" (now the English
   placeholder)? Length matters at AX5 (three to four lines either way in
   Somali).
+
+**Open (Phase 10).** The app has no icon yet (P31). It is needed before
+TestFlight (Phase 13).
 
 ---
 

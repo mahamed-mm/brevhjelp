@@ -36,6 +36,12 @@ jobs:
         run: python3 tools/sync_contract.py --check
       - name: String Catalog in sync with strings.md
         run: python3 tools/gen_strings.py --check
+      - name: Colour tokens in sync with the design system
+        run: python3 tools/gen_tokens.py --check
+      - name: No raw colours, sizes or sentences in the app
+        run: python3 tools/check_app_rules.py --check
+      - name: Snapshot pictures match the coverage table and the Figma frames
+        run: python3 tools/check_snapshots.py
 
   proxy:
     runs-on: ubuntu-latest
@@ -88,12 +94,8 @@ jobs:
       - name: Lint (swift format, default configuration)
         run: |
           paths=""
-          for p in App DocumentCore SpikeLab; do
+          for p in App DocumentCore SpikeLab AppTests SnapshotTests AppUITests TestSupport; do
             [ -d "$p" ] && paths="$paths $p"
           done
           [ -n "$paths" ] || { echo "no paths to lint"; exit 1; }
           swift format lint --strict --recursive $paths
-
-  # Also builds the app: a separate macOS job for a 30-second build kept waiting 15 minutes
-  # for a runner and being cancelled unrun (runs 50999209145, 51004448941), so it shares
-  # this job's runner instead.

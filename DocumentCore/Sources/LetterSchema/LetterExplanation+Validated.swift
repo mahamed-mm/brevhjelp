@@ -7,9 +7,23 @@ extension LetterExplanation: ValidatedPayload {
     if deadline != nil {
       guard deadlineSourceQuote != nil, deadlineBasis != nil else { return false }
     }
-    var texts = [summarySo, summaryNbEasy, summaryEn]
-    for item in whatToDo { texts += [item.textSo, item.textNbEasy, item.textEn] }
-    return !texts.contains(where: Self.containsURL)
+    return !ownTexts.contains { Self.containsURL($0) || !Self.containsWord($0) }
+  }
+
+  /// Everything the AI wrote itself: the summaries and items, in every language.
+  var ownTexts: [String] {
+    [summarySo, summaryNbEasy, summaryEn]
+      + whatToDo.flatMap { [$0.textSo, $0.textNbEasy, $0.textEn] }
+  }
+
+  private static func containsWord(_ text: String) -> Bool {
+    text.unicodeScalars.contains {
+      switch $0.properties.generalCategory {
+      case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter:
+        true
+      default: false
+      }
+    }
   }
 
   private static func containsURL(_ text: String) -> Bool {

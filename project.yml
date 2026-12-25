@@ -18,16 +18,127 @@ targets:
       Release: Config/Signing.xcconfig
     sources:
       - App
+    dependencies:
+      - package: DocumentCore
+        product: Capture
+      - package: DocumentCore
+        product: DocumentText
+      - package: DocumentCore
+        product: Recognition
+      - package: DocumentCore
+        product: Redaction
+      - package: DocumentCore
+        product: Schema
+      - package: DocumentCore
+        product: DiagnosticLog
+      - package: DocumentCore
+        product: ExplainClient
+      - package: DocumentCore
+        product: SecureStore
+      - package: DocumentCore
+        product: PrivacyUI
+      - package: DocumentCore
+        product: LetterSchema
+      - package: DocumentCore
+        product: LetterReview
+      - package: DocumentCore
+        product: LetterPipeline
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         SWIFT_EMIT_LOC_STRINGS: NO
+        # About shows it; without this the bundle has no version.
+        MARKETING_VERSION: "1.0"
+        # Colours are reached through ColorToken only; generated symbols would also make
+        # `Color(.bg)` ambiguous.
+        ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
+        # There is no app icon yet; the catalog holds colour sets only.
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        # Texts go through L10nKey; this also keeps a literal out of the string catalogue.
+        LOCALIZED_STRING_SWIFTUI_SUPPORT: NO
         PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+      # The endpoint and, in Debug only, the local-networking exception. Xcode merges these
+      # with the generated Info.plist keys.
+      configs:
+        Debug:
+          INFOPLIST_FILE: Config/App-Debug.plist
+        Release:
+          INFOPLIST_FILE: Config/App-Release.plist
+          EXCLUDED_SOURCE_FILE_NAMES: "$(SRCROOT)/App/Debug/*"
+  # The app test bundles. Run them with tools/app-tests.sh. The Letters folders are
+  # written by tools/sync_fixtures.py.
+  AppTests:
+    type: bundle.unit-test
+    platform: iOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources:
+      - path: AppTests
+        excludes:
+          - Letters
+      - path: AppTests/Letters
+        type: folder
+      - TestSupport
+      # What is drawn on each line. The package's own tests use the same.
+      - DocumentCore/Tests/PrivacyUITests/Drawing.swift
+      # Valid ID numbers, made when a test runs.
+      - DocumentCore/Tests/LetterPipelineTests/GeneratedIDNumbers.swift
+    dependencies:
+      - target: Brevhjelp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp.apptests
+        GENERATE_INFOPLIST_FILE: YES
+  SnapshotTests:
+    type: bundle.unit-test
+    platform: iOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources:
+      # The helper reads and writes the pictures in the repository, not in the bundle.
+      - path: SnapshotTests
+        excludes:
+          - References
+      - path: AppTests/Letters
+        type: folder
+      - TestSupport
+    dependencies:
+      - target: Brevhjelp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp.snapshottests
+        GENERATE_INFOPLIST_FILE: YES
+  AppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    sources:
+      - path: AppUITests
+        excludes:
+          - Letters
+      - path: AppUITests/Letters
+        type: folder
+      # UI tests run outside the app and cannot use its types.
+      - path: TestSupport
+        excludes:
+          - LetterPages.swift
+          - RunningExample.swift
+          - TestDependencies.swift
+    dependencies:
+      - target: Brevhjelp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp.appuitests
+        GENERATE_INFOPLIST_FILE: YES
   SpikeLab:
     type: application
     platform: iOS
@@ -52,6 +163,9 @@ targets:
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         SWIFT_EMIT_LOC_STRINGS: NO
+        # SpikeLab shares the app's string catalogue and writes English literals. Without this,
+        # Xcode's extraction adds them to it.
+        LOCALIZED_STRING_SWIFTUI_SUPPORT: NO
         PRODUCT_BUNDLE_IDENTIFIER: com.example.brevhjelp.spikelab
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -63,3 +177,34 @@ targets:
       properties:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+schemes:
+  Brevhjelp:
+    build:
+      targets:
+        Brevhjelp: all
+    test:
+      targets:
+        - AppTests
+  AppTests:
+    build:
+      targets:
+        Brevhjelp: all
+    test:
+      targets:
+        - AppTests
+  SnapshotTests:
+    build:
+      targets:
+        Brevhjelp: all
+    test:
+      targets:
+        - SnapshotTests
+  AppUITests:
+    build:
+      targets:
+        Brevhjelp: all
+    test:
+      # A UI test may put an ID number, made at run time, on the screen: no screenshot is kept.
+      captureScreenshotsAutomatically: false
+      targets:
+        - AppUITests

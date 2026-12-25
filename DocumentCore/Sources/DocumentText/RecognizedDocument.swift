@@ -3,12 +3,14 @@ import Foundation
 
 /// One recognised line of text with its position on the page.
 public struct TextLine: Sendable, Equatable {
+  /// Without the characters that a reader cannot see. They end here, for every path: what is shown
+  /// for review, redacted, previewed, sent and quoted is all made of these lines.
   public let string: String
   public let boundingBox: CGRect
   public let confidence: Float
 
   public init(string: String, boundingBox: CGRect, confidence: Float) {
-    self.string = string
+    self.string = string.visible
     self.boundingBox = boundingBox
     self.confidence = confidence
   }

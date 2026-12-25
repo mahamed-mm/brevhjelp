@@ -22,6 +22,10 @@ private func ymd(_ y: Int, _ m: Int, _ d: Int) -> DateComponents {
   DateComponents(year: y, month: m, day: d)
 }
 
+private func scalars(_ text: String?) -> [Unicode.Scalar] {
+  Array((text ?? "").unicodeScalars)
+}
+
 @Suite struct LetterReaderTests {
   @Test func senderFromLetterhead() {
     let result = readBack(["NAV Arbeid og ytelser", "Postboks 1001, 0001 Oslo"])
@@ -123,9 +127,11 @@ private func ymd(_ y: Int, _ m: Int, _ d: Int) -> DateComponents {
     #expect(result.dateSentence?.isSure == false)
   }
 
-  @Test func dateSentenceIsTheFirstOne() {
-    let result = readBack(["Første 01.12.2026. Andre innen 02.12.2026."])
-    #expect(result.dateSentence?.value == "Første 01.12.2026.")
+  @Test func dateSentenceIsTheFirstOneWithFrist() {
+    let result = readBack(["Første 01.12.2026. Andre frist 02.12.2026. Frist 03.12.2026."])
+    #expect(result.dateSentence?.value == "Andre frist 02.12.2026.")
+    let other = readBack(["Første 01.12.2026. Andre 02.12.2026."])
+    #expect(other.dateSentence?.value == "Første 01.12.2026.")
   }
 
   @Test func dateSentenceInnenIsAWholeWord() {
@@ -209,5 +215,66 @@ private func ymd(_ y: Int, _ m: Int, _ d: Int) -> DateComponents {
     dump(found, to: &dumped)
     #expect(!dumped.contains("Hemmelig"))
     #expect(Mirror(reflecting: found).children.isEmpty)
+  }
+
+  @Test func impossibleDateIsNotRead() {
+    for text in ["Dato: 31.02.2027", "Dato: 31. februar 2027"] {
+      #expect(readBack([text]).letterDate == nil)
+    }
+    let later = readBack(["Dato: 31.02.2027.", "Sendt 01.03.2027."])
+    #expect(later.letterDate?.value == ymd(2027, 3, 1))
+    #expect(later.letterDate?.isSure == false)
+  }
+
+  // A misread date stays on Text Review, where the user can catch it.
+  @Test func misreadDeadlineIsShownAsNotSure() {
+    for sentence in [
+      "Du må svare innen 31.02.2027.", "Du må svare innen 31. februar 2027.",
+      "Fristen er 10.13.2027.",
+    ] {
+      let result = readBack([sentence])
+      #expect(result.dateSentence?.value == sentence)
+      #expect(result.dateSentence?.isSure == false)
+    }
+  }
+
+  @Test func laterRealDateDoesNotReplaceAMisreadOne() {
+    let result = readBack(["Du må svare innen 31.02.2027.", "Frist for klage er 01.03.2027."])
+    #expect(result.dateSentence?.value == "Du må svare innen 31.02.2027.")
+    #expect(result.dateSentence?.isSure == false)
+  }
+
+  @Test func oneImpossibleDateAmongRealOnesIsNotSure() {
+    for sentence in [
+      "Svar innen 31.02.2027 eller 01.03.2027.", "Svar innen 01.03.2027 eller 31.02.2027.",
+      "Svar innen 2 uker, senest 31.02.2027.",
+    ] {
+      let result = readBack([sentence])
+      #expect(result.dateSentence?.value == sentence)
+      #expect(result.dateSentence?.isSure == false)
+    }
+  }
+
+  @Test func realDatesStaySure() {
+    let result = readBack(["Dato: 10.12.2026.", "Svar innen 01.03.2027 eller 2. mars 2027."])
+    #expect(result.letterDate?.value == ymd(2026, 12, 10))
+    #expect(result.letterDate?.isSure == true)
+    #expect(result.dateSentence?.value == "Svar innen 01.03.2027 eller 2. mars 2027.")
+    #expect(result.dateSentence?.isSure == true)
+  }
+
+  @Test func decomposedTextStillMatches() {
+    // "å" as "a" + U+030A.
+    let sender = readBack(["La\u{030A}nekassen"]).sender
+    #expect(sender?.value == "Lånekassen")
+    #expect(sender?.isSure == true)
+    let result = readBack([
+      "Ra\u{030A}de kommune", "Dato: 10.12.2026", "Du fa\u{030A}r svar innen 6 ma\u{030A}neder.",
+    ])
+    // `==` on String ignores the form, so the shown strings are compared by scalars.
+    #expect(scalars(result.sender?.value) == scalars("R\u{00E5}de kommune"))
+    #expect(
+      scalars(result.dateSentence?.value)
+        == scalars("Du f\u{00E5}r svar innen 6 m\u{00E5}neder."))
   }
 }

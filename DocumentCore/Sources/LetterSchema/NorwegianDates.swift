@@ -16,7 +16,7 @@ enum NorwegianDates {
 
   // Longest alternative first, so that "dager" is not read as "dag".
   private static let units = [
-    "dager", "dag", "uker", "uke", "veker", "veke", "måneder", "måned", "månader", "månad",
+    "dager", "dagar", "dag", "uker", "uke", "veker", "veke", "måneder", "måned", "månader", "månad",
   ]
 
   private static let numeric = regex(#"(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?!\d)"#)
@@ -60,8 +60,20 @@ enum NorwegianDates {
 
   /// The first period in the quote: weeks are 7 days, months are calendar months.
   static func period(in quote: String) -> DateComponents? {
-    let s = QuoteNormaliser.normalise(quote)
+    firstPeriod(in: QuoteNormaliser.normalise(quote))?.period
+  }
+
+  /// Where that first period stands (UTF-16), for a string that is already normalised.
+  static func periodRange(inNormalised s: String) -> NSRange? { firstPeriod(in: s)?.range }
+
+  /// Where every period stands (UTF-16), for a string that is already normalised.
+  static func periodRanges(inNormalised s: String) -> [NSRange] {
+    matches(period, in: s).map { NSRange(location: $0.0, length: $0.2) }
+  }
+
+  private static func firstPeriod(in s: String) -> (period: DateComponents, range: NSRange)? {
     for match in matches(period, in: s) {
+      let range = NSRange(location: match.0, length: match.2)
       let count: Int
       if let n = Int(match.1[0]) {
         count = n
@@ -71,9 +83,11 @@ enum NorwegianDates {
         continue
       }
       switch match.1[1] {
-      case "dag", "dager": return DateComponents(day: count)
-      case "uke", "uker", "veke", "veker": return DateComponents(day: count * 7)
-      default: return DateComponents(month: count)
+      case "dag", "dager", "dagar": return (DateComponents(day: count), range)
+      case "uke", "uker", "veke", "veker":
+        let days = count.multipliedReportingOverflow(by: 7)
+        return days.overflow ? nil : (DateComponents(day: days.partialValue), range)
+      default: return (DateComponents(month: count), range)
       }
     }
     return nil
@@ -93,6 +107,14 @@ enum NorwegianDates {
   static func sameDay(_ a: DateComponents, _ b: DateComponents) -> Bool {
     guard let year = a.year, let month = a.month, let day = a.day else { return false }
     return b.year == year && b.month == month && b.day == day
+  }
+
+  /// True when `a` is an earlier day than `b`. Missing fields never match.
+  static func isBefore(_ a: DateComponents, _ b: DateComponents) -> Bool {
+    guard let y = a.year, let m = a.month, let d = a.day,
+      let year = b.year, let month = b.month, let day = b.day
+    else { return false }
+    return (y, m, d) < (year, month, day)
   }
 
   /// True when `dates` holds a date on the same day as `date` (see `sameDay`).
@@ -117,12 +139,13 @@ enum NorwegianDates {
     return back.year == year && back.month == month && back.day == day ? c : nil
   }
 
-  private static func matches(_ re: NSRegularExpression, in s: String) -> [(Int, [String])] {
+  private static func matches(_ re: NSRegularExpression, in s: String) -> [(Int, [String], Int)] {
     let ns = s as NSString
     return re.matches(in: s, range: NSRange(location: 0, length: ns.length)).map { m in
       (
         m.range.location,
-        (1..<m.numberOfRanges).map { ns.substring(with: m.range(at: $0)) }
+        (1..<m.numberOfRanges).map { ns.substring(with: m.range(at: $0)) },
+        m.range.length
       )
     }
   }

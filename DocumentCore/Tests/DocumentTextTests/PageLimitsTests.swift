@@ -33,6 +33,29 @@ private func pages(_ count: Int, characters: Int) throws -> RecognizedDocument {
   #expect(result.truncated)
 }
 
+/// The proxy counts code points, so a letter with combining characters is longer to it than to
+/// Swift. The cut never splits a character.
+@Test func limitCountsUnicodeScalars() throws {
+  let result = PageLimits.apply(
+    try RecognizedDocument(pages: [page(1, "y" + String(repeating: "x\u{0301}", count: 25_000))]))
+  #expect(result.truncated)
+  let text = result.document.joinedText
+  #expect(text.unicodeScalars.count == 39_999)
+  #expect(text.last == "x\u{0301}")
+}
+
+@Test func smallerBudgetIsRespected() throws {
+  let doc = try pages(3, characters: 100)
+  let two = PageLimits.apply(doc, budget: 250)
+  #expect(two.truncated)
+  #expect(two.document.pageCount == 2)
+  let cut = PageLimits.apply(doc, budget: 40)
+  #expect(cut.document.joinedText.count == 40)
+  for budget in [0, -5] {
+    #expect(PageLimits.apply(doc, budget: budget).document.joinedText.isEmpty)
+  }
+}
+
 // Review M1: the cut runs before redaction, so it must not keep part of a number. A kept
 // 10-digit prefix of an ID number escapes both the checksum path (needs 11) and, without a
 // label, the label rule, and 10 digits of a fødselsnummer determine the 11th.
@@ -72,10 +95,11 @@ func cutNeverKeepsPartOfANumber(offset: Int) throws {
 private func hasDigit(_ text: String) -> Bool { text.contains(where: \.isNumber) }
 
 // R45: a trailing token made only of OCR confusables (`lO`, `S`, `|!`) is digits misread as
-// letters. It stopped the old loop, so the true digits before it survived the cut.
+// letters. It stopped the old loop, so the true digits before it survived the cut. The same
+// holds with a `D`, which was a 0 while a digit followed it, and with separators (`-S`).
 // The fake number uses a committed never-valid prefix (010203 123).
 
-@Test(arguments: ["S", "lO", "OI", "Z", "|!"])
+@Test(arguments: ["S", "lO", "OI", "Z", "|!", "SD", "lDS", "-S", "-lD", "S."])
 func cutDropsTrailingConfusableToken(tail: String) throws {
   let number = "010203 123 "
   let filler = String(
@@ -87,6 +111,13 @@ func cutDropsTrailingConfusableToken(tail: String) throws {
   #expect(!lastToken.allSatisfy { OCRConfusables.digitValue($0) != nil })
   #expect(!text.contains("010203"))
   #expect(longestDigitRun(text) < 9)
+}
+
+@Test func cutKeepsAWordThatOnlyBeginsWithConfusables() throws {
+  let words = " 2026 Sola"
+  let filler = String(repeating: "x", count: PageLimits.maxCharacters - words.count)
+  let doc = try RecognizedDocument(pages: [page(1, filler + words + " slutt")])
+  #expect(PageLimits.apply(doc).document.joinedText.hasSuffix(words))
 }
 
 private func longestDigitRun(_ text: String) -> Int {
