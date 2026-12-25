@@ -31,6 +31,9 @@ build="$PWD/build/xcode"
 results="$PWD/build/test-results/$(date +%Y%m%d-%H%M%S)-$$"
 
 free_mb="$(df -m . | awk 'NR==2 {print $4}')"
+case "$free_mb" in
+  "" | *[!0-9]*) echo "error: cannot tell how much of this disk is free" >&2; exit 1 ;;
+esac
 if [ "$free_mb" -lt 15360 ]; then
   echo "error: only $((free_mb / 1024)) GB free on this disk; a test run needs 15" >&2
   exit 1
@@ -130,11 +133,11 @@ check_release() {
   return 1
 }
 
-# Only folders with the name of a run, and never the one of this run.
+# Leaves this run and the two newest others. Looks only at folders with the name of a run.
 remove_old_results() {
   for run in "${results%/*}"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]-*; do
-    echo "$run"
-  done | sort -r | tail -n +4 | while IFS= read -r run; do rm -rf "$run"; done
+    [ "$run" = "$results" ] || printf '%s\n' "$run"
+  done | sort -r | tail -n +3 | while IFS= read -r run; do rm -rf "$run"; done
 }
 
 mkdir -p "$results"

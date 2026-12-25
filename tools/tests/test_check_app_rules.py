@@ -646,6 +646,21 @@ class LeakRuleTests(Base):
                     self.assertEqual(self.found(call + "\n", path), [])
         self.assertEqual(self.found("let on = a.defaults.bool(forKey: key)\n"), [])
 
+    def test_the_app_gets_no_test_code(self):
+        for path in ("DocumentCore/Tests/TestMaterial/GeneratedIDNumbers.swift", "TestSupport",
+                     "AppTests"):
+            line = f"      - {path}\n"
+            for sources in (f"    sources:\n      - App\n{line}", f"    sources:\n{line}"):
+                with self.subTest(path=path):
+                    root = self.root()
+                    self.write(root, "project.yml", PROJECT.replace(
+                        "  Brevhjelp:\n", "  Brevhjelp:\n" + sources))
+                    self.assertEqual([(v.path, v.rule) for v in rules.check(root)],
+                                     [("project.yml", "test-code-in-app")])
+            root = self.root()
+            self.write(root, "project.yml", PROJECT + "    sources:\n" + line)
+            self.assertEqual(rules.check(root), [], "a test target may have it")
+
     def test_release_leaves_the_debug_folder_out(self):
         line = '          EXCLUDED_SOURCE_FILE_NAMES: "$(SRCROOT)/App/Debug/*"\n'
         for name, text in (

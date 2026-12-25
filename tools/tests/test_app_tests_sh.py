@@ -95,6 +95,12 @@ class AppTestsScriptTests(unittest.TestCase):
             self.assertEqual(kept[:2], ["20260101-000003-7", "20260101-000004-7"])
             self.assertEqual(len(kept), 3, "the run itself is the third")
 
+    def test_never_removes_its_own_result(self):
+        self.run_script("unit", older=[f"build/test-results/29990101-00000{n}-7" for n in range(5)])
+        kept = self.results()
+        self.assertEqual(len(kept), 3)
+        self.assertFalse(kept[0].startswith("2999"), kept)
+
     def test_never_touches_another_folder(self):
         others = ["build/test-results/my notes", "build/other/20250101-000000-1",
                   "elsewhere/20250101-000000-1"]
@@ -109,6 +115,10 @@ class AppTestsScriptTests(unittest.TestCase):
         self.assertIn("only 14 GB free", run.stderr)
         self.assertNotIn("ran", run.stdout)
         self.assertEqual(self.run_script("unit", free_mb=15_360).returncode, 0)
+        for unknown in ["", "-"]:
+            run = self.run_script("unit", free_mb=unknown, xcodebuild="echo ran")
+            self.assertEqual(run.returncode, 1)
+            self.assertNotIn("ran", run.stdout)
 
     def test_unreadable_result_is_not_called_zero_tests(self):
         run = self.run_script("unit", xcrun="exit 1")
