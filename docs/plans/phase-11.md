@@ -1,5 +1,7 @@
 # Phase 11 — Integration and Privacy Verification Implementation Plan
 
+> **Order:** if the founder approves `docs/plans/refactor-before-phase-11.md`, that comes first, and its storage rules join the Global Constraints below.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** show with evidence, first on the Mac, then on a real phone, then with the real AI, that the app keeps every privacy promise it makes.
