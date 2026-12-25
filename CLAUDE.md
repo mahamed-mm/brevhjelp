@@ -1,7 +1,7 @@
 # Brevhjelp — project rules for Claude Code
 
 ## Status: BUILD. Gate 6 passed 2026-12-20 ("APPROVED — START BUILD").
-Current phase: 11 (integration + privacy). Gate 10 passed 2026-12-25 ("APPROVED"); Phase 10 is on main (pull request 11). The task plan is docs/plans/phase-11.md, on branch phase-11; it waits for the founder's approval. The founder's answers in docs/verification/phase-10-founder.md are still open: the approval of the gate answered none of them.
+Current phase: 11 (integration + privacy). Gate 10 passed 2026-12-25 ("APPROVED"); Phase 10 is on main (pull request 11). The task plan is docs/plans/phase-11.md, on branch phase-11; it waits for the founder's approval. The clean-up and refactor before it (docs/plans/refactor-before-phase-11.md, R1 to R5) is done. docs/README.md says what stands where. The founder's answers in docs/verification/phase-10-founder.md are still open: the approval of the gate answered none of them.
 Phase 9: Part A (mocks only) is on main. Part B (Tasks 15–18: staging deploy, live canary, V-G recheck, first eval on Claude via Bedrock EU, Gate 9) waits on the founder's checklist docs/verification/phase-9-founder.md items 1–9 and on Claude's own list in docs/ai-pipeline.md 9.1. No real provider call until the DPA is in force and DPIA V1–V11 are answered (proxy/config/approval.json).
 Gate 8 passed 2026-12-21 on simulator evidence; the phone checklist docs/verification/phase-8-device.md (with "Added in Phase 10") is done at the start of Phase 11, and no real letter is scanned until its item 1 (V-C) passes on a phone.
 

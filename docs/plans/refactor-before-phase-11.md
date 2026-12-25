@@ -2,6 +2,8 @@
 
 Written on 25 December 2026 at the founder's request: KISS, DRY, and no full disk. Runs before `docs/plans/phase-11.md`.
 
+**Done on 25 December 2026.** Last run: package 556, app 786, pictures 145, tap-through 26 tests, the App Store build, proxy, evals and tools, all passed. One app test (`deleteEverythingRunsAllSevenSteps`) failed in an earlier run and passed in this one; the cause is not known, see Phase 11 Task 5. An independent review found no weaker privacy test; its points are fixed.
+
 ## What was measured
 
 | What | Size | Verdict |
